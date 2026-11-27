@@ -31,6 +31,7 @@ import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
 import org.plumb.reporter.Finding;
+import org.plumb.tac.ir.SourceLanguage;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -62,6 +63,14 @@ import org.plumb.tac.ir.TacOperand;
  *       method whose name contains {@code Bad}/{@code Null}/{@code Nullable} — a name-based
  *       heuristic. This rule treats <em>any</em> value arriving from a call as possibly null, which
  *       is what a caller of an unknown method actually has to assume.
+ *   <li><b>A call the engine could not see inside is asked, not assumed.</b> A resolved call's
+ *       result may be null on the strength of the callee being unknown. A black-box call is a
+ *       weaker premise — the engine knows nothing about the callee at all — and for a language
+ *       whose third-party calls are all black boxes that premise is true of every call in the
+ *       program. So the catalogue's {@code nullable-return.calls} family names the calls whose
+ *       result really may be absent, and only those are treated as nullable, and only in the
+ *       languages the catalogue declares: in a language it does not cover the premise has no
+ *       source.
  *   <li><b>A guard transfers across aliases, but only where it covers the whole reference.</b>
  *       {@code if (a == null) return;} constrains the object {@code a} denotes, so it covers every
  *       name whose points-to set is <em>contained</em> in {@code a}'s. It does not cover a name
@@ -95,6 +104,21 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
   private final Map<TacOperand.TacVar, String> nullableVars = new LinkedHashMap<>();
 
   /**
+   * References that may currently be ABSENT, when the absence is false rather than null.
+   *
+   * <p>PHP has two ways of saying "there is nothing here": a lookup that finds nothing returns
+   * null, and a database row read that finds no row returns false. The two are not interchangeable
+   * -- a program that checks {@code $row === false} has checked for the absence, and a program that
+   * checks {@code $row === null} has not -- so the values whose absence is false are tracked
+   * separately from the ones whose absence is null, and only the matching guard silences them.
+   *
+   * <p>Separate from {@link #nullableVars} on purpose, and separate from the base class's {@code
+   * taintedVars} for the same reason that map is separate: the base class marks every method
+   * parameter as an untrusted source, and that is the wrong question here.
+   */
+  private final Map<TacOperand.TacVar, String> falseableVars = new LinkedHashMap<>();
+
+  /**
    * path-sensitive null guards for the current function.
    *
    * <p>Owned per checker, matching {@link DivByZeroChecker} and {@link NullDerefChecker}: the guard
@@ -117,6 +141,7 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
   public void initFunction(AnalysisContext ctx, TacFunction fn) {
     super.initFunction(ctx, fn);
     this.nullableVars.clear();
+    this.falseableVars.clear();
     this.nullGuards.clear();
     resetAllocatedHere();
   }
@@ -196,6 +221,20 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
               this.lastBindingWasCall.remove(dest);
               reboundAwayFromAlias.remove(dest);
             }
+          } else if (this.falseableVars.containsKey(src)) {
+            // The same propagation for a value whose absence is false rather than null. It is a
+            // separate map because the guard that silences it is a different guard, and a copy
+            // keeps the kind of absence its source had.
+            this.falseableVars.put(dest, "copy of " + src.name());
+            if (this.lastBindingWasCall.contains(src)) {
+              this.lastBindingWasCall.add(dest);
+              if (destAlreadyBound) {
+                this.reboundAwayFromAlias.add(dest);
+              }
+            } else {
+              this.lastBindingWasCall.remove(dest);
+              reboundAwayFromAlias.remove(dest);
+            }
           } else if (isFreshAllocation(fn, src, ctx)) {
             // the ONE case where a MOVE may subtract.
             //
@@ -210,6 +249,7 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
             // The test is deliberately narrow -- a pointer to an object the solver actually knows
             // -- rather than "the source has no facts", which is the inversion this round removed.
             this.nullableVars.remove(dest);
+            this.falseableVars.remove(dest);
           }
         }
         return;
@@ -217,17 +257,69 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
       case CALL -> {
         // Any value arriving from a call may be null: the callee is unknown, and a caller cannot
         // assume otherwise. This is the rule's namesake behaviour.
-        TacOperand.TacVar dest = asVar(ins.dest);
-        if (dest != null && ins.calleeSig != null && !ins.calleeSig.isEmpty()) {
-          this.nullableVars.put(dest, "result of " + ins.calleeSig);
-          // a call result is a value that arrived from outside; no guard already in scope
-          // can constrain it, so a later alias guard must not suppress on its behalf.
-          this.lastBindingWasCall.add(dest);
-          this.allocatedHere.remove(dest);
-          if (dest != null) this.everBound.add(dest);
-        }
+        markCallResult(asVar(ins.dest), ins.calleeSig);
         // The receiver of a call is dereferenced by the call itself, so check it before falling
         // through to the generic dereference dispatch below.
+        checkDereference(ins, fn, ctx);
+        return;
+      }
+      case UNINTERPRETED -> {
+        // A call the engine cannot see inside. Its result is unknown -- and
+        // "unknown" is NOT the same as "null", and the difference is what
+        // keeps this rule usable.
+        //
+        // The engine sees inside a resolved call, so a resolved call's result
+        // may be null on the strength of the callee being unknown. A black-box
+        // call is a weaker premise: the engine knows nothing about the callee
+        // AT ALL, and for a language whose third-party calls are all black
+        // boxes -- PHP, where the side car emits UNINTERPRETED for every
+        // library call -- "the result may be null" is true of every call in
+        // the program. Measured against a PHP corpus, that premise fired on
+        // 60% of the files: `explode()` returns an array and
+        // `Validator::make()` returns a validator, and neither is ever null.
+        //
+        // So the premise comes from API knowledge instead of from a guess:
+        // the catalogue's `nullable-return.calls` family names the calls
+        // whose result really may be absent, and a black-box result is
+        // absent only when the catalogue names it.
+        //
+        // Which kind of absence it is matters too: PHP says "nothing here"
+        // with null in some APIs and with false in others, and only the
+        // matching check silences the report. The two families carry that
+        // distinction.
+        //
+        // The consequence is that the chain still works, because the chain's
+        // LINKS are different calls: `DB::table(..)->where(..)->first()`
+        // makes only the last link's result absent, so the report lands on
+        // the row the program reads and not on the builder it passed through.
+        //
+        // A language the catalogue does not cover is left exactly as it was before this case
+        // existed: the instruction is ignored. Both alternatives to that were measured, and
+        // both are worse:
+        //
+        //   * "any black-box result may be null" -- measured against a Python corpus, it
+        //     produced 101 findings on `str(x)` and 45 on `json.loads(x)`, neither of which
+        //     can return null. A premise that cannot be falsified is unfalsifiable noise.
+        //   * "the catalogue's silence means nothing is absent" -- measured against a
+        //     TypeScript corpus, it dropped the null-dereference category from ten true
+        //     positives to one.
+        //
+        // The catalogue is the only source of the premise, and it answers for the languages
+        // it declares.
+        if (!catalogueSpeaksFor(fn, ctx)) {
+          return;
+        }
+        TacOperand.TacVar dest = asVar(ins.dest);
+        if (catalogueNames(ins.calleeSig, NULLABLE_RETURN_FAMILY, fn, ctx)) {
+          markCallResult(dest, ins.calleeSig);
+        } else if (catalogueNames(ins.calleeSig, FALSEABLE_RETURN_FAMILY, fn, ctx)) {
+          markFalseableResult(dest, ins.calleeSig);
+        }
+        // The receiver of a black-box call is a dereference the engine cannot
+        // see: the call may be a static factory with no receiver at all, or a
+        // method the callee never touches. So it is reported only when the
+        // catalogue says the receiver may be null -- which is the same
+        // question the result's own nullability is answered by.
         checkDereference(ins, fn, ctx);
         return;
       }
@@ -237,6 +329,7 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
         TacOperand.TacVar dest = asVar(ins.dest);
         if (dest != null) {
           this.nullableVars.remove(dest);
+          this.falseableVars.remove(dest);
           // record that this variable's CURRENT binding is the allocation, which is what
           // licenses the single subtraction MOVE. Noted on the binding, not on the name.
           this.allocatedHere.add(dest);
@@ -270,30 +363,141 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
   }
 
   /**
-   * Emit a finding when the receiver of this instruction may be null and nothing on this path has
+   * Whether the catalogue speaks for this language at all.
+   *
+   * <p>The {@code nullable-return} families declare the languages they have entries for. A language
+   * they do not declare is not analysed through the black-box path at all: the premise a black-box
+   * result would need has no source there, and both candidate substitutes were measured to be worse
+   * than leaving the instruction alone. See the {@code UNINTERPRETED} case for the numbers.
+   *
+   * @param fn the function being analysed
+   * @param ctx the analysis context
+   * @return true when the catalogue has entries for this language
+   */
+  private static boolean catalogueSpeaksFor(TacFunction fn, AnalysisContext ctx) {
+    if (fn == null || ctx == null) return false;
+    SourceLanguage language = fn.sourceLanguage();
+    return familyAppliesTo(NULLABLE_RETURN_FAMILY, language, ctx)
+        || familyAppliesTo(FALSEABLE_RETURN_FAMILY, language, ctx);
+  }
+
+  /**
+   * Whether the named family applies to the given language.
+   *
+   * @param familyName the family's name
+   * @param language the language of the code being analysed
+   * @param ctx the analysis context
+   * @return true when the family declares the language
+   */
+  private static boolean familyAppliesTo(
+      String familyName, SourceLanguage language, AnalysisContext ctx) {
+    return ctx.config()
+        .sinkFamilies()
+        .byName(familyName)
+        .map(family -> family.appliesTo(language))
+        .orElse(false);
+  }
+
+  /**
+   * Whether the catalogue names this call in the given family.
+   *
+   * @param calleeSig the call's signature
+   * @param familyName the catalogue family's name
+   * @param fn the function being analysed
+   * @param ctx the analysis context
+   * @return true when the family names the callee in this language
+   */
+  private static boolean catalogueNames(
+      String calleeSig, String familyName, TacFunction fn, AnalysisContext ctx) {
+    if (calleeSig == null || ctx == null || fn == null) return false;
+    return ctx.config()
+        .sinkFamilies()
+        .byName(familyName)
+        .map(family -> family.matches(calleeSig, fn.sourceLanguage()))
+        .orElse(false);
+  }
+
+  /** The catalogue family that names the calls whose result may be absent as null. */
+  private static final String NULLABLE_RETURN_FAMILY = "nullable-return.calls";
+
+  /** The catalogue family that names the calls whose result may be absent as false. */
+  private static final String FALSEABLE_RETURN_FAMILY = "nullable-return.false-calls";
+
+  /**
+   * Mark the result of a call as possibly null.
+   *
+   * <p>Any value arriving from a call may be null: the callee is unknown, and a caller cannot
+   * assume otherwise. This holds for a call the engine resolved and for one it could not, because
+   * "unknown callee" is a stronger reason to doubt the result than "callee whose body the engine
+   * read".
+   *
+   * <p>The call result is also a value that arrived from outside, so no guard already in scope can
+   * constrain it: a later alias guard must not suppress on its behalf.
+   *
+   * @param dest the variable the call wrote into, or null when the call produced no value
+   * @param calleeSig the call's signature, which names what the value came from
+   */
+  private void markCallResult(TacOperand.TacVar dest, String calleeSig) {
+    if (dest == null || calleeSig == null || calleeSig.isEmpty()) return;
+    this.nullableVars.put(dest, "result of " + calleeSig);
+    this.lastBindingWasCall.add(dest);
+    this.allocatedHere.remove(dest);
+    this.everBound.add(dest);
+  }
+
+  /**
+   * Mark the result of a call as possibly absent, with false as the absent value.
+   *
+   * @param dest the variable the call wrote into, or null when the call produced no value
+   * @param calleeSig the call's signature, which names what the value came from
+   */
+  private void markFalseableResult(TacOperand.TacVar dest, String calleeSig) {
+    if (dest == null || calleeSig == null || calleeSig.isEmpty()) return;
+    this.falseableVars.put(dest, "result of " + calleeSig);
+    this.lastBindingWasCall.add(dest);
+    this.allocatedHere.remove(dest);
+    this.everBound.add(dest);
+  }
+
+  /**
+   * Emit a finding when the receiver of this instruction may be absent and nothing on this path has
    * proven it safe.
    *
    * <p>The suppression order matters and is deliberately conservative:
    *
    * <ol>
-   *   <li>the receiver must be a known-maybe-null reference — an untouched name is silent, which is
-   *       what keeps the rule from reporting every method call in a file;
-   *   <li>a null check on this path covering the receiver silences it;
-   *   <li>a null check covering <em>any alias</em> silences it, because the check constrains the
-   *       object rather than the name;
+   *   <li>the receiver must be a known-maybe-absent reference — an untouched name is silent, which
+   *       is what keeps the rule from reporting every method call in a file;
+   *   <li>a check on this path covering the receiver silences it — the check has to be against the
+   *       kind of absence the value has, because a null check does not say anything about a value
+   *       that is absent as false, and the other way round;
+   *   <li>a null check covering <em>any alias</em> silences a null-absence value, because the check
+   *       constrains the object rather than the name;
    *   <li>an alias class that the analysis could not compute at all falls through to reporting.
    * </ol>
    */
   private void checkDereference(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
     TacOperand.TacVar receiver = receiverOf(ins);
     if (receiver == null) return;
-    String reason = this.nullableVars.get(receiver);
-    if (reason == null) return;
-    if (this.nullGuards.isProvenNonNull(receiver)) {
-      return;
-    }
-    if (fn != null && ctx != null && isFullyGuardedByAlias(receiver, fn, ctx)) {
-      return;
+    String nullReason = this.nullableVars.get(receiver);
+    String falseReason = this.falseableVars.get(receiver);
+    if (nullReason == null && falseReason == null) return;
+    boolean absentAsFalse = nullReason == null;
+    String reason = absentAsFalse ? falseReason : nullReason;
+    if (absentAsFalse) {
+      // The value is absent as false, so the check that silences it is a check against false. A
+      // null check says nothing about it: the API that returns false when there is no row never
+      // returns null.
+      if (this.nullGuards.isRefutedBy(receiver, "false")) {
+        return;
+      }
+    } else {
+      if (this.nullGuards.isProvenNonNull(receiver)) {
+        return;
+      }
+      if (fn != null && ctx != null && isFullyGuardedByAlias(receiver, fn, ctx)) {
+        return;
+      }
     }
     String what =
         switch (ins.kind) {
@@ -302,20 +506,31 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
           case ARRAYLOAD -> "array load";
           case ARRAYSTORE -> "array store";
           case CALL -> "method call";
+          case UNINTERPRETED -> "method call";
           default -> "dereference";
         };
+    String message =
+        absentAsFalse
+            ? "Dereference of an absent value: "
+                + what
+                + " on a receiver that may be false `"
+                + receiver.name()
+                + "` ("
+                + reason
+                + ")"
+            : "Null dereference: "
+                + what
+                + " on possibly-null receiver `"
+                + receiver.name()
+                + "` ("
+                + reason
+                + ")";
     ctx.reporter()
         .report(
             Finding.dfa(
                 this.rule.ruleId(),
                 this.rule.ruleId(),
-                "Null dereference: "
-                    + what
-                    + " on possibly-null receiver `"
-                    + receiver.name()
-                    + "` ("
-                    + reason
-                    + ")",
+                message,
                 this.rule.severity(),
                 this.rule.cwe(),
                 "",
@@ -584,12 +799,17 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
    * <p>For a CALL the TAC keeps the receiver at {@code args[0]}, which is the same convention
    * {@link NullDerefChecker} documents. For the field and array forms the receiver is {@code lhs1}.
    *
+   * <p>A black-box call keeps it there too. The side cars put the receiver first for a member call
+   * and the class name there for a static one, so a static call resolves to no receiver at all --
+   * which is right, because a static call has nothing to dereference. The black-box path is reached
+   * only for the languages the catalogue covers; elsewhere the instruction is not consulted at all.
+   *
    * <p>Returns {@code null} rather than guessing when the slot holds a constant, which happens for
    * a static call: {@code Arrays.asList(..)} has no receiver, and treating its first argument as
    * one would report a dereference that does not exist.
    */
   private static TacOperand.TacVar receiverOf(TacInstruction ins) {
-    if (ins.kind == TacInstruction.Kind.CALL) {
+    if (ins.kind == TacInstruction.Kind.CALL || ins.kind == TacInstruction.Kind.UNINTERPRETED) {
       if (ins.args == null || ins.args.isEmpty()) return null;
       return asVar(ins.args.get(0));
     }

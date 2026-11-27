@@ -7714,6 +7714,71 @@ families:
         - '^flask\.request\.headers\.getlist\b(/\d+)?'
         - '^flask\.request\.get_json\b(/\d+)?'
 
+  # ----- calls whose result may be null -----
+  #
+  # A black-box call -- one the engine cannot see inside -- returns
+  # something the engine knows nothing about. The null-dereference rule
+  # used to read that as "may be null" for EVERY such call, and for PHP
+  # -- where every library call is a black box -- that fired on 60% of
+  # the files in a corpus: `explode()` returns an array and
+  # `Validator::make()` returns a validator, and neither is ever null.
+  #
+  # This family is the other half of the answer: the calls whose result
+  # really may be absent. The rule asks it before it calls a black-box
+  # result nullable, so the premise comes from API knowledge instead of
+  # from a guess.
+  #
+  # It has a CWE on purpose. A family with no CWE is a taint SOURCE
+  # family, and a source family seeds taint -- which would make every
+  # `DB::selectOne` an untrusted value and light up the SQL sinks.
+  nullable-return.calls:
+    cwe: CWE-476
+    severity: MEDIUM
+    languages: ['php']
+    by_language:
+      php:
+        # json_decode returns null when the text is not valid JSON. The
+        # four-argument form is the one that was told what to do on
+        # error, and it throws instead of returning null, so the
+        # two-argument form is the one that answers here.
+        - '^\\json_decode/2$'
+        # The XML document's element lookup: null when no element has
+        # that id.
+        - '^\\DOMDocument::getElementById\b(/\d+)?'
+        # The framework's database row: null when no row matched.
+        - '^Illuminate\\Support\\Facades\\DB::selectOne\b(/\d+)?'
+        # The query builder's own row read. The side car cannot name
+        # the builder, so the pattern names the METHOD: `DB::table(..)
+        # ->first()` arrives as `<the enclosing class>::first/0`.
+        - '::first(/\d+)?$'
+        - '::find(/\d+)?$'
+        - '::firstWhere(/\d+)?$'
+        # A cache or session read: null when the key is not there.
+        - '^Illuminate\\Support\\Facades\\Cache::(get|pull)\b(/\d+)?'
+        - '^Illuminate\\Support\\Facades\\Session::get\b(/\d+)?'
+
+  # ----- calls whose result may be absent as false -----
+  #
+  # PHP says "there is nothing here" with null in some APIs and with
+  # false in others. A database row read that finds no row returns
+  # false, and a program that checks `=== false` has checked for it.
+  #
+  # The two absences are separate families because only the matching
+  # check silences the report: a null check says nothing about a value
+  # that is absent as false, and the other way round.
+  nullable-return.false-calls:
+    cwe: CWE-476
+    severity: MEDIUM
+    languages: ['php']
+    by_language:
+      php:
+        # The database's row read. `fetchAssociative` and `fetchNumeric`
+        # return the row or false, `fetchOne` the first column or false,
+        # `fetchColumn` the column or false.
+        - '^Doctrine\\DBAL\\Connection::(fetchAssociative|fetchNumeric|fetchOne|fetchColumn)\b(/\d+)?'
+        - '^Doctrine\\DBAL\\Result::(fetchAssociative|fetchNumeric|fetchOne|fetchColumn)\b(/\d+)?'
+        - '^PDOStatement::(fetch|fetchColumn)\b(/\d+)?'
+        - '^mysqli_result::fetch_(assoc|array|row|object)\b(/\d+)?'
   template-injection.sinks:
     cwe: CWE-95
     severity: CRITICAL

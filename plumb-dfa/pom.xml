@@ -1010,6 +1010,19 @@
                              flow, and it pins that a catalogue source does
                              not leak into another language. -->
                         <include>org/plumb/dfa/taint/PhpSinkFamilyTest.java</include>
+                        <!-- A PHP program that dereferences a value which came
+                             back empty. The null-dereference rule learned that
+                             a value may be null from a CALL, and the PHP side
+                             car emits CALL only for a callee declared in the
+                             analysed code: every library call in a PHP
+                             program is a black box and arrives as
+                             UNINTERPRETED, so the rule had no nullable value
+                             to reason about and CWE-476 sat at zero across the
+                             whole PHP corpus. The test pins the pair the corpus
+                             is built from, the same program with and without
+                             the null guard, and the control that keeps the
+                             rule from flagging a fluent chain. -->
+                        <include>org/plumb/dfa/taint/PhpNullDerefTest.java</include>
                         <!-- The script languages' own sinks, through the real
                              front ends: the owner of document.write is a
                              CLASS, the owner of socket.recv's value is the
