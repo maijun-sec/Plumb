@@ -1938,6 +1938,29 @@ public abstract class TaintedCheckerBase implements DfaChecker {
             markSource(
                 unDv, "input:" + ins.calleeSig, ins, fn.signature(), "input " + ins.calleeSig);
           }
+        }
+        // A call the front end could not model can still be a call to a function of THIS
+        // project.
+        //
+        // The front end of a script language lowers a file with the declarations of THAT file
+        // only, so a call into another file arrives as UNINTERPRETED: the engine is told "there
+        // is a call here" and not "what it does". The global store knows the whole project, so
+        // the callee's SUMMARY is here when the callee is one of this project's own functions
+        // -- and that summary is the truth about the call, where the conservative treatment
+        // below is only a guess.
+        //
+        // The guess overstates the call in one direction and understates it in the other. It
+        // overstates it for a callee that does not pass its argument on: the caller's value is
+        // called tainted when the callee threw it away, and the sink downstream reports a
+        // vulnerability that is not there. It understates it for a callee that produces a tainted
+        // value of its own -- from a source inside it -- where the caller's argument says
+        // nothing about the result, so the taint never crosses the call at all.
+        //
+        // A call to a third-party function has no summary here and keeps the conservative
+        // treatment: the engine cannot see inside it, and a hole in the analysis is not a clean
+        // result.
+        boolean summaryDecided = foldBlackBoxCalleeSummary(ins, ctx);
+        if (!summaryDecided && ins.dest instanceof TacOperand.TacVar unDv) {
           org.plumb.dfa.semantics.LanguageSemantics semantics = semanticsFor(ctx);
           if (semantics.preservesTaint(ins.calleeSig)) {
             for (int argIdx : passthroughArgIndices(ins)) {
@@ -7155,6 +7178,49 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     String condition = org.plumb.dfa.solver.GuardPredicateTranslator.conjunction(facts);
     if (condition.isEmpty()) return true;
     return solverBridge.checkSatisfiable(condition) != SolverZ3Bridge.Result.UNSAT;
+  }
+
+  /**
+   * Let the callee's SUMMARY decide the taint at a call the front end could not model.
+   *
+   * <p>A script front end lowers a file with the declarations of THAT file only, so a call to a
+   * function declared in another file arrives as {@link TacInstruction.Kind#UNINTERPRETED}: the
+   * engine is told "there is a call here" and not "what it does". The global store knows the whole
+   * project, so the callee's summary is here when the callee is one of this project's own functions
+   * -- and the summary is the truth about the call, where the conservative treatment (assume the
+   * callee hands its arguments' taint on) is only a guess.
+   *
+   * <p>The guess overstates the call in one direction and understates it in the other. It
+   * overstates it for a callee that does not pass its argument on: the caller's value is called
+   * tainted when the callee threw it away, and the sink downstream reports a vulnerability that is
+   * not there. It understates it for a callee that produces a tainted value of its own -- from a
+   * source inside it -- where the caller's argument says nothing about the result, so the taint
+   * never crosses the call at all.
+   *
+   * <p>A third-party call has no summary here, and keeps the conservative treatment: the engine
+   * cannot see inside it, and a hole in the analysis is not a clean result.
+   *
+   * @param ins the instruction
+   * @param ctx the analysis context
+   * @return true when a summary of this project's own function was found and applied, so the call
+   *     site's taint was decided by that summary rather than by the conservative treatment
+   */
+  private boolean foldBlackBoxCalleeSummary(TacInstruction ins, AnalysisContext ctx) {
+    String calleeSig = ins.calleeSig;
+    if (calleeSig == null || calleeSig.isEmpty()) return false;
+    // The cross-function folding depth. At zero the analysis stays inside one function, and a
+    // callee's facts never reach its callers.
+    if (contextDepth <= 0) return false;
+    CalleeSummaryKeys.Resolution resolution =
+        CalleeSummaryKeys.lookup(
+            ctx.summaryCache(), calleeSig, ctx.currentClass(), ctx.classHierarchy());
+    FunctionSummary summary = resolution.summary();
+    if (summary == null) return false;
+    // A summary that carries no facts and does not even claim a body says nothing about the
+    // callee, so it must not silence the conservative treatment.
+    if (summary.isTrivial() && !summary.hasBody() && !summary.claimsBody()) return false;
+    propagateTaintFromCalleeSummary(ins, ctx);
+    return true;
   }
 
   private void propagateTaintFromCalleeSummary(TacInstruction ins, AnalysisContext ctx) {

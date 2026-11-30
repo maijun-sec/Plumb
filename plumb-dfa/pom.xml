@@ -1033,6 +1033,11 @@
                              the null guard, and the control that keeps the
                              rule from flagging a fluent chain. -->
                         <include>org/plumb/dfa/taint/PhpNullDerefTest.java</include>
+                        <!-- A call the front end could not model still has a callee,
+                             and the callee's summary says what it does: the helper is
+                             in another file, so the call arrives as UNINTERPRETED
+                             and only the summary can carry the taint across it. -->
+                        <include>org/plumb/dfa/taint/PhpCrossFileSummaryTaintTest.java</include>
                         <!-- A tainted value has to cross a PHP method boundary: the
                              summary a caller reads is published when the callee is
                              analysed, and a PHP callee used to be swept in after
