@@ -160,16 +160,29 @@ public final class AnalysisContext {
    * <p>Reset by the engine at each function boundary. The budget's time checks compare against
    * this, so a checker that asks "do I still have time?" gets an answer relative to the function it
    * is analysing, not to the whole run.
+   *
+   * <p><b>Per thread.</b> The parallel worklist shares ONE context between its workers, so an
+   * origin that is not per thread is the origin of whichever function started last: one worker's
+   * long function would reset the budget's origin for the workers that are halfway through theirs,
+   * and a function that has been running for its whole life would look like it started a moment
+   * ago.
    */
-  private volatile long currentFunctionStartNanos;
+  private final ThreadLocal<Long> currentFunctionStartNanos =
+      ThreadLocal.withInitial(() -> System.nanoTime());
 
   /**
    * The control-flow graph of the function being analysed, or {@code null} when there is none.
    *
    * <p>Set by the engine before the checkers walk the function, and cleared when the walk ends. See
    * {@link #setCurrentFunctionCfg(org.plumb.tac.ir.TacCfg)}.
+   *
+   * <p><b>Per thread.</b> The parallel worklist shares ONE context between its workers, so a graph
+   * that is not per thread is the graph of whichever function was published last -- and the graph a
+   * checker reads is then about ANOTHER function. The join rule decides from this graph which
+   * variables are absent on every path into a block, so a graph from another function means the
+   * rule decides on the wrong predecessors.
    */
-  private volatile org.plumb.tac.ir.TacCfg currentFunctionCfg;
+  private final ThreadLocal<org.plumb.tac.ir.TacCfg> currentFunctionCfg = new ThreadLocal<>();
 
   /**
    * The guard facts proved in the function being analysed, PER THREAD.
@@ -384,7 +397,6 @@ public final class AnalysisContext {
             : methodSummaryCache;
     this.budget = budget == null ? new AnalysisBudget(config.tuning()) : budget;
     this.summaryKeyOwnership = org.plumb.dfa.summary.SummaryKeyOwnership.of(program);
-    this.currentFunctionStartNanos = System.nanoTime();
     // Per-function state is PER THREAD, not per context.
     //
     // WHY
@@ -772,7 +784,7 @@ public final class AnalysisContext {
    * took too long".
    */
   public void startFunctionTimer() {
-    this.currentFunctionStartNanos = System.nanoTime();
+    this.currentFunctionStartNanos.set(System.nanoTime());
   }
 
   /**
@@ -785,16 +797,21 @@ public final class AnalysisContext {
    * disagree, and a checker that answered "is this block a join" from its own graph would answer it
    * from a different truth than the engine walks.
    *
-   * <p><b>Volatile, not ThreadLocal.</b> Unlike {@link #currentFunction}, this is read by the
-   * checker that owns the current function's analysis, and the engine sets it immediately before
-   * that checker's walk begins and clears it after. The parallel worklist gives each worker its own
-   * context, so the field is only ever written by the thread that owns it.
+   * <p><b>Per thread.</b> The parallel worklist does NOT give each worker its own context: it
+   * builds ONE context and hands the same one to every worker, and the checkers are per worker
+   * while the context is not. So the state that is about ONE function has to be per thread here,
+   * exactly like the fact bag and the side-effect consumer -- otherwise a worker reads the graph of
+   * the function another worker is analysing, and the join rule decides from it.
    *
    * @param cfg the function's control-flow graph, or {@code null} when no function is being
    *     analysed
    */
   public void setCurrentFunctionCfg(org.plumb.tac.ir.TacCfg cfg) {
-    this.currentFunctionCfg = cfg;
+    if (cfg == null) {
+      this.currentFunctionCfg.remove();
+    } else {
+      this.currentFunctionCfg.set(cfg);
+    }
   }
 
   /**
@@ -803,7 +820,7 @@ public final class AnalysisContext {
    * @return the current function's control-flow graph
    */
   public org.plumb.tac.ir.TacCfg currentFunctionCfg() {
-    return this.currentFunctionCfg;
+    return this.currentFunctionCfg.get();
   }
 
   /**
@@ -866,7 +883,8 @@ public final class AnalysisContext {
    * budget uses, rather than starting its own clock and measuring a different interval.
    */
   public long currentFunctionStartNanos() {
-    return currentFunctionStartNanos;
+    Long value = currentFunctionStartNanos.get();
+    return value == null ? System.nanoTime() : value;
   }
 
   /**
@@ -890,7 +908,7 @@ public final class AnalysisContext {
   public boolean withinTimeBudget() {
     org.plumb.tac.ir.TacFunction fn = currentFunction();
     String subject = fn == null ? "" : fn.signature();
-    return budget.checkPerFunctionTime(currentFunctionStartNanos, subject);
+    return budget.checkPerFunctionTime(currentFunctionStartNanos(), subject);
   }
 
   /**

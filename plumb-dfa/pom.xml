@@ -121,6 +121,13 @@
                              scripts/check_test_coverage.py: every non-disabled test file
                              must be named here. -->
                         <include>org/plumb/dfa/engine/FindingReporterAliasTest.java</include>
+                        <!-- The parallel worklist shares ONE analysis context between its
+                             workers, so the state that is about ONE function (its graph, its
+                             clock) has to be per worker. The test states the contract and
+                             then says that the parallel analysis reaches the same conclusion
+                             about the join rule, the alias record and the guards as the
+                             sequential one. -->
+                        <include>org/plumb/dfa/engine/ParallelContextIsolationTest.java</include>
                         <!-- The context depth is a budget of call edges: depth 0 keeps every
                              finding inside one function, and depth 1 reaches a source one
                              call edge away while depth 2 reaches one two edges away. The
