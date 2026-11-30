@@ -246,6 +246,12 @@ public final class ScanConfig {
   public boolean runCompareWithSelf = true;
   // XML external entity (CWE-611 / CVE-2014-3577)
   public boolean runXxe = true;
+  // broken hash algorithm (CWE-328)
+  public boolean runValueWeakHash = true;
+  // broken cipher or cipher mode (CWE-327)
+  public boolean runValueWeakCipher = true;
+  // predictable random generator (CWE-330)
+  public boolean runValuePredictableRandom = true;
   // return in finally block (CWE-584 / CWE-459)
   public boolean runReturnFromFinally = true;
   // empty catch handler (CWE-390 / CWE-665)

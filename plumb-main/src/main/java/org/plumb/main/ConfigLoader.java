@@ -311,6 +311,13 @@ public final class ConfigLoader {
       if (cws != null) cfg.runCompareWithSelf = asBoolean(cws, true);
       Object xxe = firstNonNull(cm.get("xxe"), cm.get("xxe"));
       if (xxe != null) cfg.runXxe = asBoolean(xxe, true);
+      Object vwh = firstNonNull(cm.get("valueWeakHash"), cm.get("value_weak_hash"));
+      if (vwh != null) cfg.runValueWeakHash = asBoolean(vwh, true);
+      Object vwc = firstNonNull(cm.get("valueWeakCipher"), cm.get("value_weak_cipher"));
+      if (vwc != null) cfg.runValueWeakCipher = asBoolean(vwc, true);
+      Object vpr =
+          firstNonNull(cm.get("valuePredictableRandom"), cm.get("value_predictable_random"));
+      if (vpr != null) cfg.runValuePredictableRandom = asBoolean(vpr, true);
       Object rif = firstNonNull(cm.get("returnFromFinally"), cm.get("return_from_finally"));
       if (rif != null) cfg.runReturnFromFinally = asBoolean(rif, true);
       Object ech = firstNonNull(cm.get("emptyCatchHandler"), cm.get("empty_catch_handler"));

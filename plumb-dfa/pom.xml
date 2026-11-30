@@ -128,6 +128,12 @@
                              about the join rule, the alias record and the guards as the
                              sequential one. -->
                         <include>org/plumb/dfa/engine/ParallelContextIsolationTest.java</include>
+                        <!-- The value-level rules: the defect is the primitive the program
+                             chose, not a flow. The test pins both directions: the weak
+                             shape has to be reported and the strong shape has to stay
+                             quiet, because a rule that reports every digest is a rule
+                             nobody can turn on. -->
+                        <include>org/plumb/dfa/checkers/value/ValueLevelCryptoTest.java</include>
                         <!-- The context depth is a budget of call edges: depth 0 keeps every
                              finding inside one function, and depth 1 reaches a source one
                              call edge away while depth 2 reaches one two edges away. The

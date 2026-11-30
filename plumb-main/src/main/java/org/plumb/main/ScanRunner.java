@@ -2498,6 +2498,13 @@ public final class ScanRunner {
     if (config.runCompareWithSelf)
       checkers.add(new org.plumb.dfa.checkers.controlflow.CompareWithSelfChecker());
     if (config.runXxe) checkers.add(new org.plumb.dfa.checkers.controlflow.XxeChecker());
+    // The value-level checkers: the defect is the primitive the program chose, not a flow.
+    if (config.runValueWeakHash)
+      checkers.add(new org.plumb.dfa.checkers.value.WeakHashValueChecker());
+    if (config.runValueWeakCipher)
+      checkers.add(new org.plumb.dfa.checkers.value.WeakCipherValueChecker());
+    if (config.runValuePredictableRandom)
+      checkers.add(new org.plumb.dfa.checkers.value.PredictableRandomValueChecker());
     // runEmptyCatchHandler removed (plumb-style EmptyCatchBlockCheck covers it)
     if (config.runIteratorConcurrentModification)
       checkers.add(new org.plumb.dfa.checkers.controlflow.IteratorConcurrentModificationChecker());
