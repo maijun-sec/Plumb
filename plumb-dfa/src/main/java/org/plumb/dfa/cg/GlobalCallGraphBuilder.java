@@ -190,7 +190,14 @@ public final class GlobalCallGraphBuilder {
       // ( dbg instrumentation removed before bulk re-scan)
       for (int i = 0; i < insns.size(); i++) {
         TacInstruction ins = insns.get(i);
-        if (ins.kind != TacInstruction.Kind.CALL) continue;
+        // A CALL is a call. An UNINTERPRETED is a call the front end could not
+        // MODEL -- and the front end of a script language only knows the
+        // declarations of the file it is lowering, so a call to a function in
+        // another file arrives here as UNINTERPRETED. Whether that call is one
+        // of ours is a question the global store can answer, and it is asked
+        // below, once the callee is resolved.
+        boolean blackBox = ins.kind == TacInstruction.Kind.UNINTERPRETED;
+        if (ins.kind != TacInstruction.Kind.CALL && !blackBox) continue;
         String calleeSig = ins.calleeSig;
         if (calleeSig == null || calleeSig.isEmpty()) continue;
         if (!includeLibraries && isLibrary(calleeSig)) continue;
@@ -210,7 +217,7 @@ public final class GlobalCallGraphBuilder {
         // can resolve the FunctionNode back to a TacFunction.
         // The store keys by bare signature, so look up the
         // function body and rebuild the merged key here.
-        if (nodeSig != null && !nodeSig.contains("::")) {
+        if (nodeSig != null && !isMergedKey(nodeSig)) {
           TacFunction calleeBody = store.functionBySignature(nodeSig).orElse(null);
           if (calleeBody != null) {
             String enc = calleeBody.enclosingClass();
@@ -218,6 +225,14 @@ public final class GlobalCallGraphBuilder {
               nodeSig = enc + " :: " + nodeSig;
             }
           }
+        }
+
+        // A call the front end could not model becomes an edge only when the
+        // callee is a function THIS PROJECT declares. A third-party call keeps
+        // its placeholder node: the callee has no body here, so there is
+        // nothing to analyse and nothing to wait for.
+        if (blackBox && !isDeclaredHere(nodeSig)) {
+          continue;
         }
 
         FunctionNode callee = new FunctionNode(nodeSig);
@@ -280,7 +295,7 @@ public final class GlobalCallGraphBuilder {
             ownerKeyToCanonical,
             args);
     if (resolved == null
-        || resolved.contains("::")
+        || isMergedKey(resolved)
         || !store.functionBySignature(resolved).isPresent()) {
       return resolved;
     }
@@ -313,6 +328,41 @@ public final class GlobalCallGraphBuilder {
       return callerEnc + " :: " + candidate.signature();
     }
     return resolved;
+  }
+
+  /**
+   * Is this merged key a function THIS PROJECT declares?
+   *
+   * <p>The store holds the functions of the scan and nothing else, so a hit is the answer: the
+   * callee has a body here, and the call is one of ours.
+   *
+   * @param mergedKey the callee's merged key; may be {@code null}
+   * @return true when the scan declares that function
+   */
+  private boolean isDeclaredHere(String mergedKey) {
+    return mergedKey != null && store.functionByMergedKey(mergedKey).isPresent();
+  }
+
+  /**
+   * Is this string already a merged key?
+   *
+   * <p>The merged key is {@code enclosingClass + " :: " + signature} -- see {@link
+   * org.plumb.tac.ir.MergedProgram#mergedKey(org.plumb.tac.ir.TacFunction)}. The separator has
+   * SPACES around it, and that is load-bearing: a test on {@code "::"} alone cannot tell a merged
+   * key from a PHP qualified name, because PHP writes a member of a class as {@code
+   * Ns\Class::member} -- two colons, no spaces.
+   *
+   * <p><b>Why the confusion is not cosmetic.</b> A callee node whose id is a bare signature is not
+   * found by {@code MergedProgram.function(id)}, which indexes by merged key. The callee is then
+   * missing from the reverse-post-order walk, so it is analysed AFTER its caller and the bottom-up
+   * cross-function summary fold misses the propagation. The symptom is not "a finding is missing":
+   * it is "a finding is missing from the file that actually contains the sink".
+   *
+   * @param sig the string to test; may be {@code null}
+   * @return true when the string carries the merged-key separator
+   */
+  private static boolean isMergedKey(String sig) {
+    return sig != null && sig.contains(" :: ");
   }
 
   private static String enclosingClassOf(String mergedKey) {

@@ -385,6 +385,16 @@
                              dropped those functions left the call graph
                              with no edges at all. -->
                         <include>org/plumb/dfa/cg/GlobalStoreMergedKeyTest.java</include>
+                        <!-- A PHP callee has to be filed under the merged key: the
+                             builder used to read PHP's "Ns\Class::member" as an
+                             already-merged key, so the callee node kept a bare
+                             signature, the engine's lookup missed it, and the
+                             callee was analysed after its caller. -->
+                        <include>org/plumb/dfa/cg/PhpCalleeMergedKeyTest.java</include>
+                        <!-- A call the front end could not model is still a call when the
+                             project declares the callee: the global graph is the one
+                             place that knows the whole project. -->
+                        <include>org/plumb/dfa/cg/PhpBlackBoxCallEdgeTest.java</include>
                         <!-- R1099: Math.min / Math.max must narrow the
                              range domain like the equivalent guard. -->
                         <include>org/plumb/dfa/checkers/boundary/R1099MathClampRangeTest.java</include>
@@ -1023,6 +1033,11 @@
                              the null guard, and the control that keeps the
                              rule from flagging a fluent chain. -->
                         <include>org/plumb/dfa/taint/PhpNullDerefTest.java</include>
+                        <!-- A tainted value has to cross a PHP method boundary: the
+                             summary a caller reads is published when the callee is
+                             analysed, and a PHP callee used to be swept in after
+                             its caller. -->
+                        <include>org/plumb/dfa/taint/PhpCrossMethodTaintTest.java</include>
                         <!-- The script languages' own sinks, through the real
                              front ends: the owner of document.write is a
                              CLASS, the owner of socket.recv's value is the
