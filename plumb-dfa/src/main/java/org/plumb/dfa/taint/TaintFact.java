@@ -56,11 +56,20 @@ package org.plumb.dfa.taint;
  * sink. That is the right direction: the domain removes a mismatch the engine can prove, and never
  * removes one it cannot.
  *
+ * <p><b>What the restriction is.</b> An allowlist guard does not make a value clean -- it makes the
+ * value's CHARACTERS narrow. The restriction is the set of characters the tainted part may contain,
+ * and it travels with the fact for the same reason the label does: a copy of the value carries the
+ * copy's characters, and a value built from two tainted parts carries the union of theirs. A fact
+ * with no restriction says nothing about the characters, which is what every fact but the guarded
+ * ones says.
+ *
  * @param label the label a finding names -- where the value came from, e.g. {@code
  *     "input:java.io.BufferedReader.readLine/0"}
  * @param domain what KIND of value the tainted thing is
+ * @param restriction the characters the tainted part may contain, or null when nothing is known
+ *     about them
  */
-public record TaintFact(String label, TaintDomain domain) {
+public record TaintFact(String label, TaintDomain domain, CharsetRestriction restriction) {
 
   public TaintFact {
     java.util.Objects.requireNonNull(label, "label");
@@ -75,7 +84,7 @@ public record TaintFact(String label, TaintDomain domain) {
    * from it.
    */
   public static TaintFact of(String label) {
-    return new TaintFact(label, TaintDomain.MixedTaint.INSTANCE);
+    return new TaintFact(label, TaintDomain.MixedTaint.INSTANCE, null);
   }
 
   /**
@@ -85,7 +94,7 @@ public record TaintFact(String label, TaintDomain domain) {
    * @param domain what kind of value the tainted thing is
    */
   public static TaintFact of(String label, TaintDomain domain) {
-    return new TaintFact(label, domain);
+    return new TaintFact(label, domain, null);
   }
 
   /**
@@ -106,7 +115,23 @@ public record TaintFact(String label, TaintDomain domain) {
         (a == null || b == null)
             ? (a != null ? a.domain() : b.domain())
             : TaintDomain.join(a.domain(), b.domain());
-    return new TaintFact(label, domain);
+    CharsetRestriction restriction =
+        CharsetRestriction.merge(
+            a == null ? null : a.restriction(), b == null ? null : b.restriction());
+    return new TaintFact(label, domain, restriction);
+  }
+
+  /**
+   * This fact with a bound on the characters the tainted part may contain.
+   *
+   * <p>The bound replaces the one the fact carried: a later guard says more than an earlier one
+   * about the same value, and the later one is the one in force.
+   *
+   * @param restriction the bound, or null when the value is not bounded
+   * @return the fact
+   */
+  public TaintFact withRestriction(CharsetRestriction restriction) {
+    return new TaintFact(label, domain, restriction);
   }
 
   /**

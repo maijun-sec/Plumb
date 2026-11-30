@@ -1052,6 +1052,14 @@
                              the value read straight, and the value
                              overwritten on every path. -->
                         <include>org/plumb/dfa/taint/PhpCoalesceTaintTest.java</include>
+                        <!-- The allowlist guard: a regular-expression check that
+                             rejects a value and leaves. The bound it establishes
+                             is about the CHARACTERS the value may contain, so the
+                             test pins the case and the three controls: no
+                             guard at all, a guard that carries on, and an
+                             allowlist that admits the character the attack
+                             needs. -->
+                        <include>org/plumb/dfa/taint/PhpRegexGuardTest.java</include>
                         <!-- A call the front end could not model still has a callee,
                              and the callee's summary says what it does: the helper is
                              in another file, so the call arrives as UNINTERPRETED

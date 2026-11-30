@@ -613,11 +613,33 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   protected static TaintFact factFor(
       TacOperand.TacVar v, String label, TaintDomain sourceDomain, TacInstruction ins) {
+    return factFor(v, label, sourceDomain, ins, null);
+  }
+
+  /**
+   * A taint fact for a copy, with the bound on the characters the copy's tainted part may contain.
+   *
+   * @param v the variable the fact is attached to; may be {@code null}
+   * @param label the label the fact carries
+   * @param sourceDomain the kind of the value being copied
+   * @param ins the instruction that produced the copy
+   * @param restriction the bound on the characters, or null when there is none
+   * @return the fact
+   */
+  protected static TaintFact factFor(
+      TacOperand.TacVar v,
+      String label,
+      TaintDomain sourceDomain,
+      TacInstruction ins,
+      CharsetRestriction restriction) {
+    TaintFact fact;
     if (TaintDomain.NumericTaint.INSTANCE.equals(sourceDomain)
         && (isCastToString(ins) || declaresNoKind(v))) {
-      return TaintFact.of(label, TaintDomain.NumericTaint.INSTANCE);
+      fact = TaintFact.of(label, TaintDomain.NumericTaint.INSTANCE);
+    } else {
+      fact = factFor(v, label);
     }
-    return factFor(v, label);
+    return restriction == null ? fact : fact.withRestriction(restriction);
   }
 
   /**
@@ -1029,6 +1051,40 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * finding, so it has to be a separate, auditable fact.
    */
   private final EqualityAllowlistTracker equalityAllowlists = new EqualityAllowlistTracker();
+
+  /**
+   * the allowlist-guard proof: a regular-expression check that narrows the characters a value may
+   * contain.
+   *
+   * <p>Kept as its own tracker because it answers a different question from the equality
+   * allowlist's: that one asks "is this variable still allowed to hold anything the user typed",
+   * this one asks "which characters may this value's tainted part contain". Only the second one can
+   * say that a path traversal or an XPath injection is no longer expressible.
+   */
+  private final RegexGuardTracker regexGuards = new RegexGuardTracker();
+
+  /**
+   * The characters each sink family's attack needs in the tainted value.
+   *
+   * <p>A family is listed here when its attack CANNOT be expressed without one of these characters,
+   * so an allowlist that excludes all of them removes the attack. A family that is not listed is
+   * never suppressed by a character bound: the engine has no proof to offer about it.
+   *
+   * <ul>
+   *   <li>{@code file-path.sinks} -- a traversal needs a separator to leave the directory the
+   *       program meant to open. Without one the value can only name a file beside it.
+   *   <li>{@code xpath.sinks} -- an XPath injection leaves the string literal the value sits in,
+   *       and a literal is ended by a quote. Without a quote the value stays inside it.
+   * </ul>
+   *
+   * <p>The families that are NOT here are the interesting half: a SQL statement, a command line and
+   * a header all accept an alphanumeric payload, so an allowlist of letters and digits does not
+   * remove their attacks, and this table must not pretend otherwise.
+   */
+  private static final Map<String, Set<Character>> BREAKOUT_CHARACTERS_BY_FAMILY =
+      Map.of(
+          "file-path.sinks", Set.of('/', '\\'),
+          "xpath.sinks", Set.of('\'', '"'));
 
   /**
    * Whether this sink family is the deserialization family.
@@ -1620,6 +1676,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // per-function allowlist proof. Carried per checker like the other trackers, because the
     // proof is about names in one method's scope.
     equalityAllowlists.reset(fn.signature());
+    // The allowlist guard is read from the function's own instructions, so its state is
+    // per-function too.
+    regexGuards.reset(fn.signature());
     // The deserialization filter is installed and read in the same
     // function, so its state is per-function too.  The lambda BODIES are
     // not: they are indexed once per program in finish().
@@ -1772,6 +1831,14 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // work at all. Clearing at the MOVE lets ordinary propagation carry the cleanliness through the
     // concatenation and leaves every rule's sink code untouched.
     equalityAllowlists.observe(ins, fn);
+    // The allowlist guard: a regular-expression check that rejects a value the program does not
+    // want. The proof is about the VALUE's characters, so it is read here and attached to the
+    // value's fact; everything downstream inherits it with the fact.
+    for (RegexGuardTracker.GuardProof proof : regexGuards.observe(ins, fn)) {
+      TaintFact fact = taintedVars.get(proof.variable());
+      if (fact == null) continue;
+      taintedVars.put(proof.variable(), fact.withRestriction(proof.restriction()));
+    }
     // The deserialization filter is observed for the same reason and at the
     // same place: the filter is installed by a CALL, and the read that
     // follows it has to be able to ask about it.
@@ -2900,7 +2967,14 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       if (ins.kind == TacInstruction.Kind.MOVE || ins.kind == TacInstruction.Kind.UNARYOP) {
         valueAliases.alias(dv.name(), sv.name(), currentInstructionIndex);
       }
-      taintedVars.put(dv, factFor(dv, labelOf(sv), taintedVars.get(sv).domain(), ins));
+      taintedVars.put(
+          dv,
+          factFor(
+              dv,
+              labelOf(sv),
+              taintedVars.get(sv).domain(),
+              ins,
+              carriedRestriction(ins, taintedVars.get(sv))));
       List<FlowStep> srcPath = taintPaths.get(sv);
       List<FlowStep> newPath = new ArrayList<>();
       if (srcPath != null) newPath.addAll(srcPath);
@@ -3192,7 +3266,13 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     List<FlowStep> l1Path = (ins.lhs1 instanceof TacOperand.TacVar lv) ? taintPaths.get(lv) : null;
     List<FlowStep> l2Path = (ins.lhs2 instanceof TacOperand.TacVar rv) ? taintPaths.get(rv) : null;
     if (l1Label != null && l2Label != null) {
-      taintedVars.put(dv, factFor(dv, l1Label + "+" + l2Label));
+      // Two tainted parts in one value: the value carries both, so it admits the characters of
+      // either. A part with no bound makes the whole thing unbounded.
+      taintedVars.put(
+          dv,
+          factFor(dv, l1Label + "+" + l2Label)
+              .withRestriction(
+                  CharsetRestriction.merge(restrictionOf(ins.lhs1), restrictionOf(ins.lhs2))));
       // The combined label is provable by whichever side is nearer, so it takes the shallower
       // of the two depths.
       recordLabelDepth(
@@ -3228,7 +3308,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         v2TraceHandle.put(dv, handle);
       }
     } else if (l1Label != null) {
-      taintedVars.put(dv, factFor(dv, l1Label));
+      taintedVars.put(dv, factFor(dv, l1Label).withRestriction(restrictionOf(ins.lhs1)));
       List<FlowStep> newPath = new ArrayList<>();
       if (l1Path != null) newPath.addAll(l1Path);
       newPath.add(
@@ -3252,7 +3332,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         v2TraceHandle.put(dv, handle);
       }
     } else if (l2Label != null) {
-      taintedVars.put(dv, factFor(dv, l2Label));
+      taintedVars.put(dv, factFor(dv, l2Label).withRestriction(restrictionOf(ins.lhs2)));
       List<FlowStep> newPath = new ArrayList<>();
       if (l2Path != null) newPath.addAll(l2Path);
       newPath.add(
@@ -6150,6 +6230,75 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   }
 
   /**
+   * Whether an allowlist guard has left this family's attack no room.
+   *
+   * <p>The question is asked of the CHARACTERS, not of the value: the value is still the client's
+   * and still reaches the sink, but an attack that needs a character the allowlist excludes cannot
+   * be written down.
+   *
+   * <p>Two things have to be true. The family has to be one whose attack this engine knows the
+   * shape of -- the table says which character it needs, and a family that is not in the table is
+   * never suppressed here. And the value's bound has to exclude EVERY one of those characters: a
+   * bound that admits even one of them leaves the attack open, and a finding that is lost on a
+   * probability is a finding that is lost.
+   *
+   * @param value the tainted value reaching the sink
+   * @param family the sink family
+   * @return true when the attack cannot be expressed
+   */
+  private boolean isNeutralizedByCharsetGuard(TacOperand.TacVar value, SinkFamily family) {
+    if (family == null || value == null) return false;
+    // The bound holds on the path the guard let through. The path it REJECTED is the one where the
+    // value is still whatever the client sent -- and a sink there is the very finding the guard
+    // was written to prevent, so it keeps it.
+    if (regexGuards.isRejectBlock(currentBlockId)) return false;
+    Set<Character> needed = BREAKOUT_CHARACTERS_BY_FAMILY.get(family.name());
+    if (needed == null || needed.isEmpty()) return false;
+    TaintFact fact = taintedVars.get(value);
+    if (fact == null) return false;
+    CharsetRestriction restriction = fact.restriction();
+    if (restriction == null) return false;
+    for (char c : needed) {
+      if (!restriction.excludes(c)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * The bound on the characters an operand's tainted part may contain.
+   *
+   * @param operand the operand
+   * @return the bound, or null when there is none
+   */
+  private CharsetRestriction restrictionOf(TacOperand operand) {
+    if (!(operand instanceof TacOperand.TacVar v)) return null;
+    TaintFact fact = taintedVars.get(v);
+    return fact == null ? null : fact.restriction();
+  }
+
+  /**
+   * The bound a copy of a value carries.
+   *
+   * <p>A copy carries it: the copy holds the same characters. A cast to a STRING carries it too:
+   * the text of the value is what the guard bounded, and the text is what a string sink receives.
+   * Everything else drops it -- a field, an array element, an arithmetic result and a number's text
+   * are not the value's own characters, and a bound that travelled with them would claim a
+   * restriction nobody proved.
+   *
+   * @param ins the instruction that produced the copy
+   * @param fact the fact of the value that was copied
+   * @return the bound, or null when there is none
+   */
+  private static CharsetRestriction carriedRestriction(TacInstruction ins, TaintFact fact) {
+    if (fact == null || fact.restriction() == null || ins == null) return null;
+    return switch (ins.kind) {
+      case MOVE -> fact.restriction();
+      case UNARYOP -> isCastToString(ins) ? fact.restriction() : null;
+      default -> null;
+    };
+  }
+
+  /**
    * What the data flow knows about the type of each value in this function.
    *
    * @return the type environment
@@ -6345,6 +6494,16 @@ public abstract class TaintedCheckerBase implements DfaChecker {
           "suppressing sink finding -- a tainted {} value cannot reach a {} sink",
           taintedVars.get(av).domain().label(),
           rule.domain().label());
+      return;
+    }
+    // An allowlist guard narrows the characters the tainted value may contain. When the
+    // characters this family's attack needs are among the ones the guard excludes, the attack
+    // cannot be expressed any more -- and the finding has to go, because the program really did
+    // neutralise it.
+    if (isNeutralizedByCharsetGuard(av, family)) {
+      LOG.debug(
+          "suppressing sink finding -- an allowlist guard leaves no room for a {} attack",
+          family.name());
       return;
     }
     // Path-condition verification.
