@@ -2983,22 +2983,31 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         taintPaths.remove(dv);
         return;
       }
-      if (priorLabel != null
-          && (priorLabel.startsWith("param:") || priorLabel.startsWith("input:"))) {
-        // The value is overwritten with something that carries no taint -- a literal, or a
-        // clean TacVar (the -C extension). The variable holds that value from here on, so
-        // the taint is killed.
-        //
-        // The kill holds for the rest of THIS block, and not one instruction longer. The
-        // reason it used to be kept is still true -- the bad path may still carry the
-        // input -- but "the bad path" is a different BLOCK, and the fact is restored when
-        // the block ends. So the two requirements stop fighting: within the block the
-        // variable really does hold the clean value, and past the block the taint is back
-        // for the paths that never ran the assignment.
-        //
-        // The difference is visible in the corpus: `data = source; data = "literal"; sink(data)`
-        // in one straight-line region is not a finding any more, while the Juliet shape where
-        // the reassignment sits in a sibling branch still reports.
+      // The value is overwritten with something that carries no taint -- a literal, or a
+      // clean TacVar (the -C extension). The variable holds that value from here on, so
+      // the taint is killed.
+      //
+      // The kill holds for the rest of THIS block, and not one instruction longer. The
+      // reason it used to be kept is still true -- the bad path may still carry the
+      // input -- but "the bad path" is a different BLOCK, and the fact is restored when
+      // the block ends. So the two requirements stop fighting: within the block the
+      // variable really does hold the clean value, and past the block the taint is back
+      // for the paths that never ran the assignment.
+      //
+      // The difference is visible in the corpus: `data = source; data = "literal"; sink(data)`
+      // in one straight-line region is not a finding any more, while the Juliet shape where
+      // the reassignment sits in a sibling branch still reports.
+      //
+      // The LABEL of the taint does not change this. A taint is a MAY-property, and a kill
+      // on one path says nothing about the other paths into the join -- the join rule
+      // decides, and it drops the fact only when every path into the join killed it.
+      //
+      // The taint of a call the front end could not model inside -- every library call in
+      // PHP -- carries the label "uninterpreted:", and it used to take the older path: the
+      // fact was dropped outright, with nothing to bring it back. The default that PHP's
+      // `??` writes on one branch therefore erased the client's value for good, and the
+      // path the client chose never reached the sink.
+      if (priorLabel != null) {
         killTaint(dv);
         return;
       }

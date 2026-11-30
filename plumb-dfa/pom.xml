@@ -1044,6 +1044,14 @@
                              session when it is written as it was read, and it
                              does not when it was cast to a number first. -->
                         <include>org/plumb/dfa/taint/PhpNumericCastTest.java</include>
+                        <!-- The null-coalescing operator: the default it
+                             writes on one branch used to erase the
+                             client's value for good, so the value never
+                             reached the sink on the other branch. The
+                             test pins the case and the two controls:
+                             the value read straight, and the value
+                             overwritten on every path. -->
+                        <include>org/plumb/dfa/taint/PhpCoalesceTaintTest.java</include>
                         <!-- A call the front end could not model still has a callee,
                              and the callee's summary says what it does: the helper is
                              in another file, so the call arrives as UNINTERPRETED
