@@ -7962,6 +7962,25 @@ families:
         - pattern: '^kotlin\.io\.copyTo(/\d+)?'
           arg_index: [0, 1]
 
+      php:
+        # The session helper: `session(['data' => $value])`. The untrusted
+        # value is the array's element, and the array is what the call
+        # receives, so the argument is the array itself.
+        - pattern: '^\\session(/\d+)?$'
+          arg_index: 0
+        # The framework's session store. `put` takes the key/value pairs as
+        # one array, while `set` and `flash` take a key and a value, so both
+        # positions are named and each is checked.
+        - pattern: '^Illuminate\\Support\\Facades\\Session::(put|set|flash|push|add)(/\d+)?'
+          arg_index: [0, 1]
+        # The cache store: `Cache::forever('key', $value)`.
+        - pattern: '^Illuminate\\Support\\Facades\\Cache::(forever|put)(/\d+)?'
+          arg_index: 1
+        # The session store's `replace`: the whole session is rewritten with
+        # the array the call receives, so the array is the argument that
+        # carries the untrusted value.
+        - pattern: '::replace(/\d+)?$'
+          arg_index: 0
   weak-crypto.sinks:
     cwe: CWE-261,CWE-326
     severity: MEDIUM

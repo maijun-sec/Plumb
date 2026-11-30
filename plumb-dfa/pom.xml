@@ -1033,6 +1033,17 @@
                              the null guard, and the control that keeps the
                              rule from flagging a fluent chain. -->
                         <include>org/plumb/dfa/taint/PhpNullDerefTest.java</include>
+                        <!-- A value that was cast to a number. The kind of a
+                             tainted value used to be read off the destination
+                             variable's type, so an untyped destination said
+                             "unknown" and widened the fact back to "might be
+                             anything"; a later cast back to a string turned it
+                             into a string fact again, and the payload came
+                             back riding on the number's text. The test pins
+                             both sides of the pair: the value reaches the
+                             session when it is written as it was read, and it
+                             does not when it was cast to a number first. -->
+                        <include>org/plumb/dfa/taint/PhpNumericCastTest.java</include>
                         <!-- A call the front end could not model still has a callee,
                              and the callee's summary says what it does: the helper is
                              in another file, so the call arrives as UNINTERPRETED

@@ -64,6 +64,7 @@ import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
 import org.plumb.tac.ir.TacType;
+import org.plumb.tac.ir.UnaryOperator;
 
 /**
  * Base class for taint-style dataflow checkers.
@@ -583,6 +584,71 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   protected static TaintFact factFor(TacOperand.TacVar v, String label) {
     return TaintFact.of(label, TaintDomain.of(v == null ? null : v.type()));
+  }
+
+  /**
+   * A taint fact for a variable that received a value from another variable.
+   *
+   * <p>The kind of a copy is the kind of what was copied, and the DESTINATION's declared type is
+   * the answer for everything else -- a well-typed program puts a value into a variable of its own
+   * kind, so reading the type off the destination says the same thing.
+   *
+   * <p>Two exceptions, and both are about a value that was cast to a number.
+   *
+   * <p><b>A copy into a variable whose type says nothing keeps what it copied.</b> The kind used to
+   * be read off the destination's type alone, so a number copied into an untyped variable -- every
+   * variable in a script language -- became "unknown", and "unknown" widened the fact back to
+   * "might be anything".
+   *
+   * <p><b>A cast to a string of a number is still a number's text.</b> The text of a number is not
+   * the client's text: a number cannot carry a payload into a string sink. The fact is kept rather
+   * than dropped, because a number is still the attacker's number -- a sink that asks about numbers
+   * still sees it.
+   *
+   * @param v the variable the fact is attached to; may be {@code null}
+   * @param label the label the fact carries
+   * @param sourceDomain the kind of the value being copied; {@code null} for "no kind"
+   * @param ins the instruction that produced the copy; {@code null} when there is none
+   * @return the fact
+   */
+  protected static TaintFact factFor(
+      TacOperand.TacVar v, String label, TaintDomain sourceDomain, TacInstruction ins) {
+    if (TaintDomain.NumericTaint.INSTANCE.equals(sourceDomain)
+        && (isCastToString(ins) || declaresNoKind(v))) {
+      return TaintFact.of(label, TaintDomain.NumericTaint.INSTANCE);
+    }
+    return factFor(v, label);
+  }
+
+  /**
+   * Whether the instruction casts its operand to a string.
+   *
+   * <p>A cast is the one place where the destination's type says what the value BECAME rather than
+   * what it was, so the cast is what decides.
+   *
+   * @param ins the instruction; may be {@code null}
+   * @return true when the instruction is a cast to a string
+   */
+  private static boolean isCastToString(TacInstruction ins) {
+    if (ins == null || ins.unop != UnaryOperator.CAST) return false;
+    TacType castType = ins.castType;
+    return castType != null && castType.kind() == TacType.Kind.STRING;
+  }
+
+  /**
+   * Whether the variable declares no kind at all.
+   *
+   * <p>A variable with no declared type says nothing about the value it holds, so it cannot
+   * contradict what was copied into it. A variable with a declared kind can: a {@code String} holds
+   * a string, whatever was copied into it.
+   *
+   * @param v the variable; may be {@code null}
+   * @return true when the variable's type is missing or unknown
+   */
+  private static boolean declaresNoKind(TacOperand.TacVar v) {
+    if (v == null) return false;
+    TacType type = v.type();
+    return type == null || type.kind() == TacType.Kind.UNKNOWN;
   }
 
   /**
@@ -2834,7 +2900,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       if (ins.kind == TacInstruction.Kind.MOVE || ins.kind == TacInstruction.Kind.UNARYOP) {
         valueAliases.alias(dv.name(), sv.name(), currentInstructionIndex);
       }
-      taintedVars.put(dv, factFor(dv, labelOf(sv)));
+      taintedVars.put(dv, factFor(dv, labelOf(sv), taintedVars.get(sv).domain(), ins));
       List<FlowStep> srcPath = taintPaths.get(sv);
       List<FlowStep> newPath = new ArrayList<>();
       if (srcPath != null) newPath.addAll(srcPath);
@@ -5433,10 +5499,27 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   private void markContainerTaintedByStore(TacInstruction ins) {
     if (!(ins.lhs1 instanceof TacOperand.TacVar container)) return;
     if (!(ins.dest instanceof TacOperand.TacVar value)) return;
-    if (!taintedVars.containsKey(value)) return;
-    if (taintedVars.containsKey(container)) return;
+    TaintFact valueFact = taintedVars.get(value);
+    if (valueFact == null) return;
     String label = labelOf(value);
-    taintedVars.put(container, factFor(container, label));
+    // A container that holds a NUMBER holds no payload: the text of a number is not the client's
+    // text. The fact is kept rather than dropped -- a number is still the attacker's number, so a
+    // sink that asks about numbers still sees it.
+    TaintFact incoming =
+        TaintDomain.NumericTaint.INSTANCE.equals(valueFact.domain())
+            ? TaintFact.of(label, TaintDomain.NumericTaint.INSTANCE)
+            : factFor(container, label);
+    TaintFact existing = taintedVars.get(container);
+    if (existing != null) {
+      // A container that holds a number AND a string carries a payload, so the kinds join: the
+      // string is not lost because the number was stored first.
+      TaintFact joined = TaintFact.joined(existing.label(), existing, incoming);
+      if (!joined.equals(existing)) {
+        taintedVars.put(container, joined);
+      }
+      return;
+    }
+    taintedVars.put(container, incoming);
     List<FlowStep> path = new ArrayList<>();
     List<FlowStep> srcPath = taintPaths.get(value);
     if (srcPath != null) path.addAll(srcPath);
