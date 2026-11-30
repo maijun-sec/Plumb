@@ -111,6 +111,21 @@ import org.plumb.tac.ir.UnaryOperator;
  */
 public final class RegexGuardTracker {
 
+  /** PHP's own matcher. */
+  private static final String PHP_GUARD_METHOD = "preg_match";
+
+  /**
+   * Python's matchers.
+   *
+   * <p>They differ in where they look -- {@code re.match} at the start of the subject, {@code
+   * re.search} anywhere in it, {@code re.fullmatch} at all of it -- but the engine only reads a
+   * pattern anchored at BOTH ends, and for such a pattern the three say the same thing.
+   */
+  private static final Set<String> PYTHON_GUARD_METHODS = Set.of("fullmatch", "match", "search");
+
+  /** The module Python's own regular expressions live in. */
+  private static final String PYTHON_REGEX_MODULE = "re";
+
   /**
    * The proof a guard establishes: the value the bound is about, and the bound.
    *
@@ -150,6 +165,15 @@ public final class RegexGuardTracker {
   private final Map<String, TacOperand.TacVar> castSource = new LinkedHashMap<>();
 
   /**
+   * The value a string RENDERING was taken of, keyed by the temporary the rendering produced.
+   *
+   * <p>Python's {@code str(x)} is a rendering rather than a cast, and the guard idiom tests the
+   * rendering -- {@code re.fullmatch("^(asc|desc)$", str(data))} -- so the bound the guard
+   * establishes is about the text of {@code x}.
+   */
+  private final Map<String, TacOperand.TacVar> renderedSource = new LinkedHashMap<>();
+
+  /**
    * The blocks a guard's REJECTING edge leads to.
    *
    * <p>The bound holds on the path that CONTINUES, and not on the path the guard rejected -- which
@@ -185,6 +209,7 @@ public final class RegexGuardTracker {
     this.matchByResult.clear();
     this.exprByTemp.clear();
     this.castSource.clear();
+    this.renderedSource.clear();
     this.rejectBlocks.clear();
     this.graphFunction = null;
     this.successors = null;
@@ -211,7 +236,7 @@ public final class RegexGuardTracker {
   public List<GuardProof> observe(TacInstruction ins, TacFunction fn) {
     if (ins == null) return List.of();
     switch (ins.kind) {
-      case UNINTERPRETED -> observeCall(ins, fn);
+      case UNINTERPRETED, CALL -> observeCall(ins, fn);
       case UNARYOP -> observeUnary(ins);
       case BINOP -> observeBinary(ins);
       case BRANCH -> {
@@ -225,19 +250,36 @@ public final class RegexGuardTracker {
   }
 
   /**
-   * Read a {@code preg_match} call: the pattern it tests against, and the value it tests.
+   * Read a guard call: the pattern it tests against, and the value it tests.
    *
    * <p>Only a call whose pattern is a LITERAL says anything: a pattern built at runtime cannot be
    * read, and the characters it would admit are unknown.
+   *
+   * <h2>Which calls are guards</h2>
+   *
+   * <p>PHP has one matcher and Python has three, and the three differ in where they look: {@code
+   * re.match} looks at the start of the subject, {@code re.search} anywhere in it, and {@code
+   * re.fullmatch} at all of it. The engine only reads a pattern that is anchored at BOTH ends, and
+   * for such a pattern the three say the same thing -- so all three are guards.
+   *
+   * <p>Python's own module is what tells them apart from a method of the same name that has nothing
+   * to do with regular expressions: the owner of {@code re.fullmatch} is {@code re}, and a {@code
+   * match} on anything else is not read.
    */
   private void observeCall(TacInstruction ins, TacFunction fn) {
+    // A value rendered as text is remembered BEFORE the guard is read: the guard tests the
+    // RENDERED value, and the bound it establishes belongs to the value that was rendered.
+    recordStringRendering(ins);
     if (ins.calleeSig == null || !ins.calleeSig.endsWith("/2")) return;
-    String name = ins.calleeSig.substring(0, ins.calleeSig.lastIndexOf('/'));
+    String qualified = ins.calleeSig.substring(0, ins.calleeSig.lastIndexOf('/'));
     // The qualified name is cut at the last separator, and PHP's separator is a backslash as well
     // as a dot: the call arrives as "\preg_match/2".
-    int separator = Math.max(name.lastIndexOf('.'), name.lastIndexOf('\\'));
-    if (separator >= 0) name = name.substring(separator + 1);
-    if (!"preg_match".equals(name)) return;
+    int separator = Math.max(qualified.lastIndexOf('.'), qualified.lastIndexOf('\\'));
+    String owner = separator >= 0 ? qualified.substring(0, separator) : "";
+    String name = separator >= 0 ? qualified.substring(separator + 1) : qualified;
+    boolean php = PHP_GUARD_METHOD.equals(name);
+    boolean python = PYTHON_GUARD_METHODS.contains(name) && PYTHON_REGEX_MODULE.equals(owner);
+    if (!php && !python) return;
     if (ins.args == null || ins.args.size() < 3) return;
     // The TAC keeps a slot at args[0] for the receiver -- a static call puts the type there -- so
     // the pattern is the FIRST user argument and the value the second.
@@ -251,6 +293,24 @@ public final class RegexGuardTracker {
     // The graph is built only for a function that HAS a guard in it, which is a small minority.
     ensureGraph(fn);
     matchByResult.put(result.name(), new Match(subject, restriction, false));
+  }
+
+  /**
+   * Remember a value that was rendered as text.
+   *
+   * <p>{@code str(x)} is Python's way of saying "the text of x", and the guard idiom tests exactly
+   * that: {@code re.fullmatch("^(asc|desc|name|created)$", str(data))}. The bound such a guard
+   * establishes is about the TEXT, so it belongs to {@code x} -- the value whose text it is -- and
+   * the sink that receives {@code str(x)} sees the same text.
+   */
+  private void recordStringRendering(TacInstruction ins) {
+    if (ins.calleeSig == null || ins.args == null || ins.args.size() < 2) return;
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    if (!ins.calleeSig.endsWith("/1")) return;
+    String qualified = ins.calleeSig.substring(0, ins.calleeSig.lastIndexOf('/'));
+    if (!"str".equals(qualified) && !"builtins.str".equals(qualified)) return;
+    if (!(ins.args.get(1) instanceof TacOperand.TacVar source)) return;
+    renderedSource.put(dest.name(), source);
   }
 
   /**
@@ -361,19 +421,35 @@ public final class RegexGuardTracker {
   }
 
   /**
-   * The value a bound about a cast temp is really about.
+   * The value a bound about a cast or a rendering is really about.
    *
-   * <p>{@code preg_match(P, (string) $s)} constrains the string form of {@code $s}, and the string
-   * form is what the sink receives. The bound therefore belongs to {@code $s}. A cast to a NUMBER
-   * is not followed: the text of a number is not the value's own text.
+   * <p>{@code preg_match(P, (string) $s)} constrains the string form of {@code $s}, which is the
+   * same value the sink will see, so the bound belongs to {@code $s}. The same holds for Python's
+   * {@code re.fullmatch(P, str(s))}: the bound is about the TEXT of {@code s}.
+   *
+   * <p>A cast to a NUMBER is not followed: the text of a number is not the value's own text.
    *
    * @param subject the value the pattern was tested against
    * @return the value the bound is about
    */
   private TacOperand.TacVar underlying(TacOperand.TacVar subject) {
     if (subject == null) return null;
-    TacOperand.TacVar source = castSource.get(subject.name());
-    return source == null ? subject : source;
+    TacOperand.TacVar current = subject;
+    // The chain is short in practice, but a cycle must not hang the analysis.
+    for (int step = 0; step < 8; step++) {
+      TacOperand.TacVar cast = castSource.get(current.name());
+      if (cast != null) {
+        current = cast;
+        continue;
+      }
+      TacOperand.TacVar rendered = renderedSource.get(current.name());
+      if (rendered != null) {
+        current = rendered;
+        continue;
+      }
+      break;
+    }
+    return current;
   }
 
   /**
@@ -441,6 +517,28 @@ public final class RegexGuardTracker {
    * a metacharacter the engine does not model -- none of them admits a set of characters the engine
    * can name.
    *
+   * <h2>The literals are a stronger claim than the characters</h2>
+   *
+   * <p>An anchored alternation of plain literals admits those literals and nothing else, so the
+   * value that matched it is one of the PROGRAM'S OWN words: the caller does not choose it. That is
+   * a fact about the VALUE, not about one family's attack, so the bound carries the literals and
+   * the sink check can act on them without asking the family anything.
+   *
+   * <p>A character class does NOT say that: {@code ^[a-zA-Z0-9]+$} admits any word, and the caller
+   * chooses the word. So a class yields characters only, and the family still has to be asked
+   * whether its attack survives them.
+   *
+   * <p>A REPEATED alternation does not say it either: {@code ^(a|b)+$} admits "ab", which is
+   * neither of the alternatives. So the whole values are named only when the pattern admits each of
+   * them once.
+   *
+   * <h2>What the anchors do not promise</h2>
+   *
+   * <p>PHP's {@code $} matches before a final newline as well as at the end, so a guarded value may
+   * be one of the literals with a newline after it. A newline on its own carries no payload -- it
+   * cannot open a quote, close a filter, start a command or write a tag -- so the claim the engine
+   * makes is about the value's CONTENT, which is what the guard proved.
+   *
    * @param pattern the pattern
    * @return the bound, or null
    */
@@ -450,27 +548,39 @@ public final class RegexGuardTracker {
     if (!body.startsWith("^") || !body.endsWith("$") || body.length() < 2) return null;
     String inner = body.substring(1, body.length() - 1);
     // A quantifier after the whole expression changes how many characters there are, not which
-    // ones, so it does not change the bound.
+    // ones, so it does not change the CHARACTER bound -- but it does change the WHOLE-VALUE
+    // bound: "^(a|b)+$" admits "ab", which is neither "a" nor "b". A pattern that repeats its
+    // alternatives therefore gets the characters only, and no whole values.
+    boolean repeated = false;
     if (inner.endsWith("+") || inner.endsWith("*") || inner.endsWith("?")) {
       inner = inner.substring(0, inner.length() - 1);
+      repeated = true;
     }
     if (inner.startsWith("(") && inner.endsWith(")") && inner.length() > 1) {
       inner = inner.substring(1, inner.length() - 1);
     }
     Set<Character> allowed;
+    Set<String> literals = Set.of();
     if (inner.startsWith("[")) {
       allowed = characterClass(inner);
     } else if (inner.indexOf('|') >= 0) {
       allowed = alternation(inner);
+      if (!repeated) literals = alternationLiterals(inner);
     } else {
       allowed = plainLiteral(inner);
+      String text = literalText(inner);
+      if (text != null && !repeated) literals = Set.of(text);
     }
     if (allowed == null || allowed.isEmpty()) return null;
-    return CharsetRestriction.of(allowed, pattern);
+    return CharsetRestriction.of(allowed, literals, pattern);
   }
 
   /**
    * The body of a pattern: what is between its delimiters.
+   *
+   * <p>PHP writes a pattern between delimiters ({@code #^a$#}), and Python does not: its pattern is
+   * the text itself. A pattern that starts with an ANCHOR is undelimited, and its body is the whole
+   * text.
    *
    * @param pattern the pattern
    * @return the body, or null when the pattern has no readable delimiters
@@ -478,6 +588,10 @@ public final class RegexGuardTracker {
   private static String bodyOf(String pattern) {
     if (pattern == null || pattern.length() < 2) return null;
     char open = pattern.charAt(0);
+    if (open == '^' || open == '$') {
+      // Undelimited: the whole text is the body.
+      return pattern;
+    }
     if (Character.isLetterOrDigit(open) || open == '\\' || open == '_' || open == ' ') return null;
     char close =
         switch (open) {
@@ -547,12 +661,61 @@ public final class RegexGuardTracker {
    */
   private static Set<Character> alternation(String inner) {
     Set<Character> allowed = new LinkedHashSet<>();
-    for (String part : inner.split("\\|", -1)) {
+    for (String part : splitAlternatives(inner)) {
       Set<Character> chars = plainLiteral(part);
       if (chars == null) return null;
       allowed.addAll(chars);
     }
     return allowed;
+  }
+
+  /**
+   * The whole values an alternation of plain literals admits.
+   *
+   * <p>An anchored alternation of plain literals admits those literals and nothing else, so the
+   * value that matched is one of the program's own words.
+   *
+   * @param inner the expression
+   * @return the literals, or an empty set when one of the alternatives is not a plain literal
+   */
+  private static Set<String> alternationLiterals(String inner) {
+    Set<String> literals = new LinkedHashSet<>();
+    for (String part : splitAlternatives(inner)) {
+      String text = literalText(part);
+      if (text == null) return Set.of();
+      literals.add(text);
+    }
+    return literals;
+  }
+
+  /**
+   * The alternatives of an alternation, with the escapes read.
+   *
+   * <p>A pipe that is itself escaped ({@code \|}) does not separate alternatives, so the split
+   * cannot be a plain {@code String.split}.
+   *
+   * @param inner the expression
+   * @return the alternatives, in order
+   */
+  private static List<String> splitAlternatives(String inner) {
+    List<String> parts = new ArrayList<>();
+    StringBuilder current = new StringBuilder();
+    for (int i = 0; i < inner.length(); i++) {
+      char c = inner.charAt(i);
+      if (c == '\\' && i + 1 < inner.length()) {
+        current.append(c).append(inner.charAt(i + 1));
+        i++;
+        continue;
+      }
+      if (c == '|') {
+        parts.add(current.toString());
+        current.setLength(0);
+        continue;
+      }
+      current.append(c);
+    }
+    parts.add(current.toString());
+    return parts;
   }
 
   /**
@@ -565,24 +728,59 @@ public final class RegexGuardTracker {
    * @return the characters, or null when the text is not a plain literal
    */
   private static Set<Character> plainLiteral(String literal) {
-    if (literal.isEmpty()) return null;
+    String text = literalText(literal);
+    if (text == null) return null;
     Set<Character> allowed = new LinkedHashSet<>();
-    for (int i = 0; i < literal.length(); i++) {
-      char c = literal.charAt(i);
-      boolean plain =
-          (c >= 'a' && c <= 'z')
-              || (c >= 'A' && c <= 'Z')
-              || (c >= '0' && c <= '9')
-              || c == '_'
-              || c == '-'
-              || c == '.'
-              || c == '~'
-              || c == '%'
-              || c == '@'
-              || c == ' ';
-      if (!plain) return null;
-      allowed.add(c);
+    for (int i = 0; i < text.length(); i++) {
+      allowed.add(text.charAt(i));
     }
     return allowed;
+  }
+
+  /**
+   * The text a plain literal stands for, with the escapes read.
+   *
+   * <p>An escaped character is the character it escapes: {@code api\.corp\.lan} is the host name
+   * with two dots in it, and the dot is a plain character of the literal.
+   *
+   * @param literal the candidate literal
+   * @return the text, or null when the text is not a plain literal
+   */
+  private static String literalText(String literal) {
+    if (literal == null || literal.isEmpty()) return null;
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; i < literal.length(); i++) {
+      char c = literal.charAt(i);
+      if (c == '\\') {
+        if (i + 1 >= literal.length()) return null;
+        char escaped = literal.charAt(i + 1);
+        if (!isPlainLiteralChar(escaped)) return null;
+        text.append(escaped);
+        i++;
+        continue;
+      }
+      if (!isPlainLiteralChar(c)) return null;
+      text.append(c);
+    }
+    return text.toString();
+  }
+
+  /**
+   * Whether a character can appear in a plain literal.
+   *
+   * @param c the character
+   * @return true when the character is plain
+   */
+  private static boolean isPlainLiteralChar(char c) {
+    return (c >= 'a' && c <= 'z')
+        || (c >= 'A' && c <= 'Z')
+        || (c >= '0' && c <= '9')
+        || c == '_'
+        || c == '-'
+        || c == '.'
+        || c == '~'
+        || c == '%'
+        || c == '@'
+        || c == ' ';
   }
 }

@@ -26,7 +26,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * A bound on the characters the tainted part of a value may contain.
+ * A bound on the tainted part of a value.
  *
  * <p><b>What it is about.</b> A guard that checks a value against an allowlist does not make the
  * value clean: it makes the value's <em>characters</em> narrow. The value is still the client's,
@@ -47,13 +47,24 @@ import java.util.Set;
  * the value's tainted part cannot contain, and the sink check asks the family's own question about
  * those characters.
  *
+ * <p><b>The literals are a stronger claim than the characters.</b> A guard whose pattern is an
+ * anchored alternation of plain literals -- {@code ^(asc|desc|name|created)$} -- admits those
+ * literals and nothing else, so the tainted part is one of the PROGRAM'S OWN words: the caller has
+ * no say in it at all. That is a different fact from "the tainted part holds no quote", and it is a
+ * fact about the value rather than about the family's attack: whatever the sink is, there is no
+ * payload to put in it. So a bound that names its literals removes the finding for EVERY family,
+ * while a bound that only names characters has to be asked the family's own question.
+ *
  * @param allowed the characters the tainted part may contain
+ * @param literals the whole values the tainted part may take, when the guard names them; empty when
+ *     the guard says nothing about the whole value
  * @param pattern the pattern the bound was read from, for the trace and the log
  */
-public record CharsetRestriction(Set<Character> allowed, String pattern) {
+public record CharsetRestriction(Set<Character> allowed, Set<String> literals, String pattern) {
 
   public CharsetRestriction {
     allowed = Collections.unmodifiableSet(new LinkedHashSet<>(allowed));
+    literals = Collections.unmodifiableSet(new LinkedHashSet<>(literals));
     pattern = pattern == null ? "" : pattern;
   }
 
@@ -65,7 +76,20 @@ public record CharsetRestriction(Set<Character> allowed, String pattern) {
    * @return the bound
    */
   public static CharsetRestriction of(Set<Character> allowed, String pattern) {
-    return new CharsetRestriction(allowed, pattern);
+    return new CharsetRestriction(allowed, Set.of(), pattern);
+  }
+
+  /**
+   * A bound over the given characters, naming the whole values as well.
+   *
+   * @param allowed the characters the tainted part may contain
+   * @param literals the whole values the tainted part may take
+   * @param pattern the pattern the bound was read from
+   * @return the bound
+   */
+  public static CharsetRestriction of(
+      Set<Character> allowed, Set<String> literals, String pattern) {
+    return new CharsetRestriction(allowed, literals, pattern);
   }
 
   /**
@@ -79,12 +103,28 @@ public record CharsetRestriction(Set<Character> allowed, String pattern) {
   }
 
   /**
+   * Whether the bound names the WHOLE values the tainted part may take.
+   *
+   * <p>A bound that names them says the tainted part is one of the program's own literals, so the
+   * caller does not choose it and there is no payload in it.
+   *
+   * @return true when the bound names the whole values
+   */
+  public boolean isEnumerated() {
+    return !literals.isEmpty();
+  }
+
+  /**
    * The bound that covers two tainted parts joined into one value.
    *
    * <p>The joined value carries BOTH parts, so it admits the characters of either: the union is the
    * bound. A part with no bound at all makes the union unbounded, and a bound with no bound in it
    * is no bound -- so the result is null, which is how "unrestricted" is spelled everywhere else in
    * the engine.
+   *
+   * <p>The joined value is NOT one of either part's literals: it is two of them side by side. So
+   * the enumeration does not survive a join, and what is left is the character bound -- which is
+   * still true of the joined value, and is the weaker claim anyway.
    *
    * @param a the first part's bound, or null when it has none
    * @param b the second part's bound, or null when it has none
@@ -94,6 +134,6 @@ public record CharsetRestriction(Set<Character> allowed, String pattern) {
     if (a == null || b == null) return null;
     Set<Character> union = new LinkedHashSet<>(a.allowed());
     union.addAll(b.allowed());
-    return new CharsetRestriction(union, a.pattern() + " and " + b.pattern());
+    return new CharsetRestriction(union, Set.of(), a.pattern() + " and " + b.pattern());
   }
 }

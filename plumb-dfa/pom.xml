@@ -273,6 +273,18 @@
                              primitive and has no class to name. -->
                         <include>org/plumb/dfa/taint/PySinkCatalogTest.java</include>
 
+                        <!-- The allowlist guard in Python. The pattern decides
+                             what the guard proves: an anchored alternation
+                             of plain literals admits those literals and
+                             nothing else, so the value that reaches the sink
+                             is one of the program's own words, which is a
+                             fact about the value and so holds for every
+                             sink. A character class admits any word, so the
+                             caller still chooses it and the engine can prove
+                             nothing about a statement. -->
+
+                        <include>org/plumb/dfa/taint/PyRegexGuardTest.java</include>
+
                         <!-- The Python path and XML sinks. The keys were
                              measured against the Python side car: the
                              receiver slot holds the MODULE as a constant,

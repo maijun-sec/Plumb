@@ -3697,7 +3697,20 @@ public abstract class TaintedCheckerBase implements DfaChecker {
             ins.column,
             calleeSig,
             calleeSig + " passthrough -> " + dv.name()));
-    taintedVars.put(dv, factFor(dv, label.toString()));
+    // A string RENDERING carries the bound about the text: the text of the value is what the
+    // guard bounded, and the text is what the rendering produces.
+    CharsetRestriction rendered = null;
+    if (isStringRendering(ins)) {
+      for (TacOperand s : sources) {
+        CharsetRestriction one = restrictionOf(s);
+        if (one == null) {
+          rendered = null;
+          break;
+        }
+        rendered = rendered == null ? one : CharsetRestriction.merge(rendered, one);
+      }
+    }
+    taintedVars.put(dv, factFor(dv, label.toString()).withRestriction(rendered));
     taintPaths.put(dv, java.util.Collections.unmodifiableList(path));
     // dual-write v2 SUMMARY_FOLD node
     // (op=SUMMARY_PASS_THROUGH) for the
@@ -6232,15 +6245,22 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   /**
    * Whether an allowlist guard has left this family's attack no room.
    *
-   * <p>The question is asked of the CHARACTERS, not of the value: the value is still the client's
-   * and still reaches the sink, but an attack that needs a character the allowlist excludes cannot
-   * be written down.
+   * <p>Two kinds of guard are answered here, and they are answered differently.
    *
-   * <p>Two things have to be true. The family has to be one whose attack this engine knows the
-   * shape of -- the table says which character it needs, and a family that is not in the table is
-   * never suppressed here. And the value's bound has to exclude EVERY one of those characters: a
-   * bound that admits even one of them leaves the attack open, and a finding that is lost on a
-   * probability is a finding that is lost.
+   * <p><b>A guard that names the whole values.</b> An anchored alternation of plain literals admits
+   * those literals and nothing else, so the value that reached the sink is one of the PROGRAM'S OWN
+   * words: the caller does not choose it, and there is no payload in it whatever the sink is. That
+   * is a fact about the value rather than about one family's attack, so it removes the finding for
+   * every family -- and it is asked before the family, because a family that is not in the table
+   * below is not suppressed on characters.
+   *
+   * <p><b>A guard that names only the characters.</b> The question is then asked of the CHARACTERS:
+   * the value is still the client's and still reaches the sink, but an attack that needs a
+   * character the allowlist excludes cannot be written down. Two things have to be true. The family
+   * has to be one whose attack this engine knows the shape of -- the table says which character it
+   * needs, and a family that is not in the table is never suppressed here. And the value's bound
+   * has to exclude EVERY one of those characters: a bound that admits even one of them leaves the
+   * attack open, and a finding that is lost on a probability is a finding that is lost.
    *
    * @param value the tainted value reaching the sink
    * @param family the sink family
@@ -6252,12 +6272,15 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // value is still whatever the client sent -- and a sink there is the very finding the guard
     // was written to prevent, so it keeps it.
     if (regexGuards.isRejectBlock(currentBlockId)) return false;
-    Set<Character> needed = BREAKOUT_CHARACTERS_BY_FAMILY.get(family.name());
-    if (needed == null || needed.isEmpty()) return false;
     TaintFact fact = taintedVars.get(value);
     if (fact == null) return false;
     CharsetRestriction restriction = fact.restriction();
     if (restriction == null) return false;
+    // The guard named the whole values: the tainted part is one of the program's own literals, so
+    // there is nothing the caller put in it for any attack to use.
+    if (restriction.isEnumerated()) return true;
+    Set<Character> needed = BREAKOUT_CHARACTERS_BY_FAMILY.get(family.name());
+    if (needed == null || needed.isEmpty()) return false;
     for (char c : needed) {
       if (!restriction.excludes(c)) return false;
     }
@@ -6281,8 +6304,11 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    *
    * <p>A copy carries it: the copy holds the same characters. A cast to a STRING carries it too:
    * the text of the value is what the guard bounded, and the text is what a string sink receives.
-   * Everything else drops it -- a field, an array element, an arithmetic result and a number's text
-   * are not the value's own characters, and a bound that travelled with them would claim a
+   * So does a string RENDERING: Python's {@code str(x)} is the text of {@code x}, and the guard
+   * idiom tests exactly that text.
+   *
+   * <p>Everything else drops it -- a field, an array element, an arithmetic result and a number's
+   * text are not the value's own characters, and a bound that travelled with them would claim a
    * restriction nobody proved.
    *
    * @param ins the instruction that produced the copy
@@ -6294,8 +6320,31 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     return switch (ins.kind) {
       case MOVE -> fact.restriction();
       case UNARYOP -> isCastToString(ins) ? fact.restriction() : null;
+      case CALL -> isStringRendering(ins) ? fact.restriction() : null;
       default -> null;
     };
+  }
+
+  /**
+   * Whether an instruction renders its argument as text.
+   *
+   * <p>Python's {@code str(x)} is the text of {@code x}. The guard idiom tests the text -- {@code
+   * re.fullmatch("^(asc|desc)$", str(data))} -- so a bound about the text belongs to the value
+   * whose text it is.
+   *
+   * <p>Only Python's own spelling is read: {@code str} and {@code builtins.str}, the two names the
+   * front end emits for it. A rendering spelled some other way is not read, so a bound is not
+   * claimed for it.
+   *
+   * @param ins the instruction; may be {@code null}
+   * @return true when the instruction renders its argument as text
+   */
+  private static boolean isStringRendering(TacInstruction ins) {
+    if (ins == null || ins.calleeSig == null) return false;
+    String sig = ins.calleeSig;
+    if (!sig.endsWith("/1")) return false;
+    String qualified = sig.substring(0, sig.lastIndexOf('/'));
+    return "str".equals(qualified) || "builtins.str".equals(qualified);
   }
 
   /**
