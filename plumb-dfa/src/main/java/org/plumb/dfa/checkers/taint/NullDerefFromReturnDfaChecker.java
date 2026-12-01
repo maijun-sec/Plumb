@@ -30,6 +30,7 @@ import org.plumb.dfa.taint.GuardTracker;
 import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
+import org.plumb.dfa.taint.TruthinessGuards;
 import org.plumb.reporter.Finding;
 import org.plumb.tac.ir.SourceLanguage;
 import org.plumb.tac.ir.TacFunction;
@@ -126,6 +127,16 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
    */
   private final GuardTracker nullGuards = new GuardTracker();
 
+  /**
+   * The presence a truthiness guard establishes: {@code if (!x) { ... }}.
+   *
+   * <p>A separate mechanism from {@link #nullGuards} because the spelling is different: a
+   * comparison guard is a comparison, and {@code !x} is a unary negation followed by a branch on
+   * its result. See {@link TruthinessGuards} for what the branch proves and how the graph decides
+   * whether it covers the use.
+   */
+  private final TruthinessGuards truthinessGuards = new TruthinessGuards();
+
   public NullDerefFromReturnDfaChecker() {
     super(
         new TaintRule(
@@ -143,6 +154,7 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
     this.nullableVars.clear();
     this.falseableVars.clear();
     this.nullGuards.clear();
+    this.truthinessGuards.clear();
     resetAllocatedHere();
   }
 
@@ -152,6 +164,10 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
     // AFTER super, so the base class's own handling of this instruction has already run and the
     // guard set reflects the current position before anything below consults it.
     this.nullGuards.track(ins);
+    // The truthiness guard is collected the same way, and for the same reason: the branch that
+    // tests a negated value is what establishes the presence, and it has to be in scope before the
+    // dereference that consults it.
+    this.truthinessGuards.track(ins, fn, ctx);
 
     switch (ins.kind) {
       case MOVE -> {
@@ -495,6 +511,11 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
       if (this.nullGuards.isProvenNonNull(receiver)) {
         return;
       }
+      // A truthiness guard proves the value is present on the branch's false edge, which is the
+      // only half of `!x` that says anything about presence.
+      if (this.truthinessGuards.isProvenNonNull(receiver, fn, ctx)) {
+        return;
+      }
       if (fn != null && ctx != null && isFullyGuardedByAlias(receiver, fn, ctx)) {
         return;
       }
@@ -659,7 +680,11 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
       // No alias information at all. Not the same as "no aliases", so it cannot silence anything.
       return false;
     }
-    Set<TacOperand.TacVar> proven = this.nullGuards.provenNonNullVars();
+    Set<TacOperand.TacVar> proven =
+        new java.util.LinkedHashSet<>(this.nullGuards.provenNonNullVars());
+    // A value a truthiness guard proved present covers its aliases for the same reason a
+    // comparison guard does: the guard constrains the object, not the name.
+    proven.addAll(this.truthinessGuards.provenNonNullVars(fn, ctx));
 
     Set<AbstractObject.Obj> held = ctx.pointsTo(fn.signature(), receiver);
     boolean mayBeNull = ctx.mayBeNull(fn.signature(), receiver);
