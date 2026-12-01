@@ -7,6 +7,11 @@
 #
 # Part 2 -- a commit must be self-consistent.
 #
+# Part 3 -- the rule catalogue must not hold a duplicate key. A duplicated key
+# is silently dropped by the parser, which for a list of sink or source names
+# means the earlier list is gone and the engine stops detecting what it
+# detected before. Nothing else in the commit would show it.
+#
 # docs/rules/RULES.md and docs/rules/RULE-TOOL-COMPARISON.md, and their Chinese
 # counterparts, quote the SIZE of the rule catalogue: how many sink patterns
 # there are, how many source patterns, how many families. A commit that adds a
@@ -130,6 +135,40 @@ generated_documents_gate() {
     return 0
 }
 
+# ---------------------------------------------------------------------------
+# Part 3: the rule catalogue must not hold a duplicate key.
+# ---------------------------------------------------------------------------
+
+# A YAML mapping cannot hold the same key twice, but a FILE can. The second
+# occurrence does not add to the first: the parser keeps the LAST value and
+# drops the earlier one. For a list, every earlier entry is gone.
+#
+# The catalogue names a language GROUP with one key -- `typescript,javascript,
+# arkts` -- so that one entry serves three languages. Adding a second group of
+# entries for the same languages means adding a second key with the same name,
+# and the second key replaced the first: the browser's own request data
+# (`location.search`, `document.cookie`) stopped being read.
+#
+# The file parsed. The family count did not change. The rule count did not
+# change. Only the behaviour changed, and it changed by going back -- so
+# nothing else in the commit would have shown it.
+#
+# The check is cheap, so it runs on every commit.
+catalogue_gate() {
+    if ! command -v python >/dev/null 2>&1; then
+        echo "pre-commit: no python on PATH; the catalogue gate did not run" >&2
+        return 0
+    fi
+
+    OUTPUT=$(python scripts/check_yaml_duplicate_keys.py 2>&1) || {
+        printf '%s\n' "$OUTPUT" >&2
+        echo "pre-commit: commit refused" >&2
+        return 1
+    }
+    return 0
+}
+
 format_gate || exit 1
 generated_documents_gate || exit 1
+catalogue_gate || exit 1
 exit 0

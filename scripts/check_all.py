@@ -315,6 +315,8 @@ GATES = (
      ["python", "scripts/mutate_ai_prompts.py"], "check"),
     ("check_vendor_attribution",
      ["python", "scripts/check_vendor_attribution.py"], "check"),
+    ("check_yaml_duplicate_keys",
+     ["python", "scripts/check_yaml_duplicate_keys.py"], "check"),
     ("mutate_vendor_attribution",
      ["python", "scripts/mutate_vendor_attribution.py"], "check"),
     ("check_test_coverage",
