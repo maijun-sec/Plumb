@@ -2050,6 +2050,22 @@ public final class ExpressionTranslator {
     // program's function table held several functions with the same name.
     // Anything that resolves a lambda BY NAME then got an arbitrary answer.
     String lambdaName = owner.nextLambdaName();
+    // The class that DECLARES the lambda: the class whose method holds it.
+    //
+    // WHY THE LAMBDA NEEDS ONE. A lambda body is lowered to a synthetic
+    // function, and the merge of several files keys a function on
+    // "<enclosing class> :: <signature>". A lambda carried NO enclosing class,
+    // so its key was the bare signature -- and the signature's name is a
+    // per-FILE counter ("lambda$0"), so the first lambda of every file of a
+    // directory shared one key. The merge kept one of them and DROPPED the
+    // rest: the other files' lambda bodies never reached the analysis, and the
+    // one that survived answered every lambda call in the project.
+    //
+    // A lambda's declaring class is the class that holds it, so the enclosing
+    // builder already knows it. A lambda in a nested class gets the nested
+    // class's qualified name, which is what distinguishes it from a lambda of
+    // the outer class.
+    String declaringClass = b.enclosingClass();
     // The variables the lambda body captures from the enclosing scope. A
     // capture is a real parameter of the lowered function -- that is how a
     // compiler lowers it, and it is what keeps the captured value's taint
@@ -2060,6 +2076,9 @@ public final class ExpressionTranslator {
     TacBuilder.FunctionSpec spec =
         new TacBuilder.FunctionSpec(lambdaName, signature, TacType.UNKNOWN);
     TacBuilder lambdaB = new TacBuilder(spec, List.of());
+    if (declaringClass != null && !declaringClass.isEmpty()) {
+      lambdaB.setEnclosingClass(declaringClass);
+    }
     // First param: 'this' for non-static lambdas (we conservatively
     // pass null for now).
     // The translator side: parameters
@@ -2122,7 +2141,7 @@ public final class ExpressionTranslator {
     b.emit(
         TacInstruction.builder(TacInstruction.Kind.CALL)
             .dest(dest)
-            .calleeSig("scope." + lambdaName + "/" + lambdaArity)
+            .calleeSig(calleeOwner(declaringClass) + "." + lambdaName + "/" + lambdaArity)
             .args(argOps)
             .line(TacTranslator.nodeLine(le))
             .build());
@@ -2130,6 +2149,30 @@ public final class ExpressionTranslator {
     // a "binding" so the lambda can be looked up by the
     // program-wide binding table once a user var aliases it.
     return ExpressionResult.ofLambda(dest, lambdaName);
+  }
+
+  /**
+   * The owner a lambda's CALL names.
+   *
+   * <p>The owner is the class that DECLARES the lambda, so the call resolves to the lambda the call
+   * site created and to no other.
+   *
+   * <p><b>Why the owner is load-bearing.</b> The engine resolves a call by name and arity, and
+   * disambiguates several candidates by the class the call names. A project of many files has many
+   * lambdas named {@code lambda$0}, so the bare name is shared by all of them: a call that named no
+   * owner could only resolve to an arbitrary one of them, or to none. Before the lambda carried a
+   * declaring class, the call named the placeholder {@code scope}, which names no class at all --
+   * and with one candidate per name it happened to work, because the merge had already dropped
+   * every other lambda.
+   *
+   * <p>When the declaring class is unknown the placeholder is kept: it is the only owner that
+   * cannot be mistaken for a real class.
+   *
+   * @param declaringClass the class that declares the lambda, or {@code null}
+   * @return the owner to name in the CALL
+   */
+  private static String calleeOwner(String declaringClass) {
+    return declaringClass == null || declaringClass.isEmpty() ? "scope" : declaringClass;
   }
 
   /**

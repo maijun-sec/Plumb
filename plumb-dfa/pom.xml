@@ -377,6 +377,17 @@
                              argument. A copy under an alias key must not
                              answer that question for it. -->
                         <include>org/plumb/dfa/taint/ConservativePassthroughTest.java</include>
+                        <!-- A lambda body is code, and a project of many files
+                             must analyse all of them: the lambda's name is a
+                             per-FILE counter, so without a declaring class
+                             every file's first lambda wants one merged key
+                             and the merge drops all but one of the bodies. -->
+                        <include>org/plumb/dfa/taint/LambdaBodyIsAnalysedTest.java</include>
+                        <!-- A truthiness guard (`if (!x)`) establishes that the
+                             value EXISTS on the false edge. The engine's guard
+                             machine only knew comparisons, so the presence a
+                             truthiness guard establishes was never read. -->
+                        <include>org/plumb/dfa/taint/TruthinessGuardTest.java</include>
                         <!-- R-810: StaticFieldResolver short-name
                              lookup fidelity gate. -->
                         <include>org/plumb/dfa/resolve/R253SourcePathResolverTest.java</include>
@@ -664,6 +675,12 @@
                              CI. It is an evaluation run, not a unit test. -->
                         <include>org/plumb/dfa/cg/FunctionSignatureTest.java</include>
                         <include>org/plumb/dfa/checkers/taint/DeserializationFilterTest.java</include>
+                        <!-- A JEP-290 filter is recognised per BODY. A lambda's name is a
+                             per-FILE counter, so a tracker that asks by name hears one
+                             file's answer for every file's filter, and a permissive
+                             filter is taken for the shipped mitigation: a MISSED
+                             CWE-502 finding, silently. -->
+                        <include>org/plumb/dfa/checkers/taint/DeserializationFilterAcrossFilesTest.java</include>
                         <include>org/plumb/dfa/checkers/taint/ResourceLeakAliasTest.java</include>
                         <include>org/plumb/dfa/config/MigratedModelFamilyTest.java</include>
                         <!-- A family that is folded into the family that owns its

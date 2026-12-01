@@ -123,7 +123,23 @@ public final class DeserializationFilterTracker {
   private final Map<String, String> patternFilters = new LinkedHashMap<>();
 
   /**
-   * The lambda bodies that can reject, by the lambda's function name.
+   * The lambda bodies that can reject, by the lambda's QUALIFIED identity.
+   *
+   * <p>The identity is the class that declares the lambda plus the lambda's name, e.g. {@code
+   * com.example.Fixture.lambda$0}.
+   *
+   * <p><b>Why the qualified identity and not the bare name.</b> A lambda's name is a per-FILE
+   * counter: the translator numbers the lambdas of one file {@code lambda$0}, {@code lambda$1}, …,
+   * so the FIRST lambda of every file of a directory is called {@code lambda$0}. A program of many
+   * files therefore holds many bodies with the same name, and an index keyed by the bare name
+   * merges their answers: one rejecting body makes every {@code lambda$0} look rejecting. A
+   * permissive JEP-290 filter -- one that only ever returns ALLOWED or UNDECIDED -- would then be
+   * taken for the shipped mitigation, and the CWE-502 finding it should have produced would be
+   * silently dropped. That is a MISSED FINDING, not a cosmetic mix-up: the filter restricts
+   * nothing, so the gadget classes still reach their constructors.
+   *
+   * <p>The qualified identity is unique where the bare name is not: the declaring class tells the
+   * files apart, and the name tells the lambdas of one file apart.
    *
    * <p>Populated by {@link #indexLambdaBodies}, which runs over the whole program before the
    * per-function walk, because a filter's lambda may be defined in a different function than the
@@ -132,22 +148,77 @@ public final class DeserializationFilterTracker {
   private final Map<String, String> rejectingLambdas = new LinkedHashMap<>();
 
   /**
+   * The rejecting lambda bodies, by BARE name, and only for the names that ONE body carries in the
+   * whole program.
+   *
+   * <p>This is the fallback for a call site whose owner does not match the body's declaring class.
+   * A name that SEVERAL bodies share is left out on purpose: for such a name the bare name does not
+   * identify a body, and answering "it rejects" for all of them is exactly the merge this index
+   * exists to prevent.
+   */
+  private final Map<String, String> rejectingLambdasByUniqueName = new LinkedHashMap<>();
+
+  /**
    * Index the lambda bodies that can reject a class.
    *
    * <p>A body qualifies when it returns {@code ObjectInputFilter.Status.REJECTED}. A body that only
    * ever returns ALLOWED or UNDECIDED does not, and neither does one that returns nothing at all.
    *
+   * <p>The index is keyed by the body's QUALIFIED identity (see {@link #rejectingLambdas}), so two
+   * bodies that share a name are told apart by the class that declares them.
+   *
    * @param program the whole program
    */
   public void indexLambdaBodies(Iterable<TacFunction> functions) {
+    // How many bodies share each bare name. A name that ONE body carries is
+    // safe to answer by name; a name that SEVERAL bodies carry is not, and
+    // for such a name the bare name has to stay out of the answer.
+    Map<String, Integer> population = new LinkedHashMap<>();
     for (TacFunction fn : functions) {
       if (!isFilterLambdaName(fn.name())) {
         continue;
       }
-      if (bodyCanReject(fn)) {
-        rejectingLambdas.put(fn.name(), fn.name());
+      population.merge(fn.name(), 1, Integer::sum);
+    }
+    for (TacFunction fn : functions) {
+      if (!isFilterLambdaName(fn.name())) {
+        continue;
+      }
+      if (!bodyCanReject(fn)) {
+        continue;
+      }
+      rejectingLambdas.put(qualifiedLambdaName(fn.enclosingClass(), fn.name()), fn.name());
+      if (population.getOrDefault(fn.name(), 0) == 1) {
+        rejectingLambdasByUniqueName.put(fn.name(), fn.name());
       }
     }
+  }
+
+  /**
+   * A lambda's identity: the class that declares it plus its name.
+   *
+   * <p>A body without a declaring class keeps the bare name, so the key stays comparable with the
+   * one a call site writes.
+   */
+  private static String qualifiedLambdaName(String declaringClass, String name) {
+    if (declaringClass == null || declaringClass.isEmpty()) {
+      return name;
+    }
+    return declaringClass + "." + name;
+  }
+
+  /**
+   * The bare name of a qualified lambda identity: the part after the last dot.
+   *
+   * <p>The declaring class may itself contain dots ({@code com.example.Fixture}), so the name is
+   * what follows the LAST one.
+   */
+  private static String bareLambdaName(String qualifiedName) {
+    if (qualifiedName == null) {
+      return null;
+    }
+    int dot = qualifiedName.lastIndexOf('.');
+    return dot < 0 ? qualifiedName : qualifiedName.substring(dot + 1);
   }
 
   /**
@@ -273,13 +344,31 @@ public final class DeserializationFilterTracker {
       }
     }
     // A lambda filter: the argument is the temporary that the synthetic
-    // lambda call wrote to, so the lambda's name is in the CALL that
+    // lambda call wrote to, so the lambda's identity is in the CALL that
     // produced it. The tracker records the mapping when it sees that call.
-    String lambdaName = lambdaFor(filter);
-    if (lambdaName != null) {
-      return rejectingLambdas.containsKey(lambdaName);
+    String lambdaId = lambdaFor(filter);
+    if (lambdaId != null) {
+      return lambdaRejects(lambdaId);
     }
     return false;
+  }
+
+  /**
+   * Whether the lambda a temporary holds can reject.
+   *
+   * <p>The exact identity is asked first: the declaring class and the name together name ONE body.
+   *
+   * <p>The bare name is a fallback, and only for a name that one body carries in the whole program.
+   * For a shared name the bare name does not identify a body, and answering "it rejects" would
+   * apply one body's answer to all of them -- the merge this index exists to prevent. A filter
+   * whose body cannot be identified is treated as NOT restricting, so the finding stands: a
+   * mitigation that cannot be recognised must not silence the report.
+   */
+  private boolean lambdaRejects(String lambdaId) {
+    if (rejectingLambdas.containsKey(lambdaId)) {
+      return true;
+    }
+    return rejectingLambdasByUniqueName.containsKey(bareLambdaName(lambdaId));
   }
 
   /**
@@ -300,24 +389,31 @@ public final class DeserializationFilterTracker {
       return;
     }
     if (ins.dest instanceof TacOperand.TacVar dest) {
-      String name = lambdaFunctionName(callee);
-      if (name != null) {
-        lambdaOfTemp.put(dest.name(), name);
+      String lambdaId = lambdaQualifiedName(callee);
+      if (lambdaId != null) {
+        lambdaOfTemp.put(dest.name(), lambdaId);
       }
     }
   }
 
   /**
-   * The lambda function's name from a callee signature.
+   * The qualified identity of the lambda a callee signature calls.
    *
-   * <p>The signature is {@code scope.lambda$0/1}, so the function's name is the part before the
-   * slash, and the scope prefix is dropped.
+   * <p>The signature is {@code <owner>.<name>/<arity>}, and the WHOLE part before the slash is the
+   * identity: the owner says which class declares the lambda, and the name says which of that
+   * class's lambdas it is.
+   *
+   * <p>The owner is kept, where the bare name is not enough: the lambda's name is a per-file
+   * counter, so a program of many files holds many bodies named {@code lambda$0}. Dropping the
+   * owner here would hand the caller a name that several bodies answer to.
    */
-  private static String lambdaFunctionName(String callee) {
+  private static String lambdaQualifiedName(String callee) {
     int slash = callee.indexOf('/');
     String withoutArity = slash < 0 ? callee : callee.substring(0, slash);
-    int dot = withoutArity.lastIndexOf('.');
-    return dot < 0 ? withoutArity : withoutArity.substring(dot + 1);
+    if (withoutArity.isEmpty()) {
+      return null;
+    }
+    return withoutArity;
   }
 
   /** The lambda a temporary holds, or {@code null}. */
