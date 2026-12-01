@@ -7568,14 +7568,13 @@ families:
       # The browser's own copy of the request. A URL's query and fragment
       # and a page's referrer are written by whoever sent the link, so they
       # are the script's input as much as a form field is.
-      typescript,javascript,arkts:
-        - 'location.search'
-        - 'location.hash'
-        - 'document.location.href'
-        - 'document.location.search'
-        - 'document.referrer'
-        - 'document.cookie'
-      # The framework's request object. Its dictionaries are the query
+      #
+      # THE FRAMEWORK'S REQUEST OBJECT IS LISTED UNDER THE SAME KEY, BELOW.
+      # The key names a LANGUAGE GROUP, so it appears ONCE for the whole
+      # group -- a second key with the same name would silently replace the
+      # first list instead of adding to it.
+      #
+      # The web framework's request object. Its dictionaries are the query
       # string, the form body and the cookies of the request that is being
       # served.
       python3:
@@ -7586,6 +7585,34 @@ families:
         - 'request.json'
         - 'request.get_json'
         - 'request.data'
+        # The request's HEADERS. The host decides which header the client
+        # sent, and the client decides what to put in it, so a header is as
+        # much the caller's input as a form field is.
+        - 'request.headers'
+      # The web framework's request object. Its dictionaries are the query
+      # string, the path parameters, the body and the cookies of the
+      # request that is being served.
+      #
+      # WHY BOTH `req` AND `ctx`. Express names the request `req` and Koa
+      # names it `ctx`; both spell the same request data the same way, and
+      # the name is the only thing the TAC carries of it.
+      typescript,javascript,arkts:
+        - 'location.search'
+        - 'location.hash'
+        - 'document.location.href'
+        - 'document.location.search'
+        - 'document.referrer'
+        - 'document.cookie'
+        - 'req.headers'
+        - 'req.query'
+        - 'req.body'
+        - 'req.params'
+        - 'req.cookies'
+        - 'ctx.headers'
+        - 'ctx.query'
+        - 'ctx.body'
+        - 'ctx.params'
+        - 'ctx.cookies'
     patterns:
       - '^javax\.servlet\.http\.HttpServletRequest\.getParameter(/\d+)?'
       - '^javax\.servlet\.http\.HttpServletRequest\.getHeader(/\d+)?'

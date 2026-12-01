@@ -80,7 +80,7 @@ The complete classification of the DFA checkers is in
 | Taint rule | 12 | `TaintRuleRegistry` |
 | Taint source family / patterns | 12 / 244 | The source families of `sink-families.yaml` -- the ones that carry no CWE |
 | Taint sink family / patterns | 58 / 3971 | The sink families of `sink-families.yaml` -- the ones that carry a CWE |
-| Taint source variable | 23 | The `source_variables:` blocks of `sink-families.yaml` -- the sources that are not calls |
+| Taint source variable | 34 | The `source_variables:` blocks of `sink-families.yaml` -- the sources that are not calls |
 | Input source patterns (framework entry points) | 65 | `InputSourcePatterns` |
 | Fact kinds | 27 | Built-in + YAML |
 
