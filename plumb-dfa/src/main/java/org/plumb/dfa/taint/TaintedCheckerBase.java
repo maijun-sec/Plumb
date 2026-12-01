@@ -1064,6 +1064,14 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   private final RegexGuardTracker regexGuards = new RegexGuardTracker();
 
   /**
+   * Per-function: where a value sits in the text it is built from.
+   *
+   * <p>The chain of concatenations is the function's own, so this is cleared at every function
+   * boundary like the other trackers.
+   */
+  private final LiteralContextTracker literalContexts = new LiteralContextTracker();
+
+  /**
    * The characters each sink family's attack needs in the tainted value.
    *
    * <p>A family is listed here when its attack CANNOT be expressed without one of these characters,
@@ -1080,11 +1088,47 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * <p>The families that are NOT here are the interesting half: a SQL statement, a command line and
    * a header all accept an alphanumeric payload, so an allowlist of letters and digits does not
    * remove their attacks, and this table must not pretend otherwise.
+   *
+   * <p><b>Why that is a statement about the CONTEXT and not about the family.</b> A SQL statement
+   * accepts an alphanumeric payload when the tainted value IS the statement's text -- there the
+   * value can be a whole second statement. The same value placed inside a quoted literal can only
+   * change the statement by leaving that literal, and leaving it needs the quote. So a family that
+   * is not listed here is not suppressed by a character bound on its own: it asks the CONTEXT
+   * instead, and a family that IS listed keeps its own characters whatever the context is. And the
+   * context answers only for a family whose sink receives quoted text -- see {@link
+   * #CONFINING_QUOTES_BY_FAMILY}.
    */
   private static final Map<String, Set<Character>> BREAKOUT_CHARACTERS_BY_FAMILY =
       Map.of(
           "file-path.sinks", Set.of('/', '\\'),
           "xpath.sinks", Set.of('\'', '"'));
+
+  /**
+   * The families whose sink receives QUOTED TEXT, and the quote characters that confine a value
+   * inside it.
+   *
+   * <p><b>Why the family has to be named.</b> The question "can the value leave the literal it is
+   * in" only has an answer for a sink that receives quoted text. A SQL statement is quoted text:
+   * the characters inside a string literal are the string, and the only way out of it is the quote
+   * that ends it. A command line is not -- inside a shell's double quotes the shell still expands
+   * {@code $(...)} and backticks, so a value there does not need the quote to attack, and a bound
+   * that excludes the quote says nothing about it. A header is not quoted text at all: the
+   * characters an attacker needs there are CR and LF. Neither is a redirect target, a JSON
+   * document, an LDAP filter, an XPath expression or a template -- and JSON and LDAP escape with a
+   * backslash rather than by doubling the quote, so the model of a literal would be the wrong one
+   * for them anyway.
+   *
+   * <p><b>Why the quote characters are named and not the family alone.</b> The confinement is the
+   * quote's: a value inside a {@code '} literal is confined by the {@code '} and a value inside a
+   * {@code "} literal by the {@code "}. A family that receives text in both forms is confined by
+   * whichever of them the value actually sits in, and the engine reads that off the text.
+   *
+   * <p><b>Why a family that is not listed keeps its finding.</b> The engine has no proof to offer
+   * there. It is better to report a finding the program did not need than to drop one it did: a
+   * false positive is a nuisance, a false negative is a vulnerability nobody sees.
+   */
+  private static final Map<String, Set<Character>> CONFINING_QUOTES_BY_FAMILY =
+      Map.of("sql.sinks", Set.of('\'', '"'));
 
   /**
    * Whether this sink family is the deserialization family.
@@ -1670,6 +1714,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     arrayTaintTracker.clear();
     valueAliases.clear();
     accumulatorValueOrigins.clear();
+    literalContexts.clear();
     currentInstructionIndex = -1;
     iteratorTaint.clear();
     classRefVars.clear();
@@ -1823,6 +1868,11 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // checker's own copy is what the propagation helpers record against, so a
     // fact knows WHEN it was established and not merely that it was.
     currentInstructionIndex = ctx == null ? -1 : ctx.currentInstructionIndex();
+    // The instruction that produced each value is recorded as it is seen, so that a sink can
+    // walk back the chain of concatenations that built its argument and learn WHERE in the
+    // text the tainted part sits. The record happens before the per-kind handlers, because
+    // the handler for this instruction is what produces the value the next one reads.
+    literalContexts.observe(ins, currentInstructionIndex);
     // observe BEFORE the per-kind handlers, so the MOVE handler can see a completed
     // allowlist proof when it decides whether to keep the prior input label.
     //
@@ -6243,7 +6293,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   }
 
   /**
-   * Whether an allowlist guard has left this family's attack no room.
+   * Whether this family's attack can still be expressed with the value that reached the sink.
    *
    * <p>Two kinds of guard are answered here, and they are answered differently.
    *
@@ -6258,15 +6308,29 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * the value is still the client's and still reaches the sink, but an attack that needs a
    * character the allowlist excludes cannot be written down. Two things have to be true. The family
    * has to be one whose attack this engine knows the shape of -- the table says which character it
-   * needs, and a family that is not in the table is never suppressed here. And the value's bound
-   * has to exclude EVERY one of those characters: a bound that admits even one of them leaves the
-   * attack open, and a finding that is lost on a probability is a finding that is lost.
+   * needs, and a family that is not in the table is never suppressed on characters. And the value's
+   * bound has to exclude EVERY one of those characters: a bound that admits even one of them leaves
+   * the attack open, and a finding that is lost on a probability is a finding that is lost.
+   *
+   * <p><b>A family that is not in the table asks the CONTEXT instead.</b> A SQL statement accepts
+   * an alphanumeric payload when the tainted value IS the statement's text, so a character bound
+   * proves nothing there. The same value inside a quoted literal is a different case: it can only
+   * change the statement by leaving the literal, and leaving it needs the quote. So when the value
+   * sits inside a literal, the characters the attack needs are that quote -- and a bound that
+   * excludes it removes the attack. The same value inside a literal whose quote the program doubled
+   * cannot leave it at all, whatever its characters are.
+   *
+   * <p><b>And the context answers only for a family that receives quoted text.</b> A shell's double
+   * quotes still expand {@code $(...)} and backticks, so there the quote is not what the attack
+   * needs; a header attack needs CR and LF, and a redirect target is not quoted at all. So the
+   * context is asked only of the families {@link #CONFINING_QUOTES_BY_FAMILY} names, and a family
+   * that is not named there keeps its finding.
    *
    * @param value the tainted value reaching the sink
    * @param family the sink family
    * @return true when the attack cannot be expressed
    */
-  private boolean isNeutralizedByCharsetGuard(TacOperand.TacVar value, SinkFamily family) {
+  private boolean isNeutralizedAtTheSink(TacOperand.TacVar value, SinkFamily family) {
     if (family == null || value == null) return false;
     // The bound holds on the path the guard let through. The path it REJECTED is the one where the
     // value is still whatever the client sent -- and a sink there is the very finding the guard
@@ -6275,16 +6339,37 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     TaintFact fact = taintedVars.get(value);
     if (fact == null) return false;
     CharsetRestriction restriction = fact.restriction();
-    if (restriction == null) return false;
     // The guard named the whole values: the tainted part is one of the program's own literals, so
     // there is nothing the caller put in it for any attack to use.
-    if (restriction.isEnumerated()) return true;
+    if (restriction != null && restriction.isEnumerated()) return true;
     Set<Character> needed = BREAKOUT_CHARACTERS_BY_FAMILY.get(family.name());
-    if (needed == null || needed.isEmpty()) return false;
-    for (char c : needed) {
-      if (!restriction.excludes(c)) return false;
+    if (needed != null && !needed.isEmpty()) {
+      // The family names the characters its attack needs, and they are the same whatever the
+      // context is.
+      if (restriction == null) return false;
+      for (char c : needed) {
+        if (!restriction.excludes(c)) return false;
+      }
+      return true;
     }
-    return true;
+    // The family names no characters of its own. What the attack needs is decided by where the
+    // tainted part sits in the text the sink receives -- but only a sink that receives QUOTED
+    // TEXT has such a place, and only a family the table names has one the engine can read.
+    Set<Character> confining = CONFINING_QUOTES_BY_FAMILY.get(family.name());
+    if (confining == null) return false;
+    LiteralContext context = literalContexts.contextOf(value);
+    Character quote = context.quote();
+    if (quote == null || !confining.contains(quote)) return false;
+    // The quote in the value is inert: the program doubled it, so the value cannot end the
+    // literal it is in and the shape of the statement cannot be changed.
+    if (context.escapes(quote)) return true;
+    // The value can only leave the literal by carrying the quote, and nothing proves it does
+    // not.
+    if (restriction == null) return false;
+    if (!restriction.excludes(quote)) return false;
+    // A dialect whose escape character is the backslash lets a backslash before the quote
+    // escape it, so a value that may carry a backslash is not confined either.
+    return restriction.excludes('\\');
   }
 
   /**
@@ -6545,14 +6630,13 @@ public abstract class TaintedCheckerBase implements DfaChecker {
           rule.domain().label());
       return;
     }
-    // An allowlist guard narrows the characters the tainted value may contain. When the
-    // characters this family's attack needs are among the ones the guard excludes, the attack
-    // cannot be expressed any more -- and the finding has to go, because the program really did
-    // neutralise it.
-    if (isNeutralizedByCharsetGuard(av, family)) {
+    // The attack has to be EXPRESSIBLE to be a finding, and it is expressible only if the
+    // tainted value can still change what the sink consumes. Two things can stop it: the
+    // characters the attack needs are excluded, and the value cannot leave the literal it
+    // sits in.
+    if (isNeutralizedAtTheSink(av, family)) {
       LOG.debug(
-          "suppressing sink finding -- an allowlist guard leaves no room for a {} attack",
-          family.name());
+          "suppressing sink finding -- the value leaves no room for a {} attack", family.name());
       return;
     }
     // Path-condition verification.

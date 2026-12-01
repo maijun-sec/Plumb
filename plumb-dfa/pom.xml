@@ -316,6 +316,19 @@
                              side car produced. -->
                         <include>org/plumb/dfa/taint/PySqlSinkCatalogTest.java</include>
 
+                        <!-- Where the tainted value SITS in the statement
+                             text. A value inside a quoted literal can
+                             only change the statement by leaving it,
+                             and leaving it needs the quote; a value
+                             that IS the statement's text is a
+                             different case. The engine asks the
+                             family, and the family has no characters
+                             of its own, so the context is what
+                             decides. The test runs the source through
+                             the front end, because the shape of the
+                             concatenation is decided there. -->
+                        <include>org/plumb/dfa/taint/PyQuotedLiteralContextTest.java</include>
+
                         <!-- The ArkTS rule layer. ArkTS is a third
                              script language with its own front end, and
                              whether a catalogue entry reaches it is a
