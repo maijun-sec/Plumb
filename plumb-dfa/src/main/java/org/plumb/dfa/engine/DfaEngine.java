@@ -545,6 +545,12 @@ public final class DfaEngine {
     // the engine's own fallback would leave the path as "unknown"
     // without this map.
     //
+    // THE INDEX IS BUILT FROM THE FUNCTIONS THAT SURVIVED THE MERGE.
+    // The engine analyses the merged view, so a finding can only come
+    // from a function that survived it, and the file it names has to be
+    // the file that function came from -- the finding's line and its
+    // text come from that function's instructions.
+    //
     // THE INDEX DROPS A KEY THAT NAMES MORE THAN ONE FILE. The key is an
     // enclosing scope or a signature, and neither always names one file:
     // a Go package-level function carries its PACKAGE as the scope and
@@ -552,26 +558,13 @@ public final class DfaEngine {
     // files may each declare a method with the same signature. A key
     // that names several files names none, and the reporter falls back
     // to the other key.
-    SourcePathIndex sourcePaths = new SourcePathIndex();
-    for (TacProgram src : programs) {
-      java.nio.file.Path sp = src.sourcePath();
-      if (sp == null) continue;
-      for (TacFunction fn : src.functions()) {
-        String enc = fn.enclosingClass();
-        if (enc != null && !enc.isEmpty()) {
-          sourcePaths.register(enc, sp);
-        }
-        // The SIGNATURE is registered as well, because a TOP-LEVEL function has no
-        // enclosing class: a Kotlin or Scala file-level function, or a Java file's
-        // package-private helper declared outside any class. Registering only by
-        // enclosing class leaves those functions unresolved, and a finding in one is
-        // reported as file="unknown".
-        String sig = fn.signature();
-        if (sig != null && !sig.isEmpty()) {
-          sourcePaths.register(sig, sp);
-        }
-      }
-    }
+    //
+    // Registering the functions the merge DROPPED as well would make a
+    // surviving function's key look like it names several files, and the
+    // surviving function's finding would lose its file and be reported
+    // as file="unknown".
+    SourcePathIndex sourcePaths =
+        SourcePathIndex.ofSurvivingFunctions(merged.survivingFunctionPaths());
     // The caller's map is AUTHORITATIVE and is applied LAST, overriding the
     // engine's own registration. The IR workflow rewrites the paths on the
     // way in, so that a finding names the consumer's tree and not the

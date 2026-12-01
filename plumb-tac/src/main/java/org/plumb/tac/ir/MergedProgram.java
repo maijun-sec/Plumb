@@ -160,6 +160,36 @@ public final class MergedProgram implements java.io.Serializable {
     return Collections.unmodifiableMap(lambdaBindings);
   }
 
+  /**
+   * The functions that SURVIVED the merge, each with the file it came from.
+   *
+   * <p><b>Why the surviving functions are the only ones worth asking about.</b> The merge keeps one
+   * function per merged key, and two functions of two files can share one: a top-level function of
+   * the same name and arity in two files (two files whose module names collide -- {@code shared.js}
+   * and {@code shared.mjs} both name the module {@code shared}), or a lambda, whose name is a
+   * per-file counter, so the first lambda of every file of a directory is called {@code lambda$0}.
+   * The merge keeps the last one written and DROPS the others.
+   *
+   * <p>So a file that holds a dropped function holds code the engine never analysed: no finding can
+   * come from it. And a path registered for such a function makes a surviving function's key look
+   * like it names several files -- and a key that names several files names none, so the surviving
+   * function's finding loses its file and is reported as {@code file="unknown"}.
+   *
+   * <p>This map therefore answers the question the reporter actually has: for the function the
+   * engine is looking at RIGHT NOW, which file did it come from.
+   *
+   * @return the surviving functions and their source paths, unmodifiable
+   */
+  public Map<TacFunction, Path> survivingFunctionPaths() {
+    Map<TacFunction, Path> out = new LinkedHashMap<>();
+    for (Map.Entry<String, TacFunction> e : functions.entrySet()) {
+      String p = functionSourcePath.get(e.getKey());
+      if (p == null) continue;
+      out.put(e.getValue(), Path.of(p));
+    }
+    return Collections.unmodifiableMap(out);
+  }
+
   public Path sourcePathFor(String functionSig) {
     // The functionSourcePath map is now keyed by
     // merged key (enclosingClass + signature). Look up the

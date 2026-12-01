@@ -237,36 +237,25 @@ public final class IrAnalysisRunner {
     // finding's filePath as "unknown". The map is derived from the per-program
     // source paths the IR carries -- the IR is the only input, so this works on
     // a machine that has never seen the source.
-    org.plumb.dfa.engine.SourcePathIndex index = new org.plumb.dfa.engine.SourcePathIndex();
-    for (TacProgram src : sources) {
-      Path path = src.sourcePath();
-      if (path == null) continue;
-      // The rewrite happens HERE, before the map is built: the map is what
-      // labels a finding, so this is the last point at which a producer's
-      // path can become the consumer's.
-      Path mapped = paths.map(path);
-      for (TacFunction fn : src.functions()) {
-        String enc = fn.enclosingClass();
-        if (enc != null && !enc.isEmpty()) {
-          index.register(enc, mapped);
-        }
-        // The SIGNATURE as well. A language with classes puts one class in
-        // one file, so the scope resolves the file on its own; Go has no
-        // classes, so a package-level function carries its PACKAGE as the
-        // scope and every file of the package shares it. The signature
-        // identifies the function, and a function lives in exactly one file.
-        //
-        // Neither key always names one file: the scope is shared by a whole
-        // Go package, and the signature is shared by two classes that each
-        // declare a method of the same name. A key that names several files
-        // names none, so the index drops it and the reporter falls back to
-        // the other key.
-        String sig = fn.signature();
-        if (sig != null && !sig.isEmpty()) {
-          index.register(sig, mapped);
-        }
-      }
+    //
+    // The map is built from the functions that SURVIVED the merge, because
+    // those are the functions the engine analyses: a finding can only come
+    // from one of them, and the file it names has to be the file that
+    // function came from. A function the merge dropped names a file whose
+    // code was never analysed, and registering it would make the surviving
+    // function's signature name a second file -- and a key that names
+    // several files names none, so the surviving function's finding would
+    // lose its file.
+    //
+    // The rewrite happens HERE, before the map is built: the map is what
+    // labels a finding, so this is the last point at which a producer's
+    // path can become the consumer's.
+    java.util.Map<TacFunction, Path> surviving = new java.util.LinkedHashMap<>();
+    for (Map.Entry<TacFunction, Path> e : merged.survivingFunctionPaths().entrySet()) {
+      surviving.put(e.getKey(), paths.map(e.getValue()));
     }
+    org.plumb.dfa.engine.SourcePathIndex index =
+        org.plumb.dfa.engine.SourcePathIndex.ofSurvivingFunctions(surviving);
     Map<String, Path> sourcePaths = index.paths();
 
     // NOTE: no `withStaticFieldResolverRoot(...)` here, and there must not be

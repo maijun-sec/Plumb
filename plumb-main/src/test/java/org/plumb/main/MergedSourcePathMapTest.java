@@ -100,6 +100,16 @@ class MergedSourcePathMapTest {
   /** The signature two classes of different files share -- the Java shape. */
   private static final String SHARED_SIGNATURE = "write(java.lang.String):void";
 
+  /**
+   * The signature two files of different names share -- the file-level function shape.
+   *
+   * <p>Two files whose module names collide ({@code shared.js} and {@code shared.mjs}) declare the
+   * same top-level function, and a lambda's name is a per-file counter, so the first lambda of
+   * every file of a directory is called {@code lambda$0}. Both shapes give two files one signature,
+   * and the merge keeps one of the two functions.
+   */
+  private static final String TOP_LEVEL_SIGNATURE = "shared.passthrough(unknown):any";
+
   @Test
   @DisplayName("the map carries each function's signature, so it resolves to its own file")
   void theMapCarriesTheSignature() {
@@ -180,6 +190,58 @@ class MergedSourcePathMapTest {
         .containsExactlyInAnyOrder(first.toString(), second.toString());
   }
 
+  @Test
+  @DisplayName(
+      "a top-level function of two files that share a name is reported against the file it came"
+          + " from")
+  void aTopLevelFunctionOfTwoFilesThatShareANameIsReportedAgainstItsOwnFile() {
+    Path first = tmp.resolve("shared.js");
+    Path second = tmp.resolve("shared.mjs");
+    MergedProgram merged =
+        new MergedProgram(
+            List.of(
+                topLevelProgram(first, TOP_LEVEL_SIGNATURE, 5),
+                topLevelProgram(second, TOP_LEVEL_SIGNATURE, 1)));
+
+    Map<String, Path> map = ScanRunner.mergedSourcePathMap(merged);
+
+    assertThat(map)
+        .as(
+            "the merge keeps ONE of the two functions, and the file of the one it kept is the file"
+                + " the finding must name")
+        .containsEntry(TOP_LEVEL_SIGNATURE, second);
+    List<Finding> findings = run(merged, map);
+
+    assertThat(findings)
+        .as("the fixture must produce one finding per analysed function")
+        .hasSize(1);
+    assertThat(findings.get(0).filePath())
+        .as("a finding that names no file is a finding a reader cannot act on")
+        .isEqualTo(second.toString());
+  }
+
+  @Test
+  @DisplayName("the engine's own index names the file of the function it analysed")
+  void theEngineIndexNamesTheFileOfTheFunctionItAnalysed() {
+    Path first = tmp.resolve("shared.js");
+    Path second = tmp.resolve("shared.mjs");
+    MergedProgram merged =
+        new MergedProgram(
+            List.of(
+                topLevelProgram(first, TOP_LEVEL_SIGNATURE, 5),
+                topLevelProgram(second, TOP_LEVEL_SIGNATURE, 1)));
+
+    // No caller-supplied map: the engine's own index is the only thing that can answer.
+    List<Finding> findings = run(merged, Map.of());
+
+    assertThat(findings)
+        .as("the fixture must produce one finding per analysed function")
+        .hasSize(1);
+    assertThat(findings.get(0).filePath())
+        .as("the engine has to answer from the merged view alone")
+        .isEqualTo(second.toString());
+  }
+
   /** Runs the probe checker over the merged program. */
   private static List<Finding> run(MergedProgram merged, Map<String, Path> map) {
     EngineConfig config = ConfigLoader.loadFromClasspath();
@@ -198,6 +260,11 @@ class MergedSourcePathMapTest {
   /** One method in one file, in a class of its own -- the Java shape. */
   private static TacProgram classProgram(Path file, String className, String signature, int line) {
     return program(file, "write", signature, className, line, SourceLanguage.JAVA);
+  }
+
+  /** One file-level function in one file -- the shape of a function with no enclosing scope. */
+  private static TacProgram topLevelProgram(Path file, String signature, int line) {
+    return program(file, "passthrough", signature, null, line, SourceLanguage.JAVASCRIPT);
   }
 
   /** One function in one file, with the given name, signature and enclosing scope. */

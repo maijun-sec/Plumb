@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import org.plumb.tac.ir.TacFunction;
 
 /**
  * The file every function of a program came from, under the names a function can be looked up by.
@@ -113,6 +114,44 @@ public final class SourcePathIndex {
     if (key == null || key.isEmpty() || path == null) return;
     conflicting.remove(key);
     paths.put(key, path);
+  }
+
+  /**
+   * Builds the index from the functions that SURVIVED a merge.
+   *
+   * <p>The engine analyses the merged view of a program, and the merged view holds one function per
+   * merged key -- a top-level function of the same name in two files, or a lambda whose name is a
+   * per-file counter, share one key, and the merge keeps one of them and drops the other. A finding
+   * can therefore only come from a SURVIVING function, and the file it names has to be the file the
+   * surviving function came from: the finding's line and its text come from that function's
+   * instructions.
+   *
+   * <p>Registering the DROPPED functions as well is not merely useless: a dropped function's
+   * signature names a second file, so the key looks like it names several files, and a key that
+   * names several files names none -- the surviving function's finding then has no file at all and
+   * is reported as {@code file="unknown"}.
+   *
+   * @param survivingFunctionPaths the surviving functions and the file each came from
+   * @return the index, ready to be consulted
+   */
+  public static SourcePathIndex ofSurvivingFunctions(
+      Map<TacFunction, Path> survivingFunctionPaths) {
+    SourcePathIndex index = new SourcePathIndex();
+    if (survivingFunctionPaths == null) return index;
+    for (Map.Entry<TacFunction, Path> e : survivingFunctionPaths.entrySet()) {
+      TacFunction fn = e.getKey();
+      Path path = e.getValue();
+      if (fn == null || path == null) continue;
+      String enc = fn.enclosingClass();
+      if (enc != null && !enc.isEmpty()) {
+        index.register(enc, path);
+      }
+      String sig = fn.signature();
+      if (sig != null && !sig.isEmpty()) {
+        index.register(sig, path);
+      }
+    }
+    return index;
   }
 
   /**
