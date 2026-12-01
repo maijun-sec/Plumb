@@ -330,6 +330,45 @@ public final class TuningConfig {
         analyseSystemLibraries);
   }
 
+  /**
+   * A copy with the multi-threaded analysis switched on or off.
+   *
+   * <p><b>What the flag decides.</b> It decides whether the ANALYSIS phase -- the part that walks
+   * the functions and asks the checkers about them -- runs on a pool of workers or on one thread.
+   * It does NOT decide the parse and translate phase: that one is bounded by the CLI's {@code
+   * --max-parallelism}, and the two are independent.
+   *
+   * <p><b>Why the flag is off by default.</b> The multi-threaded analysis was declared in {@code
+   * tuning.yaml} as work in progress, and the code read the declaration and ignored it: the
+   * analysis ran on a pool of workers anyway. That made the scan's output depend on the SCHEDULE.
+   * The same build, over the same sources, reported a different set of findings on different runs
+   * -- and the difference was always findings that were MISSING, never findings that were wrong,
+   * which is the worst shape a lost finding can have: a scanner that quietly stops reporting a
+   * vulnerability.
+   *
+   * <p>So the flag is honoured now, and it is off by default: a scan reports the same findings
+   * every time it runs. Turning it on buys the throughput of a multi-threaded analysis at the cost
+   * of a result that depends on the schedule.
+   */
+  public TuningConfig withParallel(boolean enabled) {
+    return new TuningConfig(
+        contextDepth,
+        worklistMaxSize,
+        z3TimeoutMs,
+        summaryCacheSize,
+        reverseWalkMaxDepth,
+        preScanEnabled,
+        libraryCallClassification,
+        taintCallerStringConcat,
+        pathSensitivity,
+        reportingGroupBy,
+        outputFormat,
+        enabled,
+        perFunctionTimeoutMs,
+        analysedOrigins,
+        analyseSystemLibraries);
+  }
+
   public int contextDepth() {
     return contextDepth;
   }

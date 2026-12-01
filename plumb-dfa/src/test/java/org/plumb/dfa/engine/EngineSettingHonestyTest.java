@@ -40,11 +40,11 @@ import org.plumb.tac.ir.TacProgram;
 import org.plumb.tac.translate.TacTranslator;
 
 /**
- * The two engine settings that used to be read by nobody.
+ * The engine settings that used to be read by nobody.
  *
- * <p>Both knobs were declared in {@code tuning.yaml} and in every checker's entry in {@code
- * checkers.yaml}, and neither was consulted by any analysis code. A user who set them and measured
- * the result would have measured the default, and concluded the setting worked.
+ * <p>Each knob was declared in {@code tuning.yaml} and in every checker's entry in {@code
+ * checkers.yaml}, and none of them was consulted by any analysis code. A user who set them and
+ * measured the result would have measured the default, and concluded the setting worked.
  *
  * <p>The tests here pin what each knob now does:
  *
@@ -54,6 +54,9 @@ import org.plumb.tac.translate.TacTranslator;
  *       check the findings against: every finding is inside one function.
  *   <li>{@code summary_cache_size} bounds the summary cache, and a refused summary is reported as
  *       an incomplete analysis rather than silently dropped.
+ *   <li>{@code performance.parallel} decides whether the ANALYSIS phase may run on a pool of
+ *       workers. It is off by default, because a multi-threaded analysis makes the result depend on
+ *       the schedule, and the difference was always findings that were MISSING.
  * </ul>
  */
 class EngineSettingHonestyTest {
@@ -173,5 +176,60 @@ class EngineSettingHonestyTest {
 
     assertThat(cache.overflowCount()).isEqualTo(0);
     assertThat(cache.size()).isEqualTo(500);
+  }
+
+  @Test
+  @DisplayName("performance.parallel decides whether the analysis may use several threads")
+  void theParallelFlagDecidesTheWorkerCount() {
+    EngineConfig base = ConfigLoader.loadFromClasspath();
+    assertThat(base.tuning().parallel())
+        .as(
+            "the shipped configuration must not ask for a result that depends on the schedule. The"
+                + " multi-threaded analysis was measured to drop findings against a TypeScript"
+                + " corpus, and it dropped them only on some runs -- so the flag stays off")
+        .isFalse();
+
+    DfaEngine shipped =
+        new DfaEngine(base, List.of(new SqlInjectionChecker()), "global", null, 8, null);
+    assertThat(shipped.effectiveAnalysisWorkers(8))
+        .as(
+            "the worker count the caller asks for does not decide how the analysis runs: the"
+                + " configuration does")
+        .isEqualTo(0);
+
+    EngineConfig parallel = base.withTuning(base.tuning().withParallel(true));
+    DfaEngine asked =
+        new DfaEngine(parallel, List.of(new SqlInjectionChecker()), "global", null, 8, null);
+    assertThat(asked.effectiveAnalysisWorkers(8))
+        .as("the flag has to be able to switch the multi-threaded analysis on")
+        .isEqualTo(8);
+  }
+
+  @Test
+  @DisplayName("the worker count does not change the answer when the analysis is on one thread")
+  void theWorkerCountDoesNotChangeTheAnswer() throws Exception {
+    Path file = tmp.resolve("OneThread.java");
+    Files.writeString(file, CROSS_FUNCTION);
+    ParsedSource ps = new JavaSourceParser().parse(file);
+    TacProgram program = new TacTranslator(ps).translate();
+    EngineConfig base = ConfigLoader.loadFromClasspath();
+    List<String> answers = new ArrayList<>();
+    for (int threads : new int[] {0, 1, 8}) {
+      FindingReporter reporter =
+          new DfaEngine(base, List.of(new SqlInjectionChecker()), "global", null, threads, null)
+              .runWithGlobalStore(List.of(program), threads);
+      List<String> out = new ArrayList<>();
+      for (Finding f : reporter.all()) {
+        out.add(f.ruleId() + "@" + f.file() + ":" + f.line() + ":" + f.message());
+      }
+      out.sort(String::compareTo);
+      answers.add(String.join("\n", out));
+    }
+    assertThat(answers.get(0)).as("the fixture must produce a finding").isNotEmpty();
+    assertThat(answers)
+        .as(
+            "the analysis runs on one thread whatever the caller asks for, so the answer cannot"
+                + " depend on the worker count")
+        .containsOnly(answers.get(0));
   }
 }

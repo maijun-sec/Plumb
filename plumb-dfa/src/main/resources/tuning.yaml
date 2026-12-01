@@ -39,5 +39,13 @@ reporting:
 
 # Performance:
 performance:
-  parallel: false                      # multi-threaded analysis (WIP)
+  # The ANALYSIS phase -- the walk over the functions -- runs on one thread unless this is true.
+  # It does NOT govern the parse + translate phase: that one is bounded by --max-parallelism.
+  #
+  # Off by default because a multi-threaded analysis makes the RESULT depend on the SCHEDULE: the
+  # same build over the same sources reported a different set of findings on different runs, and the
+  # difference was always findings that were MISSING. A scanner that quietly stops reporting a
+  # vulnerability -- and reports it again on the next run -- is worse than a slower scanner.
+  # Turn it on for the throughput, and accept that the finding set is then schedule-dependent.
+  parallel: false
   per_function_timeout_ms: 30000       # per-function analysis timeout

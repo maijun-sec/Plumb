@@ -46,19 +46,29 @@ import org.plumb.tac.translate.TacTranslator;
  *
  * <h2>Why this test exists</h2>
  *
- * <p>The parallel worklist was implemented but never used: every production call passed zero
- * workers. The reason was not written down anywhere, and it was not a design decision -- it was
- * that the parallel path was <b>wrong</b>.
+ * <p>The parallel worklist is the optional path now: {@code performance.parallel} decides whether
+ * the analysis runs on a pool of workers, and the shipped configuration says no. The reason is
+ * written down here, because the reason is not a preference.
  *
  * <p>The per-function state -- the fact bag and the side-effect consumer -- was ONE instance shared
  * by every worker. Each worker cleared it and wrote to it while the others were doing the same, so
- * one worker's {@code clear()} erased another worker's facts mid-analysis. The result would have
- * been findings that depend on the thread interleaving: a different set on every run, and a
- * different set from the sequential run.
+ * one worker's {@code clear()} erased another worker's facts mid-analysis. The result was findings
+ * that depend on the thread interleaving: a different set on every run, and a different set from
+ * the sequential run.
+ *
+ * <p>That was fixed -- the state became per-thread -- and the remaining shared structures were
+ * fixed too. But a multi-threaded analysis still has shared state that a schedule can decide: a
+ * guard recorded for one function can be seen by another, and the ORDER in which the workers see
+ * each other's cross-function facts is the schedule's, not the program's. Measured against a
+ * TypeScript corpus, the parallel analysis lost findings that the sequential one found, and it lost
+ * them only on some runs. A finding that is MISSING on one run and PRESENT on the next is the worst
+ * shape a lost finding can have, so the multi-threaded analysis is off by default and the flag has
+ * to be asked for.
  *
  * <p>So the state became per-thread, and this test is the proof that it works. It runs the SAME
  * program twice -- once with one worker, once with several -- and asserts the findings are
- * identical.
+ * identical. The multi-threaded path is reached explicitly, because a test that fell back to the
+ * sequential path would pass for the wrong reason.
  *
  * <h2>What it would catch</h2>
  *
@@ -120,6 +130,19 @@ class ParallelAnalysisConsistencyTest {
       }
       """;
 
+  /**
+   * The configuration that asks for the MULTI-THREADED analysis.
+   *
+   * <p>The shipped configuration turns it OFF, because a result that depends on the schedule is not
+   * a result a scanner can promise. So a test that wants to exercise the parallel worklist has to
+   * ask for it explicitly -- otherwise it would silently exercise the sequential path and pass for
+   * the wrong reason.
+   */
+  private static EngineConfig parallelConfig() {
+    EngineConfig base = ConfigLoader.loadFromClasspath();
+    return base.withTuning(base.tuning().withParallel(true));
+  }
+
   private List<String> run(int threads) throws Exception {
     // The SAME file name every time: the finding carries the file it was found in, so a
     // per-thread file name would make the comparison fail for a reason that has nothing to do
@@ -128,7 +151,7 @@ class ParallelAnalysisConsistencyTest {
     Files.writeString(file, PROGRAM);
     ParsedSource ps = new JavaSourceParser().parse(file);
     TacProgram program = new TacTranslator(ps).translate();
-    EngineConfig config = ConfigLoader.loadFromClasspath();
+    EngineConfig config = parallelConfig();
     List<DfaChecker> checkers = List.of(new CommandInjectionChecker());
     // The factory gives each worker its OWN checkers. A checker carries per-function state, so a
     // shared instance would have one worker's initFunction clear another worker's facts.
@@ -195,7 +218,7 @@ class ParallelAnalysisConsistencyTest {
     Files.writeString(file, THROWING_PROGRAM);
     ParsedSource ps = new JavaSourceParser().parse(file);
     TacProgram program = new TacTranslator(ps).translate();
-    EngineConfig config = ConfigLoader.loadFromClasspath();
+    EngineConfig config = parallelConfig();
     List<DfaChecker> checkers = List.of(new UncaughtExceptionPropagator());
     java.util.function.Supplier<List<DfaChecker>> factory =
         () -> List.of(new UncaughtExceptionPropagator());
@@ -259,7 +282,7 @@ class ParallelAnalysisConsistencyTest {
     Files.writeString(file, RETURN_FLOW_PROGRAM);
     ParsedSource ps = new JavaSourceParser().parse(file);
     TacProgram program = new TacTranslator(ps).translate();
-    EngineConfig config = ConfigLoader.loadFromClasspath();
+    EngineConfig config = parallelConfig();
     List<DfaChecker> checkers = List.of(new CommandInjectionChecker());
     java.util.function.Supplier<List<DfaChecker>> factory =
         () -> List.of(new CommandInjectionChecker());
@@ -337,7 +360,7 @@ class ParallelAnalysisConsistencyTest {
     Files.writeString(file, ALIAS_GUARD_PROGRAM);
     ParsedSource ps = new JavaSourceParser().parse(file);
     TacProgram program = new TacTranslator(ps).translate();
-    EngineConfig config = ConfigLoader.loadFromClasspath();
+    EngineConfig config = parallelConfig();
     List<DfaChecker> checkers = List.of(new NullDerefFromReturnDfaChecker());
     java.util.function.Supplier<List<DfaChecker>> factory =
         () -> List.of(new NullDerefFromReturnDfaChecker());
@@ -372,5 +395,41 @@ class ParallelAnalysisConsistencyTest {
             .isEqualTo(sequential);
       }
     }
+  }
+
+  @Test
+  @DisplayName("the shipped configuration keeps the analysis on one thread")
+  void theShippedConfigurationKeepsTheAnalysisOnOneThread() {
+    EngineConfig base = ConfigLoader.loadFromClasspath();
+    assertThat(base.tuning().parallel())
+        .as(
+            "the shipped configuration must not ask for a result that depends on the schedule: the"
+                + " multi-threaded analysis was measured to drop findings, and it dropped them"
+                + " only on some runs")
+        .isFalse();
+    DfaEngine engine =
+        new DfaEngine(base, List.of(new CommandInjectionChecker()), "global", null, 8, null);
+    assertThat(engine.effectiveAnalysisWorkers(8))
+        .as(
+            "the worker count the caller asks for does not decide how the analysis runs: the"
+                + " configuration does. A caller that asks for eight workers and gets one is not a"
+                + " failure -- the configuration asked for a result that does not depend on the"
+                + " schedule")
+        .isEqualTo(0);
+  }
+
+  @Test
+  @DisplayName("the configuration can switch the multi-threaded analysis on")
+  void theConfigurationCanSwitchTheMultiThreadedAnalysisOn() {
+    EngineConfig base = ConfigLoader.loadFromClasspath();
+    EngineConfig parallel = base.withTuning(base.tuning().withParallel(true));
+    DfaEngine engine =
+        new DfaEngine(parallel, List.of(new CommandInjectionChecker()), "global", null, 8, null);
+    assertThat(engine.effectiveAnalysisWorkers(8))
+        .as("the flag has to be able to switch the multi-threaded analysis on")
+        .isEqualTo(8);
+    assertThat(engine.effectiveAnalysisWorkers(0))
+        .as("asking for no workers at all stays sequential whatever the flag says")
+        .isEqualTo(0);
   }
 }

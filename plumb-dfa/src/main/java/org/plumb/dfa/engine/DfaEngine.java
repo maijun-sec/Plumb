@@ -476,8 +476,49 @@ public final class DfaEngine {
   }
 
   /**
-   * Run the analysis. Delegates to {@link #runParallel(TacProgram, int)} when {@code parallelism >
-   * 0}, otherwise to {@code runSequential}.
+   * The number of workers the ANALYSIS phase may use.
+   *
+   * <p><b>What this decides.</b> Whether the part that WALKS the functions and asks the checkers
+   * about them runs on a pool of workers or on one thread. It does not decide the parse and
+   * translate phase -- that one is bounded by the CLI's {@code --max-parallelism}, and the two are
+   * independent.
+   *
+   * <p><b>Why the decision is the configuration's and not the caller's.</b> The multi-threaded
+   * analysis was declared in {@code tuning.yaml} as work in progress, with the flag off, and the
+   * code read the declaration and ignored it: the analysis ran on a pool of workers anyway. That
+   * made the scan's output depend on the SCHEDULE. The same build, over the same sources, reported
+   * a different set of findings on different runs, and the difference was always findings that were
+   * MISSING -- never findings that were wrong. That is the worst shape a lost finding can have: a
+   * scanner that quietly stops reporting a vulnerability, and reports it again on the next run.
+   *
+   * <p>So the declaration is honoured now. With the flag off -- the default -- the analysis runs on
+   * one thread, in the merged order, and a scan reports the same findings every time. Turning the
+   * flag on buys the throughput of a multi-threaded analysis at the cost of a result that depends
+   * on the schedule.
+   *
+   * @param requested the worker count the caller asked for
+   * @return the worker count the analysis may actually use; zero means one thread
+   */
+  int effectiveAnalysisWorkers(int requested) {
+    if (requested <= 0) {
+      return 0;
+    }
+    org.plumb.dfa.config.TuningConfig tuning = config == null ? null : config.tuning();
+    if (tuning == null || !tuning.parallel()) {
+      LOG.info(
+          "the multi-threaded analysis is off (performance.parallel=false), so the analysis runs on"
+              + " one thread and the scan reports the same findings every time");
+      return 0;
+    }
+    return requested;
+  }
+
+  /**
+   * Run the analysis. Delegates to {@link #runParallel(TacProgram, int)} when {@code parallelism}
+   * is positive, otherwise to {@code runSequential}.
+   *
+   * <p>The multi-threaded analysis is only reached when the configuration asks for it -- see {@link
+   * #effectiveAnalysisWorkers(int)}.
    */
   public FindingReporter run(TacProgram program) {
     if (parallelism > 0) {
@@ -600,9 +641,13 @@ public final class DfaEngine {
     int fnCount = 0;
     int summaryCount = 0;
     Set<SourceOrigin> analysedOrigins = config.tuning().analysedOrigins();
-    if (threads > 0) {
+    // The configuration decides whether the analysis may run on several threads at all -- see
+    // effectiveAnalysisWorkers(int). The sequential walk below is the merged order, so it is the
+    // same walk every time, and a scan reports the same findings every time.
+    int analysisThreads = effectiveAnalysisWorkers(threads);
+    if (analysisThreads > 0) {
       // parallel
-      fnCount = runWorklistGlobal(ctx, programView, cg, threads, store, analysedOrigins);
+      fnCount = runWorklistGlobal(ctx, programView, cg, analysisThreads, store, analysedOrigins);
       summaryCount = ctx.summaryCache().size();
     } else {
       // sequential
@@ -643,9 +688,8 @@ public final class DfaEngine {
     }
     long ms = System.currentTimeMillis() - t0;
     LOG.info(
-        "DfaEngine run (global, {} workers): {} functions "
-            + "analysed, {} summarised, {} findings, {} ms",
-        Math.max(1, threads),
+        "DfaEngine run (global, {}): {} functions " + "analysed, {} summarised, {} findings, {} ms",
+        analysisThreads > 0 ? (analysisThreads + " workers") : "sequential",
         fnCount,
         summaryCount,
         reporter.size(),
@@ -2517,7 +2561,11 @@ public final class DfaEngine {
 
   public FindingReporter runParallel(TacProgram program, int threads) {
     Objects.requireNonNull(program, "program");
-    if (threads <= 0) {
+    // The configuration decides whether the analysis may run on several threads at all -- see
+    // effectiveAnalysisWorkers(int). A caller that asks for four workers and gets one is not a
+    // failure: the configuration asked for a result that does not depend on the schedule.
+    int workers = effectiveAnalysisWorkers(threads);
+    if (workers <= 0) {
       return this.runSequential(program);
     }
     long t0 = System.currentTimeMillis();
@@ -2531,7 +2579,7 @@ public final class DfaEngine {
     LOG.info(
         "Building call graph via {} (parallel mode, {} workers)...",
         (Object) strategy.name(),
-        (Object) threads);
+        (Object) workers);
     CallGraph cg = strategy.build();
     this.budget = new AnalysisBudget(this.config.tuning());
     this.orderCache = new FunctionOrderCache();
@@ -2541,11 +2589,11 @@ public final class DfaEngine {
     reporter.setContext(ctx);
     reporter.setModuleScope(moduleScope());
     DfaEngine.registerSourcePaths(ctx, program, this.functionSourcePaths);
-    int analysed = this.runWorklist(ctx, program, cg, threads);
+    int analysed = this.runWorklist(ctx, program, cg, workers);
     long ms = System.currentTimeMillis() - t0;
     LOG.info(
         "DfaEngine run (parallel x{}): {} functions analysed, {} summarised, {} findings, {} ms",
-        new Object[] {threads, analysed, ctx.summaryCache().size(), reporter.size(), ms});
+        new Object[] {workers, analysed, ctx.summaryCache().size(), reporter.size(), ms});
     logBudgetReport(ctx);
     logDroppedTraceEdges(droppedTraceEdgesBefore);
     return reporter;
