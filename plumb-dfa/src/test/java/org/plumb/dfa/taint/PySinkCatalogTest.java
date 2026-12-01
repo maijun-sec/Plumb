@@ -796,15 +796,27 @@ class PySinkCatalogTest {
         .as("a cursor whose class the front end could not type still runs a statement")
         .isTrue();
 
-    // The reverse: a cursor whose class IS known is not this pattern's business,
-    // and a name that starts with print is not a print.
+    // A cursor whose class IS known still runs the statement it is given: the
+    // Python table names the METHOD and asks only that the call have an owner,
+    // because the handle is often the application's own wrapper -- a class with
+    // an `execute` method that runs SQL -- and no catalogue can name a class it
+    // has never seen. A name that merely starts with print is not a print, and a
+    // name that merely starts with execute is not a statement.
     assertThat(
             config
                 .sinkFamilies()
                 .byName("sql.sinks")
                 .orElseThrow()
                 .matches("sqlite3.Cursor.execute/1", SourceLanguage.PYTHON3))
-        .as("a cursor with a known class does not carry the stand-in owner")
+        .as("a cursor with a known class runs the statement it is given")
+        .isTrue();
+    assertThat(
+            config
+                .sinkFamilies()
+                .byName("sql.sinks")
+                .orElseThrow()
+                .matches("app.executes/1", SourceLanguage.PYTHON3))
+        .as("a name that starts with execute is not an execute")
         .isFalse();
     assertThat(
             config

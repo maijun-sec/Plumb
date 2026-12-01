@@ -7046,6 +7046,36 @@ families:
         # `.execute` is a statement.
         - pattern: '^<unknown>\.execute\b(/\d+)?'
           arg_index: 0
+        # The same method reached through a name the program IMPORTED. The
+        # side car resolves the owner through the import, so the owner is
+        # the module path the import named: `from app_runtime import db`
+        # then `db.execute(...)` arrives as `app_runtime.db.execute/1`,
+        # and the rule that only knew the placeholder never saw it.
+        #
+        # The owner is named only as "SOMETHING.execute", because the
+        # handle is often the APPLICATION'S OWN wrapper -- a class with an
+        # `execute` method that runs SQL -- and no catalogue can name a
+        # class it has never seen. The rule therefore names the METHOD,
+        # and the owner has to be there: a free function called execute
+        # is not a statement.
+        - pattern: '^[\w.]+\.execute\b(/\d+)?'
+          arg_index: 0
+        # SQLALCHEMY'S OWN RAW-SQL EXECUTION. The connection sends the
+        # string as it is, so the string IS the statement.
+        - pattern: '^(?:<unknown>|[\w.]+)\.exec_driver_sql\b(/\d+)?'
+          arg_index: 0
+        # DJANGO'S ORM MANAGER. `raw` takes a whole statement and `extra`
+        # takes a SQL fragment, so both of them carry the statement text.
+        # The owner is the model's manager -- `User.objects` -- and the
+        # model is the application's own, so the rule names the manager's
+        # own shape rather than one model's path.
+        - pattern: '\.objects\.(raw|extra)\b(/\d+)?'
+          arg_index: 0
+        # SQLALCHEMY'S RAW-SQL CONSTRUCTOR. `text(...)` builds a statement
+        # the session then sends as it is, so the string it is given is the
+        # statement.
+        - pattern: '^sqlalchemy\.text\b(/\d+)?'
+          arg_index: 0
 
   ssrf.sinks:
     cwe: CWE-918
@@ -7589,6 +7619,23 @@ families:
         # sent, and the client decides what to put in it, so a header is as
         # much the caller's input as a form field is.
         - 'request.headers'
+        # DJANGO'S OWN CONTAINERS. The view's `request` parameter carries
+        # them, and each one is a keyed access on that parameter -- so the
+        # entry is (the variable, the key) and the engine marks the value
+        # the access produces.
+        #
+        # GET and POST are the query string and the form body: the caller
+        # wrote both. `body` is the raw request body, and `files` is what the
+        # caller uploaded. META is the WSGI environ: the HTTP_* keys in it
+        # are the headers the client sent, and a program that reads one of
+        # them is reading the client's own words.
+        - 'request.GET'
+        - 'request.POST'
+        - 'request.body'
+        - 'request.META'
+        - 'request.files'
+        # FastAPI's query parameters, under the name it gives them.
+        - 'request.query_params'
       # The web framework's request object. Its dictionaries are the query
       # string, the path parameters, the body and the cookies of the
       # request that is being served.

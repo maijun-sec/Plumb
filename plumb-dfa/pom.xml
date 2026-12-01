@@ -303,6 +303,19 @@
                              of expanding it. -->
                         <include>org/plumb/dfa/taint/PySinkPathXmlTest.java</include>
 
+                        <!-- The Python SQL-injection rule. The catalogue
+                             was empty of both halves of the flow: the
+                             framework's own request containers were not
+                             declared as sources, and the statement
+                             shapes were named only through the
+                             placeholder the front end uses when it
+                             cannot resolve a type, while a cursor
+                             reached through an import arrives with the
+                             module path the import named. The
+                             signatures in the test are the ones the
+                             side car produced. -->
+                        <include>org/plumb/dfa/taint/PySqlSinkCatalogTest.java</include>
+
                         <!-- The ArkTS rule layer. ArkTS is a third
                              script language with its own front end, and
                              whether a catalogue entry reaches it is a
