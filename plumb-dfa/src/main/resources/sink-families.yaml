@@ -7818,7 +7818,7 @@ families:
       - pattern: '^java\.util\.Map\.put(/\d+)?'
         arg_index: [-2, 1]
       - pattern: '^org\.springframework\.web\.(servlet|portlet)\.ModelAndView\.\<init\>(/\d+)?'
-        arg_index: 0
+        arg_index: 1
       - pattern: '^org\.springframework\.web\.servlet\.ModelAndView\.addAllObjects(/\d+)?'
         arg_index: 0
       - pattern: '^org\.springframework\.web\.servlet\.ModelAndView\.addObject(/\d+)?'
@@ -7840,15 +7840,15 @@ families:
       - pattern: '^javax\.ws\.rs\.core\.Response\$ResponseBuilder\.entity(/\d+)?'
         arg_index: 0
       - pattern: '^(javax|jakarta)\.servlet\.http\.HttpSession\.((set|remove)Attribute|putValue)(/\d+)?'
-        arg_index: 0
+        arg_index: 1
       - pattern: '^((javax|jakarta)\.servlet\.jsp\.JspContext|(javax|jakarta)\.servlet\.jsp\.PageContext)\.(set|remove)Attribute(/\d+)?'
-        arg_index: 0
+        arg_index: 1
       - pattern: '^(javax|jakarta)\.servlet\.Servlet(Request|Context)\.(set|remove)Attribute(/\d+)?'
-        arg_index: 0
+        arg_index: 1
       - pattern: '^javax\.portlet\.PortletSession\.(set|remove)Attribute(/\d+)?'
-        arg_index: 0
+        arg_index: 1
       - pattern: '^javax\.portlet\.Portlet(Request|Context)\.(set|remove)Attribute(/\d+)?'
-        arg_index: 0
+        arg_index: 1
       - pattern: '^software\.amazon\.awssdk\.services\.s3\.model\.Permission\.(fromValue|valueOf)(/\d+)?'
         arg_index: 0
       - pattern: '^software\.amazon\.awssdk\.services\.s3\.model\.(Object|Bucket)CannedACL\.(fromValue|valueOf)(/\d+)?'
@@ -7876,17 +7876,23 @@ families:
       - pattern: '^(com\.amazonaws\.services\.s3\.model\.CanonicalGrantee|com\.amazonaws\.services\.s3\.model\.EmailAddressGrantee)\.\<init\>(/\d+)?'
         arg_index: 0
       - pattern: '^org\.apache\.wicket\.Session\.(set|remove)Attribute(/\d+)?'
-        arg_index: 0
+        arg_index: 1
       - pattern: '^org\.apache\.velocity\.context\.AbstractContext\.put(/\d+)?'
         arg_index: 1
       - pattern: '^org\.apache\.struts\.taglib\.tiles\.InsertTag\.(setName|setBeanName|setBeanProperty)(/\d+)?'
         arg_index: 0
-      - '^javax\.servlet\.http\.HttpSession\.setAttribute(/\d+)?'
-      - '^HttpSession\.setAttribute(/\d+)?'
-      - '^javax\.servlet\.http\.HttpServletRequest\.setAttribute(/\d+)?'
-      - '^HttpServletRequest\.setAttribute(/\d+)?'
-      - '^javax\.servlet\.ServletContext\.setAttribute(/\d+)?'
-      - '^ServletContext\.setAttribute(/\d+)?'
+      - pattern: '^javax\.servlet\.http\.HttpSession\.setAttribute(/\d+)?'
+        arg_index: 1
+      - pattern: '^HttpSession\.setAttribute(/\d+)?'
+        arg_index: 1
+      - pattern: '^javax\.servlet\.http\.HttpServletRequest\.setAttribute(/\d+)?'
+        arg_index: 1
+      - pattern: '^HttpServletRequest\.setAttribute(/\d+)?'
+        arg_index: 1
+      - pattern: '^javax\.servlet\.ServletContext\.setAttribute(/\d+)?'
+        arg_index: 1
+      - pattern: '^ServletContext\.setAttribute(/\d+)?'
+        arg_index: 1
       - '^java\.util\.concurrent\.ConcurrentHashMap\.put(/\d+)?'
       - '^ConcurrentHashMap\.put(/\d+)?'
       - '^java\.util\.HashMap\.put(/\d+)?'
