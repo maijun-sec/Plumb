@@ -119,9 +119,23 @@ class SinkFamilyWatcherInvariantTest {
    * reads it from. A rule that is not a taint rule -- where the dangerous thing is the CALL rather
    * than a value reaching it -- looks the family up in the registry instead, so the name lives in a
    * constant of the checker and not in a rule.
+   *
+   * <p>The {@code nullable-return} families are of that second kind. They name the calls whose
+   * result may be ABSENT, and the null-dereference checker reads them out of the registry to decide
+   * whether a call's result may be null or may be false. They are not sinks: nothing is reported on
+   * them, and the checker that reads them reports on its own family instead. They carry a CWE on
+   * purpose -- a family without one is a taint SOURCE family, and a source family seeds taint,
+   * which would make every {@code DB::selectOne} an untrusted value and light up the SQL sinks --
+   * so the CWE is what keeps them out of the source business, not what makes them sinks.
    */
   private static final Map<String, String> WATCHED_WITHOUT_A_RULE =
-      Map.of("file-permission.sinks", "FilePermissionChecker looks the family up in the registry");
+      Map.of(
+          "file-permission.sinks",
+          "FilePermissionChecker looks the family up in the registry",
+          "nullable-return.calls",
+          "NullDerefFromReturnDfaChecker looks the family up in the registry",
+          "nullable-return.false-calls",
+          "NullDerefFromReturnDfaChecker looks the family up in the registry");
 
   /** The language each measured API is written in. */
   private static final Map<String, SourceLanguage> LANGUAGE_OF =
