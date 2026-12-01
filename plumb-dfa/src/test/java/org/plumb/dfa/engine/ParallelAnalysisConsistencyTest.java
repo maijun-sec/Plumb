@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.plumb.dfa.checkers.controlflow.UncaughtExceptionPropagator;
 import org.plumb.dfa.checkers.taint.CommandInjectionChecker;
+import org.plumb.dfa.checkers.taint.NullDerefFromReturnDfaChecker;
 import org.plumb.dfa.config.ConfigLoader;
 import org.plumb.dfa.config.EngineConfig;
 import org.plumb.parser.JavaSourceParser;
@@ -290,6 +291,84 @@ class ParallelAnalysisConsistencyTest {
                     + " -- and it can only do that after the callee has written it. A worker count"
                     + " that lets the caller run first loses the finding, and loses it only"
                     + " sometimes, which is the worst shape a lost finding can have")
+            .isEqualTo(sequential);
+      }
+    }
+  }
+
+  /**
+   * A program where a NULL GUARD on one name has to decide whether it covers another.
+   *
+   * <p>The fixture is the shape the corpus lost findings had: a name that is a copy of a call
+   * result, and a method call on it. The rule reports the copy -- the call result may be absent and
+   * nothing proves it is not -- and the guard on the ORIGINAL name is what has to be weighed
+   * against it.
+   *
+   * <p>That weighing asks the copy-equivalence structure which names are the same reference, and
+   * the structure is shared by every worker. When two workers rewrote it at the same time, two
+   * names that were never related could end up in one class, the guard would then "cover" a name it
+   * does not cover, and the finding would disappear. The mechanism is pinned by {@code
+   * CopyEquivalenceReadOnlyTest}; this test pins the property the mechanism serves.
+   */
+  private static final String ALIAS_GUARD_PROGRAM =
+      """
+      class Maker {
+        Object make() {
+          return new Object();
+        }
+      }
+
+      class Guarded {
+        void entry(Object guarded) {
+          if (guarded == null) {
+            return;
+          }
+          Object copy = guarded;
+          Object made = new Maker().make();
+          copy.toString();
+          made.toString();
+        }
+      }
+      """;
+
+  /** Run the alias-guard fixture with the given worker count. */
+  private List<String> runAliasGuard(int threads) throws Exception {
+    Path file = tmp.resolve("Guarded.java");
+    Files.writeString(file, ALIAS_GUARD_PROGRAM);
+    ParsedSource ps = new JavaSourceParser().parse(file);
+    TacProgram program = new TacTranslator(ps).translate();
+    EngineConfig config = ConfigLoader.loadFromClasspath();
+    List<DfaChecker> checkers = List.of(new NullDerefFromReturnDfaChecker());
+    java.util.function.Supplier<List<DfaChecker>> factory =
+        () -> List.of(new NullDerefFromReturnDfaChecker());
+    FindingReporter reporter =
+        new DfaEngine(config, checkers, "global", null, threads, factory)
+            .runWithGlobalStore(List.of(program), threads);
+    List<String> out = new ArrayList<>();
+    for (Finding f : reporter.all()) {
+      out.add(f.ruleId() + "@" + f.file() + ":" + f.line() + ":" + f.message());
+    }
+    out.sort(String::compareTo);
+    return out;
+  }
+
+  @Test
+  @DisplayName("a guard covers the same names at every worker count")
+  void aliasGuardAgreesAtEveryWorkerCount() throws Exception {
+    List<String> sequential = runAliasGuard(0);
+    assertThat(sequential)
+        .as(
+            "the fixture must produce a finding sequentially, or the comparison below is vacuous:"
+                + " two empty lists are equal")
+        .isNotEmpty();
+    for (int threads : new int[] {1, 2, 4, 8}) {
+      for (int attempt = 0; attempt < 3; attempt++) {
+        assertThat(runAliasGuard(threads))
+            .as(
+                "the guard covers a name because the copy-equivalence structure says the two names"
+                    + " are the same reference. If two workers rewrote that structure at the same"
+                    + " time, two unrelated names could end up in one class, and the guard would"
+                    + " silence a finding it does not cover")
             .isEqualTo(sequential);
       }
     }

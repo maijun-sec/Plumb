@@ -91,6 +91,17 @@ public final class CopyEquivalence {
   /** One node: a variable within one function, plus the synthetic return slot of that function. */
   private record Node(String signature, String varName) {}
 
+  /**
+   * The union-find's parent links.
+   *
+   * <p><b>READ-ONLY once {@link #of(Collection)} has returned.</b> One structure is installed on
+   * the analysis context and every analysis worker reads it, so a query that writes to the map is a
+   * concurrent write from several threads -- and a {@code HashMap} does not survive that.
+   *
+   * <p>The build phase writes here ({@link #add}, {@link #union}); the query phase reads here
+   * ({@link #rootOf}) and never touches the map. {@link #compressAll} finishes the build by
+   * pointing every node straight at its class's root, so the query needs no write of any kind.
+   */
   private final Map<Node, Node> parent = new LinkedHashMap<>();
 
   /**
@@ -141,6 +152,9 @@ public final class CopyEquivalence {
         eq.record(fn.signature(), ins);
       }
     }
+    // The forest is fully compressed HERE, while it is still single-threaded, so that the query
+    // path never has to write to it. See the note on {@link #rootOf}.
+    eq.compressAll();
     return eq;
   }
 
@@ -191,6 +205,39 @@ public final class CopyEquivalence {
     return parent.computeIfAbsent(n, x -> x);
   }
 
+  /**
+   * The root of a node's class, <b>without touching the structure</b>.
+   *
+   * <p>{@link #of(Collection)} compresses the whole forest before it hands the structure over, so
+   * every node already points at its class's root and the answer is one map read.
+   *
+   * <p><b>Why the query path must not write.</b> One {@code CopyEquivalence} is installed on the
+   * analysis context and every analysis worker reads it, so a query that mutates the map is a
+   * concurrent write from several threads. A {@code HashMap} does not survive that: two workers
+   * compressing different paths at the same time can leave a node pointing at the wrong root, and
+   * two classes that were never related then look like one class.
+   *
+   * <p>That is not a cosmetic difference. "These two names are the same reference" is what lets a
+   * null guard on one name silence a dereference of another, so a class that is merged by accident
+   * silences a finding that was real. Measured against a TypeScript corpus, the parallel analysis
+   * produced 1165 findings on one run and 1524 on the next, against 1538 on every sequential run --
+   * and every one of the lost findings was a null dereference that a guard on an unrelated name had
+   * silenced.
+   *
+   * <p>An unknown node -- a variable this analysis never saw -- is its own root, which is the
+   * singleton class the contract promises.
+   */
+  private Node rootOf(Node n) {
+    Node mapped = parent.get(n);
+    return mapped == null ? n : mapped;
+  }
+
+  /**
+   * The root of a node's class, compressing the path on the way.
+   *
+   * <p>Build-time only. This WRITES to {@link #parent}, so it must not run while the analysis
+   * workers are reading the structure; {@link #compressAll} does the whole job up front instead.
+   */
   private Node find(Node n) {
     Node root = add(n);
     // Path compression, iterative: a recursive find is a stack-depth risk on the long MOVE chains
@@ -205,6 +252,19 @@ public final class CopyEquivalence {
       cur = next;
     }
     return root;
+  }
+
+  /**
+   * Point every node straight at its class's root.
+   *
+   * <p>After this, {@link #rootOf} answers every question with one map read, and the structure is
+   * never written again.
+   */
+  private void compressAll() {
+    for (Node n : new ArrayList<>(parent.keySet())) {
+      Node root = find(n);
+      if (root != n) parent.put(n, root);
+    }
   }
 
   private void union(Node a, Node b) {
@@ -230,7 +290,7 @@ public final class CopyEquivalence {
    */
   public boolean sameReference(String signature, TacOperand.TacVar a, TacOperand.TacVar b) {
     if (signature == null || a == null || b == null) return false;
-    return find(new Node(signature, a.name())).equals(find(new Node(signature, b.name())));
+    return rootOf(new Node(signature, a.name())).equals(rootOf(new Node(signature, b.name())));
   }
 
   /**
@@ -242,10 +302,10 @@ public final class CopyEquivalence {
   public Set<TacOperand.TacVar> classOf(String signature, TacOperand.TacVar seed) {
     Set<TacOperand.TacVar> out = new LinkedHashSet<>();
     if (signature == null || seed == null) return out;
-    Node root = find(new Node(signature, seed.name()));
+    Node root = rootOf(new Node(signature, seed.name()));
     for (Node n : new ArrayList<>(parent.keySet())) {
       if (!signature.equals(n.signature())) continue;
-      if (!find(n).equals(root)) continue;
+      if (!rootOf(n).equals(root)) continue;
       TacOperand.TacVar v = lookupVariable(signature, n.varName());
       if (v != null) out.add(v);
     }

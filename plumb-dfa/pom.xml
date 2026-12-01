@@ -467,6 +467,18 @@
                              (allocation identity, field/array
                              sensitivity, cross-method returns). -->
                         <include>org/plumb/dfa/points/R1106PointsToSolverTest.java</include>
+                        <!-- The points-to store is written by the analysis
+                             workers, so it has to survive concurrent writes:
+                             a plain HashMap loses an entry when two workers
+                             insert at the same time, and a lost entry is a
+                             fact the rules will believe. -->
+                        <include>org/plumb/dfa/points/ConcurrentPointsToWriteTest.java</include>
+                        <!-- The copy-equivalence structure is read by every
+                             worker, so a query that writes to it is a
+                             concurrent write. It answers a question with a
+                             read, and the structure is read-only once it has
+                             been built. -->
+                        <include>org/plumb/dfa/points/CopyEquivalenceReadOnlyTest.java</include>
                         <!-- R1107: CALL_SITE context sensitivity must
                              actually separate two invocations of the
                              same method, with the context-insensitive
