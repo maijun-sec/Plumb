@@ -275,6 +275,15 @@ public final class AnalysisContext {
   private final java.util.Map<String, java.nio.file.Path> sourcePathByEnclosingClass =
       new java.util.HashMap<>();
 
+  /**
+   * The keys that named more than one file, and so name none.
+   *
+   * <p>See {@link #registerSourcePath(String, java.nio.file.Path)} for why a key that names several
+   * files is dropped rather than resolved to one of them.
+   */
+  private final java.util.Set<String> ambiguousSourcePathKeys =
+      java.util.concurrent.ConcurrentHashMap.newKeySet();
+
   public AnalysisContext(
       TacProgram program, CallGraph callGraph, EngineConfig config, FindingReporter reporter) {
     this(
@@ -960,10 +969,32 @@ public final class AnalysisContext {
    * program's functions and uses each function's enclosing class to look up the file path) and by
    * the ScanRunner (which can pre-populate the map for single-file scans where {@code
    * program.sourcePath()} gives the only file path).
+   *
+   * <p><b>WHY A KEY THAT NAMES MORE THAN ONE FILE IS DROPPED.</b> The key here is an enclosing
+   * scope OR a signature, and neither of them always names one file. A Go package-level function
+   * carries its PACKAGE as the scope and every file of the package shares it. A Java method's
+   * signature is its name and its parameters, and two classes in two files may each declare {@code
+   * write(String)}. A key that names several files cannot identify a file, so resolving it to one
+   * of them is a wrong answer that looks like an answer -- the finding names a file that does not
+   * hold the code the message describes, and the de-duplication key carries that file, so two
+   * findings of two files collapse into one.
+   *
+   * <p>The key is therefore dropped, and the caller falls back to the other key: a Java method
+   * whose signature is shared falls back to the enclosing class, which is one class in one file; a
+   * Go function falls forward to the signature, which carries the package and the function's name.
    */
   public void registerSourcePath(String enclosingClass, java.nio.file.Path sourcePath) {
     if (enclosingClass == null || enclosingClass.isEmpty() || sourcePath == null) return;
-    sourcePathByEnclosingClass.put(enclosingClass, sourcePath);
+    if (ambiguousSourcePathKeys.contains(enclosingClass)) return;
+    java.nio.file.Path existing = sourcePathByEnclosingClass.get(enclosingClass);
+    if (existing == null) {
+      sourcePathByEnclosingClass.put(enclosingClass, sourcePath);
+      return;
+    }
+    if (!existing.equals(sourcePath)) {
+      sourcePathByEnclosingClass.remove(enclosingClass);
+      ambiguousSourcePathKeys.add(enclosingClass);
+    }
   }
 
   /**
@@ -986,6 +1017,10 @@ public final class AnalysisContext {
    * reported with {@code file="unknown"}.
    *
    * <p>The signature is registered alongside the enclosing class for exactly that reason.
+   *
+   * <p>The answer is {@code null} when the signature names MORE THAN ONE function -- two classes in
+   * two files may each declare {@code write(String)} -- because a signature that names two
+   * functions names no file. The caller falls back to the enclosing class then.
    *
    * @param signature the function's signature
    * @return the source path, or {@code null} when none is registered

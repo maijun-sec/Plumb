@@ -24,7 +24,6 @@ package org.plumb.main;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -238,7 +237,7 @@ public final class IrAnalysisRunner {
     // finding's filePath as "unknown". The map is derived from the per-program
     // source paths the IR carries -- the IR is the only input, so this works on
     // a machine that has never seen the source.
-    Map<String, Path> sourcePaths = new HashMap<>();
+    org.plumb.dfa.engine.SourcePathIndex index = new org.plumb.dfa.engine.SourcePathIndex();
     for (TacProgram src : sources) {
       Path path = src.sourcePath();
       if (path == null) continue;
@@ -249,10 +248,26 @@ public final class IrAnalysisRunner {
       for (TacFunction fn : src.functions()) {
         String enc = fn.enclosingClass();
         if (enc != null && !enc.isEmpty()) {
-          sourcePaths.putIfAbsent(enc, mapped);
+          index.register(enc, mapped);
+        }
+        // The SIGNATURE as well. A language with classes puts one class in
+        // one file, so the scope resolves the file on its own; Go has no
+        // classes, so a package-level function carries its PACKAGE as the
+        // scope and every file of the package shares it. The signature
+        // identifies the function, and a function lives in exactly one file.
+        //
+        // Neither key always names one file: the scope is shared by a whole
+        // Go package, and the signature is shared by two classes that each
+        // declare a method of the same name. A key that names several files
+        // names none, so the index drops it and the reporter falls back to
+        // the other key.
+        String sig = fn.signature();
+        if (sig != null && !sig.isEmpty()) {
+          index.register(sig, mapped);
         }
       }
     }
+    Map<String, Path> sourcePaths = index.paths();
 
     // NOTE: no `withStaticFieldResolverRoot(...)` here, and there must not be
     // one. Cross-file `public static final` resolution reads .java files from
@@ -297,17 +312,24 @@ public final class IrAnalysisRunner {
   public IrAnalysisResult analyze(TacProgram program, SourcePathMapper mapper) {
     Objects.requireNonNull(program, "program");
     SourcePathMapper paths = mapper == null ? SourcePathMapper.identity() : mapper;
-    Map<String, Path> sourcePaths = new HashMap<>();
+    org.plumb.dfa.engine.SourcePathIndex index = new org.plumb.dfa.engine.SourcePathIndex();
     Path path = program.sourcePath();
     if (path != null) {
       Path mapped = paths.map(path);
       for (TacFunction fn : program.functions()) {
         String enc = fn.enclosingClass();
         if (enc != null && !enc.isEmpty()) {
-          sourcePaths.putIfAbsent(enc, mapped);
+          index.register(enc, mapped);
+        }
+        // The SIGNATURE as well: it identifies the function, and a function
+        // lives in exactly one file.
+        String sig = fn.signature();
+        if (sig != null && !sig.isEmpty()) {
+          index.register(sig, mapped);
         }
       }
     }
+    Map<String, Path> sourcePaths = index.paths();
     DfaEngine engine =
         new DfaEngine(config, checkers, "global", null).withFunctionSourcePaths(sourcePaths);
     FindingReporter reporter = engine.runWithGlobalStore(List.of(program), 0);

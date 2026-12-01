@@ -544,17 +544,22 @@ public final class DfaEngine {
     // synthetic MergedProgram.asProgram() has a null sourcePath, so
     // the engine's own fallback would leave the path as "unknown"
     // without this map.
-    java.util.Map<String, java.nio.file.Path> crossTuSourcePaths =
-        functionSourcePaths == null
-            ? new java.util.HashMap<>()
-            : new java.util.HashMap<>(functionSourcePaths);
+    //
+    // THE INDEX DROPS A KEY THAT NAMES MORE THAN ONE FILE. The key is an
+    // enclosing scope or a signature, and neither always names one file:
+    // a Go package-level function carries its PACKAGE as the scope and
+    // every file of the package shares it, and two Java classes in two
+    // files may each declare a method with the same signature. A key
+    // that names several files names none, and the reporter falls back
+    // to the other key.
+    SourcePathIndex sourcePaths = new SourcePathIndex();
     for (TacProgram src : programs) {
       java.nio.file.Path sp = src.sourcePath();
       if (sp == null) continue;
       for (TacFunction fn : src.functions()) {
         String enc = fn.enclosingClass();
         if (enc != null && !enc.isEmpty()) {
-          crossTuSourcePaths.putIfAbsent(enc, sp);
+          sourcePaths.register(enc, sp);
         }
         // The SIGNATURE is registered as well, because a TOP-LEVEL function has no
         // enclosing class: a Kotlin or Scala file-level function, or a Java file's
@@ -563,11 +568,24 @@ public final class DfaEngine {
         // reported as file="unknown".
         String sig = fn.signature();
         if (sig != null && !sig.isEmpty()) {
-          crossTuSourcePaths.putIfAbsent(sig, sp);
+          sourcePaths.register(sig, sp);
         }
       }
     }
-    registerSourcePaths(ctx, programView, crossTuSourcePaths);
+    // The caller's map is AUTHORITATIVE and is applied LAST, overriding the
+    // engine's own registration. The IR workflow rewrites the paths on the
+    // way in, so that a finding names the consumer's tree and not the
+    // producer's; the rewrite has to survive. The engine's own registration
+    // of the same key carries the producer's path, so the two DIFFER, and a
+    // plain registration would read that difference as one key naming two
+    // files and drop the key -- losing both the rewrite and the finding's
+    // file.
+    if (functionSourcePaths != null) {
+      for (Map.Entry<String, Path> e : functionSourcePaths.entrySet()) {
+        sourcePaths.override(e.getKey(), e.getValue());
+      }
+    }
+    registerSourcePaths(ctx, programView, sourcePaths.paths());
     // initEngine
     for (DfaChecker c : checkers) {
       try {

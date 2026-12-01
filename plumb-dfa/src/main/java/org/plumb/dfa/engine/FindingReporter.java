@@ -171,14 +171,41 @@ public final class FindingReporter {
     if (ctx != null && (ff.filePath() == null || ff.filePath().isEmpty())) {
       TacFunction fn = ctx.currentFunction();
       if (fn != null) {
-        String resolved = ctx.sourcePathForEnclosingClass(fn.enclosingClass());
+        // The SIGNATURE is consulted FIRST, and the enclosing scope second.
+        //
+        // WHY THE ORDER. The enclosing scope is one file for a language
+        // with classes, so the scope resolves the file on its own. Go has
+        // no classes: a package-level function carries its PACKAGE as the
+        // scope, and every file of a package shares that scope. The scope
+        // therefore resolves a whole package to a single file, and a
+        // finding in any other file of the package was reported against
+        // that one file -- the line and the message were right and the file
+        // was not.
+        //
+        // The signature identifies the FUNCTION, and a function lives in
+        // exactly one file, so it is the key that resolves the file
+        // correctly. It is also the only key a TOP-LEVEL function has: a
+        // Kotlin or Scala file-level function, or a Java file's
+        // package-private helper declared outside any class, has no
+        // enclosing scope, and the scope lookup cannot resolve it at all.
+        //
+        // NEITHER KEY ALWAYS NAMES ONE FUNCTION, so a key that names
+        // several is not registered at all and the lookup finds nothing:
+        //
+        //   - the signature is the method's name and its parameters, and
+        //     two classes in two files may each declare write(String);
+        //   - the scope is the package of a Go package-level function, and
+        //     every file of the package shares it.
+        //
+        // So the two lookups cover each other: a Java method whose
+        // signature is shared falls back to the enclosing class, which is
+        // one class in one file; a Go function falls forward to the
+        // signature, which carries the package and the function's name,
+        // and Go does not allow two functions of one package to share a
+        // name.
+        String resolved = ctx.sourcePathForSignature(fn.signature());
         if (resolved == null || resolved.isEmpty()) {
-          // The SIGNATURE fallback. A top-level function -- a Kotlin or Scala file-level
-          // function, or a Java file's package-private helper declared outside any class --
-          // has no enclosing class, so the lookup above cannot resolve it and the finding
-          // would be reported as file="unknown". The signature is always present, so it
-          // is registered alongside the enclosing class and consulted here.
-          resolved = ctx.sourcePathForSignature(fn.signature());
+          resolved = ctx.sourcePathForEnclosingClass(fn.enclosingClass());
         }
         if (resolved != null && !resolved.isEmpty()) {
           ff = ff.withFilePath(resolved);

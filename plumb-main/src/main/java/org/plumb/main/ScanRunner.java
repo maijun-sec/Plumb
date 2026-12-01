@@ -2427,29 +2427,62 @@ public final class ScanRunner {
   }
 
   /**
-   * Build a per-enclosing-class source path map from a merged program. For each underlying {@link
+   * Build a source path map from a merged program. For each underlying {@link
    * org.plumb.tac.ir.TacProgram} in the merged set, we walk its functions and record the program's
    *
-   * <p>source path under each function's enclosing class. The unified engine consults this map to
-   * fill
+   * <p>source path under each function's enclosing scope AND under each function's signature.
    *
-   * <p>in {@code filePath} on findings whose checker left it empty.
+   * <p>The two keys are not redundant. A language with classes puts one class in one file, so the
+   * scope resolves the file on its own. Go has no classes: a package-level function carries its
+   * PACKAGE as the scope, and every file of a package shares that scope -- so the scope alone
+   * resolves the whole package to a single file, which is the wrong file for all but one of them.
+   * The signature identifies the function, and a function lives in exactly one file, so it is the
+   * key that resolves the file correctly.
+   *
+   * <p>NEITHER KEY ALWAYS NAMES ONE FILE, so a key that names several is DROPPED rather than
+   * resolved to one of them: the scope is shared by a whole Go package, and the signature is shared
+   * by two classes that each declare a method of the same name. A dropped key names no file, and
+   * the reporter falls back to the other key.
+   *
+   * <p>The unified engine consults this map to fill in {@code filePath} on findings whose checker
+   * left it empty.
    */
-  private static java.util.Map<String, java.nio.file.Path> mergedSourcePathMap(
+  static java.util.Map<String, java.nio.file.Path> mergedSourcePathMap(
       org.plumb.tac.ir.MergedProgram merged) {
-    java.util.Map<String, java.nio.file.Path> map = new java.util.HashMap<>();
-    if (merged == null) return map;
+    org.plumb.dfa.engine.SourcePathIndex index = new org.plumb.dfa.engine.SourcePathIndex();
+    if (merged == null) return index.paths();
     for (org.plumb.tac.ir.TacProgram src : merged.sources()) {
       java.nio.file.Path path = src.sourcePath();
       if (path == null) continue;
       for (org.plumb.tac.ir.TacFunction fn : src.functions()) {
         String enc = fn.enclosingClass();
         if (enc != null && !enc.isEmpty()) {
-          map.put(enc, path);
+          index.register(enc, path);
+        }
+        // The SIGNATURE is registered as well, because the enclosing scope is
+        // not always one file.
+        //
+        // WHY. Go has no classes, so a package-level function carries its
+        // PACKAGE as the enclosing scope -- and every file of a package shares
+        // that scope. The map keyed on the scope therefore held ONE file for
+        // the whole package, and every finding of the package was reported
+        // against that one file: the finding's line and its text were right,
+        // and the file it pointed at was another file entirely.
+        //
+        // A function's SIGNATURE identifies the function, and a function
+        // lives in exactly one file. It is therefore the key that resolves
+        // the file correctly, and the reporter consults it first.
+        //
+        // A signature is not always one function either: two classes in two
+        // files may each declare a method of the same name. The index drops
+        // such a key rather than resolving it to one of the two files.
+        String sig = fn.signature();
+        if (sig != null && !sig.isEmpty()) {
+          index.register(sig, path);
         }
       }
     }
-    return map;
+    return index.paths();
   }
 
   /**
