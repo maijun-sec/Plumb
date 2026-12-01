@@ -542,6 +542,11 @@ checks:
   errorMessageInfoLeak: {enabled: true, aiDedup: true}
   commentInfoLeak:      {enabled: true, aiDedup: true}
   assignmentInOperand:  {enabled: true, aiDedup: true}   # accepted but ignored, see below
+  # the value-level checks: what the program CHOOSES to use
+  valueWeakHash:          {enabled: true, aiDedup: true}  # CWE-328
+  valueWeakCipher:        {enabled: true, aiDedup: true}  # CWE-327
+  valuePredictableRandom: {enabled: true, aiDedup: true}  # CWE-330
+  insecureCookieSecure:   {enabled: true, aiDedup: true}  # CWE-614
 
 # checks.assignmentInOperand is a key that is **accepted but ignored**: it belongs
 # to the style family, and switching it off on its own makes no sense. If you write it,

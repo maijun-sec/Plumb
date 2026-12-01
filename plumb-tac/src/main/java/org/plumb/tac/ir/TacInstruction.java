@@ -246,6 +246,22 @@ public final class TacInstruction implements java.io.Serializable {
   public final List<TacOperand> args;
 
   /**
+   * For CALL / UNINTERPRETED: the arguments that were passed BY NAME.
+   *
+   * <p>A language that binds an argument by name -- Python's {@code f(flag=True)}, PHP 8's {@code
+   * f(flag: true)} -- otherwise loses the name on the way into the TAC, and a consumer that wants
+   * to know what an argument MEANT cannot tell a flag that was on from a flag that was off: both
+   * are the same operand in {@link #args}.
+   *
+   * <p>The value of an entry is the SAME operand the argument list carries, so the two views of the
+   * call agree on what was passed; only this one also says under which name.
+   *
+   * <p>Empty when the front end passed every argument positionally, which is the case for every
+   * language except Python and PHP today.
+   */
+  public final List<TacNamedArg> namedArgs;
+
+  /**
    * For CALL / RETURN / THROW: the destinations of the results this instruction produces, in order.
    *
    * <p>A call may produce more than one value. Go's {@code v, err := f()} has two: the value and
@@ -391,6 +407,10 @@ public final class TacInstruction implements java.io.Serializable {
         b.args == null
             ? Collections.emptyList()
             : Collections.unmodifiableList(new ArrayList<>(b.args));
+    this.namedArgs =
+        b.namedArgs == null
+            ? Collections.emptyList()
+            : Collections.unmodifiableList(new ArrayList<>(b.namedArgs));
     this.resultDests =
         b.resultDests == null
             ? Collections.emptyList()
@@ -532,6 +552,7 @@ public final class TacInstruction implements java.io.Serializable {
     private String calleeSig;
     private List<String> calleeParamTypes;
     private List<TacOperand> args;
+    private List<TacNamedArg> namedArgs;
     private List<TacOperand> resultDests;
     private List<TacOperand> refOutDests;
     private TacType ctorType;
@@ -597,6 +618,20 @@ public final class TacInstruction implements java.io.Serializable {
 
     public Builder args(List<TacOperand> a) {
       this.args = a;
+      return this;
+    }
+
+    /**
+     * Records the arguments that were passed by name.
+     *
+     * <p>An entry names an argument and carries the operand the argument list carries for it, so
+     * the two views of the call agree on what was passed.
+     *
+     * @param args the named arguments
+     * @return this builder
+     */
+    public Builder namedArgs(List<TacNamedArg> args) {
+      this.namedArgs = args;
       return this;
     }
 

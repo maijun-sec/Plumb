@@ -318,6 +318,8 @@ public final class ConfigLoader {
       Object vpr =
           firstNonNull(cm.get("valuePredictableRandom"), cm.get("value_predictable_random"));
       if (vpr != null) cfg.runValuePredictableRandom = asBoolean(vpr, true);
+      Object ics = firstNonNull(cm.get("insecureCookieSecure"), cm.get("insecure_cookie_secure"));
+      if (ics != null) cfg.runInsecureCookieSecure = asBoolean(ics, true);
       Object rif = firstNonNull(cm.get("returnFromFinally"), cm.get("return_from_finally"));
       if (rif != null) cfg.runReturnFromFinally = asBoolean(rif, true);
       Object ech = firstNonNull(cm.get("emptyCatchHandler"), cm.get("empty_catch_handler"));

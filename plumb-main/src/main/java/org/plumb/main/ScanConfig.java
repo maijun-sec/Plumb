@@ -252,6 +252,8 @@ public final class ScanConfig {
   public boolean runValueWeakCipher = true;
   // predictable random generator (CWE-330)
   public boolean runValuePredictableRandom = true;
+  // cookie sent without the Secure flag (CWE-614)
+  public boolean runInsecureCookieSecure = true;
   // return in finally block (CWE-584 / CWE-459)
   public boolean runReturnFromFinally = true;
   // empty catch handler (CWE-390 / CWE-665)

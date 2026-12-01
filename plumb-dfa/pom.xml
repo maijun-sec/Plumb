@@ -134,6 +134,12 @@
                              quiet, because a rule that reports every digest is a rule
                              nobody can turn on. -->
                         <include>org/plumb/dfa/checkers/value/ValueLevelCryptoTest.java</include>
+                        <!-- The CWE-614 rule: a cookie that reaches the client without
+                             the Secure flag. The test pins both directions in every
+                             language, because the safe direction is the one that
+                             decides whether the rule can be turned on at all: a
+                             rule that reports every cookie is a rule nobody wants. -->
+                        <include>org/plumb/dfa/checkers/value/InsecureCookieTest.java</include>
                         <!-- The context depth is a budget of call edges: depth 0 keeps every
                              finding inside one function, and depth 1 reaches a source one
                              call edge away while depth 2 reaches one two edges away. The

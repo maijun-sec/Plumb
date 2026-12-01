@@ -1667,7 +1667,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     stringOps.clear();
     fieldOps.clear();
     fieldTaintTracker.clear();
-    arrayTaintTracker.clear(); // R694 T1
+    arrayTaintTracker.clear();
     valueAliases.clear();
     accumulatorValueOrigins.clear();
     currentInstructionIndex = -1;
@@ -6120,7 +6120,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (avHandle >= 0) {
       int sinkHandle =
           v2Builder.addSink(
-              TraceNode.Op.SINK_SQL, // approximate; refined in future R-804
+              TraceNode.Op.SINK_SQL, // approximate
               List.of(new OperandRef.CallRef(calleeSig)),
               List.of(avHandle),
               calleeSig + " (" + family.name() + ")",

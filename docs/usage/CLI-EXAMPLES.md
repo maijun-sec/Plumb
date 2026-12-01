@@ -43,7 +43,7 @@ inputs: [src/main/java]
 checks:
   # ---- master switches ----
   taint: false
-  # ---- DFA family: all 48 families explicitly disabled ----
+  # ---- DFA family: all 52 families explicitly disabled ----
   divByZero: false
   resourceLeak: false
   nullDeref: false
@@ -91,6 +91,10 @@ checks:
   numericTruncation: false
   errorMessageInfoLeak: false
   commentInfoLeak: false
+  valueWeakHash: false
+  valueWeakCipher: false
+  valuePredictableRandom: false
+  insecureCookieSecure: false
   resourceExhaustion: false
 EOF
 ```
@@ -98,7 +102,7 @@ EOF
 > `errorMessageInfoLeak` / `commentInfoLeak` are in the list as well: they
 > participate in the decision of "whether to run the unified DFA layer", so
 > both have to be off for DFA to actually be off. If you leave them out, this
-> snippet still runs the DFA. Missing one of the 48 families under `checks:`
+> snippet still runs the DFA. Missing one of the 52 families under `checks:`
 > leaves that one still running -- `scripts/check_doc_claims.py` guards this
 > list.
 

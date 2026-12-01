@@ -3995,8 +3995,17 @@ class Translator:
         arguments = []
         for argument in node.args:
             arguments.append(self.lower_argument(argument))
+        # The arguments that were passed BY NAME. A keyword argument's VALUE is what the
+        # argument list carries -- the list is positional -- so without the name it is lost, and
+        # a consumer that wants to know what an argument meant (whether a flag was on, say)
+        # cannot tell one keyword from the next. The name travels with the same operand the
+        # argument list carries, so the two views of the call agree on what was passed.
+        named_args = []
         for keyword in node.keywords:
-            arguments.append(self.lower_argument(keyword.value))
+            value = self.lower_argument(keyword.value)
+            arguments.append(value)
+            if keyword.arg is not None:
+                named_args.append({"name": keyword.arg, "value": value})
         if node.keywords:
             self.report(
                 Problem.SOURCE_LOWERED,
@@ -4023,6 +4032,7 @@ class Translator:
                 "dest": dest,
                 "calleeSig": "%s.%s/%d" % (callee["owner"], callee["method"], callee["arity"]),
                 "args": args,
+                **({"namedArgs": named_args} if named_args else {}),
                 **self.position(node),
             }
         )

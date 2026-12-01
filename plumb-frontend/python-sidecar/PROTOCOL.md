@@ -323,7 +323,7 @@ ignores any field it does not know.
 | `ownerType` | `ARRAYLOAD`, `ARRAYSTORE` | The class the entry belongs to, when the receiver's type is known. |
 | `branchRegion` | `BRANCH` | The dispatch region the branch belongs to. |
 | `argCount` | `CALL`, `NEW`, `UNINTERPRETED` | The number of arguments passed, keyword arguments included. |
-| `namedArgs` | `CALL`, `UNINTERPRETED` | The arguments that were passed by name. |
+| `namedArgs` | `CALL`, `UNINTERPRETED` | The arguments that were passed by name: `[ { "name": "secure", "value": <operand> } ]`. The value is the same operand the argument list carries, so the two views of the call agree on what was passed. Python's `f(flag=True)` binds by name; the argument list stays positional, so this list is where the name survives. |
 | `spreadArgs` | `CALL`, `UNINTERPRETED` | The arguments that were unpacked. |
 | `aliasOf` | `MOVE`, `ARRAYSTORE` | The location the written name aliases. |
 | `deleteKey` | `ARRAYSTORE` | True when the store removes the key instead of writing it. |

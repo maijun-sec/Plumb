@@ -491,6 +491,11 @@ checks:
   errorMessageInfoLeak: {enabled: true, aiDedup: true}
   commentInfoLeak:      {enabled: true, aiDedup: true}
   assignmentInOperand:  {enabled: true, aiDedup: true}   # 接受但忽略，见下
+  # 值级检查：程序「选择」用什么
+  valueWeakHash:          {enabled: true, aiDedup: true}  # CWE-328
+  valueWeakCipher:        {enabled: true, aiDedup: true}  # CWE-327
+  valuePredictableRandom: {enabled: true, aiDedup: true}  # CWE-330
+  insecureCookieSecure:   {enabled: true, aiDedup: true}  # CWE-614
 
 # checks.assignmentInOperand 是**接受但忽略**的 key：它属于 style 大类，
 # 单独开关它没有意义。写上去 ConfigLoader 会往 stderr 打一条 warning，

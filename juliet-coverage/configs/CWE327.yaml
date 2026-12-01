@@ -23,6 +23,7 @@ rules:
     - ast-security-insecure-crypto
     - ast-style-weak-crypto
     - dfa-taint-insecure-communication
+    - dfa-value-weak-cipher
 
 ai:
   enabled: false

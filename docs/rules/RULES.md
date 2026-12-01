@@ -26,7 +26,7 @@ them.
 | Taint sink patterns | plumb-dfa | **3971** | The 58 sink families of `sink-families.yaml` -- the ones that carry a CWE | taint |
 | Taint source variables | plumb-dfa | **23** | The `source_variables:` blocks of `sink-families.yaml` -- the sources that are not calls | taint |
 | DFA checker (declared in YAML) | plumb-dfa | **44** (42 enabled / 2 disabled) | `checkers.yaml` | dfa |
-| DFA checker (actually registered) | plumb-main | **99** | `ScanRunner.buildDfaCheckers()` | dfa |
+| DFA checker (actually registered) | plumb-main | **103** | `ScanRunner.buildDfaCheckers()` | dfa |
 | Style / naming / design | plumb-style | **602** | JavaParser AST visitor | style |
 | Total registered rules | all | **1158** | The actual registrations of AST + DFA | -- |
 
@@ -37,7 +37,7 @@ them.
 >   are not equal.
 >
 > The 44 DFA checkers declared in `checkers.yaml` are not the whole story
-> either: `ScanRunner` actually registers 99 DFA checkers, and the
+> either: `ScanRunner` actually registers 103 DFA checkers, and the
 > difference (taint, boundary, control flow) is **implemented per layer** and is not
 > switched through the YAML.
 
@@ -86,7 +86,7 @@ add new checkers:
 | Category | Location | Count (measured) | Trigger | Where it applies |
 | --- | --- | ---: | --- | --- |
 | **Style** (AST-only) | `plumb-style/` | **602** checker classes | JavaParser only | Coding style, naming, purely structural bugs |
-| **DFA** | `plumb-dfa/` | **75** extending `TaintedCheckerBase` + **22** directly `implements DfaChecker` | TAC + CFG (taint / numeric / resource / control flow) | When you need cross-statement def-use, type tracking, source-to-sink data flow |
+| **DFA** | `plumb-dfa/` | **75** extending `TaintedCheckerBase` + **24** directly `implements DfaChecker` | TAC + CFG (taint / numeric / resource / control flow) | When you need cross-statement def-use, type tracking, source-to-sink data flow |
 
 The breakdown of the implementation shapes inside the DFA is in
 [`../tech/ARCHITECTURE.md`](../tech/ARCHITECTURE.md) §3.0, and the four kinds of

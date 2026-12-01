@@ -21,6 +21,7 @@ rules:
     - ast-error-catch-generic
     - dfa-taint-leak
     - ast-security-insecure-cookie
+    - dfa-security-insecure-cookie
 
 ai:
   enabled: false

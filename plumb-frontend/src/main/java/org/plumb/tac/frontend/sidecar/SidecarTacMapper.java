@@ -40,6 +40,7 @@ import org.plumb.tac.ir.TacGuard;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacLabelRef;
 import org.plumb.tac.ir.TacMemberKind;
+import org.plumb.tac.ir.TacNamedArg;
 import org.plumb.tac.ir.TacOperand;
 import org.plumb.tac.ir.TacProgram;
 import org.plumb.tac.ir.TacResumePoint;
@@ -457,6 +458,31 @@ public final class SidecarTacMapper {
       }
       builder.args(list);
     }
+    // The arguments that were passed BY NAME. A side car that binds an argument by name --
+    // Python's `f(flag=True)`, PHP 8's `f(flag: true)` -- writes the name here together with the
+    // operand the argument list carries, and a consumer that wants to know what an argument MEANT
+    // reads it from this list rather than from the position alone.
+    //
+    // An entry that carries no name, or no value, says nothing about how the argument was bound,
+    // so it is left out: the list has no positions, and dropping an unreadable entry cannot
+    // shift any other one.
+    Json.JsonArray namedArgs = wire.getArray("namedArgs");
+    if (namedArgs != null && namedArgs.size() > 0) {
+      List<TacNamedArg> list = new ArrayList<>();
+      for (int i = 0; i < namedArgs.size(); i++) {
+        Json.JsonObject entry = namedArgs.getObject(i);
+        if (entry == null) {
+          continue;
+        }
+        String name = entry.getString("name");
+        TacOperand value = toOperand(entry.getObject("value"));
+        if (name == null || value == null) {
+          continue;
+        }
+        list.add(new TacNamedArg(name, value));
+      }
+      builder.namedArgs(list);
+    }
     // The results of a call that produces more than one value, and the variables a
     // by-reference argument is written back into.
     //
@@ -667,7 +693,7 @@ public final class SidecarTacMapper {
         return TacOperand.Const.ofDecimal(value == null ? "0" : value);
       }
       case "BOOL" -> {
-        return TacOperand.Const.ofBool(Boolean.parseBoolean(value));
+        return TacOperand.Const.ofBool(boolValue(wire, value));
       }
       case "CHAR" -> {
         return TacOperand.Const.ofChar(value == null || value.isEmpty() ? '\0' : value.charAt(0));
@@ -685,6 +711,28 @@ public final class SidecarTacMapper {
         return TacOperand.Const.ofString(value == null ? "" : value);
       }
     }
+  }
+
+  /**
+   * The boolean a constant operand holds.
+   *
+   * <p><b>Why two forms are read.</b> A side car may write a boolean as a JSON boolean ({@code
+   * true}) or as its text ({@code "true"}). The TypeScript and ArkTS side cars write the former,
+   * the Python, PHP, Go and C# ones the latter, and both are the same constant. Reading only the
+   * text form turned every {@code true} a side car sent as a JSON boolean into {@code false}: the
+   * program's own {@code secure: true} arrived as {@code secure: false}, and every rule that asks
+   * "is this flag on?" then saw the opposite of what the source said.
+   *
+   * @param wire the wire operand
+   * @param text the operand's value read as text, or null when it is not a string
+   * @return the boolean the constant holds
+   */
+  private static boolean boolValue(Json.JsonObject wire, String text) {
+    Boolean parsed = wire.getBooleanOrNull("value");
+    if (parsed != null) {
+      return parsed;
+    }
+    return Boolean.parseBoolean(text);
   }
 
   /**

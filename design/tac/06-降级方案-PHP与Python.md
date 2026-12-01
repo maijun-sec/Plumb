@@ -1174,6 +1174,20 @@ public record TacNamedArg(String name, TacOperand value) implements java.io.Seri
   **就是** `05` 文档已登记的 **`IR-W`**（`01-TAC-IR-扩展设计.md:964`，`CALL`/`NEW` 的「剩余参数数组」）；
   本条的 `namedArgs`（按名绑定）是 **PHP 8 命名实参 + Python 关键字实参**特有的形状，`05` 文档未涉及
   ⇒ **只有 `namedArgs` 这一半是本文新增**。
+- **⇒ ⚠ 本条的 `namedArgs` 这一半已兑现（2026-12-01），`spreadArgs` 仍未兑现**：
+  - **IR 侧**：`TacInstruction.namedArgs`（`List<TacNamedArg>`，新增 `IR/TacNamedArg.java`）——
+    **形状与本节登记的完全一致**（名字 + 值），值与 `args` 里的是**同一个操作数**，
+    所以「实参列表」与「按名实参表」两个视图对「传了什么」不会打架；
+  - **Java 侧**：`FE/sidecar/SidecarTacMapper.toInstruction` 读线格式的 `namedArgs`
+    （`[{ "name": ..., "value": <operand> }]`）。**这一侧此前一直没有读**：
+    PHP 侧车早就在发这个字段，Python 侧车本轮补上（`f(flag=True)` 的名字此前被摊平丢失）；
+  - **动因**：CWE-614（cookie 未设 Secure）的规则要判「`secure` 这个标志是**按名**传进来的吗」，
+    而名字此前在 TAC 里是丢的 ⇒ Python 的 `resp.set_cookie(..., secure=False)` 与
+    `resp.set_cookie(..., httponly=True)` 在 TAC 里长得一模一样；
+  - **⇒ 教训**：本节登记的是**事实的形状**，不是「将来要造的形状」。
+    落地时**先查这份台账**（`namedArgs` 早就登记好了），
+    否则会再造一个**同一事实的第二套形状**（本轮第一版就造了：与 `args` 平行的 `kwargNames`），
+    正是本节 **Q11** 警告过的那件事。
 
 #### IR-AS —— 作用域绑定与别名
 

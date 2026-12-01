@@ -239,6 +239,9 @@ public final class TraceNode {
     HARDCODED_FIELD_PASSWORD,
     WEAK_PRNG,
     PREDICTABLE_RANDOM_SEED,
+    // InsecureCookieChecker: a cookie that reaches the client without the
+    // Secure attribute, so it may travel over plain HTTP.
+    INSECURE_COOKIE,
     PROCESS_CONTROL,
     SUSPICIOUS_COMMENT,
     CLEAR_TEXT_SOCKET,

@@ -19,7 +19,7 @@ Three questions were asked. Here is what the measurements say.
 | Q2. What can be borrowed from the two reference implementations' DFA? | 6 ideas, of which **4 are already implemented** in Plumb. The 2 that are not are listed. |
 | Q3. What is the gap against the reference catalogues? | **All 28 of their JVM defect classes have a family here, and every one of the 56 sink families has a checker the scan builds.** The gap is not breadth and it is not reachability either. |
 
-The last row is the finding that matters. The catalogue looked complete: 67 families, thousands
+The last row is the finding that matters. The catalogue looked complete: 70 families, thousands
 of patterns, a CWE for each. Twenty-nine of them could never produce a finding, because a family
 is a *pattern set* and a **checker** is what looks at it. All twenty-nine are resolved now — the
 twelve that came from the migration got a checker each, and the nineteen that were left were
@@ -229,8 +229,8 @@ was **reachability**: which families can actually produce a finding?
 
 The method was mechanical:
 
-1. Take every family key in `sink-families.yaml` (67).
-2. Take every family a checker the scan **builds** names (67) — 56 of them sink families, and 11
+1. Take every family key in `sink-families.yaml` (70).
+2. Take every family a checker the scan **builds** names (70) — 56 of them sink families, and 11
    SOURCE families, which `SourceFamilyMatcher` reads with the catalogue's own patterns.
 3. The difference is the unreachable set. It is empty.
 4. Confirm it: search the whole tree for each family key, outside the catalogue itself.
@@ -312,8 +312,8 @@ difference in table size, not in whether the language is understood at all.
 
 ### 3.5 The 19 dead families, and what became of them
 
-The catalogue declares 67 families, 56 of them sink families and 11 SOURCE families. The count
-reproduces exactly: 67 family keys in the catalogue, 67 named by a checker the scan builds or by
+The catalogue declares 70 families, 56 of them sink families and 11 SOURCE families. The count
+reproduces exactly: 70 family keys in the catalogue, 70 named by a checker the scan builds or by
 the source matcher, 0 unwatched, and every one of the eleven SOURCE families among them is
 watched by `SourceFamilyMatcher` (§3.6).
 

@@ -28,7 +28,7 @@
 | 路线是什么？ | **一个 Node sidecar**，驱动编译器自己的 API，用 C# 与 Go sidecar 已经在讲的那套长度前缀 JSON 协议，把同样一份 Java 序列化的 IR 喂给同一个引擎。 |
 | TAC 的 IR 契约变了吗？ | **没变。** 没有新 opcode，没有新类型种类，被调用者键的契约也没变。属性访问变成一个带字符串键的容器访问——一个 `ARRAYLOAD` 或一个 `ARRAYSTORE`——而那是 TAC 本来就有的 opcode。 |
 | 引擎需要什么？ | **一个决定，而不是一套新机制。** 访问路径本来就带着 map 形式；`SourceLanguage.hasKeyedContainers()` 说明哪些语言使用它。五个脚本语言用它，五个静态语言不用，所以既有 finding 不会移动。 |
-| 真正的代价是什么？ | **sink 目录。** `sink-families.yaml` 有 67 个 family，规则层把其中一个桶限定到 TypeScript、JavaScript 与 ArkTS。前端是小的一半，目录是大的一半。 |
+| 真正的代价是什么？ | **sink 目录。** `sink-families.yaml` 有 70 个 family，规则层把其中一个桶限定到 TypeScript、JavaScript 与 ArkTS。前端是小的一半，目录是大的一半。 |
 
 最后一行决定了 TypeScript 到底会不会产出 finding。前端已经存在并且忠实地降级这门语言，目录的脚
 本语言桶也按模块点名了那些 Node API。两半的交接处是一个命名约定——模块级调用的 owner 是它被导

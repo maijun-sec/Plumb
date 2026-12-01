@@ -18,7 +18,7 @@
 | Q2. 两个参考实现的 DFA 有哪些可借鉴，是否已经实现？ | 6 条思路，其中 **4 条已经实现**。没实现的 2 条列在下面。 |
 | Q3. 对照参考目录，差距在哪？ | **它们的 28 个 JVM 缺陷类别，这里全部有对应的 family，而且 56 个 sink family 每一个都有扫描真正会装配的 checker。** 差距既不在广度，也不在可达性。 |
 
-最后一行才是关键。目录看起来是完整的：67 个 family、成千上万个 pattern、每个都有 CWE。其中 29 个
+最后一行才是关键。目录看起来是完整的：70 个 family、成千上万个 pattern、每个都有 CWE。其中 29 个
 却永远不可能产生 finding —— 因为 family 是 *pattern 集合*，而真正去看它的是 **checker**。这 29 个
 现在全部归位 —— 来自迁移的那 12 个各有 checker，剩下的 19 个则分别被并进拥有其 CWE 的 family、
 拿到自己的 checker，或者因为根本不构成缺陷类别而退场。其中一个做了端到端验证：原本触发不了的
@@ -200,8 +200,8 @@ finding？
 
 方法是机械的：
 
-1. 取 `sink-families.yaml` 里的每个 family key（67 个）。
-2. 取每个**扫描真正装配的** checker 点名的 family（67 个）—— 其中 56 个是 sink family，另外 11 个
+1. 取 `sink-families.yaml` 里的每个 family key（70 个）。
+2. 取每个**扫描真正装配的** checker 点名的 family（70 个）—— 其中 56 个是 sink family，另外 11 个
    是**源** family —— `SourceFamilyMatcher` 用目录自己的 pattern 读它们。
 3. 差集就是不可达集合。它是空的。
 4. 确认它：在目录之外，对每个 family key 各自全树搜索。
@@ -276,7 +276,7 @@ CWE 的 family、拿到自己的 checker，或者因为根本不构成缺陷类�
 ### 3.5 那 19 个死掉的 family，以及各自的去向
 
 目录里有 67 个 family，其中 56 个是 sink family，另外 11 个是源 family。这个数字可以精确复现：
-目录里有 67 个 family key，被扫描装配的 checker 或源匹配器点名 67 个，没 watcher 的 0 个，其中
+目录里有 70 个 family key，被扫描装配的 checker 或源匹配器点名 70 个，没 watcher 的 0 个，其中
 11 个源 family 由 `SourceFamilyMatcher` 看着（§3.6）。
 
 **它们是什么。** 它们**不是同一种东西**，而之前把它们描述成「几个命名了已不存在的 API」在要紧的

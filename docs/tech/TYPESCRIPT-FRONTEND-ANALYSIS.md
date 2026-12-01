@@ -30,7 +30,7 @@ the compiler's own behaviour rather than about Plumb.
 | What is the route? | **A Node sidecar** that drives the compiler's own API, over the same length-prefixed JSON protocol the C# and Go sidecars already speak, feeding the same Java-serialised IR into the same engine. |
 | Does the TAC IR contract change? | **No.** No new opcode, no new type kind, no change to the callee-key contract. A property access becomes a container access with a string key -- an `ARRAYLOAD` or an `ARRAYSTORE` -- which is an opcode the TAC already had. |
 | What does the engine need? | **A decision, not a new mechanism.** The access path already carries a map form; `SourceLanguage.hasKeyedContainers()` says which languages use it. The five script languages use it, and the five static languages do not, so the existing findings do not move. |
-| What is the real cost? | **The sink catalogue.** `sink-families.yaml` has 67 families, and the rule layer scopes a bucket of them to TypeScript, JavaScript and ArkTS. The frontend is the small half; the catalogue is the large half. |
+| What is the real cost? | **The sink catalogue.** `sink-families.yaml` has 70 families, and the rule layer scopes a bucket of them to TypeScript, JavaScript and ArkTS. The frontend is the small half; the catalogue is the large half. |
 
 The last row is the one that decides whether TypeScript produces findings at all. The frontend
 exists and lowers the language faithfully, and the catalogue's script-language bucket names the

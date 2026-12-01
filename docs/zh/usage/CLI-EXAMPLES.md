@@ -39,7 +39,7 @@ inputs: [src/main/java]
 checks:
   # ---- 总开关 ----
   taint: false
-  # ---- DFA 类：48 个 family 全部显式关闭 ----
+  # ---- DFA 类：52 个 family 全部显式关闭 ----
   divByZero: false
   resourceLeak: false
   nullDeref: false
@@ -87,13 +87,17 @@ checks:
   numericTruncation: false
   errorMessageInfoLeak: false
   commentInfoLeak: false
+  valueWeakHash: false
+  valueWeakCipher: false
+  valuePredictableRandom: false
+  insecureCookieSecure: false
   resourceExhaustion: false
 EOF
 ```
 
 > `errorMessageInfoLeak` / `commentInfoLeak` 也在列表里：它们参与"要不要跑统一
 > DFA 那一层"的判断，两个都关掉才能真的把 DFA 关掉。漏了它们，
-> 这个片段仍然会跑 DFA。`checks:` 下的 48 个 family 少一个，
+> 这个片段仍然会跑 DFA。`checks:` 下的 52 个 family 少一个，
 > 那一条就还在跑 —— 用 `scripts/check_doc_claims.py` 守着这个列表。
 
 ### 6.4 并行度

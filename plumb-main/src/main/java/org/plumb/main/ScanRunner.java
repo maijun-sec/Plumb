@@ -2505,6 +2505,8 @@ public final class ScanRunner {
       checkers.add(new org.plumb.dfa.checkers.value.WeakCipherValueChecker());
     if (config.runValuePredictableRandom)
       checkers.add(new org.plumb.dfa.checkers.value.PredictableRandomValueChecker());
+    if (config.runInsecureCookieSecure)
+      checkers.add(new org.plumb.dfa.checkers.value.InsecureCookieChecker());
     // runEmptyCatchHandler removed (plumb-style EmptyCatchBlockCheck covers it)
     if (config.runIteratorConcurrentModification)
       checkers.add(new org.plumb.dfa.checkers.controlflow.IteratorConcurrentModificationChecker());

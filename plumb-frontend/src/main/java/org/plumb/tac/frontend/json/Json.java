@@ -132,6 +132,26 @@ public final class Json {
       return value instanceof JsonBoolean bool ? bool.value() : fallback;
     }
 
+    /**
+     * The member's value as a boolean, or null when it is absent or is not a boolean.
+     *
+     * <p><b>Why the tri-state.</b> A wire protocol may carry the same constant two ways: as a JSON
+     * boolean ({@code true}) or as its text ({@code "true"}). They are the same constant, and a
+     * reader that only understands one of them silently turns the other into a different value --
+     * {@code true} read as text becomes {@code false}, and the rule that asks "is this flag on?"
+     * then sees the opposite of what the program said.
+     *
+     * <p>A caller that must tell "false" from "not a boolean" needs the three states, so this
+     * accessor returns null for the third one.
+     *
+     * @param key the member name
+     * @return the boolean, or null when the member is absent or is not a boolean
+     */
+    public Boolean getBooleanOrNull(String key) {
+      Value value = members.get(key);
+      return value instanceof JsonBoolean bool ? bool.value() : null;
+    }
+
     /** The member's value as an integer, or the fallback when it is absent. */
     public int getInt(String key, int fallback) {
       Value value = members.get(key);
@@ -180,6 +200,17 @@ public final class Json {
     public JsonObject getObject(int index) {
       Value value = get(index);
       return value instanceof JsonObject object ? object : null;
+    }
+
+    /**
+     * The item at the index as a string, or null.
+     *
+     * @param index the item's index
+     * @return the text, or null when the item is not a string
+     */
+    public String getString(int index) {
+      Value value = get(index);
+      return value instanceof JsonString string ? string.value() : null;
     }
 
     /** The number of items. */
