@@ -214,6 +214,76 @@ public final class GoProjectDiscovery {
   }
 
   /**
+   * The Go language version the module declares, as its {@code go.mod} states it.
+   *
+   * <h2>Why the version is a build fact the caller has to supply</h2>
+   *
+   * <p>The version decides the scope of a range variable: Go 1.22 and later give every iteration
+   * its own variable, and the versions before it share one variable across the iterations. A
+   * program built with one rule and modelled with the other is a program the analysis does not
+   * describe.
+   *
+   * <p>A capture knows the version outright -- the compiler is invoked with {@code -lang=go1.x} --
+   * but a scan with no capture has only the module's own build description, and that is where the
+   * version is declared. So the discovery reads it here rather than leaving it unknown.
+   *
+   * @param moduleRoot the module's root
+   * @return the version as the compiler would name it, such as {@code go1.21}; null when the module
+   *     does not declare one or it cannot be read
+   */
+  public static String goVersionOf(Path moduleRoot) {
+    Path goMod = moduleRoot.resolve("go.mod");
+    if (!Files.isRegularFile(goMod)) {
+      return null;
+    }
+    try {
+      for (String line : Files.readAllLines(goMod, StandardCharsets.UTF_8)) {
+        String text = line.trim();
+        if (!text.startsWith("go ")) {
+          continue;
+        }
+        // The directive holds the version and nothing else. A trailing comment is not part of it,
+        // and a line that is not a version at all is not the directive.
+        String version = text.substring("go ".length()).trim();
+        int space = version.indexOf(' ');
+        if (space >= 0) {
+          version = version.substring(0, space);
+        }
+        if (isAVersion(version)) {
+          return "go" + version;
+        }
+      }
+    } catch (IOException ex) {
+      // A module file that cannot be read leaves the version unknown, and the sidecar says so
+      // rather than the analysis guessing.
+    }
+    return null;
+  }
+
+  /**
+   * Whether a token is a dotted version number.
+   *
+   * @param text the token
+   * @return true when the token is a version
+   */
+  private static boolean isAVersion(String text) {
+    if (text.isEmpty()) {
+      return false;
+    }
+    for (String part : text.split("\\.", -1)) {
+      if (part.isEmpty()) {
+        return false;
+      }
+      for (int i = 0; i < part.length(); i++) {
+        if (part.charAt(i) < '0' || part.charAt(i) > '9') {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /**
    * Every package in a module.
    *
    * @param moduleRoot the module's root
@@ -223,6 +293,7 @@ public final class GoProjectDiscovery {
   public static List<GoPackage> packagesOf(Path moduleRoot, String modulePath) {
     List<GoPackage> packages = new ArrayList<>();
     List<Path> directories = packageDirectories(moduleRoot);
+    String goVersion = goVersionOf(moduleRoot);
     for (Path directory : directories) {
       List<Path> files = goFilesOf(directory);
       if (files.isEmpty()) {
@@ -233,7 +304,7 @@ public final class GoProjectDiscovery {
               importPathOf(moduleRoot, modulePath, directory),
               directory,
               files,
-              null,
+              goVersion,
               List.of(),
               java.util.Map.of(),
               java.util.Map.of()));
