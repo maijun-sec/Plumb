@@ -914,7 +914,18 @@ public final class ExpressionTranslator {
         || (returnType.kind() == TacType.Kind.CLASS
             && "java.lang.Object".equals(returnType.className()))) {
       String mname = mce.getNameAsString();
-      String fqnReturn = GETTER_RETURNS.get(mname);
+      // A FACTORY says what it makes by its OWNER, and that is known even when the
+      // symbol solver could not type the ARGUMENT the factory was given:
+      //
+      //     Optional.ofNullable(request.getParameter("x"))
+      //
+      // The servlet API is not on the classpath, so the whole call went untyped --
+      // and an untyped box has no type for its accessor to be named after, so
+      // `optional.orElse("")` is emitted with a "scope" receiver that no rule can
+      // match. The box is still a box: the factory is what says so.
+      String factory =
+          receiverTypeName == null ? null : FACTORY_RETURNS.get(receiverTypeName + "." + mname);
+      String fqnReturn = factory != null ? factory : GETTER_RETURNS.get(mname);
       if (fqnReturn != null) {
         returnType = TacType.ofClass(fqnReturn);
       }
@@ -1239,6 +1250,36 @@ public final class ExpressionTranslator {
           java.util.Map.entry("getPathInfo", "java.lang.String"),
           java.util.Map.entry("getRequestURI", "java.lang.String"),
           java.util.Map.entry("getRequestURL", "java.lang.StringBuffer"));
+
+  /**
+   * The type a KNOWN FACTORY makes, keyed by the factory's owner AND its name.
+   *
+   * <p><b>Why the owner is part of the key.</b> The map above is keyed by the method NAME alone,
+   * and a getter's name does say what it returns -- there is one {@code getWriter}, and it returns
+   * a writer. A FACTORY's name does not say that: {@code of} is a factory for a box, for a list and
+   * for a map alike, and only the owner says which one it is. So a factory is named by its owner
+   * too, and the lookup is a lookup of that pair.
+   *
+   * <p><b>Why a factory needs a fallback at all.</b> The symbol solver types a call by typing its
+   * ARGUMENTS, and it gives up on the whole call when it cannot type one of them. A framework the
+   * scanned project does not put on the classpath is exactly such an argument:
+   *
+   * <pre>{@code
+   * Optional.ofNullable(request.getParameter("name"))
+   * }</pre>
+   *
+   * The servlet API is not on the classpath, so {@code getParameter} is untyped, so {@code
+   * ofNullable} is untyped, so the box has no type -- and the box's accessor ({@code
+   * optional.orElse("")}) is emitted with a "scope" receiver that no sink pattern and no taint rule
+   * can match. The box is still a box whatever the argument was, and the factory is what says so.
+   *
+   * <p>The entry names a factory of the JDK, so it is a statement about the JDK's own API and not
+   * about the program's shape.
+   */
+  private static final java.util.Map<String, String> FACTORY_RETURNS =
+      java.util.Map.of(
+          "java.util.Optional.ofNullable", "java.util.Optional",
+          "java.util.Optional.of", "java.util.Optional");
 
   /**
    * The FQN of a static call's scope, when the scope names a CLASS rather than a value.

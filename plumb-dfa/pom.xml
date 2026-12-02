@@ -1146,6 +1146,16 @@
                              so the allow-list says where the browser may go
                              too. -->
                         <include>org/plumb/dfa/taint/JavaHostAllowlistDestinationTest.java</include>
+                        <!-- An Optional is a BOX around a value, and the box carries the
+                             value's taint. The engine does not assume that a call it
+                             does not know passes its argument's taint on, so the box came
+                             back clean and everything read out of it was clean too. The
+                             caller's value was on its way to the socket and the engine
+                             could not see it. The test pins the factory that boxes a
+                             value, the accessor that unboxes it, and the two controls:
+                             a box around a constant carries nothing, and a box that is
+                             only asked about is not a sink. -->
+                        <include>org/plumb/dfa/taint/JavaOptionalWrapperTaintTest.java</include>
                         <!-- PHP reaches its own sinks. The catalogue named the
                              framework's request getters as sources, but the
                              engine only consulted a source family for a CALL,

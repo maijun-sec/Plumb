@@ -345,6 +345,27 @@ an object was a clean object and the host read out of it was a clean string, and
 silent: the taint simply stopped, and the request built from them looked like it was built from a
 constant.
 
+**A BOX around a value carries that value's taint.** `Optional` is a box: the factory puts a value
+in, and the accessor takes it out. Both halves are table entries, and both halves are needed --
+the factory without the accessor leaves a tainted box whose contents nobody can see, and the
+accessor without the factory reads a clean box and finds nothing in it.
+
+The accessor has to be the one that reads the box. `orElse` returns what the box holds when it
+holds something, so the box's taint is the reader's taint. `orElseGet` is deliberately NOT an
+entry: it returns the SUPPLIER's value when the box is empty, and that value never came out of
+the box -- a box that holds the caller's value says nothing about the supplier's value.
+
+**A box has to be RECOGNIZED as a box, and that takes a type.** An accessor is named after the
+type of the thing it is called on: `optional.orElse("")` is `java.util.Optional.orElse/1` only
+when the engine knows the box is an `Optional`. That type comes from the symbol solver, and the
+symbol solver types a call by typing its ARGUMENTS -- so a call whose argument it cannot type
+(`Optional.ofNullable(request.getParameter("x"))`, where the servlet API is not on the
+classpath) is untyped as a whole, the box's accessor is emitted with a `scope` receiver, and no
+rule can match it. A small table of KNOWN FACTORIES answers that: the factory's own class and
+name say what it makes, and that is true whatever the argument was. The table is keyed by BOTH,
+because a factory's name alone does not say it -- `of` is a factory for a box, for a list and for
+a map alike.
+
 **The guard model: a program that CHECKED a value proves something about it.**
 
 `taint/RegexGuardTracker.java` reads a regular-expression check and turns it into a

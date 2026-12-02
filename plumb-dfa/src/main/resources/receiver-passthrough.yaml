@@ -357,6 +357,23 @@ families:
       - '^(?:[\w.]+\.)?List\.remove(/\d+)?'
       - '^(?:[\w.]+\.)?Set\.iterator(/\d+)?'
 
+  # ===== Optional =====
+  # An Optional is a BOX around a value, and reading the box gives the
+  # value back. `optional.orElse("")` returns what the box holds when it
+  # holds something, so a box that carries the caller's taint hands that
+  # taint to the reader -- and a program that read a value out of an
+  # Optional and then used it has used the caller's value.
+  #
+  # `orElseGet` is NOT here: it returns the SUPPLIER's value when the box
+  # is empty, and that value never came out of the box. A box that holds
+  # the caller's value says nothing about the supplier's value.
+  optional-wrapper:
+    enabled: true
+    languages: [java, kotlin, scala, groovy]
+    patterns:
+      - '^(?:[\w.]+\.)?Optional\.orElse(/\d+)?'
+      - '^(?:[\w.]+\.)?Optional\.get(/\d+)?'
+
   library-receiver-passthrough-csharp:
     enabled: true
     languages: [csharp]

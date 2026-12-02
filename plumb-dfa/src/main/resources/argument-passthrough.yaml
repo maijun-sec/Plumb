@@ -124,6 +124,21 @@ families:
       # Without this the taint stops at the parse, and the request built from
       # the parsed URL looks like it was built from a constant.
 
+  # ===== Optional factories =====
+  # An Optional is a BOX around a value, and the box carries the value's
+  # taint: `Optional.ofNullable(userInput)` holds exactly what the caller
+  # sent. Without this the box comes back clean, and the value read out of
+  # it -- `optional.orElse("")`, `optional.get()` -- looks like a constant,
+  # so every use of the box after it is a blind spot.
+  jdk-optional-wrapper:
+    enabled: true
+    languages: [java, kotlin, scala, groovy]
+    patterns:
+      - pattern: '^(?:[\w.]+\.)?Optional\.ofNullable\b(/\d+)?'
+        arg_index: 0
+      - pattern: '^(?:[\w.]+\.)?Optional\.of\b(/\d+)?'
+        arg_index: 0
+
   library-argument-passthrough-csharp:
     enabled: true
     languages: [csharp]
