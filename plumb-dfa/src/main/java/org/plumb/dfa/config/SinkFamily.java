@@ -867,6 +867,7 @@ public final class SinkFamily {
     // the relaxed form of `java.beans.Statement.execute`, and the JDBC sink
     // would be reported as a code-execution sink.
     boolean simpleName = hasSimpleNameReceiver(calleeSignature);
+    boolean relaxedAllowed = resolvesReceiverTypes(language);
     for (SinkPattern p : patternsFor(language)) {
       if (p.matches(calleeSignature)) return true;
     }
@@ -877,13 +878,17 @@ public final class SinkFamily {
       for (SinkPattern p : patternsFor(language)) {
         if (p.matches(withoutModule)) return true;
       }
-      for (SinkPattern p : patternsFor(language)) {
-        if (p.relaxed().matcher(withoutModule).find()) return true;
+      if (relaxedAllowed) {
+        for (SinkPattern p : patternsFor(language)) {
+          if (p.relaxed().matcher(withoutModule).find()) return true;
+        }
       }
     }
     if (!simpleName) return false;
-    for (SinkPattern p : patternsFor(language)) {
-      if (p.relaxed().matcher(calleeSignature).find()) return true;
+    if (relaxedAllowed) {
+      for (SinkPattern p : patternsFor(language)) {
+        if (p.relaxed().matcher(calleeSignature).find()) return true;
+      }
     }
     return false;
   }
@@ -929,6 +934,7 @@ public final class SinkFamily {
     if (language != null && !appliesTo(language)) return null;
     List<SinkPattern> applicable = patternsFor(language);
     boolean simpleName = hasSimpleNameReceiver(calleeSignature);
+    boolean relaxedAllowed = resolvesReceiverTypes(language);
     for (SinkPattern p : applicable) {
       if (p.matches(calleeSignature)) return p;
     }
@@ -949,13 +955,17 @@ public final class SinkFamily {
       for (SinkPattern p : applicable) {
         if (p.matches(withoutModule)) return p;
       }
-      for (SinkPattern p : applicable) {
-        if (p.relaxed.matcher(withoutModule).find()) return p;
+      if (relaxedAllowed) {
+        for (SinkPattern p : applicable) {
+          if (p.relaxed.matcher(withoutModule).find()) return p;
+        }
       }
     }
     if (!simpleName) return null;
-    for (SinkPattern p : applicable) {
-      if (p.relaxed.matcher(calleeSignature).find()) return p;
+    if (relaxedAllowed) {
+      for (SinkPattern p : applicable) {
+        if (p.relaxed.matcher(calleeSignature).find()) return p;
+      }
     }
     return null;
   }
@@ -1023,6 +1033,39 @@ public final class SinkFamily {
   }
 
   /**
+   * Whether the analysed language's frontend resolves a call's receiver to a fully qualified type
+   * name.
+   *
+   * <p><b>Why this exists.</b> The prefix-optional (relaxed) variant of a catalogue pattern exists
+   * for exactly ONE situation: a symbol solver could not resolve the receiver's type, so the IR
+   * kept the bare simple name ({@code JdbcTemplate.query/2}) and a pattern anchored at {@code
+   * ^org\.springframework\..} would match nothing at all. The relaxed variant is the fallback that
+   * keeps those framework sinks reachable.
+   *
+   * <p>A script language has no such resolver and no such ambiguity. Its receiver is a global
+   * binding or a module namespace ({@code http.get/1}, {@code net.connect/2}), and that name IS the
+   * identity of the callee -- there is no hidden fully qualified type behind it. Asking the relaxed
+   * variant there therefore asks the catalogue a question it never meant to answer: "is this Java's
+   * {@code java.net.URL}?" The answer is yes for every script that happens to bind the same word,
+   * so {@code new URL(userInput)} in a JavaScript file was reported as a path traversal, a privacy
+   * violation, a resource injection and an SSRF -- four findings about a constructor that opens no
+   * file and reaches no host.
+   *
+   * <p>An UNKNOWN language keeps today's behaviour: not being able to tell what the code is must
+   * not turn into "there is nothing here".
+   *
+   * @param language the analysed language; {@code null} means "unknown"
+   * @return true when the relaxed fallback is asked at all
+   */
+  private static boolean resolvesReceiverTypes(SourceLanguage language) {
+    if (language == null) return true;
+    return switch (language) {
+      case JAVASCRIPT, TYPESCRIPT, ARKTS -> false;
+      default -> true;
+    };
+  }
+
+  /**
    * Convenience: returns true iff some pattern matches the callee signature. Equivalent to {@code
    * matchPattern(sig) != null}.
    */
@@ -1080,6 +1123,7 @@ public final class SinkFamily {
     if (calleeSignature == null) return new int[0];
     java.util.ArrayList<Integer> out = new java.util.ArrayList<>();
     boolean simpleName = hasSimpleNameReceiver(calleeSignature);
+    boolean relaxedAllowed = resolvesReceiverTypes(language);
     // A MODULE-QUALIFIED receiver: see matchPattern for why the module is dropped and
     // the patterns are tried again on the bare class name.  The positions have to come
     // from the SAME pattern that matchPattern settles on, or the two would answer
@@ -1088,10 +1132,12 @@ public final class SinkFamily {
     for (SinkPattern p : patternsFor(language)) {
       boolean matched = p.matches(calleeSignature);
       if (!matched && withoutModule != null) matched = p.matches(withoutModule);
-      if (!matched && withoutModule != null) {
+      if (!matched && withoutModule != null && relaxedAllowed) {
         matched = p.relaxed().matcher(withoutModule).find();
       }
-      if (!matched && simpleName) matched = p.relaxed().matcher(calleeSignature).find();
+      if (!matched && simpleName && relaxedAllowed) {
+        matched = p.relaxed().matcher(calleeSignature).find();
+      }
       if (!matched) continue;
       for (int idx : p.argIndexes()) {
         int resolved = idx == -1 ? defaultArgIndex : idx;

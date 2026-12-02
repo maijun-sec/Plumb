@@ -94,7 +94,12 @@ public final class PathTraversalChecker extends TaintedCheckerBase {
       if (callee == null) {
         return;
       }
-      Optional familyOpt = ctx.config().sinkFamilies().lookup(callee);
+      // The lookup is asked WITH the language, so the family's language restriction applies
+      // and the prefix-optional (relaxed) variant of a pattern is not consulted where its
+      // premise does not hold. The language-neutral lookup asks every family with its shared
+      // patterns, and that is how a script's `new URL(userInput)` came to be reported as a
+      // path traversal against Java's `java.net.URL` constructor.
+      Optional familyOpt = ctx.config().sinkFamilies().lookup(callee, fn.sourceLanguage());
       if (familyOpt.isEmpty()) {
         return;
       }

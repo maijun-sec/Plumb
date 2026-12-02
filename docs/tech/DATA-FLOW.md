@@ -172,6 +172,11 @@ and the method name must still match exactly, and the method name is followed by
 does not also match `queryForList`. Without this variant, every framework sink would silently fail to match. See
 [the rule authoring guide](../rules/RULE-AUTHORING.md#133-adding-a-new-taint-rule) for the details.
 
+The variant is **not consulted in a script language**. Its premise is a symbol resolver that failed, and a script language
+has no such resolver: its receiver is a global binding or a module namespace (`http.get/1`, `net.connect/2`), and that name
+IS the identity of the callee. Asking it there would claim a script's `new URL(userInput)` for Java's `java.net.URL`
+constructor.
+
 ### 3.1.0b A mitigation can be a fact about the SINK's receiver
 
 Not every mitigation is a value-narrowing operation on the tainted value. Some are facts about the **object the sink is

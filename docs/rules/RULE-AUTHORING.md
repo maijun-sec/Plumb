@@ -233,7 +233,7 @@ Without this prefix-optional variant, **all framework sinks (Spring
 JdbcTemplate, MyBatis, Jackson, Guava) silently fail to match** -- the analysis
 runs to completion and reports not a single finding.
 
-Three boundaries of the variant:
+Four boundaries of the variant:
 
 - **It is only enabled when the receiver is a simple name**. A fully qualified
   callee goes through the strict form, so an exact match always wins.
@@ -243,6 +243,13 @@ Three boundaries of the variant:
 - **A word boundary `\b` is added after the method name**. Otherwise
   `JdbcTemplate.query` would also match `JdbcTemplate.queryForList`, and the two
   have different parameter indices.
+- **It is not consulted in a script language.** The variant's premise is a
+  symbol resolver that FAILED, and a script language has no such resolver: its
+  receiver is a global binding or a module namespace (`http.get/1`,
+  `net.connect/2`), and that name IS the identity of the callee. Asking the
+  variant there would claim a script's `new URL(userInput)` for Java's
+  `java.net.URL` constructor -- a constructor that opens no file and reaches no
+  host. JavaScript, TypeScript and ArkTS therefore ask the strict form only.
 
 Changing the catalogue changes the documents derived from it. `RULES.md` and
 `RULE-TOOL-COMPARISON.md` quote the catalogue's SIZE, so a commit that adds a

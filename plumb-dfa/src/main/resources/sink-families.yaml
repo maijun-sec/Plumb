@@ -7296,6 +7296,17 @@ families:
         # the same name on some object.
         - pattern: '^fetch\.fetch\b(/\d+)?'
           arg_index: 0
+        # Node's net module. `net.connect(port, host)` names the host in its
+        # SECOND argument, and `net.connect(options)` names it in a member of
+        # the options object -- so both positions are named, and the family
+        # asks each of them.
+        - pattern: '^(?:node:)?net\.connect\b(/\d+)?'
+          arg_index: [0, 1]
+        # `net.request(options)` names the host in a member of the options
+        # object, and the port-and-host overload names it in the second
+        # argument.
+        - pattern: '^(?:node:)?net\.request\b(/\d+)?'
+          arg_index: [0, 1]
       python3:
         # The URL is the first argument of every one of these.
         - pattern: '^urllib\.request\.urlopen\b(/\d+)?'

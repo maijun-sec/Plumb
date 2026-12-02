@@ -1117,6 +1117,18 @@
                              categories at zero coverage and a recall of 17.7%,
                              measured against BenchProctor's script suites. -->
                         <include>org/plumb/dfa/taint/JavaScriptSinkFamilyTest.java</include>
+                        <!-- A script language's own URL is not Java's URL. The
+                             prefix-optional variant of a catalogue pattern
+                             exists for a callee whose receiver type a symbol
+                             solver could not resolve, and a script language
+                             has no such resolver: its receiver is a global
+                             binding or a module namespace, so the variant
+                             answered "is this Java's java.net.URL?" for every
+                             script that binds the same word. The test pins
+                             the isolation and the Java control, and it names
+                             the sink that replaces the false claim: Node's
+                             net module, whose host is the second argument. -->
+                        <include>org/plumb/dfa/taint/ScriptRelaxedSinkIsolationTest.java</include>
                         <!-- PHP reaches its own sinks. The catalogue named the
                              framework's request getters as sources, but the
                              engine only consulted a source family for a CALL,

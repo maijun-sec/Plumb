@@ -100,6 +100,31 @@ public final class SinkFamilyRegistry {
   }
 
   /**
+   * The language-aware counterpart of {@link #lookup(String)}.
+   *
+   * <p><b>Why this exists.</b> The language-neutral lookup asks every family with its SHARED
+   * patterns and no language restriction, which means it also asks the prefix-optional (relaxed)
+   * variant of a pattern. That variant exists for a callee whose receiver type a symbol solver
+   * could not resolve -- a situation only a JVM-style language has. Asking it in a script language
+   * claims a script's {@code new URL(userInput)} for Java's {@code java.net.URL} constructor.
+   *
+   * <p>So a checker that knows which language it is analysing asks THIS lookup, and the language
+   * restriction of the family applies as well.
+   *
+   * @param calleeSignature the callee signature at the call site
+   * @param language the analysed language; {@code null} means "unknown"
+   * @return the first family that claims the callee in that language
+   */
+  public Optional<SinkFamily> lookup(String calleeSignature, SourceLanguage language) {
+    if (calleeSignature == null) return Optional.empty();
+    for (SinkFamily f : byName.values()) {
+      if (!f.appliesTo(language)) continue;
+      if (f.matches(calleeSignature, language)) return Optional.of(f);
+    }
+    return Optional.empty();
+  }
+
+  /**
    * Return every family whose pattern matches the given callee signature, in registration order.
    * Used by checkers whose rule may apply to multiple families (e.g. the PII leak rule watches
    * {@code pii.exfil.sinks}, but a {@code Logger#info} call also matches the earlier-registered

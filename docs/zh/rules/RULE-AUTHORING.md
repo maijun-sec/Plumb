@@ -209,7 +209,7 @@ JdbcTemplate.query/2                                   ← 解析失败
 没有这份前缀可选的变体，**所有框架 sink（Spring JdbcTemplate、MyBatis、
 Jackson、Guava）会静默失配**——分析照常跑完，只是一条 finding 都不报。
 
-变体的三条边界：
+变体的四条边界：
 
 - **只在接收者是 simple name 时启用**。全限定名的 callee 走严格形式，
   所以精确匹配永远优先。
@@ -217,6 +217,12 @@ Jackson、Guava）会静默失配**——分析照常跑完，只是一条 findi
   `JdbcTemplate.query` 不会匹配 `NamedParameterJdbcTemplate.query`。
 - **方法名后加了词边界 `\b`**。否则 `JdbcTemplate.query` 会连
   `JdbcTemplate.queryForList` 一起匹配上，而这两者的参数下标不同。
+- **脚本语言不问这份变体**。变体的前提是符号解析器**没解析出来**，而脚本语言
+  根本没有这样的解析器：它的接收者是全局绑定或模块命名空间
+  （`http.get/1`、`net.connect/2`），这个名字本身就是 callee 的身份。在那里
+  问这份变体，等于把脚本的 `new URL(userInput)` 判给 Java 的
+  `java.net.URL` 构造器——一个既不开文件也不连主机的构造器。所以
+  JavaScript、TypeScript、ArkTS 只问严格形式。
 
 改动目录，改的也是从它生成的那些文档。`RULES.md` 与 `RULE-TOOL-COMPARISON.md`
 引用的是目录的**规模**，所以一个加了 pattern 却没有重新生成它们的提交，
