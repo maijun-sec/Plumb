@@ -127,6 +127,20 @@ public final class RegexGuardTracker {
   private static final String PYTHON_REGEX_MODULE = "re";
 
   /**
+   * The owner the script languages give a regular expression's own test.
+   *
+   * <p>In JavaScript and TypeScript a regular expression literal is an object, and the idiom is
+   * {@code /^[a-z]+$/.test(value)}: the pattern is the RECEIVER of the test and the value is its
+   * argument. The owner is what says the receiver really is a regular expression -- a {@code test}
+   * on anything else is not read, exactly as a {@code match} on anything but Python's {@code re}
+   * module is not read.
+   */
+  private static final String SCRIPT_REGEX_OWNER = "RegExp";
+
+  /** The method a regular expression tests a value with. */
+  private static final String SCRIPT_GUARD_METHOD = "test";
+
+  /**
    * The proof a guard establishes: the value the bound is about, and the bound.
    *
    * @param variable the value whose characters the bound is about
@@ -265,18 +279,42 @@ public final class RegexGuardTracker {
    * <p>Python's own module is what tells them apart from a method of the same name that has nothing
    * to do with regular expressions: the owner of {@code re.fullmatch} is {@code re}, and a {@code
    * match} on anything else is not read.
+   *
+   * <p>The script languages have one matcher too, and it is spelled the other way round: {@code
+   * /^[a-z]+$/.test(value)} -- the pattern is the receiver of the test, and the value is its
+   * argument. The owner of the call is {@code RegExp}, and that is what says the receiver really is
+   * a regular expression rather than some other object with a {@code test} method.
    */
   private void observeCall(TacInstruction ins, TacFunction fn) {
     // A value rendered as text is remembered BEFORE the guard is read: the guard tests the
     // RENDERED value, and the bound it establishes belongs to the value that was rendered.
     recordStringRendering(ins);
-    if (ins.calleeSig == null || !ins.calleeSig.endsWith("/2")) return;
-    String qualified = ins.calleeSig.substring(0, ins.calleeSig.lastIndexOf('/'));
+    if (ins.calleeSig == null) return;
+    int slash = ins.calleeSig.lastIndexOf('/');
+    if (slash <= 0) return;
+    String qualified = ins.calleeSig.substring(0, slash);
     // The qualified name is cut at the last separator, and PHP's separator is a backslash as well
     // as a dot: the call arrives as "\preg_match/2".
     int separator = Math.max(qualified.lastIndexOf('.'), qualified.lastIndexOf('\\'));
     String owner = separator >= 0 ? qualified.substring(0, separator) : "";
     String name = separator >= 0 ? qualified.substring(separator + 1) : qualified;
+    // The script languages put the pattern in the RECEIVER of the test, so the pattern is the
+    // first argument and the value the second -- there is no receiver slot to skip, and the
+    // signature's arity is the test's own (one argument) rather than the call's.
+    if (SCRIPT_REGEX_OWNER.equals(owner) && SCRIPT_GUARD_METHOD.equals(name)) {
+      if (ins.args == null || ins.args.size() < 2) return;
+      if (!(ins.args.get(0) instanceof TacOperand.Const patternConst)) return;
+      if (patternConst.kind() != TacOperand.Const.Kind.STRING) return;
+      if (!(patternConst.value() instanceof String pattern)) return;
+      if (!(ins.args.get(1) instanceof TacOperand.TacVar subject)) return;
+      if (!(ins.dest instanceof TacOperand.TacVar result)) return;
+      CharsetRestriction restriction = restrictionOf(pattern);
+      if (restriction == null) return;
+      ensureGraph(fn);
+      matchByResult.put(result.name(), new Match(subject, restriction, false));
+      return;
+    }
+    if (!ins.calleeSig.endsWith("/2")) return;
     boolean php = PHP_GUARD_METHOD.equals(name);
     boolean python = PYTHON_GUARD_METHODS.contains(name) && PYTHON_REGEX_MODULE.equals(owner);
     if (!php && !python) return;
@@ -296,19 +334,43 @@ public final class RegexGuardTracker {
   }
 
   /**
+   * Whether a call RENDERS its argument as text.
+   *
+   * <p><b>Why this is shared.</b> Two things need the same answer: the guard tracker, which has to
+   * know that a bound about the TEXT belongs to the value whose text it is, and the taint engine,
+   * which has to know that a rendering carries the bound about the text across the call. If the two
+   * disagreed, a bound would be attributed to a temporary that the sink never sees.
+   *
+   * <p>The spellings are the ones the front ends emit: Python's {@code str(x)} and the script
+   * languages' {@code String(x)}. A rendering spelled some other way is not read, so no bound is
+   * claimed for it.
+   *
+   * @param calleeSig the callee's signature; may be null
+   * @return true when the call renders its argument as text
+   */
+  public static boolean isStringRendering(String calleeSig) {
+    if (calleeSig == null) return false;
+    if (!calleeSig.endsWith("/1")) return false;
+    String qualified = calleeSig.substring(0, calleeSig.lastIndexOf('/'));
+    return "str".equals(qualified)
+        || "builtins.str".equals(qualified)
+        || "String.String".equals(qualified);
+  }
+
+  /**
    * Remember a value that was rendered as text.
    *
    * <p>{@code str(x)} is Python's way of saying "the text of x", and the guard idiom tests exactly
    * that: {@code re.fullmatch("^(asc|desc|name|created)$", str(data))}. The bound such a guard
    * establishes is about the TEXT, so it belongs to {@code x} -- the value whose text it is -- and
    * the sink that receives {@code str(x)} sees the same text.
+   *
+   * <p>The script languages say it the same way with {@code String(x)}.
    */
   private void recordStringRendering(TacInstruction ins) {
     if (ins.calleeSig == null || ins.args == null || ins.args.size() < 2) return;
     if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
-    if (!ins.calleeSig.endsWith("/1")) return;
-    String qualified = ins.calleeSig.substring(0, ins.calleeSig.lastIndexOf('/'));
-    if (!"str".equals(qualified) && !"builtins.str".equals(qualified)) return;
+    if (!isStringRendering(ins.calleeSig)) return;
     if (!(ins.args.get(1) instanceof TacOperand.TacVar source)) return;
     renderedSource.put(dest.name(), source);
   }

@@ -336,6 +336,15 @@
                              end, and the test runs the source through it. -->
                         <include>org/plumb/dfa/taint/PyTrustBoundarySinkTest.java</include>
 
+                        <!-- The value that crosses into a TRUSTED store, in
+                             the script languages. A session is written
+                             either as a property write or as a copy, and
+                             the guard that keeps a value out is a regular
+                             expression tested against it, so the shape
+                             of the write and of the guard are both
+                             decided by the front end. -->
+                        <include>org/plumb/dfa/taint/JsTrustBoundarySinkTest.java</include>
+
                         <!-- The ArkTS rule layer. ArkTS is a third
                              script language with its own front end, and
                              whether a catalogue entry reaches it is a

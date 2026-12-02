@@ -1081,6 +1081,16 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   private final StorePathTracker storePaths = new StorePathTracker();
 
   /**
+   * Per-function: which values were written into which container.
+   *
+   * <p>A copy into a container puts the SOURCE's contents into the target, so what crosses the
+   * target is what was written into the source. The per-element records keep a label and a path,
+   * and a label does not carry the bound a guard established, so the values themselves are kept
+   * here: the bound a value carries has to be readable at the copy.
+   */
+  private final ContainerMemberTracker containerMembers = new ContainerMemberTracker();
+
+  /**
    * The characters each sink family's attack needs in the tainted value.
    *
    * <p>A family is listed here when its attack CANNOT be expressed without one of these characters,
@@ -1725,6 +1735,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     accumulatorValueOrigins.clear();
     literalContexts.clear();
     storePaths.clear();
+    containerMembers.clear();
     currentInstructionIndex = -1;
     iteratorTaint.clear();
     classRefVars.clear();
@@ -1887,6 +1898,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // be told WHERE it stores: a write into a session is a different thing from a write into a
     // list, and the difference is the path of the container.
     storePaths.observe(ins);
+    // The values written into each container are recorded too, so that a COPY of a container --
+    // `Object.assign(target, source)` -- can be read as the writes it really is.
+    containerMembers.observe(ins);
     // observe BEFORE the per-kind handlers, so the MOVE handler can see a completed
     // allowlist proof when it decides whether to keep the prior input label.
     //
@@ -2079,6 +2093,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         // these at the call site.
         recordStringPassthroughsForSummary(ins, fn);
         checkSinkAtCall(ins, fn, ctx);
+        // A copy into a container is a store into that container, so it is checked as one.
+        checkCopyStoreSink(ins, fn, ctx);
         // Fold the callee summary (recorded param / return
         // taint) back onto the caller state so a value that
         // entered the callee clean and left it tainted is
@@ -3455,6 +3471,88 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       if (!rule.matchesSinkFamily(family.name())) continue;
       checkSinkForFamily(ins, fn, ctx, family, calleeSig);
     }
+  }
+
+  /**
+   * The calls that copy their SOURCE into a container they are given.
+   *
+   * <p><b>Why a copy is a store.</b> {@code Object.assign(target, source)} puts the source's
+   * contents INTO the target, so a value that crosses into a trusted store crosses it there and not
+   * only where a program writes a property. The write is not an assignment instruction, so the
+   * store machinery never sees it -- and the trust boundary is crossed either way.
+   *
+   * <p>The names are the engine's own callee keys, without the arity.
+   */
+  private static final Set<String> COPY_INTO_TARGET_CALLS =
+      Set.of("ObjectConstructor.assign", "Object.assign");
+
+  /**
+   * A copy into a container is a store into that container.
+   *
+   * <p>The call says which container is written into (its first argument) and what is written (its
+   * second), and the container's PATH is what says whether the store is a TRUSTED one. So the copy
+   * is presented to the store machinery as the store it is: a synthetic write of the source into
+   * the target, which then goes through the same path-based catalogue as every other write.
+   *
+   * <p><b>Why the copy is presented member by member.</b> {@code Object.assign(target, source)}
+   * puts the CONTENTS of the source into the target, so what crosses into the target is what was
+   * written into the source -- not the source variable itself, which in these languages is an
+   * object the program built and whose own taint says nothing about its members. Presenting the
+   * members one by one is also what keeps the BOUND a member carries: the bound belongs to the
+   * value, and the value is what is written into the trusted store.
+   *
+   * <p>The property the copy writes is not modelled, and does not have to be: the catalogue asks
+   * which CONTAINERS are trusted stores, not which properties of them.
+   *
+   * @param ins the copy call
+   * @param fn the enclosing function
+   * @param ctx the analysis context
+   */
+  private void checkCopyStoreSink(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
+    if (fn == null || ctx == null) return;
+    if (ins.calleeSig == null) return;
+    int slash = ins.calleeSig.lastIndexOf('/');
+    String qualified = slash > 0 ? ins.calleeSig.substring(0, slash) : ins.calleeSig;
+    if (!COPY_INTO_TARGET_CALLS.contains(qualified)) return;
+    // The target is the first user argument and the source the second: the TAC keeps a slot at
+    // args[0] for the receiver, which is the Object constructor itself.
+    if (ins.args == null || ins.args.size() < 3) return;
+    if (!(ins.args.get(1) instanceof TacOperand.TacVar target)) return;
+    if (!(ins.args.get(2) instanceof TacOperand.TacVar source)) return;
+    boolean copied = false;
+    for (ContainerMemberTracker.Member member : containerMembers.membersOf(source)) {
+      TacOperand.TacVar value = member.value();
+      if (!taintedVars.containsKey(value)) continue;
+      copied = true;
+      checkStoreSink(storeInto(ins, target, value, member.key()), fn, ctx);
+    }
+    if (copied) return;
+    // The source itself is the tainted value: the whole container is attacker-controlled, and
+    // there are no members to read the taint from.
+    if (!taintedVars.containsKey(source)) return;
+    checkStoreSink(storeInto(ins, target, source, "value"), fn, ctx);
+  }
+
+  /**
+   * The write a copy is presented as.
+   *
+   * @param at the copy call, which is where the crossing happens
+   * @param container the container written into
+   * @param value the value written
+   * @param key the key the value is written under
+   * @return the write
+   */
+  private static TacInstruction storeInto(
+      TacInstruction at, TacOperand.TacVar container, TacOperand.TacVar value, String key) {
+    return TacInstruction.builder(TacInstruction.Kind.ARRAYSTORE)
+        .dest(value)
+        .lhs1(container)
+        .lhs2(
+            new TacOperand.Const(
+                TacOperand.Const.Kind.STRING, key, TacType.ofClass("java.lang.String")))
+        .line(at.line)
+        .column(at.column)
+        .build();
   }
 
   /**
@@ -6537,11 +6635,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * @return true when the instruction renders its argument as text
    */
   private static boolean isStringRendering(TacInstruction ins) {
-    if (ins == null || ins.calleeSig == null) return false;
-    String sig = ins.calleeSig;
-    if (!sig.endsWith("/1")) return false;
-    String qualified = sig.substring(0, sig.lastIndexOf('/'));
-    return "str".equals(qualified) || "builtins.str".equals(qualified);
+    if (ins == null) return false;
+    return RegexGuardTracker.isStringRendering(ins.calleeSig);
   }
 
   /**
@@ -7979,7 +8074,15 @@ public abstract class TaintedCheckerBase implements DfaChecker {
             argHandle = carried.v2Handle();
             inheritedBy = "argument element";
           }
-          taintedVars.put(argDest, factFor(argDest, "arg-passthrough:" + argLabel));
+          // A RENDERING carries the bound about the text: the text of the argument is what the
+          // guard bounded, and the text is what the rendering produces. A call that BUILDS from
+          // its argument may add characters of its own -- a path builder adds a separator, a
+          // formatter adds the format -- so it carries no bound, and saying otherwise would
+          // claim a bound the result does not have.
+          CharsetRestriction carriedBound = isStringRendering(ins) ? restrictionOf(av) : null;
+          taintedVars.put(
+              argDest,
+              factFor(argDest, "arg-passthrough:" + argLabel).withRestriction(carriedBound));
           List<FlowStep> argFold = new java.util.ArrayList<>();
           if (argSrcPath != null) argFold.addAll(argSrcPath);
           argFold.add(

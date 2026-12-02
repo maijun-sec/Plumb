@@ -8078,6 +8078,36 @@ families:
         # `request.app.state.active_tenant = value`.
         - pattern: '^(?:request\.)?app\.state\.__setitem__(/\d+)?'
           arg_index: 0
+
+      javascript:
+        # A write into the session store. The frame keeps the request in
+        # `req`, so the container's path is `req.session` and the write is
+        # presented to the catalogue as the call `req.session.__setitem__`.
+        - pattern: '^req\.session\.__setitem__$'
+          arg_index: 0
+        # The same store in the koa frame, where the context is `ctx`.
+        - pattern: '^ctx\.session\.__setitem__$'
+          arg_index: 0
+        # A write into the application's own state: `req.app.locals.x = v`.
+        - pattern: '^req\.app\.locals\.__setitem__$'
+          arg_index: 0
+        # The application's own context, reached through the koa context:
+        # `ctx.app.context.x = v`. The application reads this back as its
+        # own state, so a value written here crosses the same boundary a
+        # session write does.
+        - pattern: '^ctx\.app\.context\.__setitem__$'
+          arg_index: 0
+
+      typescript:
+        # The same four stores as the JavaScript frame above.
+        - pattern: '^req\.session\.__setitem__$'
+          arg_index: 0
+        - pattern: '^ctx\.session\.__setitem__$'
+          arg_index: 0
+        - pattern: '^req\.app\.locals\.__setitem__$'
+          arg_index: 0
+        - pattern: '^ctx\.app\.context\.__setitem__$'
+          arg_index: 0
   weak-crypto.sinks:
     cwe: CWE-261,CWE-326
     severity: MEDIUM
