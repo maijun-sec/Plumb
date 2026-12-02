@@ -189,6 +189,24 @@ class JsTrustBoundarySinkTest {
       }
       """;
 
+  /**
+   * A value parsed into a NUMBER, written into the session.
+   *
+   * <p>A number carries no payload. What the session holds is a number -- the client's text was
+   * read, reduced to digits, and discarded -- so there is nothing in the session that a reader
+   * could be attacked by. The value is still the attacker's number, so a sink that asks about
+   * numbers still sees it; this family asks about text, and a number is not text.
+   */
+  private static final String JS_PARSED_NUMBER_INTO_THE_SESSION =
+      """
+      async function handler(req, res) {
+        const userInput = req.headers["x-forwarded-for"] || "";
+        const parsed = parseFloat(String(userInput));
+        req.session.data = String(parsed);
+        res.json({ done: true });
+      }
+      """;
+
   /** The TypeScript shape of the same write. */
   private static final String TS_WRITTEN_INTO_THE_SESSION =
       """
@@ -350,6 +368,26 @@ class JsTrustBoundarySinkTest {
 
     assertThat(findings)
         .as("the copy carries the value, and the value carries the bound the program established")
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("a value parsed into a number crosses no boundary")
+  void aValueParsedIntoANumberCrossesNoBoundary(@TempDir Path directory) throws IOException {
+    assumeTrue(scriptAvailable(), "the script front end needs Node and the typescript package");
+
+    Path file = directory.resolve("app.js");
+    Files.writeString(file, JS_PARSED_NUMBER_INTO_THE_SESSION);
+
+    List<Finding> findings =
+        scan(
+            SourceLanguage.JAVASCRIPT,
+            JS_PARSED_NUMBER_INTO_THE_SESSION,
+            file,
+            new TrustBoundaryViolationChecker());
+
+    assertThat(findings)
+        .as("a number carries no payload: the text it was read from was reduced to digits")
         .isEmpty();
   }
 

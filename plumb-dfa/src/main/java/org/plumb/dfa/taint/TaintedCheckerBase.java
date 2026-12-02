@@ -633,8 +633,11 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       TacInstruction ins,
       CharsetRestriction restriction) {
     TaintFact fact;
+    // A number's TEXT is still a number's text. A cast says so in the languages that have casts,
+    // and a RENDERING says so in the languages that do not: `String(x)` is the text of `x`, so
+    // the text of a number is not the client's text.
     if (TaintDomain.NumericTaint.INSTANCE.equals(sourceDomain)
-        && (isCastToString(ins) || declaresNoKind(v))) {
+        && (isCastToString(ins) || isStringRendering(ins) || declaresNoKind(v))) {
       fact = TaintFact.of(label, TaintDomain.NumericTaint.INSTANCE);
     } else {
       fact = factFor(v, label);
@@ -6627,9 +6630,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * re.fullmatch("^(asc|desc)$", str(data))} -- so a bound about the text belongs to the value
    * whose text it is.
    *
-   * <p>Only Python's own spelling is read: {@code str} and {@code builtins.str}, the two names the
-   * front end emits for it. A rendering spelled some other way is not read, so a bound is not
-   * claimed for it.
+   * <p>Only the spellings the front ends emit are read: Python's {@code str} and {@code
+   * builtins.str}, and the script languages' {@code String}. A rendering spelled some other way is
+   * not read, so a bound is not claimed for it.
    *
    * @param ins the instruction; may be {@code null}
    * @return true when the instruction renders its argument as text
@@ -8080,9 +8083,15 @@ public abstract class TaintedCheckerBase implements DfaChecker {
           // formatter adds the format -- so it carries no bound, and saying otherwise would
           // claim a bound the result does not have.
           CharsetRestriction carriedBound = isStringRendering(ins) ? restrictionOf(av) : null;
+          // The KIND of what arrives is the KIND of the argument. The destination's own type is
+          // the answer for everything else, but a value that IS a number keeps being one: a
+          // number's text is not the client's text, so a rendering of a number must not turn it
+          // back into a string that could carry a payload.
+          TaintFact argFact = taintedVars.get(av);
+          TaintDomain sourceDomain = argFact == null ? null : argFact.domain();
           taintedVars.put(
               argDest,
-              factFor(argDest, "arg-passthrough:" + argLabel).withRestriction(carriedBound));
+              factFor(argDest, "arg-passthrough:" + argLabel, sourceDomain, ins, carriedBound));
           List<FlowStep> argFold = new java.util.ArrayList<>();
           if (argSrcPath != null) argFold.addAll(argSrcPath);
           argFold.add(
