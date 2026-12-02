@@ -59,4 +59,27 @@ public final class TrustBoundaryViolationChecker extends TaintedCheckerBase {
   protected int sinkArgumentIndex(SinkFamily family, TacInstruction call) {
     return 1;
   }
+
+  /**
+   * This family's question is whether the value was VALIDATED before it crossed.
+   *
+   * <p><b>Why this family asks that question and not the ordinary one.</b> The ordinary question is
+   * "can the attack still be expressed with these characters?", and it is the right one for a
+   * family whose attack has a shape: a path traversal needs a separator, an XSS needs a quote. A
+   * trust boundary has no such shape. The finding is not "this payload gets through" but "this
+   * value crossed from untrusted to trusted without anything checking it", and the thing that
+   * answers it is whether the program validated the value on the way.
+   *
+   * <p>So for this family a bound is the validation: an allowlist that admits only certain
+   * characters is a check, and a value that passed one did not cross unvalidated. Without this the
+   * engine kept every guarded case, because a family with no characters of its own is never
+   * suppressed by a character bound.
+   *
+   * @param family the sink family
+   * @return true when the family's question is about validation
+   */
+  @Override
+  protected boolean asksAboutValidation(SinkFamily family) {
+    return "trust-boundary.sinks".equals(family.name());
+  }
 }

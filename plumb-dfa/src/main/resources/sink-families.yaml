@@ -8061,6 +8061,23 @@ families:
         # carries the untrusted value.
         - pattern: '::replace(/\d+)?$'
           arg_index: 0
+
+      python3:
+        # The cache store: `cache.set('key', value, timeout)`. The value is
+        # the second argument the call receives.
+        - pattern: '^django\.core\.cache\.cache\.set(/\d+)?'
+          arg_index: 1
+        # A WRITE into the session store. A write is not a call, so the engine
+        # presents it to the catalogue as a call on the container it writes
+        # into: `request.session['data'] = value` is the call
+        # `request.session.__setitem__`, and the value that crosses the
+        # boundary is the one being stored.
+        - pattern: '^(?:request\.)?session\.__setitem__(/\d+)?'
+          arg_index: 0
+        # A write into the application's own state:
+        # `request.app.state.active_tenant = value`.
+        - pattern: '^(?:request\.)?app\.state\.__setitem__(/\d+)?'
+          arg_index: 0
   weak-crypto.sinks:
     cwe: CWE-261,CWE-326
     severity: MEDIUM

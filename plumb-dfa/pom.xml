@@ -329,6 +329,13 @@
                              concatenation is decided there. -->
                         <include>org/plumb/dfa/taint/PyQuotedLiteralContextTest.java</include>
 
+                        <!-- The value that crosses into a TRUSTED store. A
+                             write is not a call, so the shape of a store
+                             (whether it is a keyed write, and what the
+                             container's path is) is decided by the front
+                             end, and the test runs the source through it. -->
+                        <include>org/plumb/dfa/taint/PyTrustBoundarySinkTest.java</include>
+
                         <!-- The ArkTS rule layer. ArkTS is a third
                              script language with its own front end, and
                              whether a catalogue entry reaches it is a

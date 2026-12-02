@@ -1072,6 +1072,15 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   private final LiteralContextTracker literalContexts = new LiteralContextTracker();
 
   /**
+   * Per-function: where a value sits, as a dotted path.
+   *
+   * <p>A store into a container is a sink only when the container is a TRUSTED store, and the only
+   * thing that says so is the path of the container. The chain of loads is the function's own, so
+   * this is cleared at every function boundary like the other trackers.
+   */
+  private final StorePathTracker storePaths = new StorePathTracker();
+
+  /**
    * The characters each sink family's attack needs in the tainted value.
    *
    * <p>A family is listed here when its attack CANNOT be expressed without one of these characters,
@@ -1715,6 +1724,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     valueAliases.clear();
     accumulatorValueOrigins.clear();
     literalContexts.clear();
+    storePaths.clear();
     currentInstructionIndex = -1;
     iteratorTaint.clear();
     classRefVars.clear();
@@ -1873,6 +1883,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // text the tainted part sits. The record happens before the per-kind handlers, because
     // the handler for this instruction is what produces the value the next one reads.
     literalContexts.observe(ins, currentInstructionIndex);
+    // The chain of loads that produced each value is recorded as it is seen, so that a store can
+    // be told WHERE it stores: a write into a session is a different thing from a write into a
+    // list, and the difference is the path of the container.
+    storePaths.observe(ins);
     // observe BEFORE the per-kind handlers, so the MOVE handler can see a completed
     // allowlist proof when it decides whether to keep the prior input label.
     //
@@ -1970,7 +1984,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       // array tracker so subsequent ARRAYLOADs
       // through the same (or any) index see the
       // taint. T1.
-      case ARRAYSTORE -> recordArrayStore(ins, fn, ctx);
+      case ARRAYSTORE -> {
+        recordArrayStore(ins, fn, ctx);
+        checkStoreSink(ins, fn, ctx);
+      }
       // FIELDSTORE: y.f = x. If the
       // receiver (lhs1) is `this` and the
       // stored value (dest) is currently
@@ -1982,7 +1999,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       // case) when the receiver is the
       // function's enclosing class. Cross-class
       // field writes are deferred.
-      case FIELDSTORE -> recordFieldOpForStore(ins, fn, ctx);
+      case FIELDSTORE -> {
+        recordFieldOpForStore(ins, fn, ctx);
+        checkStoreSink(ins, fn, ctx);
+      }
       case CALL -> {
         // Input-source seeding so ALL 29 taint
         // checkers (SQL, Command, XSS, ...)
@@ -3434,6 +3454,64 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     for (SinkFamily family : families) {
       if (!rule.matchesSinkFamily(family.name())) continue;
       checkSinkForFamily(ins, fn, ctx, family, calleeSig);
+    }
+  }
+
+  /**
+   * The suffix a store's synthetic callee signature ends with.
+   *
+   * <p>A write is not a call, but the catalogue matches sinks by the symbol they name. So a store
+   * is presented to the catalogue as a call on the container it writes into, with this suffix --
+   * the name a keyed assignment has in every language the engine reads. Nothing calls it, so the
+   * only way a signature with this suffix comes to exist is a store.
+   */
+  private static final String STORE_CALLEE_SUFFIX = ".__setitem__";
+
+  /**
+   * A store into a TRUSTED store is a sink.
+   *
+   * <p>A call is recognised by the symbol it calls, and a write is not a call: {@code
+   * request.session["data"] = value} is a store, and the only thing that says "this is the session"
+   * is the path of the container the value goes into. So the store is presented to the catalogue as
+   * a call on that container, and the catalogue decides which containers are trusted stores.
+   *
+   * <p>The tainted value is the one being STORED -- that is what crosses the boundary -- so the
+   * synthetic call carries it as its first argument.
+   *
+   * @param ins the store instruction
+   * @param fn the enclosing function
+   * @param ctx the analysis context
+   */
+  private void checkStoreSink(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
+    if (fn == null || ctx == null) return;
+    if (!(ins.dest instanceof TacOperand.TacVar stored)) return;
+    if (!taintedVars.containsKey(stored)) return;
+    // The container: the receiver of a field write, the base of a keyed write.
+    if (!(ins.lhs1 instanceof TacOperand.TacVar container)) return;
+    String path = storePaths.pathOf(container);
+    if (path == null || path.isEmpty()) return;
+    String calleeSig = path + STORE_CALLEE_SUFFIX;
+    List<SinkFamily> families =
+        ctx.config().sinkFamilies().lookupAll(calleeSig, fn.sourceLanguage());
+    if (families.isEmpty()) return;
+    // The synthetic call: the container is the receiver, the stored value is the first argument.
+    TacInstruction synthetic =
+        TacInstruction.builder(TacInstruction.Kind.CALL)
+            .calleeSig(calleeSig)
+            .args(
+                List.of(
+                    new TacOperand.Const(
+                        TacOperand.Const.Kind.STRING, path, TacType.ofClass("java.lang.String")),
+                    stored))
+            .line(ins.line)
+            .column(ins.column)
+            .build();
+    for (SinkFamily family : families) {
+      if (!rule.matchesSinkFamily(family.name())) continue;
+      // A store is a local write, not a parameter that flows to a sink, so it is NOT recorded as
+      // a sink observation: the finding is reported here, at the write itself, and recording it
+      // would make the caller report the same crossing a second time.
+      checkSinkForFamily(synthetic, fn, ctx, family, calleeSig, false);
     }
   }
 
@@ -5641,6 +5719,13 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * do is put the taint on the container, and a sink that takes the container never reads an
    * element.
    *
+   * <p><b>Why the container carries the bound too.</b> The container's tainted part IS the value
+   * that was stored into it, so the bound on that value is the bound on the container's tainted
+   * part. Dropping it would lose the proof that the program checked the value before it crossed: a
+   * guard on the element says nothing about the container as a whole, and a container that carries
+   * an UNCHECKED element next to a checked one is unbounded -- which is what the merge below
+   * produces, because a part with no bound makes the union unbounded.
+   *
    * <p><b>Why it is the conservative direction.</b> A false NEGATIVE here is a vulnerability the
    * scanner cannot see, because the taint stops at the write and the sink sees a clean container. A
    * false POSITIVE is a report on a container that happened to hold one tainted element among clean
@@ -5660,7 +5745,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     TaintFact incoming =
         TaintDomain.NumericTaint.INSTANCE.equals(valueFact.domain())
             ? TaintFact.of(label, TaintDomain.NumericTaint.INSTANCE)
-            : factFor(container, label);
+            : factFor(container, label).withRestriction(valueFact.restriction());
     TaintFact existing = taintedVars.get(container);
     if (existing != null) {
       // A container that holds a number AND a string carries a payload, so the kinds join: the
@@ -6342,6 +6427,12 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // The guard named the whole values: the tainted part is one of the program's own literals, so
     // there is nothing the caller put in it for any attack to use.
     if (restriction != null && restriction.isEnumerated()) return true;
+    // A family whose question is "WAS THE VALUE VALIDATED before it crossed?" reads the bound
+    // the other way round: for that family the bound IS the validation, so a bounded value did
+    // not cross unvalidated.
+    if (asksAboutValidation(family)) {
+      return restriction != null;
+    }
     Set<Character> needed = BREAKOUT_CHARACTERS_BY_FAMILY.get(family.name());
     if (needed != null && !needed.isEmpty()) {
       // The family names the characters its attack needs, and they are the same whatever the
@@ -6370,6 +6461,27 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // A dialect whose escape character is the backslash lets a backslash before the quote
     // escape it, so a value that may carry a backslash is not confined either.
     return restriction.excludes('\\');
+  }
+
+  /**
+   * Whether this family's finding is about a value that crossed a boundary WITHOUT being validated.
+   *
+   * <p><b>Why a family can ask a different question.</b> For most families the question is "can the
+   * attack still be expressed with these characters?", and the bound answers it: the characters the
+   * attack needs are excluded, so the attack cannot be written down. A family that watches a TRUST
+   * BOUNDARY asks something else: the finding is not "this payload gets through" but "this value
+   * crossed from untrusted to trusted without anything checking it". For such a family a bound IS
+   * the check -- an allowlist that admits only certain characters is a validation, and a value that
+   * passed one did not cross unvalidated.
+   *
+   * <p>The default is {@code false}: a family that does not say otherwise keeps the ordinary
+   * question, so nothing changes for the families that are not about validation.
+   *
+   * @param family the sink family
+   * @return true when the family's question is about validation
+   */
+  protected boolean asksAboutValidation(SinkFamily family) {
+    return false;
   }
 
   /**
@@ -6447,6 +6559,26 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       AnalysisContext ctx,
       SinkFamily family,
       String calleeSig) {
+    checkSinkForFamily(ins, fn, ctx, family, calleeSig, true);
+  }
+
+  /**
+   * The per-family work of a sink check.
+   *
+   * @param ins the sink instruction
+   * @param fn the enclosing function
+   * @param ctx the analysis context
+   * @param family the sink family
+   * @param calleeSig the callee signature
+   * @param recordObservation whether the sink is recorded in the function summary
+   */
+  private void checkSinkForFamily(
+      TacInstruction ins,
+      TacFunction fn,
+      AnalysisContext ctx,
+      SinkFamily family,
+      String calleeSig,
+      boolean recordObservation) {
     // per-pattern arg index from SinkFamily
     // (yaml-configurable). Falls back to the
     // legacy sinkArgumentIndex() override for
@@ -6497,7 +6629,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       if (!receiverTainted && userArgIdx < 0) continue;
       int argIdx = receiverTainted ? 0 : userArgIdx + 1;
       if (argIdx < 0 || argIdx >= ins.args.size()) continue;
-      checkSinkAtArg(ins, fn, ctx, family, calleeSig, userArgIdx, argIdx, receiverTainted);
+      checkSinkAtArg(
+          ins, fn, ctx, family, calleeSig, userArgIdx, argIdx, receiverTainted, recordObservation);
     }
   }
 
@@ -6517,6 +6650,32 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       int javaArgIdx,
       int argIdx,
       boolean receiverTainted) {
+    checkSinkAtArg(ins, fn, ctx, family, calleeSig, javaArgIdx, argIdx, receiverTainted, true);
+  }
+
+  /**
+   * The per-argument work of a sink check.
+   *
+   * @param ins the sink instruction
+   * @param fn the enclosing function
+   * @param ctx the analysis context
+   * @param family the sink family
+   * @param calleeSig the callee signature
+   * @param javaArgIdx the user-visible argument index
+   * @param argIdx the TAC argument index
+   * @param receiverTainted whether the tainted value is the receiver
+   * @param recordObservation whether the sink is recorded in the function summary
+   */
+  private void checkSinkAtArg(
+      TacInstruction ins,
+      TacFunction fn,
+      AnalysisContext ctx,
+      SinkFamily family,
+      String calleeSig,
+      int javaArgIdx,
+      int argIdx,
+      boolean receiverTainted,
+      boolean recordObservation) {
     TacOperand arg = ins.args.get(argIdx);
     // Record the observation with the
     // user-arg index (javaArgIdx), NOT the
@@ -6539,7 +6698,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // skip the observation entirely. The finding is still emitted; only the
     // summary-side cross-function hint is omitted, which is correct because
     // a receiver sink has no argument to propagate.
-    if (!receiverTainted) {
+    if (!receiverTainted && recordObservation) {
       sinkObservations.add(new SinkObservation(family, javaArgIdx));
     }
     if (!(arg instanceof TacOperand.TacVar av)) return;
