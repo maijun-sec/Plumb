@@ -527,6 +527,13 @@
                              policy asserted to answer the opposite way
                              as a negative control. -->
                         <include>org/plumb/dfa/points/R1107ContextSensitivityTest.java</include>
+                        <!-- A call that hands its argument back (`Object.freeze(o)`
+                             returns `o`) must make the destination point at that
+                             argument's object. Without it the object a program
+                             wrote into and the object it read out of are two
+                             different locations, and the taint stops between
+                             the write and the read. -->
+                        <include>org/plumb/dfa/points/ReturnsItsArgumentTest.java</include>
                         <!-- R1108: null-ness guards (`if (v != null)`
                              and the early-return `if (v == null)
                              return;` shape) must register, in the

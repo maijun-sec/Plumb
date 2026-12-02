@@ -207,6 +207,41 @@ class JsTrustBoundarySinkTest {
       }
       """;
 
+  /**
+   * A value written into a FROZEN object, read out of it, and written into the session.
+   *
+   * <p>{@code Object.freeze(o)} returns {@code o}, so the frozen object and the object the program
+   * wrote into are the SAME object. The value crosses into the session exactly as it does when it
+   * is written straight into it -- freezing the object does not make the value inside it safe.
+   */
+  private static final String JS_FROZEN_OBJECT_INTO_THE_SESSION =
+      """
+      async function handler(req, res) {
+        const userInput = req.headers["x-forwarded-for"] || "";
+        const formData = Object.freeze({ payload: userInput });
+        const data = formData.payload;
+        req.session.data = String(data);
+        res.json({ done: true });
+      }
+      """;
+
+  /**
+   * The same shape, with nothing of the client's in the frozen object.
+   *
+   * <p>The control. The frozen object carries a value the program made up, so nothing crosses the
+   * boundary -- the alias between the frozen object and its argument must not turn every member of
+   * every object into a crossing.
+   */
+  private static final String JS_FROZEN_OBJECT_WITHOUT_CLIENT_INPUT =
+      """
+      async function handler(req, res) {
+        const formData = Object.freeze({ payload: "server decided" });
+        const data = formData.payload;
+        req.session.data = String(data);
+        res.json({ done: true });
+      }
+      """;
+
   /** The TypeScript shape of the same write. */
   private static final String TS_WRITTEN_INTO_THE_SESSION =
       """
@@ -388,6 +423,47 @@ class JsTrustBoundarySinkTest {
 
     assertThat(findings)
         .as("a number carries no payload: the text it was read from was reduced to digits")
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("a value inside a frozen object crosses the boundary too")
+  void aValueInsideAFrozenObjectCrossesTheBoundaryToo(@TempDir Path directory) throws IOException {
+    assumeTrue(scriptAvailable(), "the script front end needs Node and the typescript package");
+
+    Path file = directory.resolve("app.js");
+    Files.writeString(file, JS_FROZEN_OBJECT_INTO_THE_SESSION);
+
+    List<Finding> findings =
+        scan(
+            SourceLanguage.JAVASCRIPT,
+            JS_FROZEN_OBJECT_INTO_THE_SESSION,
+            file,
+            new TrustBoundaryViolationChecker());
+
+    assertThat(findings)
+        .as("freeze hands the object back, so the value inside it is the client's value")
+        .isNotEmpty();
+  }
+
+  @Test
+  @DisplayName("a frozen object that holds nothing of the client's crosses no boundary")
+  void aFrozenObjectThatHoldsNothingOfTheClientsCrossesNoBoundary(@TempDir Path directory)
+      throws IOException {
+    assumeTrue(scriptAvailable(), "the script front end needs Node and the typescript package");
+
+    Path file = directory.resolve("app.js");
+    Files.writeString(file, JS_FROZEN_OBJECT_WITHOUT_CLIENT_INPUT);
+
+    List<Finding> findings =
+        scan(
+            SourceLanguage.JAVASCRIPT,
+            JS_FROZEN_OBJECT_WITHOUT_CLIENT_INPUT,
+            file,
+            new TrustBoundaryViolationChecker());
+
+    assertThat(findings)
+        .as("the value in the frozen object is the program's own, so nothing crossed")
         .isEmpty();
   }
 

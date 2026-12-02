@@ -425,9 +425,15 @@ public final class PointsToSolver {
         if (applyContainerOp(signature, ctx, ins)) {
           return true;
         }
+        // A call that RETURNS ITS ARGUMENT hands the argument's objects to its
+        // destination. `Object.freeze(o)` returns `o`, so without this the destination
+        // points at nothing and the object the program wrote into and the object it read
+        // out of are two different locations. The taint written into a frozen object
+        // stopped between the write and the read.
+        ch |= bindReturnedArgument(signature, ctx, ins);
         // Arguments bind to the callee's formals, in both directions.
         String callee = resolveCallee(ins);
-        if (callee == null) return false;
+        if (callee == null) return ch;
         Context calleeCtx = calleeContext(signature, ctx, ins, index);
         ensureContext(callee, calleeCtx);
         List<TacOperand.TacVar> formals = paramsBySignature.get(callee);
@@ -803,6 +809,32 @@ public final class PointsToSolver {
       contextEdgesRegistered.add(callerSig + "#" + reader.varName() + "@" + ck);
     }
     return add(reader, returnObjects(ck));
+  }
+
+  /**
+   * Hand a call's argument to its destination, for a call that returns its argument.
+   *
+   * <p><b>Why this is not a copy.</b> The destination does not hold a NEW object that looks like
+   * the argument: it holds the very object the argument holds. That is why the objects are added to
+   * the destination's own set rather than copied into a fresh one -- the fields written through the
+   * argument have to be the same fields read through the destination.
+   *
+   * <p><b>Why it happens before the callee is resolved.</b> A library call resolves to no function
+   * in this program, so the call site would otherwise contribute nothing at all and the destination
+   * would point at nothing.
+   *
+   * @return true when a fact grew
+   */
+  private boolean bindReturnedArgument(String signature, Context ctx, TacInstruction ins) {
+    TacOperand.TacVar dest = asVar(ins.dest);
+    if (dest == null) return false;
+    Integer argIndex = ReturnsItsArgument.argumentIndex(ins.calleeSig);
+    if (argIndex == null) return false;
+    // The TAC keeps a slot at args[0] for the receiver; user arguments start at args[1].
+    int slot = argIndex + 1;
+    if (ins.args == null || slot >= ins.args.size()) return false;
+    if (!(ins.args.get(slot) instanceof TacOperand.TacVar argument)) return false;
+    return add(key(signature, dest, ctx), points(signature, argument, ctx));
   }
 
   /**
