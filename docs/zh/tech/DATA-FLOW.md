@@ -147,7 +147,7 @@ checker** 自己实现 —— 污点传播在 `taint/TaintedCheckerBase.propagat
 另外两个是 `BoundaryConstraintChecker` 和基类自身）。
 
 - 状态：`taintedVars: Map<TacVar, String>`（`:271`）与 `taintPaths`（`:440`）
-- 传播：`propagateMOVE`（`:2236`）等按指令种类分派
+- 传播：`propagateMOVE`（`:3075`）等按指令种类分派
 - sink 判定：按 `sinkFamilyKey` 查 `SinkFamilyRegistry`（`config/SinkFamilyRegistry.java:22`，在
   `org.plumb.dfa.config` 包），**不是** IFDS 框架
 - 跨函数：`FunctionSummary` + `Operation.TaintPropagate`
@@ -313,6 +313,70 @@ JavaScript、Python、PHP 里，下标指向的是一个**命名空间里的条�
 的语言保持数组追踪器那套语义，所以"这是不是一个 keyed 命名空间"这个问题跟的是语言，
 不是操作码。
 
+### 3.1.4 检查器可以读到哪些证明
+
+sink 检查只问一个问题——但那一个问题由**家族**（family）自己声明，引擎能给出的答案有好几种。
+这一节列出这些答案分别是什么、从哪里来。
+
+**两张透传表：由被污染的值「构造出来」的值，继承它的污点。**
+
+| 表 | 形状 | 位置 |
+| --- | --- | --- |
+| 接收者表（receiver） | 接收者的污点到达返回值（`url.getHost()`） | `config/ReceiverPassthrough.java`、`resources/receiver-passthrough.yaml` |
+| 实参表（argument） | 实参的污点到达返回值（`URI.create(url)`） | `config/ArgumentPassthrough.java`、`resources/argument-passthrough.yaml` |
+
+两张表都按被调用者、按语言逐条开启，而且只在引擎对该被调用者没有摘要时才查。
+**任何一张表没写的被调用者，其返回值是干净的**：引擎不会假设「一个不认识的调用会把实参的污点
+传下去」，因为那个假设会把程序里每一次调用的结果都染上污点。
+
+这两张表也是「一个库自己的词汇表」被写下来的地方。对引擎而言 `java.net.URI` 不是一个 URL，
+它只是一个 JDK 类型，它有个 `getHost` 方法会返回主机名——引擎唯一能知道这件事的方式就是表里
+的一条记录。没有这些记录，被解析成对象的 URL 是个干净对象，从它里面读出来的主机名是个干净
+字符串，而两处都是**静默**的：污点就停在那里，从它们构造出来的请求看起来像是用常量构造的。
+
+**守卫模型：程序「检查过」一个值，就对它证明了一些东西。**
+
+`taint/RegexGuardTracker.java` 读一次正则检查，把它变成被检查值上的一条 `CharsetRestriction`。
+它认四种匹配器写法：
+
+| 语言 | 调用 | 模式在哪 | 值在哪 |
+| --- | --- | --- | --- |
+| PHP | `preg_match(P, S)` | 第 0 个实参 | 第 1 个实参 |
+| Python | `re.fullmatch(P, S)` 及其两个兄弟 | 第 0 个实参 | 第 1 个实参 |
+| JavaScript / TypeScript | `/P/.test(S)` | **接收者** | 第 0 个实参 |
+| Java | `String.matches(P)` | 第 0 个实参 | **接收者** |
+
+Java 的 `matches` 是**整串匹配**：模式两端天然是锚定的，不管它自己写没写，所以引擎把没写锚定的
+模式当成写了锚定的来读（`RegexGuardTracker.restrictionOfJavaMatch`）。这条证明成立于守卫
+**放行**的那条路径上；守卫挡掉的那个块会被记下来，在那个块里的 sink 保留它的 finding——因为那里
+的值还是客户端送来的那个值。
+
+**家族可以问自己的问题。** `TaintedCheckerBase.asksAboutValidation` 让 trust-boundary 家族把一条
+字符约束读成一次**校验**；`TaintedCheckerBase.asksAboutDestination` 让一个家族读一条关于请求
+**目的地**的证明。
+
+**目的地证明：被白名单校验过的主机名。**
+
+别的家族问的是「用这个值还能不能表达出攻击」，字符约束能回答。SSRF 家族问的是另一件事：
+「服务器最后是不是去了调用方指定的地方」。字符约束回答不了——`api.svc.local` 通过任何字符检查，
+它仍然是调用方选定的目的地。
+
+open-redirect 家族问的是同一个问题的另一种形状：开放重定向和 SSRF 是同一个风险的两种表现——
+决定服务器（这里是浏览器）最后落到哪个主机上的是调用方。所以这两个家族读同一条证明，对应的
+sink 目录是 `ssrf.sinks` 和 `open-redirect.sinks`。
+
+能回答的是关于主机名的证明。引擎记录每个**主机名**来自哪个污点源
+（`TaintedCheckerBase.recordHostExtraction`），枚举了某个主机名的守卫会把那个源的「主机名已校验」
+记下来，sink 检查则问：我要报的这个值，是不是来自一个主机名已被校验的源。
+
+这条证明记在**源**上，而不是记在守卫点名的那个变量上，因为两者不是同一个变量：校验 `host` 的程序
+完全可能拿 `url`、或者拿从同一个 URL 里读出来的第二份主机名去开 socket。说它们是同一个值的，
+是它们**来自哪里**。
+
+**构造器路径问的问题和调用路径一样。** `NEW` 指令和任何一次调用一样是个 sink，它的检查读同样
+的事实：类型闸门、domain 闸门、中性化判定、可达性判定。其中中性化这一关原先只在调用路径上问，
+于是构造器会报出引擎已经证明是错的 finding。
+
 ### 3.2 边界分析（boundary）
 
 `checkers/boundary/`，全部继承 `BoundaryConstraintChecker`（`:64`）。每个子类把算术谓词
@@ -460,7 +524,7 @@ static String check(String s, int lim) {
   而一个代码库里有很多函数共用同一个签名。任意一个变体能正常返回，这次调用就能正常返回，
   所以析取才是可靠的读法；空析取会被拒绝。
 
-- `pathConditionForSink`（`:5521`）在基类里就有实现：把那对冲突的守卫作为谓词返回，
+- `pathConditionForSink`（`:7253`）在基类里就有实现：把那对冲突的守卫作为谓词返回，
   这样读 finding 的人能看出它为什么被抑制。子类可以覆写它，提供求解器能求值的谓词。
 - 语义明确：这个判定**只用于抑制误报，绝不用于发现缺陷**（`:3237`）
 - 调用链：`CachedZ3Bridge`（LRU 4096 项，`solver/CachedZ3Bridge.java:41-66`）→

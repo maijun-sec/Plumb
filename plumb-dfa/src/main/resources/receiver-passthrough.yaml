@@ -194,6 +194,22 @@ families:
       - '^(?:[\w.]+\.)?URLConnection\.getHeaderField(/\d+)?'
       - '^(?:[\w.]+\.)?URLConnection\.getHeaderFields(/\d+)?'
 
+  # ===== URL host getters =====
+  # The HOST of a tainted URL is part of that URL: a program that reads the
+  # host out of an untrusted URL gets an untrusted host. The host is what an
+  # outbound request is directed at, so the taint has to reach it -- and a
+  # program that validates the host against an allow-list is saying exactly
+  # that the destination is not the caller's to choose.
+  uri-host-getters:
+    enabled: true
+    languages: [java, kotlin, scala, groovy]
+    patterns:
+      - '^(?:[\w.]+\.)?URI\.getHost(/\d+)?'
+      - '^(?:[\w.]+\.)?URI\.getAuthority(/\d+)?'
+      - '^(?:[\w.]+\.)?URL\.getHost(/\d+)?'
+      - '^(?:[\w.]+\.)?URL\.getHostName(/\d+)?'
+      - '^(?:[\w.]+\.)?URL\.getAuthority(/\d+)?'
+
   # ===== IO stream getters =====
   # Stream.read returns tainted byte
   # values from a tainted stream.

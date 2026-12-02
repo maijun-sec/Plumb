@@ -164,10 +164,13 @@ class ModuleQualifiedOwnerTest {
     SinkFamily family = family("format-string.sinks");
 
     // The catalogue names the class by its own name, so the entry is found by the bare receiver.
-    assertThat(family.matches("String.format/1", SourceLanguage.TYPESCRIPT))
+    // The entry a SCRIPT language reaches is the one that spells the class the way that language
+    // spells it -- `util.format` -- and not Java's `java.lang.String.format`: a script language's
+    // receiver IS its identity, so the catalogue is never asked "is this Java's String?".
+    assertThat(family.matches("util.format/1", SourceLanguage.TYPESCRIPT))
         .as("the bare receiver is what the catalogue names")
         .isTrue();
-    assertThat(family.matches(MODULE_A + ".String.format/1", SourceLanguage.TYPESCRIPT))
+    assertThat(family.matches(MODULE_A + ".util.format/1", SourceLanguage.TYPESCRIPT))
         .as(
             "the module is part of the class's identity and it stays in the key space, but the"
                 + " catalogue names a class by its own name -- so the module is dropped and the"
@@ -177,15 +180,31 @@ class ModuleQualifiedOwnerTest {
   }
 
   @Test
+  @DisplayName("a script language's receiver is not Java's receiver")
+  void aScriptLanguagesReceiverIsNotJavasReceiver() {
+    SinkFamily family = family("format-string.sinks");
+
+    // The control for the language: Java's `String.format` is a sink, and a TypeScript program
+    // that binds the same word is not Java's class. The catalogue is not asked about it, because
+    // the question "is this Java's java.lang.String?" has no answer for a script language.
+    assertThat(family.matches("String.format/1", SourceLanguage.JAVA))
+        .as("in Java the bare receiver is the class the catalogue names")
+        .isTrue();
+    assertThat(family.matches("String.format/1", SourceLanguage.TYPESCRIPT))
+        .as("in a script language the same word is the program's own binding, not Java's class")
+        .isFalse();
+  }
+
+  @Test
   @DisplayName("the positions of the tainted argument are the same with and without the module")
   void thePositionsOfTheTaintedArgumentAreTheSameWithAndWithoutTheModule() {
     SinkFamily family = family("format-string.sinks");
 
-    assertThat(family.argIndexesFor(MODULE_A + ".String.format/1", SourceLanguage.TYPESCRIPT))
+    assertThat(family.argIndexesFor(MODULE_A + ".util.format/1", SourceLanguage.TYPESCRIPT))
         .as(
             "the positions have to come from the SAME pattern that the match settles on, or the two"
                 + " would answer different questions about one call")
-        .isEqualTo(family.argIndexesFor("String.format/1", SourceLanguage.TYPESCRIPT));
+        .isEqualTo(family.argIndexesFor("util.format/1", SourceLanguage.TYPESCRIPT));
   }
 
   @Test

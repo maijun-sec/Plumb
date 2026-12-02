@@ -146,7 +146,7 @@ their own independent mechanisms (see below).
 repository, the other two being `BoundaryConstraintChecker` and the base class itself).
 
 - State: `taintedVars: Map<TacVar, String>` (`:271`) and `taintPaths` (`:440`)
-- Propagation: `propagateMOVE` (`:2236`) and friends, dispatched by instruction kind
+- Propagation: `propagateMOVE` (`:3075`) and friends, dispatched by instruction kind
 - Sink decision: looks up `SinkFamilyRegistry` by `sinkFamilyKey` (`config/SinkFamilyRegistry.java:22`, in the
   `org.plumb.dfa.config` package), **not** an IFDS framework
 - Cross-function: `FunctionSummary` + `Operation.TaintPropagate`
@@ -321,6 +321,79 @@ whose index operand is the key -- a string constant for a name the front end kno
 does not. The languages whose subscripts are array positions keep the array tracker's semantics, which is
 why the answer to "is this a keyed namespace" follows the language rather than the opcode.
 
+### 3.1.4 What a checker may read as a proof
+
+A sink check does not ask one question. It asks the question the FAMILY declares, and the engine has a
+few answers it can give. This section says which answers exist, and where each one comes from.
+
+**The passthrough tables: a value BUILT from a tainted value keeps the taint.**
+
+| Table | Shape | Where |
+| --- | --- | --- |
+| receiver | the RECEIVER's taint reaches the result (`url.getHost()`) | `config/ReceiverPassthrough.java`, `resources/receiver-passthrough.yaml` |
+| argument | an ARGUMENT's taint reaches the result (`URI.create(url)`) | `config/ArgumentPassthrough.java`, `resources/argument-passthrough.yaml` |
+
+Both tables are opt-in per callee and per language, and both are consulted only where the engine has no
+summary for the callee. A callee that no table names produces a CLEAN result: the engine does not
+assume that an unknown call carries its argument's taint through, because that assumption would taint
+the result of every call in the program.
+
+The tables are also where the **shape of a library's own vocabulary** is written down. `java.net.URI`
+is not a URL as far as the engine is concerned -- it is a JDK type whose `getHost` method returns a
+host, and the only way the engine learns that is a table entry. Without the entries, a URL parsed into
+an object was a clean object and the host read out of it was a clean string, and both facts were
+silent: the taint simply stopped, and the request built from them looked like it was built from a
+constant.
+
+**The guard model: a program that CHECKED a value proves something about it.**
+
+`taint/RegexGuardTracker.java` reads a regular-expression check and turns it into a
+`CharsetRestriction` on the value it tested. Four matcher shapes are read:
+
+| Language | The call | Where the pattern is | Where the value is |
+| --- | --- | --- | --- |
+| PHP | `preg_match(P, S)` | argument 0 | argument 1 |
+| Python | `re.fullmatch(P, S)` and its two siblings | argument 0 | argument 1 |
+| JavaScript / TypeScript | `/P/.test(S)` | the RECEIVER | argument 0 |
+| Java | `String.matches(P)` | argument 0 | the RECEIVER |
+
+Java's is a FULL match: the pattern is anchored at both ends whether it says so or not, so the engine
+reads an unanchored pattern as if it were anchored (`RegexGuardTracker.restrictionOfJavaMatch`). The
+proof is established on the path the guard LET THROUGH, and the block the guard rejected is recorded
+so that a sink there keeps its finding: that block is where the value is still whatever the client
+sent.
+
+**A family may ask a question of its own.** `TaintedCheckerBase.asksAboutValidation` lets the
+trust-boundary family read a bound as a VALIDATION. `TaintedCheckerBase.asksAboutDestination` lets a
+family read a proof about the DESTINATION of a request.
+
+**The destination proof: a host that was checked against an allow-list.**
+
+The other families ask "can the attack still be expressed with this value", and a character bound
+answers it. The SSRF family asks something else: "does the server end up reaching where the caller
+said". A character bound does not answer it -- `api.svc.local` passes every character test and is
+still a destination the caller chose.
+
+The open-redirect family asks the same question in another shape: an open redirect and an SSRF are
+two faces of one risk -- the caller decides which host the server, here the browser, ends up at. So
+both families read the same proof, and the sink catalogues that name them are `ssrf.sinks` and
+`open-redirect.sinks`.
+
+What answers it is a proof about the host. The engine records which taint source each **host** came
+from (`TaintedCheckerBase.recordHostExtraction`), a guard that enumerates a host marks that source's
+host as validated, and the sink check asks whether the value it is about to report on came from a
+source whose host was validated.
+
+The proof is held against the SOURCE rather than against the variable the guard named, because the
+two are not the same variable: a program that validates `host` may well open the socket towards
+`url`, or towards a second copy of the host read out of the same URL. What says the two are the same
+value is where they came from.
+
+**The constructor path asks the same questions as the call path.** A `NEW` instruction is a sink like
+any other call, and its check reads the same facts: the type gate, the domain gate, the neutralization
+and the reachability question. The neutralization question used to be asked only on the call path, so
+a constructor reported findings the engine had already proved were wrong.
+
 ### 3.2 Boundary analysis (boundary)
 
 `checkers/boundary/`, all extending `BoundaryConstraintChecker` (`:64`). Each subclass writes the arithmetic predicate
@@ -475,7 +548,7 @@ Two further restrictions keep the check from suppressing a real finding:
   signature. The call completes normally when ANY of the variants does, so the disjunction is the
   sound reading and a vacuous one is refused.
 
-- `pathConditionForSink` (`:5521`) has a base-class implementation: the conflicting pair as a
+- `pathConditionForSink` (`:7253`) has a base-class implementation: the conflicting pair as a
   predicate, so the reader of a finding can see why it was suppressed. A subclass may override it
   with a predicate the solver can evaluate.
 - The semantics are unambiguous: the check is **only used to suppress false positives, never to

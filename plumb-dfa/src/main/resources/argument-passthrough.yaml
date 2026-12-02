@@ -113,6 +113,16 @@ families:
         arg_index: any
       - pattern: '^(?:[\w.]+\.)?File\.newInstance\b(/\d+)?'
         arg_index: 0
+      # A URL parsed into a URL object is still the URL: the object carries
+      # the text it was built from, so the text's taint is the object's taint.
+      # Without this the taint stops at the parse, and the request built from
+      # the parsed URL looks like it was built from a constant.
+      - pattern: '^(?:[\w.]+\.)?URI\.create\b(/\d+)?'
+        arg_index: 0
+      # A URL parsed into a URL object is still the URL: the object carries
+      # the text it was built from, so the text's taint is the object's taint.
+      # Without this the taint stops at the parse, and the request built from
+      # the parsed URL looks like it was built from a constant.
 
   library-argument-passthrough-csharp:
     enabled: true

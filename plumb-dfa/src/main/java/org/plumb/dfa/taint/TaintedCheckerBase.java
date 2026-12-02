@@ -1067,6 +1067,33 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   private final RegexGuardTracker regexGuards = new RegexGuardTracker();
 
   /**
+   * Per-function: the taint sources whose values ARE the host of a URL.
+   *
+   * <p><b>Why the engine cares about a host.</b> A request goes where its URL says, and a URL's
+   * host is what says where. So a program that reads the host out of an untrusted URL and then
+   * validates that host against an allow-list has said something exact: the destination is not the
+   * caller's to choose. The value the sink receives is the URL or the host, and neither of them
+   * carries that proof, because the proof was established about a DIFFERENT variable -- the one the
+   * allow-list named.
+   *
+   * <p>So the engine records which taint source each host came from, and a guard that enumerates
+   * such a value marks that source's host as validated.
+   *
+   * <p>The key is the taint SOURCE (see {@link #sourceKeyOf}), not the variable: the host the
+   * program validated and the host the sink consumes are two variables holding one value, and they
+   * are only recognisable as the same value by where they came from.
+   */
+  private final java.util.Map<TacOperand.TacVar, java.util.Set<String>> hostSourceLabels =
+      new java.util.HashMap<>();
+
+  /**
+   * Per-function: the taint sources whose host was validated against an allow-list.
+   *
+   * @see #hostSourceLabels
+   */
+  private final java.util.Set<String> hostAllowlistedSources = new java.util.HashSet<>();
+
+  /**
    * Per-function: where a value sits in the text it is built from.
    *
    * <p>The chain of concatenations is the function's own, so this is cleared at every function
@@ -1748,6 +1775,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // The allowlist guard is read from the function's own instructions, so its state is
     // per-function too.
     regexGuards.reset(fn.signature());
+    // The host of a URL, and the proof that it was validated, are facts about ONE function's
+    // instructions, so they are cleared with the other per-function state.
+    hostSourceLabels.clear();
+    hostAllowlistedSources.clear();
     // The deserialization filter is installed and read in the same
     // function, so its state is per-function too.  The lambda BODIES are
     // not: they are indexed once per program in finish().
@@ -1919,6 +1950,16 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       TaintFact fact = taintedVars.get(proof.variable());
       if (fact == null) continue;
       taintedVars.put(proof.variable(), fact.withRestriction(proof.restriction()));
+      // A host that was checked against an allow-list of literal hosts says the DESTINATION of a
+      // request is not the caller's to choose. The proof is about the value the allow-list named,
+      // which is not the value the sink receives, so it is recorded against the SOURCE they both
+      // come from.
+      if (proof.restriction() != null && proof.restriction().isEnumerated()) {
+        java.util.Set<String> hostSources = hostSourceLabels.get(proof.variable());
+        if (hostSources != null) {
+          hostAllowlistedSources.addAll(hostSources);
+        }
+      }
     }
     // The deserialization filter is observed for the same reason and at the
     // same place: the filter is installed by a CALL, and the read that
@@ -2084,6 +2125,11 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         //     sb.append(userInput); exec(sb.toString());
         // reports a clean program.
         propagateAccumulatorTaint(ins, fn, ctx);
+        // A call that reads the HOST out of a tainted URL produces a value that IS that host.
+        // The engine remembers which source it came from, because a program that validates that
+        // host against an allow-list has said the request's destination is not the caller's to
+        // choose -- and the value the sink receives is a different variable.
+        recordHostExtraction(ins);
         // An iterator hands out an array's elements one at a time, so the
         // taint of a tainted element crosses the iterator indirection.
         propagateIteratorTaint(ins, fn, ctx);
@@ -3056,6 +3102,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       if (ins.kind == TacInstruction.Kind.MOVE || ins.kind == TacInstruction.Kind.UNARYOP) {
         valueAliases.alias(dv.name(), sv.name(), currentInstructionIndex);
       }
+      // A copy of a host is still that host.
+      carryHostExtraction(sv, dv);
       taintedVars.put(
           dv,
           factFor(
@@ -6307,6 +6355,18 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (isDomainMismatch(av)) {
       return;
     }
+    // The same question the CALL path asks, asked here too: a constructor is a sink like any
+    // other call, so a value that a guard already neutralized does not reach it either.
+    //
+    // Without this the constructor path reported findings the CALL path had suppressed: the
+    // engine proved the value was safe (an allow-list of literal hosts, a bound on the
+    // characters, a value confined to a literal) and the constructor reported it anyway.
+    if (isNeutralizedAtTheSink(av, family)) {
+      LOG.debug(
+          "suppressing constructor finding -- the value leaves no room for a {} attack",
+          family.name());
+      return;
+    }
     // The same reachability question the CALL path asks, asked here too: a constructor is a
     // sink like any other call, and a source whose guards contradict each other does not
     // reach it either.
@@ -6524,6 +6584,16 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (regexGuards.isRejectBlock(currentBlockId)) return false;
     TaintFact fact = taintedVars.get(value);
     if (fact == null) return false;
+    // The DESTINATION of the request is not the caller's to choose: the program checked the HOST
+    // of this URL against an allow-list of literal hosts before using it. The value the sink
+    // receives is not the value the allow-list named, so the proof is held against the source
+    // they both come from.
+    if (asksAboutDestination(family)) {
+      String source = sourceKeyOf(fact.label());
+      if (source != null && hostAllowlistedSources.contains(source)) {
+        return true;
+      }
+    }
     CharsetRestriction restriction = fact.restriction();
     // The guard named the whole values: the tainted part is one of the program's own literals, so
     // there is nothing the caller put in it for any attack to use.
@@ -6583,6 +6653,125 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   protected boolean asksAboutValidation(SinkFamily family) {
     return false;
+  }
+
+  /**
+   * Whether this family's finding is about WHERE a request goes.
+   *
+   * <p><b>Why a family can ask a different question.</b> Most families ask "can the attack still be
+   * expressed with this value", and a character bound answers it. A family that watches the
+   * DESTINATION of an outbound request asks something else: the finding is not "this payload gets
+   * through" but "the server reaches wherever the caller said". For such a family the proof that
+   * the destination is not the caller's to choose is the one that matters, and that proof is a
+   * different kind of thing from a character bound.
+   *
+   * <p>The default is {@code false}: a family that does not say otherwise keeps the ordinary
+   * question, so nothing changes for the families that are not about a destination.
+   *
+   * @param family the sink family
+   * @return true when the family's question is about the destination of a request
+   */
+  protected boolean asksAboutDestination(SinkFamily family) {
+    return false;
+  }
+
+  /**
+   * The taint SOURCE a label names, with the engine's own bookkeeping prefixes removed.
+   *
+   * <p>The engine writes labels like {@code "arg-passthrough:param:customer"} and {@code
+   * "rcv-passthrough:arg-passthrough:param:customer"} as a value travels. Those prefixes say HOW
+   * the value reached this point, not WHERE it came from, so two values that came from the same
+   * place carry different strings and a comparison on the raw label would miss the connection.
+   *
+   * @param label the label
+   * @return the source it names, or null when the label names none
+   */
+  private static String sourceKeyOf(String label) {
+    if (label == null) return null;
+    String s = label.trim();
+    while (true) {
+      int colon = s.indexOf(':');
+      if (colon < 0) break;
+      String prefix = s.substring(0, colon);
+      if (!"arg-passthrough".equals(prefix)
+          && !"rcv-passthrough".equals(prefix)
+          && !"callee".equals(prefix)) {
+        break;
+      }
+      String next = s.substring(colon + 1).trim();
+      if (next.isEmpty() || next.equals(s)) break;
+      s = next;
+    }
+    return s.isEmpty() ? null : s;
+  }
+
+  /**
+   * The owners whose accessor methods read the HOST out of a URL.
+   *
+   * <p>Matched by SIMPLE NAME, because the IR keeps the short form when the symbol solver could not
+   * resolve the receiver's type.
+   */
+  private static final java.util.Set<String> HOST_ACCESSOR_OWNERS = java.util.Set.of("URI", "URL");
+
+  /** The accessor methods that read a URL's host. */
+  private static final java.util.Set<String> HOST_ACCESSOR_NAMES =
+      java.util.Set.of("getHost", "getHostName", "getAuthority");
+
+  /**
+   * Whether a call reads the host out of a URL.
+   *
+   * @param calleeSig the callee's signature; may be null
+   * @return true when the call is a host accessor
+   */
+  private static boolean isHostAccessor(String calleeSig) {
+    if (calleeSig == null) return false;
+    int slash = calleeSig.lastIndexOf('/');
+    if (slash <= 0) return false;
+    String qualified = calleeSig.substring(0, slash);
+    int dot = qualified.lastIndexOf('.');
+    if (dot < 0) return false;
+    String owner = qualified.substring(0, dot);
+    int ownerDot = owner.lastIndexOf('.');
+    String simpleOwner = ownerDot >= 0 ? owner.substring(ownerDot + 1) : owner;
+    if (!HOST_ACCESSOR_OWNERS.contains(simpleOwner)) return false;
+    return HOST_ACCESSOR_NAMES.contains(qualified.substring(dot + 1));
+  }
+
+  /**
+   * Record that a call produced the HOST of a tainted URL.
+   *
+   * <p>The host is part of the URL, so it carries the URL's taint; the engine records WHICH SOURCE
+   * it came from, because that is what tells a later guard that this value is the host of the URL
+   * the sink is about.
+   *
+   * @param ins the instruction
+   */
+  private void recordHostExtraction(TacInstruction ins) {
+    if (ins == null || !isHostAccessor(ins.calleeSig)) return;
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    if (ins.args == null || ins.args.isEmpty()) return;
+    if (!(ins.args.get(0) instanceof TacOperand.TacVar receiver)) return;
+    TaintFact fact = taintedVars.get(receiver);
+    if (fact == null) return;
+    String source = sourceKeyOf(fact.label());
+    if (source == null) return;
+    hostSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).add(source);
+  }
+
+  /**
+   * Carry a value's "this is the host of a URL" property to the variable it is copied into.
+   *
+   * <p>A copy of a host is still that host: {@code String parsedHost = parsed.getHost();} names the
+   * same value under a second name, and a guard that validates the second name is validating the
+   * first.
+   *
+   * @param source the variable the value was copied from
+   * @param dest the variable the value was copied into
+   */
+  private void carryHostExtraction(TacOperand.TacVar source, TacOperand.TacVar dest) {
+    java.util.Set<String> sources = hostSourceLabels.get(source);
+    if (sources == null || sources.isEmpty()) return;
+    hostSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).addAll(sources);
   }
 
   /**

@@ -5714,7 +5714,10 @@ families:
         arg_index: 0
       - pattern: '^java\.net\.URI\.\<init\>(/\d+)?'
         arg_index: 0
-      - pattern: '^(java\.net\.DatagramSocket|java\.net\.ServerSocket|java\.net\.Socket)\.\<init\>(/\d+)?'
+      # java.net.Socket moved to ssrf.sinks: a socket to a host the caller
+      # chose is CWE-918, and reporting it here claimed CWE-94/95/99/502 for
+      # a call that injects no code.
+      - pattern: '^(java\.net\.DatagramSocket|java\.net\.ServerSocket)\.\<init\>(/\d+)?'
         arg_index: 0
       - pattern: '^javax\.net\.ServerSocketFactory\.createServerSocket(/\d+)?'
         arg_index: 0
@@ -7087,6 +7090,24 @@ families:
       # InetSocketAddress's constructor, where it is the FIRST argument.
       - pattern: '^java\.net\.InetSocketAddress\.\<init\>(/\d+)?'
         arg_index: 0
+      # A socket opened towards a host the caller chose is the server reaching
+      # out to where the caller said: that is CWE-918, not code injection.
+      # (The entry used to sit in resource-injection.sinks, where it reported
+      # CWE-94/95/99/502 for a call that injects no code at all.)
+      - pattern: '^java\.net\.Socket\.\<init\>(/\d+)?'
+        arg_index: 0
+      # Apache HttpClient 5 spells its request classes differently from the 4.x
+      # line the catalogue already names, and the 5.x ones are what real code
+      # uses.
+      - pattern: '^org\.apache\.hc\.client5\.http\.classic\.methods\.Http(Get|Post|Put|Delete|Head|Patch)\.\<init\>(/\d+)?'
+        arg_index: 0
+      # A socket opened towards a host the caller chose is the server reaching
+      # out to where the caller said: that is CWE-918, not code injection.
+      # (The entry used to sit in resource-injection.sinks, where it reported
+      # CWE-94/95/99/502 for a call that injects no code at all.)
+      # Apache HttpClient 5 spells its request classes differently from the 4.x
+      # line the catalogue already names, and the 5.x ones are what real code
+      # uses.
       - pattern: '^javax\.net\.SocketFactory\.createSocket(/\d+)?'
         arg_index: 0
       - pattern: '^java\.net\.URL\.(openConnection|openStream|getContent)(/\d+)?'

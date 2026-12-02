@@ -26,6 +26,7 @@
  */
 package org.plumb.dfa.checkers.taint;
 
+import org.plumb.dfa.config.SinkFamily;
 import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
@@ -75,5 +76,26 @@ public final class SsrfChecker extends TaintedCheckerBase {
   @Override
   public String getAiPrompt(Finding finding) {
     return PROMPT;
+  }
+
+  /**
+   * This family's question is WHERE the request goes.
+   *
+   * <p><b>Why the question is different.</b> The other families ask whether the attack can still be
+   * expressed with the value that reaches them, and a character bound answers that. This family
+   * asks whether the server ends up reaching where the caller said. A character bound does not
+   * answer it: a host like {@code api.svc.local} passes every character test and is still a
+   * destination the caller chose.
+   *
+   * <p>What answers it is a proof about the DESTINATION: the program checked the host of this URL
+   * against an allow-list of literal hosts, so the request goes to one of those hosts whatever the
+   * caller put in the URL.
+   *
+   * @param family the sink family
+   * @return true when the family's question is about the destination of a request
+   */
+  @Override
+  protected boolean asksAboutDestination(SinkFamily family) {
+    return "ssrf.sinks".equals(family.name());
   }
 }

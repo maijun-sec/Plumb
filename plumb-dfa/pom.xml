@@ -1129,6 +1129,23 @@
                              the sink that replaces the false claim: Node's
                              net module, whose host is the second argument. -->
                         <include>org/plumb/dfa/taint/ScriptRelaxedSinkIsolationTest.java</include>
+                        <!-- A Java server that reaches a URL the caller chose is
+                             an SSRF, unless the program checked the URL's HOST
+                             against an allow-list first. The chain a real
+                             program writes broke in three places at once: a URL
+                             parsed into an object became clean, the host read
+                             out of it became clean, and Java's own
+                             String.matches was not read as a guard at all. Even
+                             with all three fixed the check is about a different
+                             variable from the one the sink receives, so the
+                             proof has to travel with the source. The test pins
+                             the three sinks, the allow-list proof, and the two
+                             controls that say what is NOT a destination proof.
+                             The same proof answers the redirect family: an
+                             open redirect is the same risk in another shape,
+                             so the allow-list says where the browser may go
+                             too. -->
+                        <include>org/plumb/dfa/taint/JavaHostAllowlistDestinationTest.java</include>
                         <!-- PHP reaches its own sinks. The catalogue named the
                              framework's request getters as sources, but the
                              engine only consulted a source family for a CALL,

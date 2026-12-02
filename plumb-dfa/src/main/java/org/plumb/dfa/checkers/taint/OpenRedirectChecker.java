@@ -30,6 +30,7 @@
  */
 package org.plumb.dfa.checkers.taint;
 
+import org.plumb.dfa.config.SinkFamily;
 import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
@@ -73,5 +74,27 @@ public final class OpenRedirectChecker extends TaintedCheckerBase {
   @Override
   public String getAiPrompt(Finding finding) {
     return PROMPT;
+  }
+
+  /**
+   * This family's question is WHERE the browser is sent.
+   *
+   * <p><b>Why the question is the same one the SSRF family asks.</b> An open redirect and an SSRF
+   * are two shapes of one risk: the caller decides which host the server -- here, the browser --
+   * ends up at. The character bound that answers the ordinary families says nothing about it: a
+   * host like {@code api.svc.local} passes every character test and is still a destination the
+   * caller chose.
+   *
+   * <p>What answers it is the same proof the SSRF family reads: the program checked the HOST of
+   * this URL against an allow-list of literal hosts, so the redirect goes to one of those hosts
+   * whatever the caller put in the URL. The proof is held against the SOURCE both values come from,
+   * because the guard names the host and the sink receives the URL.
+   *
+   * @param family the sink family
+   * @return true when the family's question is about the destination of a request
+   */
+  @Override
+  protected boolean asksAboutDestination(SinkFamily family) {
+    return "open-redirect.sinks".equals(family.name());
   }
 }

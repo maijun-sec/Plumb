@@ -808,3 +808,48 @@ exactly the defect where the format is not what it should be, and
 **What it does not say.** It does not say the value is safe. It says the
 vulnerability this family describes cannot happen through a value of some
 other type. A family that declares nothing is reported exactly as before.
+
+#### A family may ask a question of its own
+
+Most families ask one question: *can the attack still be expressed with this
+value?* A character bound answers it -- the characters the attack needs are
+excluded, so the attack cannot be written down.
+
+A family whose vulnerability is about something else asks that something else,
+and the engine has to know which question to ask. Two hooks say so:
+
+| Hook | The family's question | The family that uses it |
+| --- | --- | --- |
+| `TaintedCheckerBase.asksAboutValidation` | did this value cross a boundary WITHOUT being validated? | `trust-boundary.sinks` |
+| `TaintedCheckerBase.asksAboutDestination` | does the server end up reaching where the caller said? | `ssrf.sinks`, `open-redirect.sinks` |
+
+Both default to `false`, so a family that says nothing keeps the ordinary
+question and nothing changes for it.
+
+**Why the trust-boundary family asks a different one.** Its finding is not
+"this payload gets through" but "this value crossed from untrusted to trusted
+without anything checking it". For such a family a bound IS the check: an
+allow-list that admits only certain characters is a validation, and a value
+that passed one did not cross unvalidated.
+
+**Why the SSRF family asks a different one.** Its finding is not "this payload
+gets through" but "the server reaches wherever the caller said". A character
+bound does not answer that: `api.svc.local` passes every character test and
+is still a destination the caller chose. What answers it is a proof about the
+**destination** -- and the engine has one: when a program checks the **host**
+of a URL against an allow-list of literal hosts, the request goes to one of
+those hosts whatever the caller put in the URL.
+
+The open-redirect family asks the same question in another shape: an open
+redirect and an SSRF are two faces of one risk -- the caller decides which
+host the server, here the browser, ends up at. So it reads the same proof.
+
+That proof is held against the taint SOURCE rather than against the variable
+the guard named, because the two are not the same variable: a program that
+validates `host` may open the socket towards `url`, or towards a second copy
+of the host read out of the same URL. What says the two are the same value is
+where they came from.
+
+**What a rule author has to do about it.** Nothing, unless the family is one
+of these. The hook is the family's own question; the engine's answers are
+already there.

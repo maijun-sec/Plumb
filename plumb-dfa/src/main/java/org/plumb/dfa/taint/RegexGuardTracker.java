@@ -141,6 +141,32 @@ public final class RegexGuardTracker {
   private static final String SCRIPT_GUARD_METHOD = "test";
 
   /**
+   * Java's own matcher: {@code String.matches(regex)}.
+   *
+   * <p>Java spells it as an INSTANCE method, so the value it tests is the RECEIVER and the pattern
+   * is its argument -- the opposite way round from the script languages, where the pattern is the
+   * receiver and the value is the argument.
+   */
+  private static final String JAVA_GUARD_METHOD = "matches";
+
+  /**
+   * The type Java's {@code String.matches} belongs to.
+   *
+   * <p>Matched by SIMPLE NAME, because the IR keeps the short form when the symbol solver could not
+   * resolve the receiver's type: {@code String.matches/1} and {@code java.lang.String.matches/1}
+   * are the same call.
+   */
+  private static final String JAVA_STRING_OWNER = "String";
+
+  /**
+   * Java's STATIC matcher: {@code Pattern.matches(regex, input)}.
+   *
+   * <p>The arguments are the other way round from the instance form -- the pattern first, the value
+   * second -- so it is read separately.
+   */
+  private static final String JAVA_PATTERN_OWNER = "Pattern";
+
+  /**
    * The proof a guard establishes: the value the bound is about, and the bound.
    *
    * @param variable the value whose characters the bound is about
@@ -309,6 +335,38 @@ public final class RegexGuardTracker {
       if (!(ins.args.get(1) instanceof TacOperand.TacVar subject)) return;
       if (!(ins.dest instanceof TacOperand.TacVar result)) return;
       CharsetRestriction restriction = restrictionOf(pattern);
+      if (restriction == null) return;
+      ensureGraph(fn);
+      matchByResult.put(result.name(), new Match(subject, restriction, false));
+      return;
+    }
+    // Java's own matcher, as an INSTANCE method: the value it tests is the
+    // receiver and the pattern is its argument.
+    if (JAVA_GUARD_METHOD.equals(name) && JAVA_STRING_OWNER.equals(simpleName(owner))) {
+      if (!ins.calleeSig.endsWith("/1")) return;
+      if (ins.args == null || ins.args.size() < 2) return;
+      if (!(ins.args.get(0) instanceof TacOperand.TacVar subject)) return;
+      if (!(ins.args.get(1) instanceof TacOperand.Const patternConst)) return;
+      if (patternConst.kind() != TacOperand.Const.Kind.STRING) return;
+      if (!(patternConst.value() instanceof String pattern)) return;
+      if (!(ins.dest instanceof TacOperand.TacVar result)) return;
+      CharsetRestriction restriction = restrictionOfJavaMatch(pattern);
+      if (restriction == null) return;
+      ensureGraph(fn);
+      matchByResult.put(result.name(), new Match(subject, restriction, false));
+      return;
+    }
+    // Java's own matcher, as a STATIC method: the pattern is the first
+    // argument and the value the second.
+    if (JAVA_GUARD_METHOD.equals(name) && JAVA_PATTERN_OWNER.equals(simpleName(owner))) {
+      if (!ins.calleeSig.endsWith("/2")) return;
+      if (ins.args == null || ins.args.size() < 3) return;
+      if (!(ins.args.get(1) instanceof TacOperand.Const patternConst)) return;
+      if (patternConst.kind() != TacOperand.Const.Kind.STRING) return;
+      if (!(patternConst.value() instanceof String pattern)) return;
+      if (!(ins.args.get(2) instanceof TacOperand.TacVar subject)) return;
+      if (!(ins.dest instanceof TacOperand.TacVar result)) return;
+      CharsetRestriction restriction = restrictionOfJavaMatch(pattern);
       if (restriction == null) return;
       ensureGraph(fn);
       matchByResult.put(result.name(), new Match(subject, restriction, false));
@@ -604,6 +662,41 @@ public final class RegexGuardTracker {
    * @param pattern the pattern
    * @return the bound, or null
    */
+  /**
+   * The bound Java's own matcher establishes.
+   *
+   * <p><b>Why Java needs its own reading.</b> The engine reads a pattern that is anchored at BOTH
+   * ends, because in Python and PHP an unanchored pattern says less than it looks like it says.
+   * Java's {@code String.matches} is a FULL match: the pattern is anchored at both ends whether it
+   * says so or not. So {@code value.matches("api\\.svc\\.local")} says exactly what {@code
+   * value.matches("^(api\\.svc\\.local)$")} says, and it is read that way.
+   *
+   * <p>A pattern that already carries an anchor is read as it stands, because adding a second one
+   * would change what it matches.
+   *
+   * @param pattern the pattern
+   * @return the bound, or null
+   */
+  static CharsetRestriction restrictionOfJavaMatch(String pattern) {
+    if (pattern == null || pattern.isEmpty()) return null;
+    CharsetRestriction direct = restrictionOf(pattern);
+    if (direct != null) return direct;
+    if (pattern.startsWith("^") || pattern.endsWith("$")) return null;
+    return restrictionOf("^" + pattern + "$");
+  }
+
+  /**
+   * The simple name of an owner: the last segment of its qualified name.
+   *
+   * @param owner the qualified name, or null
+   * @return the simple name, or the empty string
+   */
+  private static String simpleName(String owner) {
+    if (owner == null) return "";
+    int dot = owner.lastIndexOf('.');
+    return dot >= 0 ? owner.substring(dot + 1) : owner;
+  }
+
   static CharsetRestriction restrictionOf(String pattern) {
     String body = bodyOf(pattern);
     if (body == null) return null;
