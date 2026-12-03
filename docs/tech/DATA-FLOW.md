@@ -145,8 +145,8 @@ their own independent mechanisms (see below).
 `checkers/taint/` override `checkInstruction` in bulk (there are 75 `extends TaintedCheckerBase` in the whole
 repository, the other two being `BoundaryConstraintChecker` and the base class itself).
 
-- State: `taintedVars: Map<TacVar, String>` (`:278`) and `taintPaths` (`:847`)
-- Propagation: `propagateMOVE` (`:3090`) and friends, dispatched by instruction kind
+- State: `taintedVars: Map<TacVar, String>` (`:278`) and `taintPaths` (`:919`)
+- Propagation: `propagateMOVE` (`:3201`) and friends, dispatched by instruction kind
 - Sink decision: looks up `SinkFamilyRegistry` by `sinkFamilyKey` (`config/SinkFamilyRegistry.java:22`, in the
   `org.plumb.dfa.config` package), **not** an IFDS framework
 - Cross-function: `FunctionSummary` + `Operation.TaintPropagate`
@@ -607,7 +607,7 @@ Two further restrictions keep the check from suppressing a real finding:
   signature. The call completes normally when ANY of the variants does, so the disjunction is the
   sound reading and a vacuous one is refused.
 
-- `pathConditionForSink` (`:7316`) has a base-class implementation: the conflicting pair as a
+- `pathConditionForSink` (`:7455`) has a base-class implementation: the conflicting pair as a
   predicate, so the reader of a finding can see why it was suppressed. A subclass may override it
   with a predicate the solver can evaluate.
 - The semantics are unambiguous: the check is **only used to suppress false positives, never to

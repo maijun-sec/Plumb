@@ -22,7 +22,7 @@ them.
 
 | Category | Module | Count | How it is implemented | Stage |
 | --- | --- | ---: | --- | --- |
-| Taint source patterns | plumb-dfa | **248** | The 12 source families of `sink-families.yaml` -- the ones that carry no CWE | taint |
+| Taint source patterns | plumb-dfa | **251** | The 12 source families of `sink-families.yaml` -- the ones that carry no CWE | taint |
 | Taint sink patterns | plumb-dfa | **3996** | The 58 sink families of `sink-families.yaml` -- the ones that carry a CWE | taint |
 | Taint source variables | plumb-dfa | **40** | The `source_variables:` blocks of `sink-families.yaml` -- the sources that are not calls | taint |
 | DFA checker (declared in YAML) | plumb-dfa | **44** (42 enabled / 2 disabled) | `checkers.yaml` | dfa |

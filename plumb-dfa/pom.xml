@@ -215,6 +215,8 @@
                              request. Each one is a CALL, and the catalogue can only
                              name a call the way the front end spells it. -->
                         <include>org/plumb/dfa/taint/UntrustedDataSourceTest.java</include>
+                        <include>org/plumb/dfa/taint/NumericParserDomainTest.java</include>
+                        <include>org/plumb/dfa/taint/TemplateEscapingTest.java</include>
                         <include>org/plumb/dfa/taint/TaintDomainTest.java</include>
                         <include>org/plumb/dfa/taint/GuardTrackerTest.java</include>
                         <!-- The parameter origin across a program that declares the same method

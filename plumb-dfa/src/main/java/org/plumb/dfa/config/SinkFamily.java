@@ -176,6 +176,14 @@ public final class SinkFamily {
     private final BreakoutContext breakout;
 
     /**
+     * The argument that holds the TEMPLATE this sink renders, or {@code -1}.
+     *
+     * <p>See the constructor that takes it: the question this answers is whether the template
+     * escapes what it renders, and only the template can answer it.
+     */
+    private final int templateArgIndex;
+
+    /**
      * The same sink, written so that the class-name prefix is optional.
      *
      * <p>Why this exists. The TAC callee signature carries a fully qualified receiver type ({@code
@@ -247,6 +255,26 @@ public final class SinkFamily {
      *     says nothing about it
      */
     public SinkPattern(String pattern, int argIndex, int[] argIndexes, BreakoutContext breakout) {
+      this(pattern, argIndex, argIndexes, breakout, -1);
+    }
+
+    /**
+     * A pattern that also names the argument which holds the TEMPLATE.
+     *
+     * <p>Some sinks render a template: {@code Blade::render($template, $vars)}, {@code
+     * render_template_string($template)}. The template is the PROGRAM's own text, and what the
+     * engine has to know about it is whether it escapes what it renders -- a template that renders
+     * every value escaped cannot carry an HTML injection, however tainted the value is.
+     *
+     * <p>The index is a USER-argument index, like {@link #argIndex}, and {@code -1} means "this
+     * sink is not a template sink".
+     */
+    public SinkPattern(
+        String pattern,
+        int argIndex,
+        int[] argIndexes,
+        BreakoutContext breakout,
+        int templateArgIndex) {
       this.pattern = Objects.requireNonNull(pattern, "pattern");
       this.argIndex = argIndex;
       this.compiled = Pattern.compile(pattern);
@@ -254,6 +282,16 @@ public final class SinkFamily {
       this.bareClassName = bareClassName(pattern);
       this.argIndexes = normaliseIndexes(argIndex, argIndexes);
       this.breakout = breakout;
+      this.templateArgIndex = templateArgIndex;
+    }
+
+    /**
+     * The argument that holds the template this sink renders.
+     *
+     * @return the user-argument index, or {@code -1} when the entry names no template
+     */
+    public int templateArgIndex() {
+      return templateArgIndex;
     }
 
     /**
@@ -1237,6 +1275,35 @@ public final class SinkFamily {
       if (p.breakout() == null) continue;
       if (found != null && found != p.breakout()) return null;
       found = p.breakout();
+    }
+    return found;
+  }
+
+  /**
+   * The argument that holds the TEMPLATE this sink renders.
+   *
+   * <p>The answer comes from the ENTRY, the same way {@link #breakoutFor} does: the family groups
+   * sinks of one defect class, and the sinks of one family do not all render a template -- {@code
+   * response.getWriter().print(..)} is in the XSS family too, and it renders nothing.
+   *
+   * <p>When two matching entries disagree about the template, the answer is {@code -1}: the engine
+   * cannot tell which entry decides, so it claims to know nothing and keeps every finding.
+   *
+   * @param calleeSignature the callee signature at the call site
+   * @param language the language of the call site
+   * @return the user-argument index of the template, or {@code -1} when there is none
+   */
+  public int templateArgIndexFor(String calleeSignature, SourceLanguage language) {
+    if (calleeSignature == null) return -1;
+    boolean simpleName = hasSimpleNameReceiver(calleeSignature);
+    boolean relaxedAllowed = resolvesReceiverTypes(language);
+    String withoutModule = moduleStripped(calleeSignature);
+    int found = -1;
+    for (SinkPattern p : patternsFor(language)) {
+      if (!matches(p, calleeSignature, withoutModule, simpleName, relaxedAllowed)) continue;
+      if (p.templateArgIndex() < 0) continue;
+      if (found >= 0 && found != p.templateArgIndex()) return -1;
+      found = p.templateArgIndex();
     }
     return found;
   }

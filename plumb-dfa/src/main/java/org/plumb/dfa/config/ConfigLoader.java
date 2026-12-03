@@ -850,10 +850,33 @@ public final class ConfigLoader {
         String breakoutName = asString(m.get("breakout"));
         BreakoutContext breakout =
             breakoutName == null ? null : BreakoutContext.fromCatalogueName(breakoutName);
-        out.add(new SinkFamily.SinkPattern(p, primary, indexes, breakout));
+        int templateIndex = parseTemplateArgIndex(m.get("template_arg_index"));
+        out.add(new SinkFamily.SinkPattern(p, primary, indexes, breakout, templateIndex));
       }
     }
     return out;
+  }
+
+  /**
+   * Parse a {@code template_arg_index} value.
+   *
+   * <p>The index names the user argument that holds the TEMPLATE a sink renders. An absent or
+   * unparseable value yields {@code -1}, which means "this sink renders no template" -- the engine
+   * then asks nothing about escaping.
+   *
+   * @param raw the raw value from the catalogue
+   * @return the index, or {@code -1}
+   */
+  private static int parseTemplateArgIndex(Object raw) {
+    if (raw == null) return -1;
+    if (raw instanceof Number n) return n.intValue();
+    String text = asString(raw);
+    if (text == null) return -1;
+    try {
+      return Integer.parseInt(text.trim());
+    } catch (NumberFormatException ignored) {
+      return -1;
+    }
   }
 
   /**

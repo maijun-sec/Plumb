@@ -49,6 +49,17 @@
 # for them belong to the engine, not to this file. `html` is the only
 # context so far.
 #
+# `template_arg_index` names the argument that holds the TEMPLATE a sink
+# renders, for the sinks that render one. It is asked of the ENTRY, because
+# the sinks of one family do not all render a template: `response.getWriter()
+# .print(..)` is in the XSS family too, and it renders nothing. The template
+# is the PROGRAM's own text, and it is the only thing that says how the value
+# will be rendered -- the same tainted value is safe in a template that
+# escapes it and dangerous in one that does not. So an entry that names a
+# template lets the engine read it, and a template that escapes everything it
+# renders takes the finding away. An entry that names no template keeps its
+# finding, because the engine has no proof to offer there.
+#
 # Note: severity is a string label
 # (INFO/LOW/MEDIUM/HIGH/CRITICAL); cwe is "CWE-NNN"
 # or null for non-CWE-tagged families (e.g. taint
@@ -7614,7 +7625,14 @@ families:
         # getters take NO argument, and that is what tells them apart from the
         # framework's `res.json(payload)`, which takes one and sends the
         # payload OUT rather than reading anything in.
+        #
+        # The owner is named when the front end can name it (`Response.json/0`)
+        # and it is missing when it cannot (`json/0` -- the TypeScript side
+        # car does not resolve the awaited response's type), so BOTH spellings
+        # are listed. The zero-argument shape is what keeps them apart from
+        # the framework's own outgoing `json(payload)`.
         - pattern: '^(?:[\w.]+\.)?Response\.(json|text|arrayBuffer|blob|buffer)\b/0'
+        - pattern: '^(json|text|arrayBuffer|blob|buffer)\b/0'
         # A MESSAGE that arrived over a queue. The broker wrote it and the
         # program did not choose its contents, so it is as untrusted as a row
         # read back from the database.
@@ -7623,7 +7641,7 @@ families:
   taint.sources.database:
     cwe: null
     severity: MEDIUM
-    languages: ['typescript', 'javascript', 'arkts', 'php']
+    languages: ['typescript', 'javascript', 'arkts', 'php', 'python3']
     patterns:
       # A row read back from the database carries whatever an earlier request
       # stored in it, so it is untrusted input like any other.
@@ -7640,6 +7658,16 @@ families:
         # a selector is not a row: `document.query('#id')` returns an element,
         # so that owner is refused.
         - '^(?![\w.]*\b[Dd]ocument\b)(?:[\w.]+\.)?query\b(/\d+)?'
+      python3:
+        # A row read back from the database carries whatever an earlier request
+        # stored in it, so it is untrusted input as much as the request is.
+        # The handle's type is usually one the front end cannot name, so the
+        # pattern names the METHOD and accepts any owner -- the same reason
+        # the script languages' `query` entry above does.
+        #
+        # The two spellings are both real: SQLAlchemy says `fetch_one`, the
+        # DB-API says `fetchone`.
+        - '^(?:[\w.]+\.)?fetch(?:_?one|_?all|_?many)\b(/\d+)?'
       php:
         # A row read back from the database carries whatever an earlier request
         # stored in it, so it is untrusted input as much as the request is.
@@ -7870,6 +7898,10 @@ families:
         #
         # The body is the raw request, so everything in it is the caller's.
         - '^Request\.(body|json|form)\b(/\d+)?'
+        # Flask's own spelling of the same read: `request.get_data()` hands
+        # back the body it was given. The measured spelling is
+        # `flask.request.get_data/0`.
+        - '^flask\.request\.get_data\b(/\d+)?'
         - '^flask\.request\.get_json\b(/\d+)?'
 
   # ----- calls whose result may be null -----
@@ -9207,9 +9239,15 @@ families:
       # defect, whatever the template does with it; and the engine does not
       # (yet) read what the template does with it, so a value that CAN carry
       # one is reported.
+      #
+      # The TEMPLATE is named too, because the template decides: Jinja2 escapes
+      # what it renders, so a template that renders every value escaped cannot
+      # carry a tag into the page however tainted the value is. A template that
+      # turns the escaping off (`|safe`) can, and keeps its finding.
       - pattern: '^flask\.render_template_string\b(/\d+)?'
         arg_index: 1
         breakout: html
+        template_arg_index: 0
       php:
         # `echo` and `print` are how PHP writes to the response, so what
         # they print reaches the page. The construct has no counterpart in
@@ -9226,8 +9264,17 @@ families:
         # The template engines render the values they are given into the
         # page. The values are the SECOND argument -- the first is the
         # template.
+        #
+        # Blade renders the TEMPLATE as a literal, so the engine can read what
+        # it escapes: Blade escapes `{{ $x }}` and does not escape `{!! $x !!}`,
+        # and a template that escapes everything cannot carry a tag into the
+        # page however tainted the value is.
+        #
+        # Twig's first argument is the NAME of a template, not its text, so the
+        # engine cannot read what it escapes -- and says nothing about it.
         - pattern: '^Illuminate\\Support\\Facades\\Blade::render\b(/\d+)?'
           arg_index: 1
+          template_arg_index: 0
         - pattern: '^Twig\\Environment::render\b(/\d+)?'
           arg_index: 1
 

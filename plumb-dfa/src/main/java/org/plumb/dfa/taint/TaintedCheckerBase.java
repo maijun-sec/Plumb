@@ -636,14 +636,64 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     TaintFact fact;
     // A number's TEXT is still a number's text. A cast says so in the languages that have casts,
     // and a RENDERING says so in the languages that do not: `String(x)` is the text of `x`, so
-    // the text of a number is not the client's text.
+    // the text of a number is not the client's text. A DESTINATION that declares a string says
+    // the same thing, and says it for the same reason: the program put the value into text.
     if (TaintDomain.NumericTaint.INSTANCE.equals(sourceDomain)
-        && (isCastToString(ins) || isStringRendering(ins) || declaresNoKind(v))) {
+        && (isCastToString(ins) || isStringRendering(ins) || declaresNoKind(v) || holdsText(v))) {
       fact = TaintFact.of(label, TaintDomain.NumericTaint.INSTANCE);
     } else {
       fact = factFor(v, label);
     }
     return restriction == null ? fact : fact.withRestriction(restriction);
+  }
+
+  /**
+   * The kind of value an operand holds, when the engine knows one.
+   *
+   * <p>The kind is a property of the VALUE, so it travels with the value: arithmetic on a number
+   * produces a number, and a rendering of a number produces the text of a number. Re-deriving the
+   * kind from the destination's type would lose it wherever the front end could not type the
+   * destination -- which, in the script languages, is everywhere.
+   *
+   * @param operand the operand to ask about
+   * @return the kind, or {@code null} when the operand carries no taint or no kind
+   */
+  private TaintDomain domainOf(TacOperand operand) {
+    if (!(operand instanceof TacOperand.TacVar v)) {
+      return null;
+    }
+    TaintFact fact = taintedVars.get(v);
+    return fact == null ? null : fact.domain();
+  }
+
+  /**
+   * Whether the template this sink renders escapes everything it renders.
+   *
+   * <p>The catalogue says which sinks render a template and which argument holds it; this method
+   * reads that argument and asks the template. Only a LITERAL template is decided: a template the
+   * program built at runtime is the program's own doing, and the engine has no proof to offer
+   * there.
+   *
+   * @param ins the sink instruction
+   * @param fn the enclosing function
+   * @param family the sink family
+   * @param calleeSig the callee signature at the call site
+   * @return true when the template escapes every value it renders
+   */
+  private boolean templateEscapesEverything(
+      TacInstruction ins, TacFunction fn, SinkFamily family, String calleeSig) {
+    if (ins == null || family == null) return false;
+    int templateUserIdx =
+        family.templateArgIndexFor(calleeSig, fn == null ? null : fn.sourceLanguage());
+    if (templateUserIdx < 0) return false;
+    // The receiver (or the owner constant, for a static call) sits at slot 0, so the first
+    // user argument is at slot 1 -- the same offset the sink check uses for the tainted value.
+    int argIdx = templateUserIdx + 1;
+    if (argIdx < 0 || argIdx >= ins.args.size()) return false;
+    if (!(ins.args.get(argIdx) instanceof TacOperand.Const template)) return false;
+    Object value = template.value();
+    if (!(value instanceof String text)) return false;
+    return TemplateEscaping.escapesEverything(text);
   }
 
   /**
@@ -675,6 +725,28 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (v == null) return false;
     TacType type = v.type();
     return type == null || type.kind() == TacType.Kind.UNKNOWN;
+  }
+
+  /**
+   * Whether the destination declares that it holds TEXT.
+   *
+   * <p>The program says so when it puts a value into a string, and the text of a number is still a
+   * number's text: {@code String.valueOf(42)} is {@code "42"}, and no payload can be written into
+   * it. So a number the program turned into text keeps the number's kind, and the rules that ask
+   * about the client's TEXT have nothing to say about it -- while the rules that ask about NUMBERS
+   * still see it, because the number is still the caller's number.
+   *
+   * <p>This is the same claim the cast and the rendering make, witnessed by the third shape: the
+   * destination that declares a string. The question is asked of the destination's declared KIND,
+   * the same way {@link TaintDomain#of} asks it, so a front end that names the type as the {@code
+   * java.lang.String} class says the same thing as one that says the string kind.
+   *
+   * @param v the destination; may be {@code null}
+   * @return true when the destination's declared kind is a string
+   */
+  private static boolean holdsText(TacOperand.TacVar v) {
+    if (v == null) return false;
+    return TaintDomain.StringTaint.INSTANCE.equals(TaintDomain.of(v.type()));
   }
 
   /**
@@ -1666,7 +1738,33 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   protected void markSource(
       TacOperand.TacVar v, String label, TacInstruction ins, String fnSig, String expr) {
-    taintedVars.put(v, factFor(v, label));
+    markSource(v, label, ins, fnSig, expr, null);
+  }
+
+  /**
+   * Mark a value as a source, and say what KIND of value it is.
+   *
+   * <p>The kind is a claim the program makes about the value, and it is the claim that decides
+   * which rules the value can reach: a rule that consumes a string asks "is this the client's
+   * text?", and a number is not the client's text whatever it was made from. A parser's result is
+   * such a value -- {@code parseInt("1; DROP TABLE users")} is {@code 1} -- so the seed names the
+   * kind instead of leaving it to the front end's type, which the script front ends cannot give.
+   *
+   * @param v the value the source sits in
+   * @param label the label the fact carries
+   * @param ins the instruction that established the source
+   * @param fnSig the enclosing function's signature
+   * @param expr the human-readable expression that produced the taint
+   * @param domain the kind of value, or {@code null} when the kind is whatever the type says
+   */
+  protected void markSource(
+      TacOperand.TacVar v,
+      String label,
+      TacInstruction ins,
+      String fnSig,
+      String expr,
+      TaintDomain domain) {
+    taintedVars.put(v, domain == null ? factFor(v, label) : TaintFact.of(label, domain));
     // The fact was established BY THIS INSTRUCTION. A kill in the same instruction must not
     // remove it: the script languages read their input out of a container, and the read is an
     // ARRAYLOAD whose own handler marks the destination as the source. The MOVE propagation of
@@ -2091,7 +2189,20 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         if (ins.dest instanceof TacOperand.TacVar d
             && isInputSourceCall(ins.calleeSig, ctx)
             && !taintedVars.containsKey(d)) {
-          markSource(d, "input:" + ins.calleeSig, ins, fn.signature(), "input " + ins.calleeSig);
+          // A parser's result is a NUMBER. The value is still the caller's -- it was made from
+          // their input -- but a number is not their TEXT: `parseInt("1; DROP TABLE users")` is
+          // 1, and there is no payload in it whatever the sink is. The script front ends cannot
+          // type the result, so without this the value would be MIXED and would flow into every
+          // rule, including the ones that ask whether the client's text reached a string sink.
+          markSource(
+              d,
+              "input:" + ins.calleeSig,
+              ins,
+              fn.signature(),
+              "input " + ins.calleeSig,
+              NumericParsers.isNumericParser(ins.calleeSig)
+                  ? TaintDomain.NumericTaint.INSTANCE
+                  : null);
         }
         // Early sanitizer short-circuit.
         // Integer.parseInt, Long.parseLong, etc.
@@ -3422,9 +3533,12 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       // either. A part with no bound makes the whole thing unbounded.
       taintedVars.put(
           dv,
-          factFor(dv, l1Label + "+" + l2Label)
-              .withRestriction(
-                  CharsetRestriction.merge(restrictionOf(ins.lhs1), restrictionOf(ins.lhs2))));
+          factFor(
+              dv,
+              l1Label + "+" + l2Label,
+              TaintDomain.join(domainOf(ins.lhs1), domainOf(ins.lhs2)),
+              ins,
+              CharsetRestriction.merge(restrictionOf(ins.lhs1), restrictionOf(ins.lhs2))));
       // The combined label is provable by whichever side is nearer, so it takes the shallower
       // of the two depths.
       recordLabelDepth(
@@ -3460,7 +3574,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         v2TraceHandle.put(dv, handle);
       }
     } else if (l1Label != null) {
-      taintedVars.put(dv, factFor(dv, l1Label).withRestriction(restrictionOf(ins.lhs1)));
+      taintedVars.put(dv, factFor(dv, l1Label, domainOf(ins.lhs1), ins, restrictionOf(ins.lhs1)));
       List<FlowStep> newPath = new ArrayList<>();
       if (l1Path != null) newPath.addAll(l1Path);
       newPath.add(
@@ -3484,7 +3598,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         v2TraceHandle.put(dv, handle);
       }
     } else if (l2Label != null) {
-      taintedVars.put(dv, factFor(dv, l2Label).withRestriction(restrictionOf(ins.lhs2)));
+      taintedVars.put(dv, factFor(dv, l2Label, domainOf(ins.lhs2), ins, restrictionOf(ins.lhs2)));
       List<FlowStep> newPath = new ArrayList<>();
       if (l2Path != null) newPath.addAll(l2Path);
       newPath.add(
@@ -4006,7 +4120,17 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         rendered = rendered == null ? one : CharsetRestriction.merge(rendered, one);
       }
     }
-    taintedVars.put(dv, factFor(dv, label.toString()).withRestriction(rendered));
+    // The KIND of what arrives is the KIND of what came in. A rendering of a number is the
+    // number's text, and a number's text is not the client's text -- so the kind travels with
+    // the value, joined the way the label is joined: two sources of different kinds make a
+    // value of no particular kind, which flows into every rule.
+    TaintDomain sourceDomain = null;
+    for (TacOperand s : sources) {
+      TaintFact sourceFact = taintedVars.get((TacOperand.TacVar) s);
+      if (sourceFact == null) continue;
+      sourceDomain = TaintDomain.join(sourceDomain, sourceFact.domain());
+    }
+    taintedVars.put(dv, factFor(dv, label.toString(), sourceDomain, ins).withRestriction(rendered));
     taintPaths.put(dv, java.util.Collections.unmodifiableList(path));
     // dual-write v2 SUMMARY_FOLD node
     // (op=SUMMARY_PASS_THROUGH) for the
@@ -7137,6 +7261,21 @@ public abstract class TaintedCheckerBase implements DfaChecker {
           "suppressing sink finding -- a tainted {} value cannot reach a {} sink",
           taintedVars.get(av).domain().label(),
           rule.domain().label());
+      return;
+    }
+    // A template that renders every value escaped cannot carry an HTML injection, however
+    // tainted the value is.
+    //
+    // The template is the PROGRAM's own text -- a literal -- and it is the only thing that says
+    // how the value will be rendered: the same tainted value is safe in a template that escapes
+    // it and dangerous in one that does not. So when the catalogue says this sink renders a
+    // template, and the template is a literal that escapes everything, the finding goes away.
+    //
+    // The check is narrow on purpose: a template the engine does not recognise, a template that
+    // is not a literal, and a sink the catalogue does not name as a template sink all keep
+    // their finding.
+    if (templateEscapesEverything(ins, fn, family, calleeSig)) {
+      LOG.debug("suppressing sink finding -- the template renders every value escaped");
       return;
     }
     // The attack has to be EXPRESSIBLE to be a finding, and it is expressible only if the
