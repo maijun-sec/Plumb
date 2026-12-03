@@ -145,7 +145,7 @@ their own independent mechanisms (see below).
 `checkers/taint/` override `checkInstruction` in bulk (there are 75 `extends TaintedCheckerBase` in the whole
 repository, the other two being `BoundaryConstraintChecker` and the base class itself).
 
-- State: `taintedVars: Map<TacVar, String>` (`:271`) and `taintPaths` (`:440`)
+- State: `taintedVars: Map<TacVar, String>` (`:278`) and `taintPaths` (`:847`)
 - Propagation: `propagateMOVE` (`:3075`) and friends, dispatched by instruction kind
 - Sink decision: looks up `SinkFamilyRegistry` by `sinkFamilyKey` (`config/SinkFamilyRegistry.java:22`, in the
   `org.plumb.dfa.config` package), **not** an IFDS framework
@@ -388,6 +388,33 @@ sent.
 trust-boundary family read a bound as a VALIDATION. `TaintedCheckerBase.asksAboutDestination` lets a
 family read a proof about the DESTINATION of a request.
 
+**The characters an attack needs are asked of the SINK, not only of the family.**
+
+A character bound answers "can this attack still be written down with this value". Which characters
+are needed depends on the CONTEXT the sink receives the value in, and a family does not have one
+context: the XSS family holds the HTML response builders AND the JSON, CSV and socket writers, and a
+CSV cell is opened by `=`, `+`, `-` or `@` -- characters that no HTML context needs. A bound declared
+for the family would then suppress the finding on the sinks whose context it does not describe, and
+that is a false negative.
+
+So the context is declared on the sink ENTRY, in `sink-families.yaml`:
+
+```yaml
+- pattern: '^django\.http\.HttpResponse\b(/\d+)?'
+  arg_index: 0
+  breakout: html
+```
+
+`config/BreakoutContext.java` owns the contexts and the characters that belong to each of them; the
+catalogue names the context, not the characters. An entry that names no context keeps its finding,
+because the engine has no proof to offer there. When two matching entries name DIFFERENT contexts, the
+engine is told nothing for the same reason: it cannot tell which of them describes the sink, and
+guessing would be a false negative dressed up as a bound.
+
+`SinkFamily.breakoutFor` asks this of the entries that MATCH the callee, and it uses the same matcher
+as the argument positions (`SinkFamily.matches`), so the context and the position always come from
+the same entries.
+
 **The destination proof: a host that was checked against an allow-list.**
 
 The other families ask "can the attack still be expressed with this value", and a character bound
@@ -569,7 +596,7 @@ Two further restrictions keep the check from suppressing a real finding:
   signature. The call completes normally when ANY of the variants does, so the disjunction is the
   sound reading and a vacuous one is refused.
 
-- `pathConditionForSink` (`:7253`) has a base-class implementation: the conflicting pair as a
+- `pathConditionForSink` (`:7266`) has a base-class implementation: the conflicting pair as a
   predicate, so the reader of a finding can see why it was suppressed. A subclass may override it
   with a predicate the solver can evaluate.
 - The semantics are unambiguous: the check is **only used to suppress false positives, never to

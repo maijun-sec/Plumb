@@ -162,6 +162,20 @@ public final class SinkFamily {
     private final Pattern compiled;
 
     /**
+     * The context this sink receives the tainted value in, when the catalogue names one.
+     *
+     * <p><b>Why it lives on the ENTRY and not on the family.</b> A family groups sinks that share a
+     * defect class, and the sinks of one family do not always share a context: the XSS family holds
+     * the HTML response builders AND the JSON, CSV and socket writers. The characters an attack
+     * needs differ per context, so a bound declared for the family would suppress findings on the
+     * sinks whose context it does not describe -- a false negative. See {@link BreakoutContext}.
+     *
+     * <p>{@code null} means the entry says nothing: the engine has no proof to offer there and
+     * keeps the finding.
+     */
+    private final BreakoutContext breakout;
+
+    /**
      * The same sink, written so that the class-name prefix is optional.
      *
      * <p>Why this exists. The TAC callee signature carries a fully qualified receiver type ({@code
@@ -220,12 +234,35 @@ public final class SinkFamily {
      * @param argIndexes every candidate position; the primary is added if missing
      */
     public SinkPattern(String pattern, int argIndex, int[] argIndexes) {
+      this(pattern, argIndex, argIndexes, null);
+    }
+
+    /**
+     * A pattern that names the context its sink receives the tainted value in.
+     *
+     * @param pattern the callee-signature regex
+     * @param argIndex the primary index, kept for the single-index accessors
+     * @param argIndexes every candidate position; the primary is added if missing
+     * @param breakout the context the sink receives the value in, or {@code null} when the entry
+     *     says nothing about it
+     */
+    public SinkPattern(String pattern, int argIndex, int[] argIndexes, BreakoutContext breakout) {
       this.pattern = Objects.requireNonNull(pattern, "pattern");
       this.argIndex = argIndex;
       this.compiled = Pattern.compile(pattern);
       this.relaxed = Pattern.compile(relaxedForm(pattern));
       this.bareClassName = bareClassName(pattern);
       this.argIndexes = normaliseIndexes(argIndex, argIndexes);
+      this.breakout = breakout;
+    }
+
+    /**
+     * The context this sink receives the tainted value in.
+     *
+     * @return the context, or {@code null} when the entry declares none
+     */
+    public BreakoutContext breakout() {
+      return breakout;
     }
 
     /**
@@ -1130,15 +1167,7 @@ public final class SinkFamily {
     // different questions about one call.
     String withoutModule = moduleStripped(calleeSignature);
     for (SinkPattern p : patternsFor(language)) {
-      boolean matched = p.matches(calleeSignature);
-      if (!matched && withoutModule != null) matched = p.matches(withoutModule);
-      if (!matched && withoutModule != null && relaxedAllowed) {
-        matched = p.relaxed().matcher(withoutModule).find();
-      }
-      if (!matched && simpleName && relaxedAllowed) {
-        matched = p.relaxed().matcher(calleeSignature).find();
-      }
-      if (!matched) continue;
+      if (!matches(p, calleeSignature, withoutModule, simpleName, relaxedAllowed)) continue;
       for (int idx : p.argIndexes()) {
         int resolved = idx == -1 ? defaultArgIndex : idx;
         if (!out.contains(resolved)) out.add(resolved);
@@ -1147,6 +1176,69 @@ public final class SinkFamily {
     int[] arr = new int[out.size()];
     for (int i = 0; i < out.size(); i++) arr[i] = out.get(i);
     return arr;
+  }
+
+  /**
+   * Whether a pattern claims this callee.
+   *
+   * <p>The same four forms the catalogue is read with, in the same order: the strict form, the
+   * module-stripped strict form, the module-stripped relaxed form and the relaxed form for a bare
+   * receiver. Every property read off a pattern -- the argument positions and the context -- has to
+   * come from the same set of patterns, so they share this one matcher.
+   *
+   * @param p the pattern
+   * @param calleeSignature the callee signature at the call site
+   * @param withoutModule the signature with the module qualifier dropped, or {@code null}
+   * @param simpleName whether the receiver type is a bare simple name
+   * @param relaxedAllowed whether the relaxed fallback is consulted at all
+   * @return true when the pattern claims the callee
+   */
+  private static boolean matches(
+      SinkPattern p,
+      String calleeSignature,
+      String withoutModule,
+      boolean simpleName,
+      boolean relaxedAllowed) {
+    if (p.matches(calleeSignature)) return true;
+    if (withoutModule != null) {
+      if (p.matches(withoutModule)) return true;
+      if (relaxedAllowed && p.relaxed().matcher(withoutModule).find()) return true;
+    }
+    if (simpleName && relaxedAllowed) {
+      return p.relaxed().matcher(calleeSignature).find();
+    }
+    return false;
+  }
+
+  /**
+   * The context the sink receives the tainted value in, when the catalogue names one.
+   *
+   * <p><b>Why the answer has to be unambiguous.</b> The context comes from the entries that MATCH
+   * this callee, and more than one entry can match: a catalogue that names both a general writer
+   * and the HTML response builder will claim the same call twice. When the matching entries name
+   * DIFFERENT contexts, the engine cannot tell which one describes the sink, so it is told nothing
+   * and the finding is kept. Guessing would be a false negative dressed up as a bound.
+   *
+   * <p>An entry that names no context says nothing, and does not make the answer ambiguous: the
+   * question is what the entries that DO name one say.
+   *
+   * @param calleeSignature the callee signature at the call site
+   * @param language the analysed language; {@code null} means "unknown"
+   * @return the context, or {@code null} when none is named or the naming is ambiguous
+   */
+  public BreakoutContext breakoutFor(String calleeSignature, SourceLanguage language) {
+    if (calleeSignature == null) return null;
+    boolean simpleName = hasSimpleNameReceiver(calleeSignature);
+    boolean relaxedAllowed = resolvesReceiverTypes(language);
+    String withoutModule = moduleStripped(calleeSignature);
+    BreakoutContext found = null;
+    for (SinkPattern p : patternsFor(language)) {
+      if (!matches(p, calleeSignature, withoutModule, simpleName, relaxedAllowed)) continue;
+      if (p.breakout() == null) continue;
+      if (found != null && found != p.breakout()) return null;
+      found = p.breakout();
+    }
+    return found;
   }
 
   /**

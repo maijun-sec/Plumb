@@ -828,6 +828,10 @@ public final class ConfigLoader {
    * <p>{@code arg_index} may be a SCALAR ({@code arg_index: 0}) or a LIST ({@code arg_index: [0,
    * 1]}). The list form names SEVERAL argument positions that can carry the taint for this pattern
    * -- see {@link SinkFamily.SinkPattern} for why a symbol can have more than one.
+   *
+   * <p>{@code breakout} names the CONTEXT the sink receives the tainted value in, so that a
+   * character bound can be read for this entry. It is optional: an entry without one keeps its
+   * finding, because the engine has no proof to offer there.
    */
   @SuppressWarnings("unchecked")
   private static List<SinkFamily.SinkPattern> parsePatterns(Object raw) {
@@ -843,7 +847,10 @@ public final class ConfigLoader {
         if (p == null) continue;
         int[] indexes = parseArgIndexes(m.get("arg_index"));
         int primary = indexes.length > 0 ? indexes[0] : -1;
-        out.add(new SinkFamily.SinkPattern(p, primary, indexes));
+        String breakoutName = asString(m.get("breakout"));
+        BreakoutContext breakout =
+            breakoutName == null ? null : BreakoutContext.fromCatalogueName(breakoutName);
+        out.add(new SinkFamily.SinkPattern(p, primary, indexes, breakout));
       }
     }
     return out;

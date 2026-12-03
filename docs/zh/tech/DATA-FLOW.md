@@ -146,7 +146,7 @@ checker** 自己实现 —— 污点传播在 `taint/TaintedCheckerBase.propagat
 `checkInstruction`（全仓库共 48 个 `extends TaintedCheckerBase`，
 另外两个是 `BoundaryConstraintChecker` 和基类自身）。
 
-- 状态：`taintedVars: Map<TacVar, String>`（`:271`）与 `taintPaths`（`:440`）
+- 状态：`taintedVars: Map<TacVar, String>`（`:278`）与 `taintPaths`（`:847`）
 - 传播：`propagateMOVE`（`:3075`）等按指令种类分派
 - sink 判定：按 `sinkFamilyKey` 查 `SinkFamilyRegistry`（`config/SinkFamilyRegistry.java:22`，在
   `org.plumb.dfa.config` 包），**不是** IFDS 框架
@@ -372,6 +372,28 @@ Java 的 `matches` 是**整串匹配**：模式两端天然是锚定的，不管
 字符约束读成一次**校验**；`TaintedCheckerBase.asksAboutDestination` 让一个家族读一条关于请求
 **目的地**的证明。
 
+**攻击需要哪些字符，是问 sink 的，而不只是问家族。**
+
+字符约束回答的是「用这个值还能不能把攻击写出来」。需要哪些字符，取决于 sink 收到这个值时它所在的**上下文**，
+而一个家族并没有一个上下文：XSS 家族里既有 HTML 响应构造器，也有 JSON、CSV、socket 写入器，而 CSV 的一格是由
+`=`、`+`、`-`、`@` 打开的——这些字符在 HTML 上下文里一个都用不上。如果把字符约束写在家族上，它就会在不描述
+那些 sink 的上下文里把 finding 压掉，那是漏报。
+
+所以上下文写在 sink **条目**上，在 `sink-families.yaml` 里：
+
+```yaml
+- pattern: '^django\.http\.HttpResponse\b(/\d+)?'
+  arg_index: 0
+  breakout: html
+```
+
+`config/BreakoutContext.java` 拥有各个上下文，以及属于每个上下文的字符；目录里写的是上下文的名字，不是字符
+本身。没有写上下文的条目保留它的 finding——引擎在那里拿不出证明。两条都匹配上、却写了**不同**上下文的条目，
+引擎同样什么都拿不到，理由也一样：它无法判断哪一条描述的是这个 sink，而猜一个就是拿漏报冒充约束。
+
+`SinkFamily.breakoutFor` 问的是**匹配上这个 callee 的那些条目**，用的是和实参位置同一套匹配
+（`SinkFamily.matches`），所以上下文和实参位置永远来自同一批条目。
+
 **目的地证明：被白名单校验过的主机名。**
 
 别的家族问的是「用这个值还能不能表达出攻击」，字符约束能回答。SSRF 家族问的是另一件事：
@@ -541,7 +563,7 @@ static String check(String s, int lim) {
   而一个代码库里有很多函数共用同一个签名。任意一个变体能正常返回，这次调用就能正常返回，
   所以析取才是可靠的读法；空析取会被拒绝。
 
-- `pathConditionForSink`（`:7253`）在基类里就有实现：把那对冲突的守卫作为谓词返回，
+- `pathConditionForSink`（`:7266`）在基类里就有实现：把那对冲突的守卫作为谓词返回，
   这样读 finding 的人能看出它为什么被抑制。子类可以覆写它，提供求解器能求值的谓词。
 - 语义明确：这个判定**只用于抑制误报，绝不用于发现缺陷**（`:3237`）
 - 调用链：`CachedZ3Bridge`（LRU 4096 项，`solver/CachedZ3Bridge.java:41-66`）→

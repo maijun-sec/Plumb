@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.plumb.dfa.config.BreakoutContext;
 import org.plumb.dfa.config.CheckerConfig;
 import org.plumb.dfa.config.EngineConfig;
 import org.plumb.dfa.config.SinkFamily;
@@ -6361,7 +6362,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // Without this the constructor path reported findings the CALL path had suppressed: the
     // engine proved the value was safe (an allow-list of literal hosts, a bound on the
     // characters, a value confined to a literal) and the constructor reported it anyway.
-    if (isNeutralizedAtTheSink(av, family)) {
+    if (isNeutralizedAtTheSink(av, family, family.breakoutFor(calleeSig, fn.sourceLanguage()))) {
       LOG.debug(
           "suppressing constructor finding -- the value leaves no room for a {} attack",
           family.name());
@@ -6558,6 +6559,14 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * bound has to exclude EVERY one of those characters: a bound that admits even one of them leaves
    * the attack open, and a finding that is lost on a probability is a finding that is lost.
    *
+   * <p><b>Which characters the attack needs is asked of the SINK, not only of the family.</b> A
+   * family groups many sinks, and they do not all receive the value in the same context: the XSS
+   * family holds the HTML response builders AND the JSON, CSV and socket writers, and a CSV cell is
+   * opened by a different character than an HTML page is. So the catalogue names the context on the
+   * ENTRY -- the entry that knows what the sink receives -- and that entry decides. An entry that
+   * names no context falls back to the family's own table below, and a family that is in no table
+   * keeps its finding.
+   *
    * <p><b>A family that is not in the table asks the CONTEXT instead.</b> A SQL statement accepts
    * an alphanumeric payload when the tainted value IS the statement's text, so a character bound
    * proves nothing there. The same value inside a quoted literal is a different case: it can only
@@ -6574,9 +6583,12 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    *
    * @param value the tainted value reaching the sink
    * @param family the sink family
+   * @param breakout the CONTEXT the sink receives the value in, when the catalogue names one for
+   *     this callee; {@code null} when it names none
    * @return true when the attack cannot be expressed
    */
-  private boolean isNeutralizedAtTheSink(TacOperand.TacVar value, SinkFamily family) {
+  private boolean isNeutralizedAtTheSink(
+      TacOperand.TacVar value, SinkFamily family, BreakoutContext breakout) {
     if (family == null || value == null) return false;
     // The bound holds on the path the guard let through. The path it REJECTED is the one where the
     // value is still whatever the client sent -- and a sink there is the very finding the guard
@@ -6604,7 +6616,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (asksAboutValidation(family)) {
       return restriction != null;
     }
-    Set<Character> needed = BREAKOUT_CHARACTERS_BY_FAMILY.get(family.name());
+    Set<Character> needed =
+        breakout != null ? breakout.characters() : BREAKOUT_CHARACTERS_BY_FAMILY.get(family.name());
     if (needed != null && !needed.isEmpty()) {
       // The family names the characters its attack needs, and they are the same whatever the
       // context is.
@@ -7080,7 +7093,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // tainted value can still change what the sink consumes. Two things can stop it: the
     // characters the attack needs are excluded, and the value cannot leave the literal it
     // sits in.
-    if (isNeutralizedAtTheSink(av, family)) {
+    if (isNeutralizedAtTheSink(av, family, family.breakoutFor(calleeSig, fn.sourceLanguage()))) {
       LOG.debug(
           "suppressing sink finding -- the value leaves no room for a {} attack", family.name());
       return;

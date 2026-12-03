@@ -303,6 +303,19 @@
                              of expanding it. -->
                         <include>org/plumb/dfa/taint/PySinkPathXmlTest.java</include>
 
+                        <!-- The Python APIs that render a value into the page. The
+                             XSS family had ONE Python entry, Django's
+                             mark_safe, while the three frameworks the corpus
+                             is written in each write the page their own way:
+                             Django returns an HttpResponse, FastAPI returns an
+                             HTMLResponse or a StreamingResponse, and Flask
+                             renders a template string. A tainted value that
+                             reached the page was reported by nothing. A JSON
+                             response is data rather than markup, so it is
+                             NOT one of them, and there is a witness for that
+                             too. -->
+                        <include>org/plumb/dfa/taint/PythonXssSinkTest.java</include>
+
                         <!-- The Python SQL-injection rule. The catalogue
                              was empty of both halves of the flow: the
                              framework's own request containers were not

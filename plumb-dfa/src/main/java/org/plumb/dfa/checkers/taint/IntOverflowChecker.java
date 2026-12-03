@@ -223,8 +223,19 @@ public final class IntOverflowChecker extends TaintedCheckerBase {
     boolean lhs2Hazard =
         tacOperand3 instanceof TacOperand.TacVar
             && this.taintedVars.containsKey(l2 = (TacOperand.TacVar) tacOperand3);
-    this.taintedVars.put(destVar, factFor(destVar, "arith:" + String.valueOf(op)));
+    // The arithmetic result carries the hazard ONLY when the arithmetic carries taint in.
+    //
+    // It used to be marked unconditionally, and that was a lie: a clean addition is not an
+    // untrusted value. The mark was not harmless, because the location-keyed taint store is
+    // shared, so the mark of a CLEAN concatenation was read by the OTHER rules as taint on the
+    // value -- a value the program had already sanitised came back as untrusted, and the rule
+    // that read it reported a defect that was not there.
+    //
+    // The rule itself never needed the mark on a clean operation: the finding is emitted only
+    // under the hazard test below, so putting the mark inside it changes nothing about what this
+    // rule reports.
     if (lhs1Hazard || lhs2Hazard) {
+      this.taintedVars.put(destVar, factFor(destVar, "arith:" + String.valueOf(op)));
       if (this.strings.lastWasConcat()) {
         return;
       }

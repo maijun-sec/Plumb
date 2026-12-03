@@ -26,6 +26,29 @@
 #       enabled: false
 #       patterns: [...]
 #
+# Naming the CONTEXT a sink receives its value in:
+#   families:
+#     xss.sinks:
+#       by_language:
+#         python3:
+#           - pattern: '^django\.http\.HttpResponse\b(/\d+)?'
+#             arg_index: 0
+#             breakout: html
+#
+# `breakout` says what the sink does with the tainted value: which
+# characters an attack in that context needs. It is asked of the ENTRY and
+# not of the family, because the sinks of one family do not all receive the
+# value in the same context -- the XSS family holds the HTML response
+# builders AND the JSON, CSV and socket writers, and a CSV cell is opened by
+# a different character than an HTML page is. A value whose characters
+# exclude every one of them cannot attack in that context and the finding
+# goes away; an entry that names no context keeps its finding, because the
+# engine has no proof to offer there.
+#
+# The contexts are NAMED, not spelled out: the characters and the argument
+# for them belong to the engine, not to this file. `html` is the only
+# context so far.
+#
 # Note: severity is a string label
 # (INFO/LOW/MEDIUM/HIGH/CRITICAL); cwe is "CWE-NNN"
 # or null for non-CWE-tagged families (e.g. taint
@@ -9105,8 +9128,42 @@ families:
       python3:
       # mark_safe is Django's 'do not escape this'; a tainted value marked
       # safe reaches the page as markup.
-      - pattern: '^django\.utils\.html\.mark_safe\b(/\d+)?'
+      #
+      # The module is the one Django actually keeps it in. `django.utils.html`
+      # was the wrapper Django carried until 1.8 and removed; every Django
+      # since imports it from `django.utils.safestring`, so an entry that
+      # named only the old path would match nothing at all.
+      - pattern: '^django\.utils\.(html|safestring)\.mark_safe\b(/\d+)?'
         arg_index: 0
+        breakout: html
+      # The response object that CARRIES the page. Its first argument is the
+      # body the browser will render -- when the body is given to the
+      # constructor. A program that writes the body later hands the
+      # constructor something else, and that something else is not the page.
+      - pattern: '^django\.http\.HttpResponse\b(/\d+)?'
+        arg_index: 0
+        breakout: html
+      # The HTML response of the ASGI frameworks. Same shape: the body is the
+      # first argument.
+      - pattern: '^(fastapi|starlette)\.responses\.HTMLResponse\b(/\d+)?'
+        arg_index: 0
+        breakout: html
+      # The streaming response carries a SEQUENCE of chunks rather than one
+      # body, but the chunks are what the browser renders, so the iterator
+      # over them is the argument that matters.
+      - pattern: '^(fastapi|starlette)\.responses\.StreamingResponse\b(/\d+)?'
+        arg_index: 0
+        breakout: html
+      # Flask's template helper renders the values it is given into the page.
+      # The values come AFTER the template, so they are the second argument.
+      #
+      # The bound decides. A value that cannot carry a tag cannot be a page
+      # defect, whatever the template does with it; and the engine does not
+      # (yet) read what the template does with it, so a value that CAN carry
+      # one is reported.
+      - pattern: '^flask\.render_template_string\b(/\d+)?'
+        arg_index: 1
+        breakout: html
       php:
         # `echo` and `print` are how PHP writes to the response, so what
         # they print reaches the page. The construct has no counterpart in
