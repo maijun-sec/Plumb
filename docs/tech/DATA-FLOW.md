@@ -607,7 +607,7 @@ Two further restrictions keep the check from suppressing a real finding:
   signature. The call completes normally when ANY of the variants does, so the disjunction is the
   sound reading and a vacuous one is refused.
 
-- `pathConditionForSink` (`:7671`) has a base-class implementation: the conflicting pair as a
+- `pathConditionForSink` (`:7681`) has a base-class implementation: the conflicting pair as a
   predicate, so the reader of a finding can see why it was suppressed. A subclass may override it
   with a predicate the solver can evaluate.
 - The semantics are unambiguous: the check is **only used to suppress false positives, never to

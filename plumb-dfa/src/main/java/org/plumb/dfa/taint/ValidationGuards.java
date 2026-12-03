@@ -239,7 +239,11 @@ public final class ValidationGuards {
         recordStringRendering(ins);
         proofs.addAll(observeCall(ins, fn));
       }
-      case NEWARRAY -> {
+      case NEWARRAY, NEW -> {
+        // A MAP the program built: an array of constants, or -- in the script languages -- an
+        // OBJECT literal, which the front ends lower as a construction the properties are then
+        // written into. Both are the same thing to the engine: a set of named values the
+        // program wrote down.
         if (ins.dest instanceof TacOperand.TacVar dest) {
           collections.put(dest.name(), new ConstantCollection());
         }
@@ -534,6 +538,60 @@ public final class ValidationGuards {
     } else if (key.kind() == TacOperand.Const.Kind.STRING && key.value() instanceof String name) {
       collection.entries.put(name, ins.dest);
     }
+  }
+
+  /**
+   * Whether the call parses XML WITHOUT expanding the entities the document declares.
+   *
+   * <p><b>Why the parser's options answer this.</b> An XXE needs the parser to resolve the entity
+   * the attacker declares: the entity names a resource, the parser fetches it, and the text that
+   * comes back lands in the document. A parser that is told not to expand entities leaves the
+   * entity as text, and nothing is fetched at all, so the document cannot make the parser read
+   * anything.
+   *
+   * <p><b>Why the option names are named here.</b> They are the XML libraries' own names for the
+   * same switch, and they mean the same thing in each of them: {@code noent} and {@code
+   * replaceEntities} say whether the entity references are substituted. The value that turns the
+   * switch OFF is the safe one, and the engine reads the value the program wrote rather than
+   * assuming one.
+   *
+   * @param ins the call
+   * @return true when the call carries an option that keeps the entities as text
+   */
+  public boolean parsesWithoutExpandingEntities(TacInstruction ins) {
+    if (ins == null || ins.args == null) return false;
+    for (TacOperand arg : ins.args) {
+      if (!(arg instanceof TacOperand.TacVar options)) continue;
+      ConstantCollection map = collections.get(options.name());
+      if (map == null) continue;
+      for (Map.Entry<String, TacOperand> entry : map.entries.entrySet()) {
+        if (!ENTITY_EXPANSION_OPTIONS.contains(entry.getKey())) continue;
+        if (isSwitchedOff(entry.getValue())) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The options that say the parser does not expand the entities the document declares.
+   *
+   * <p>Both spellings name the same switch in the XML libraries: {@code noent} in the expat
+   * bindings, {@code replaceEntities} in libxmljs.
+   */
+  private static final Set<String> ENTITY_EXPANSION_OPTIONS = Set.of("noent", "replaceEntities");
+
+  /**
+   * Whether a constant says the switch is off.
+   *
+   * @param operand the constant
+   * @return true when the constant is the boolean false
+   */
+  private static boolean isSwitchedOff(TacOperand operand) {
+    if (!(operand instanceof TacOperand.Const c)) return false;
+    if (c.kind() != TacOperand.Const.Kind.BOOL) return false;
+    Object value = c.value();
+    if (value instanceof Boolean flag) return !flag;
+    return value != null && "false".equalsIgnoreCase(String.valueOf(value));
   }
 
   /**

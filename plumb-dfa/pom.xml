@@ -1433,6 +1433,12 @@
                              line. A value that IS the whole command line names the command,
                              and no bound on its characters says anything about that. -->
                         <include>org/plumb/dfa/taint/ShellBreakoutBoundTest.java</include>
+                        <!-- An XML parser that is told not to expand entities cannot be made
+                             to read a file: the entity the document declares stays text.
+                             The options are the program's own words about what the parser
+                             resolves, and the value that turns the switch off is the safe
+                             one. -->
+                        <include>org/plumb/dfa/taint/XmlParserOptionsTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

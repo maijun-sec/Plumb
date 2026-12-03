@@ -7494,6 +7494,16 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       LOG.debug("suppressing sink finding -- the template renders every value escaped");
       return;
     }
+    // An XML parser that is told NOT to expand entities cannot be made to read a file: the
+    // entity the attacker declares stays text, and nothing is fetched to replace it.
+    //
+    // The parser's options are the program's own words about what it will resolve, and the
+    // engine reads them off the call: the options object is a map the program built out of
+    // constants, and the option that matters is the one that says the entities stay entities.
+    if ("xxe.sinks".equals(family.name()) && validationGuards.parsesWithoutExpandingEntities(ins)) {
+      LOG.debug("suppressing sink finding -- the parser is told not to expand entities");
+      return;
+    }
     // The attack has to be EXPRESSIBLE to be a finding, and it is expressible only if the
     // tainted value can still change what the sink consumes. Two things can stop it: the
     // characters the attack needs are excluded, and the value cannot leave the literal it
