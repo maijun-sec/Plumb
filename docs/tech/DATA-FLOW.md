@@ -316,6 +316,17 @@ later read that cannot resolve the object either still finds it. A read consults
 it has one, and the variable **only** when it does not: the variable root survives a reassignment, so
 falling back to it for a receiver the engine *can* resolve would report a stale taint as a fresh one.
 
+**The variable root is scoped to the file that holds the variable.** A bare variable name is not a
+location in a program: `t_t8` is a per-file counter, so every file of a directory has one, and `slot` is
+a parameter of every method that takes one. The store that holds these roots is program-wide -- one slot
+per location, shared by every function of the run -- so an unscoped root would merge every file's `slot`
+into one slot, and the write one file makes would be read back by another. The root therefore carries the
+path of the file the variable lives in: a source belongs to the file that read it, while two functions of
+ONE file may still be talking about the same object -- that is the file's own business. When the file is
+not known, the enclosing function's merged-program key (`enclosingClass :: signature`) is used instead,
+which is stricter, so what cannot be told apart is kept apart rather than merged. The object identity is
+unaffected: it names an allocation site, and an allocation site is already one program location.
+
 **What a front end has to emit.** A property access is a subscript, so it is an `ARRAYLOAD` / `ARRAYSTORE`
 whose index operand is the key -- a string constant for a name the front end knows, a variable for one it
 does not. The languages whose subscripts are array positions keep the array tracker's semantics, which is
@@ -596,7 +607,7 @@ Two further restrictions keep the check from suppressing a real finding:
   signature. The call completes normally when ANY of the variants does, so the disjunction is the
   sound reading and a vacuous one is refused.
 
-- `pathConditionForSink` (`:7284`) has a base-class implementation: the conflicting pair as a
+- `pathConditionForSink` (`:7316`) has a base-class implementation: the conflicting pair as a
   predicate, so the reader of a finding can see why it was suppressed. A subclass may override it
   with a predicate the solver can evaluate.
 - The semantics are unambiguous: the check is **only used to suppress false positives, never to

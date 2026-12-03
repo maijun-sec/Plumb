@@ -766,6 +766,12 @@
                              filter is taken for the shipped mitigation: a MISSED
                              CWE-502 finding, silently. -->
                         <include>org/plumb/dfa/checkers/taint/DeserializationFilterAcrossFilesTest.java</include>
+                        <!-- A taint source belongs to the file that read it. The coarse
+                             access-path root names the receiver's VARIABLE, and a bare
+                             name is not a location in a program: every file has a
+                             `slot` parameter, so the write one file makes is read
+                             back by another and the finding names the wrong SOURCE. -->
+                        <include>org/plumb/dfa/checkers/taint/CrossFileTaintSourceIsolationTest.java</include>
                         <include>org/plumb/dfa/checkers/taint/ResourceLeakAliasTest.java</include>
                         <include>org/plumb/dfa/config/MigratedModelFamilyTest.java</include>
                         <!-- A family that is folded into the family that owns its

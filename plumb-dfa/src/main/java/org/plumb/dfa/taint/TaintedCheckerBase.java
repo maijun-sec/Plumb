@@ -4531,7 +4531,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       // The object is known and its entries are clean.
       return null;
     }
-    for (TacAccessPath path : keyedVariablePaths(source, everyKey)) {
+    for (TacAccessPath path : keyedVariablePaths(fn, ctx, source, everyKey)) {
       AccessPathTaintStore.Entry entry = accessPathTaintStore.read(path);
       if (entry != null && mayConsumeFieldTaintFrom(entry.writerFunction(), fn)) {
         return new ArrayTaintTracker.TaintedEntry(entry.label(), entry.path(), -1);
@@ -6187,7 +6187,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     for (TacAccessPath path : keyedPrecisePaths(fn, recv, ctx, selector)) {
       accessPathTaintStore.record(path, valueLabel, valuePath, fn == null ? null : fn.signature());
     }
-    for (TacAccessPath path : keyedVariablePaths(recv, selector)) {
+    for (TacAccessPath path : keyedVariablePaths(fn, ctx, recv, selector)) {
       accessPathTaintStore.record(path, valueLabel, valuePath, fn == null ? null : fn.signature());
     }
   }
@@ -6217,7 +6217,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       // The object is known and the entry is clean.
       return null;
     }
-    for (TacAccessPath path : keyedVariablePaths(recv, selector)) {
+    for (TacAccessPath path : keyedVariablePaths(fn, ctx, recv, selector)) {
       AccessPathTaintStore.Entry entry = accessPathTaintStore.read(path);
       if (entry != null && mayConsumeFieldTaintFrom(entry.writerFunction(), fn)) {
         return entry;
@@ -6252,11 +6252,43 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * <p>This is the coarse answer: it says which handle was written, not which object. It is the
    * answer when the engine cannot resolve the object, and it is the answer a read falls back to
    * only in that case.
+   *
+   * <p>The root names the FILE the variable lives in as well as the variable, because the store
+   * holding these roots is program-wide and a variable name alone does not name a location: two
+   * files of one directory both have a {@code t_t8}, and they are different variables. Without the
+   * scope the write one file makes is read back by the other.
    */
   private static List<TacAccessPath> keyedVariablePaths(
-      TacOperand.TacVar recv, TacAccessPath.Selector selector) {
+      TacFunction fn,
+      AnalysisContext ctx,
+      TacOperand.TacVar recv,
+      TacAccessPath.Selector selector) {
     if (recv == null || selector == null) return List.of();
-    return List.of(TacAccessPath.root(AccessPathBuilder.variableRoot(recv.name())).with(selector));
+    return List.of(
+        TacAccessPath.root(AccessPathBuilder.variableRoot(coarseScope(fn, ctx), recv.name()))
+            .with(selector));
+  }
+
+  /**
+   * The scope of a coarse root: the FILE the variable lives in.
+   *
+   * <p>A source belongs to the file that read it, so the file is the boundary a location may not
+   * cross. Two functions of ONE file may still be talking about the same object -- that is the
+   * file's own business -- while two files are two programs as far as a source is concerned.
+   *
+   * <p>When the file is not known, the function's own merged-program key is the scope instead. That
+   * is STRICTER than the file, so a file whose functions cannot be told apart is kept apart rather
+   * than merged: a scope that cannot be established may not be assumed.
+   *
+   * @param fn the function being analysed
+   * @param ctx the analysis context
+   * @return the scope the coarse root is filed under
+   */
+  private static String coarseScope(TacFunction fn, AnalysisContext ctx) {
+    if (fn == null) return "";
+    String path = ctx == null ? null : ctx.sourcePathForSignature(fn.signature());
+    if (path != null && !path.isEmpty()) return path;
+    return org.plumb.tac.ir.MergedProgram.mergedKey(fn);
   }
 
   /**

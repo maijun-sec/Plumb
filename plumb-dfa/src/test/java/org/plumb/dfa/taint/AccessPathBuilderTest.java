@@ -201,13 +201,34 @@ class AccessPathBuilderTest {
   @Test
   @DisplayName("the variable root is not an object label")
   void theVariableRootIsNotAnObjectLabel() {
-    String root = AccessPathBuilder.variableRoot("obj");
+    String root = AccessPathBuilder.variableRoot(SIG, "obj");
 
     assertThat(root).isNotEqualTo("obj");
     assertThat(root).doesNotContain("@");
-    assertThat(AccessPathBuilder.variableRoot("obj"))
+    assertThat(AccessPathBuilder.variableRoot(SIG, "obj"))
         .as("the same variable always yields the same coarse root")
         .isEqualTo(root);
+  }
+
+  /**
+   * The coarse root names the SCOPE as well as the variable.
+   *
+   * <p>The store that holds these roots is program-wide, so a root that names only the variable
+   * makes every file's {@code t_t8} one location: a write in one file is read back in another, and
+   * the finding in the second file carries the first file's source.
+   */
+  @Test
+  @DisplayName("the variable root keeps two scopes apart")
+  void theVariableRootKeepsTwoScopesApart() {
+    String inOne = AccessPathBuilder.variableRoot("pkg.One#run", "t_t8");
+    String inAnother = AccessPathBuilder.variableRoot("pkg.Two#run", "t_t8");
+
+    assertThat(inOne)
+        .as("the same variable name in two scopes is two locations")
+        .isNotEqualTo(inAnother);
+    assertThat(AccessPathBuilder.variableRoot("pkg.One#run", "t_t8"))
+        .as("the same variable in the same scope is one location")
+        .isEqualTo(inOne);
   }
 
   /**

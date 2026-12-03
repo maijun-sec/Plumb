@@ -154,17 +154,39 @@ public final class AccessPathBuilder {
   private static final String VARIABLE_ROOT_PREFIX = "var:";
 
   /**
+   * The separator between the root's scope and the variable's name.
+   *
+   * <p>Not a character a file path can hold, so the scope boundary is never ambiguous.
+   */
+  private static final String VARIABLE_ROOT_SCOPE_SEPARATOR = "#";
+
+  /**
    * Builds the coarse root of a path: the receiver's VARIABLE, not its object.
    *
    * <p>Two objects reached through one variable name share this root, and one object reached
    * through two names does not. It is therefore the answer to use only when the engine cannot say
    * which object a receiver holds -- and it must not be used when the engine CAN say.
    *
+   * <p><b>Why the root names the file the variable lives in.</b> The store that holds these roots
+   * is program-wide: one slot per location, shared by every function of the run. A bare variable
+   * name is not a location in a program. {@code t_t8} is a per-file counter, so every file of a
+   * directory has a {@code t_t8}, and they are different variables in different scopes. A root that
+   * names only the variable makes those one location: the write one file makes is read back by
+   * another, and the finding in the second file carries the first file's source and trace.
+   *
+   * <p>The file is the boundary that matters: a source belongs to the file that read it. Two
+   * functions of ONE file may still be talking about the same object -- that is the file's own
+   * business -- while two files are two programs as far as a source is concerned.
+   *
+   * @param scope the file the variable lives in
    * @param receiverName the receiver variable's name
    * @return the root naming the variable
    */
-  public static String variableRoot(String receiverName) {
-    return VARIABLE_ROOT_PREFIX + (receiverName == null ? "" : receiverName);
+  public static String variableRoot(String scope, String receiverName) {
+    return VARIABLE_ROOT_PREFIX
+        + (scope == null ? "" : scope)
+        + VARIABLE_ROOT_SCOPE_SEPARATOR
+        + (receiverName == null ? "" : receiverName);
   }
 
   /**
