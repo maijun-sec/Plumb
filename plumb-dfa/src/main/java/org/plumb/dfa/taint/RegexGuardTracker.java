@@ -184,8 +184,7 @@ public final class RegexGuardTracker {
    * @param restriction the characters the pattern admits
    * @param negated whether the expression this result took part in negates it
    */
-  private record Match(
-      TacOperand.TacVar subject, CharsetRestriction restriction, boolean negated) {}
+  record Match(TacOperand.TacVar subject, CharsetRestriction restriction, boolean negated) {}
 
   /**
    * The boolean expression a temporary holds, as far as the match results in it go.
@@ -230,6 +229,16 @@ public final class RegexGuardTracker {
   /** The function the graph below was built for. */
   private TacFunction graphFunction;
 
+  /**
+   * The analysis of a function whose condition is a merge, kept because it is expensive.
+   *
+   * <p>It is built the first time a branch needs it and kept until the next function.
+   */
+  private GuardConditionAnalysis analysis;
+
+  /** The function the analysis above was built for. */
+  private TacFunction analysisFunction;
+
   /** The successors of every block, keyed by block id. */
   private Map<Integer, List<Integer>> successors;
 
@@ -254,6 +263,8 @@ public final class RegexGuardTracker {
     this.graphFunction = null;
     this.successors = null;
     this.labelToBlock = null;
+    this.analysis = null;
+    this.analysisFunction = null;
   }
 
   /**
@@ -315,9 +326,45 @@ public final class RegexGuardTracker {
     // A value rendered as text is remembered BEFORE the guard is read: the guard tests the
     // RENDERED value, and the bound it establishes belongs to the value that was rendered.
     recordStringRendering(ins);
-    if (ins.calleeSig == null) return;
+    Match match = guardMatchOf(ins);
+    if (match == null) return;
+    // The graph is built only for a function that HAS a guard in it, which is a small minority.
+    ensureGraph(fn);
+    if (ins.dest instanceof TacOperand.TacVar result) {
+      matchByResult.put(result.name(), match);
+    }
+  }
+
+  /**
+   * The match a guard call performs, or null when the call is not a guard.
+   *
+   * <p>This is the READING of a guard call, separated from the bookkeeping around it, because a
+   * second reader needs it: {@link GuardConditionAnalysis} walks the whole function at once and has
+   * to know about every guard in it, including the ones the tracker has not reached yet.
+   *
+   * <h2>Which calls are guards</h2>
+   *
+   * <p>PHP has one matcher and Python has three, and the three differ in where they look: {@code
+   * re.match} looks at the start of the subject, {@code re.search} anywhere in it, and {@code
+   * re.fullmatch} at all of it. The engine only reads a pattern that is anchored at BOTH ends, and
+   * for such a pattern the three say the same thing -- so all three are guards.
+   *
+   * <p>Python's own module is what tells them apart from a method of the same name that has nothing
+   * to do with regular expressions: the owner of {@code re.fullmatch} is {@code re}, and a {@code
+   * match} on anything else is not read.
+   *
+   * <p>The script languages have one matcher too, and it is spelled the other way round: {@code
+   * /^[a-z]+$/.test(value)} -- the pattern is the receiver of the test, and the value is its
+   * argument. The owner of the call is {@code RegExp}, and that is what says the receiver really is
+   * a regular expression rather than some other object with a {@code test} method.
+   *
+   * @param ins the instruction
+   * @return the match, or null when the call is not a guard
+   */
+  static Match guardMatchOf(TacInstruction ins) {
+    if (ins == null || ins.calleeSig == null) return null;
     int slash = ins.calleeSig.lastIndexOf('/');
-    if (slash <= 0) return;
+    if (slash <= 0) return null;
     String qualified = ins.calleeSig.substring(0, slash);
     // The qualified name is cut at the last separator, and PHP's separator is a backslash as well
     // as a dot: the call arrives as "\preg_match/2".
@@ -328,67 +375,59 @@ public final class RegexGuardTracker {
     // first argument and the value the second -- there is no receiver slot to skip, and the
     // signature's arity is the test's own (one argument) rather than the call's.
     if (SCRIPT_REGEX_OWNER.equals(owner) && SCRIPT_GUARD_METHOD.equals(name)) {
-      if (ins.args == null || ins.args.size() < 2) return;
-      if (!(ins.args.get(0) instanceof TacOperand.Const patternConst)) return;
-      if (patternConst.kind() != TacOperand.Const.Kind.STRING) return;
-      if (!(patternConst.value() instanceof String pattern)) return;
-      if (!(ins.args.get(1) instanceof TacOperand.TacVar subject)) return;
-      if (!(ins.dest instanceof TacOperand.TacVar result)) return;
+      if (ins.args == null || ins.args.size() < 2) return null;
+      if (!(ins.args.get(0) instanceof TacOperand.Const patternConst)) return null;
+      if (patternConst.kind() != TacOperand.Const.Kind.STRING) return null;
+      if (!(patternConst.value() instanceof String pattern)) return null;
+      if (!(ins.args.get(1) instanceof TacOperand.TacVar subject)) return null;
+      if (!(ins.dest instanceof TacOperand.TacVar result)) return null;
       CharsetRestriction restriction = restrictionOf(pattern);
-      if (restriction == null) return;
-      ensureGraph(fn);
-      matchByResult.put(result.name(), new Match(subject, restriction, false));
-      return;
+      if (restriction == null) return null;
+      return new Match(subject, restriction, false);
     }
     // Java's own matcher, as an INSTANCE method: the value it tests is the
     // receiver and the pattern is its argument.
     if (JAVA_GUARD_METHOD.equals(name) && JAVA_STRING_OWNER.equals(simpleName(owner))) {
-      if (!ins.calleeSig.endsWith("/1")) return;
-      if (ins.args == null || ins.args.size() < 2) return;
-      if (!(ins.args.get(0) instanceof TacOperand.TacVar subject)) return;
-      if (!(ins.args.get(1) instanceof TacOperand.Const patternConst)) return;
-      if (patternConst.kind() != TacOperand.Const.Kind.STRING) return;
-      if (!(patternConst.value() instanceof String pattern)) return;
-      if (!(ins.dest instanceof TacOperand.TacVar result)) return;
+      if (!ins.calleeSig.endsWith("/1")) return null;
+      if (ins.args == null || ins.args.size() < 2) return null;
+      if (!(ins.args.get(0) instanceof TacOperand.TacVar subject)) return null;
+      if (!(ins.args.get(1) instanceof TacOperand.Const patternConst)) return null;
+      if (patternConst.kind() != TacOperand.Const.Kind.STRING) return null;
+      if (!(patternConst.value() instanceof String pattern)) return null;
+      if (!(ins.dest instanceof TacOperand.TacVar result)) return null;
       CharsetRestriction restriction = restrictionOfJavaMatch(pattern);
-      if (restriction == null) return;
-      ensureGraph(fn);
-      matchByResult.put(result.name(), new Match(subject, restriction, false));
-      return;
+      if (restriction == null) return null;
+      return new Match(subject, restriction, false);
     }
     // Java's own matcher, as a STATIC method: the pattern is the first
     // argument and the value the second.
     if (JAVA_GUARD_METHOD.equals(name) && JAVA_PATTERN_OWNER.equals(simpleName(owner))) {
-      if (!ins.calleeSig.endsWith("/2")) return;
-      if (ins.args == null || ins.args.size() < 3) return;
-      if (!(ins.args.get(1) instanceof TacOperand.Const patternConst)) return;
-      if (patternConst.kind() != TacOperand.Const.Kind.STRING) return;
-      if (!(patternConst.value() instanceof String pattern)) return;
-      if (!(ins.args.get(2) instanceof TacOperand.TacVar subject)) return;
-      if (!(ins.dest instanceof TacOperand.TacVar result)) return;
+      if (!ins.calleeSig.endsWith("/2")) return null;
+      if (ins.args == null || ins.args.size() < 3) return null;
+      if (!(ins.args.get(1) instanceof TacOperand.Const patternConst)) return null;
+      if (patternConst.kind() != TacOperand.Const.Kind.STRING) return null;
+      if (!(patternConst.value() instanceof String pattern)) return null;
+      if (!(ins.args.get(2) instanceof TacOperand.TacVar subject)) return null;
+      if (!(ins.dest instanceof TacOperand.TacVar result)) return null;
       CharsetRestriction restriction = restrictionOfJavaMatch(pattern);
-      if (restriction == null) return;
-      ensureGraph(fn);
-      matchByResult.put(result.name(), new Match(subject, restriction, false));
-      return;
+      if (restriction == null) return null;
+      return new Match(subject, restriction, false);
     }
-    if (!ins.calleeSig.endsWith("/2")) return;
+    if (!ins.calleeSig.endsWith("/2")) return null;
     boolean php = PHP_GUARD_METHOD.equals(name);
     boolean python = PYTHON_GUARD_METHODS.contains(name) && PYTHON_REGEX_MODULE.equals(owner);
-    if (!php && !python) return;
-    if (ins.args == null || ins.args.size() < 3) return;
+    if (!php && !python) return null;
+    if (ins.args == null || ins.args.size() < 3) return null;
     // The TAC keeps a slot at args[0] for the receiver -- a static call puts the type there -- so
     // the pattern is the FIRST user argument and the value the second.
-    if (!(ins.args.get(1) instanceof TacOperand.Const patternConst)) return;
-    if (patternConst.kind() != TacOperand.Const.Kind.STRING) return;
-    if (!(patternConst.value() instanceof String pattern)) return;
-    if (!(ins.args.get(2) instanceof TacOperand.TacVar subject)) return;
-    if (!(ins.dest instanceof TacOperand.TacVar result)) return;
+    if (!(ins.args.get(1) instanceof TacOperand.Const patternConst)) return null;
+    if (patternConst.kind() != TacOperand.Const.Kind.STRING) return null;
+    if (!(patternConst.value() instanceof String pattern)) return null;
+    if (!(ins.args.get(2) instanceof TacOperand.TacVar subject)) return null;
+    if (!(ins.dest instanceof TacOperand.TacVar result)) return null;
     CharsetRestriction restriction = restrictionOf(pattern);
-    if (restriction == null) return;
-    // The graph is built only for a function that HAS a guard in it, which is a small minority.
-    ensureGraph(fn);
-    matchByResult.put(result.name(), new Match(subject, restriction, false));
+    if (restriction == null) return null;
+    return new Match(subject, restriction, false);
   }
 
   /**
@@ -416,7 +455,7 @@ public final class RegexGuardTracker {
   }
 
   /**
-   * Remember a value that was rendered as text.
+   * The value a call RENDERS as text, when it renders one.
    *
    * <p>{@code str(x)} is Python's way of saying "the text of x", and the guard idiom tests exactly
    * that: {@code re.fullmatch("^(asc|desc|name|created)$", str(data))}. The bound such a guard
@@ -424,12 +463,25 @@ public final class RegexGuardTracker {
    * the sink that receives {@code str(x)} sees the same text.
    *
    * <p>The script languages say it the same way with {@code String(x)}.
+   *
+   * @param ins the instruction
+   * @return the value that was rendered, or null when the call renders nothing
    */
+  static TacOperand.TacVar renderingSource(TacInstruction ins) {
+    if (ins == null || ins.calleeSig == null || ins.args == null || ins.args.size() < 2) {
+      return null;
+    }
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return null;
+    if (!isStringRendering(ins.calleeSig)) return null;
+    if (!(ins.args.get(1) instanceof TacOperand.TacVar source)) return null;
+    return source;
+  }
+
+  /** Remember a value that was rendered as text. */
   private void recordStringRendering(TacInstruction ins) {
-    if (ins.calleeSig == null || ins.args == null || ins.args.size() < 2) return;
+    TacOperand.TacVar source = renderingSource(ins);
+    if (source == null) return;
     if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
-    if (!isStringRendering(ins.calleeSig)) return;
-    if (!(ins.args.get(1) instanceof TacOperand.TacVar source)) return;
     renderedSource.put(dest.name(), source);
   }
 
@@ -487,8 +539,6 @@ public final class RegexGuardTracker {
    */
   private List<GuardProof> observeBranch(TacInstruction ins, TacFunction fn) {
     if (!(ins.lhs1 instanceof TacOperand.TacVar condition)) return List.of();
-    MatchExpr expr = exprFor(condition.name());
-    if (expr == null || expr.matches().isEmpty()) return List.of();
     if (successors == null || labelToBlock == null) return List.of();
     Integer trueBlock = ins.trueLabel == null ? null : labelToBlock.get(ins.trueLabel);
     Integer falseBlock = ins.falseLabel == null ? null : labelToBlock.get(ins.falseLabel);
@@ -500,28 +550,92 @@ public final class RegexGuardTracker {
     if (trueEdgeExits == falseEdgeExits) return List.of();
     // The continuing edge is the one that does not leave the function.
     boolean conditionHoldsOnContinuingPath = !trueEdgeExits;
-    List<Match> constrained;
-    if (conditionHoldsOnContinuingPath) {
-      // The condition is TRUE on the continuing path. Only a POSITIVE match says the pattern held;
-      // a negated one says the opposite.
-      if (expr.matches().size() != 1 || expr.matches().get(0).negated()) return List.of();
-      constrained = expr.matches();
-    } else {
-      // The condition is FALSE on the continuing path. Only negations of matches say the pattern
-      // held, and they say it for every one of them.
-      if (!expr.allNegated()) return List.of();
-      constrained = expr.matches();
-    }
     // The other edge is the rejecting one, and its block is where the value is still whatever the
     // client sent.
     int rejectBlock = conditionHoldsOnContinuingPath ? falseBlock : trueBlock;
+
+    MatchExpr expr = exprFor(condition.name());
+    if (expr != null && !expr.matches().isEmpty()) {
+      List<Match> constrained;
+      if (conditionHoldsOnContinuingPath) {
+        // The condition is TRUE on the continuing path. Only a POSITIVE match says the pattern
+        // held; a negated one says the opposite.
+        if (expr.matches().size() == 1 && !expr.matches().get(0).negated()) {
+          constrained = expr.matches();
+        } else {
+          constrained = null;
+        }
+      } else {
+        // The condition is FALSE on the continuing path. Only negations of matches say the pattern
+        // held, and they say it for every one of them.
+        constrained = expr.allNegated() ? expr.matches() : null;
+      }
+      if (constrained != null) {
+        rejectBlocks.add(rejectBlock);
+        List<GuardProof> proofs = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (Match match : constrained) {
+          TacOperand.TacVar subject = underlying(match.subject());
+          if (subject == null || !seen.add(subject.name())) continue;
+          proofs.add(new GuardProof(subject, match.restriction(), rejectBlock));
+        }
+        return proofs;
+      }
+      // The expression IS readable, and it says nothing about the match on this edge. A second
+      // reading would not say more: the expression is the condition itself, not a merge of it.
+      return List.of();
+    }
+    // The condition is not an expression the tracker can read. It is very often a variable that
+    // several assignments wrote to -- the merge a short-circuiting boolean operator produces --
+    // and then the question is what that variable HOLDS at the branch. The analysis answers it by
+    // walking the function's control-flow graph, and it answers it soundly: a fact survives only
+    // when every path that reaches the branch agrees on it.
+    return mergedConditionProofs(ins, fn, condition, conditionHoldsOnContinuingPath, rejectBlock);
+  }
+
+  /**
+   * The proofs a branch establishes when its condition is a merge of several assignments.
+   *
+   * <p>The analysis is per function, so it is built once and kept until the function changes.
+   *
+   * @param ins the branch
+   * @param fn the function being analysed
+   * @param condition the variable the branch tests
+   * @param conditionHoldsOnContinuingPath whether the condition is TRUE on the continuing edge
+   * @param rejectBlock the block the rejecting edge leads to
+   * @return the proofs, empty when the analysis establishes none
+   */
+  private List<GuardProof> mergedConditionProofs(
+      TacInstruction ins,
+      TacFunction fn,
+      TacOperand.TacVar condition,
+      boolean conditionHoldsOnContinuingPath,
+      int rejectBlock) {
+    if (fn == null) return List.of();
+    // The analysis is only worth building for a function that HAS a guard in it, which is a small
+    // minority of the functions with a branch. A branch whose condition says nothing about a
+    // match is not a guard branch, and the tracker knows it has not seen a single guard call in
+    // this function yet.
+    if (matchByResult.isEmpty()) return List.of();
+    if (analysis == null || analysisFunction != fn) {
+      analysis = new GuardConditionAnalysis(fn);
+      analysisFunction = fn;
+    }
+    List<GuardConditionAnalysis.MatchFact> facts =
+        conditionHoldsOnContinuingPath
+            ? analysis.factsWhenTrue(ins, condition)
+            : analysis.factsWhenFalse(ins, condition);
+    if (facts.isEmpty()) return List.of();
     rejectBlocks.add(rejectBlock);
     List<GuardProof> proofs = new ArrayList<>();
     Set<String> seen = new LinkedHashSet<>();
-    for (Match match : constrained) {
-      TacOperand.TacVar subject = underlying(match.subject());
+    for (GuardConditionAnalysis.MatchFact fact : facts) {
+      // A negated match that holds says the pattern did NOT hold: that is not a bound, it is the
+      // opposite of one, and it licenses nothing.
+      if (!fact.held()) continue;
+      TacOperand.TacVar subject = fact.subject();
       if (subject == null || !seen.add(subject.name())) continue;
-      proofs.add(new GuardProof(subject, match.restriction(), rejectBlock));
+      proofs.add(new GuardProof(subject, fact.restriction(), rejectBlock));
     }
     return proofs;
   }
@@ -553,6 +667,26 @@ public final class RegexGuardTracker {
    * @return the value the bound is about
    */
   private TacOperand.TacVar underlying(TacOperand.TacVar subject) {
+    return underlying(subject, castSource, renderedSource);
+  }
+
+  /**
+   * The value a bound about a cast or a rendering is really about.
+   *
+   * <p>The maps are passed in because a second reader keeps its own: {@link GuardConditionAnalysis}
+   * walks the whole function at once, so it has to know about the casts and renderings the tracker
+   * has not reached yet.
+   *
+   * @param subject the value the pattern was tested against
+   * @param castSource the value each string cast was taken of, keyed by the cast's result
+   * @param renderedSource the value each string rendering was taken of, keyed by the rendering's
+   *     result
+   * @return the value the bound is about
+   */
+  static TacOperand.TacVar underlying(
+      TacOperand.TacVar subject,
+      Map<String, TacOperand.TacVar> castSource,
+      Map<String, TacOperand.TacVar> renderedSource) {
     if (subject == null) return null;
     TacOperand.TacVar current = subject;
     // The chain is short in practice, but a cycle must not hang the analysis.
@@ -616,7 +750,7 @@ public final class RegexGuardTracker {
    * @param ins the instruction
    * @return true when the instruction casts to a string
    */
-  private static boolean isCastToString(TacInstruction ins) {
+  static boolean isCastToString(TacInstruction ins) {
     if (ins == null || ins.unop != UnaryOperator.CAST) return false;
     TacType castType = ins.castType;
     return castType != null && castType.kind() == TacType.Kind.STRING;

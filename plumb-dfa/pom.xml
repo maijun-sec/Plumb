@@ -1184,6 +1184,19 @@
                              so the allow-list says where the browser may go
                              too. -->
                         <include>org/plumb/dfa/taint/JavaHostAllowlistDestinationTest.java</include>
+                        <!-- The same proof in the script languages, where the URL
+                             becomes an OBJECT and the host is read out of it:
+                             `urlparse(data)` in Python, `new URL(data)` in the
+                             script languages. The engine had to learn the three
+                             links the program spells out (the call that parses
+                             the URL, the read that takes the host out of it, and
+                             the guard), and the Python case needed more than
+                             that, because the `or` chain lowers into a merge and
+                             the branch no longer tests the negated match
+                             directly. The test pins the guarded program and its
+                             two controls in both languages: an unguarded twin,
+                             and a guard on something that is not the host. -->
+                        <include>org/plumb/dfa/taint/ScriptHostAllowlistDestinationTest.java</include>
                         <!-- An Optional is a BOX around a value, and the box carries the
                              value's taint. The engine does not assume that a call it
                              does not know passes its argument's taint on, so the box came
@@ -1402,6 +1415,24 @@
                              know, a bucket outside the family's languages, and
                              the earlier of two buckets for the same language. -->
                         <include>org/plumb/dfa/config/SinkFamilyHoldingsTest.java</include>
+                        <!-- The value-level guards that are not regular expressions: the set
+                             allowlist and the schema validation. Both say "this value is one
+                             of the program's own words" or "this value matched a pattern",
+                             and both have to pin the direction in which the proof does NOT
+                             hold: a guard that rejects nothing, and a catch handler that
+                             continues to the sink. -->
+                        <include>org/plumb/dfa/taint/ValidationGuardSetAllowlistTest.java</include>
+                        <include>org/plumb/dfa/taint/ValidationGuardSchemaTest.java</include>
+                        <!-- A bound a guard established has to survive a string rendering:
+                             the guard tests the TEXT of the value, and the sink receives
+                             the same text. A bound lost at the rendering is a bound that
+                             stops counting halfway through the program. -->
+                        <include>org/plumb/dfa/taint/StringRenderingBoundTest.java</include>
+                        <!-- A bound that excludes the shell's characters closes a command
+                             injection, but only for a value that is a PIECE of the command
+                             line. A value that IS the whole command line names the command,
+                             and no bound on its characters says anything about that. -->
+                        <include>org/plumb/dfa/taint/ShellBreakoutBoundTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

@@ -3992,6 +3992,14 @@ class Translator:
         if construction is not None:
             return self.lower_construction(node, construction)
         callee = self.resolve_callee(node)
+        # A call whose callee is the RESULT of a call. The inner call is part
+        # of the program: Python evaluates the callee before the arguments,
+        # and the inner call is what produces the value the outer call is made
+        # on. Leaving it out means the TAC does not represent the program --
+        # the inner call's side effects are gone, and so is everything the
+        # inner call said about the value it produced.
+        if isinstance(node.func, ast.Call):
+            self.lower_call(node.func)
         arguments = []
         for argument in node.args:
             arguments.append(self.lower_argument(argument))
@@ -4210,6 +4218,8 @@ class Translator:
             return self.resolve_free_function(function, node)
         if isinstance(function, ast.Attribute):
             return self.resolve_method(function, node)
+        if isinstance(function, ast.Call):
+            return self.resolve_call_of_call(function, node)
         return {
             "owner": UNKNOWN_OWNER,
             "method": "<call>",
@@ -4218,6 +4228,57 @@ class Translator:
             "resolved": False,
             "reason": "the callee is not a name",
         }
+
+    def resolve_call_of_call(self, function, node):
+        """The callee of a call whose callee is the RESULT of a call.
+
+        <p>The TAC has no instruction for "call the value a call produced", so
+        the call is named after the value the inner call produced. A model
+        factory produces a CLASS, and the class is called by the name the
+        factory gave it: ``create_model('_InputModel', ...)`` builds the class
+        ``_InputModel``, and calling it is a call on that class. Naming it is
+        what makes the two calls connectable -- a consumer that knows which
+        model was built can tell which value the call is about.
+
+        <p>Any other factory produces a value the TAC cannot name, so the call
+        keeps the black-box name.
+        """
+        inner = self.resolve_callee(function)
+        name = self.model_name_of(function, inner)
+        if name is not None:
+            return {
+                "owner": inner["owner"],
+                "method": name,
+                "receiver": const_op(Const.STRING, inner["owner"]),
+                "arity": self.passed_arity(node),
+                "resolved": False,
+                "reason": "the callee is the model the inner call built",
+            }
+        return {
+            "owner": UNKNOWN_OWNER,
+            "method": "<call>",
+            "receiver": const_op(Const.STRING, UNKNOWN_OWNER),
+            "arity": self.passed_arity(node),
+            "resolved": False,
+            "reason": "the callee is not a name",
+        }
+
+    def model_name_of(self, function, inner):
+        """The name of the model a factory call built, when it built one.
+
+        <p>A model factory takes the model's name as its first argument, and
+        the class it returns is called by that name. A factory whose first
+        argument is not a literal names nothing a consumer could connect the
+        two calls with, so it names no model.
+        """
+        if inner["method"] != "create_model":
+            return None
+        if not function.args:
+            return None
+        first = function.args[0]
+        if not isinstance(first, ast.Constant) or not isinstance(first.value, str):
+            return None
+        return first.value
 
     def passed_arity(self, node):
         """The number of POSITIONAL arguments a call passes.

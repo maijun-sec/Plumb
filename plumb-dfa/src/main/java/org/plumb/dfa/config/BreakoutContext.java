@@ -77,7 +77,38 @@ public enum BreakoutContext {
    * model WHICH context the sink writes into: a bound that excludes more characters than one
    * context needs simply suppresses fewer findings, and never a finding it should have kept.
    */
-  HTML("html", Set.of('<', '>', '"', '\'', '`', '=', '(', ')', '&'));
+  HTML("html", Set.of('<', '>', '"', '\'', '`', '=', '(', ')', '&')),
+
+  /**
+   * A value that reaches a shell command line.
+   *
+   * <p><b>Why these characters and not fewer.</b> The set is the union of the ways a shell can be
+   * told to do something the program did not ask for:
+   *
+   * <ul>
+   *   <li>{@code ;} and {@code &} and a NEWLINE -- the separators that end one command and start
+   *       another.
+   *   <li>{@code |} -- the pipe, whose right hand side is a command of its own.
+   *   <li>{@code $} and {@code `} and {@code (} and {@code )} -- the substitution, which runs a
+   *       command to produce the text.
+   *   <li>{@code <} and {@code >} -- the redirections, which read or write a file of the caller's
+   *       choosing.
+   *   <li>{@code '} and {@code "} -- the quotes, which end the literal the value sits in when the
+   *       program put it inside one.
+   *   <li>{@code \} -- the escape, which makes the character after it mean something else.
+   * </ul>
+   *
+   * <p>A value that carries none of them cannot tell the shell to run a second command, to
+   * substitute one, to redirect a file, or to leave the literal it was written into.
+   *
+   * <p><b>Why the SPACE is not among them.</b> The space is not what opens an attack; it is what
+   * separates the words of the command. A value that reaches a command line is usually a PIECE of
+   * it -- {@code os.system('echo ' + value)} -- and a piece can only add words to the command the
+   * program named. A value that IS the whole command names the command itself, and no character
+   * bound says anything about that, so this context asks the fragment question before it speaks:
+   * see {@link #needsTheFragmentQuestion()}.
+   */
+  SHELL("shell", Set.of(';', '&', '|', '$', '(', ')', '<', '>', '\n', '\'', '"', '`', '\\'));
 
   private final String catalogueName;
 
@@ -86,6 +117,22 @@ public enum BreakoutContext {
   BreakoutContext(String catalogueName, Set<Character> characters) {
     this.catalogueName = catalogueName;
     this.characters = Collections.unmodifiableSet(new LinkedHashSet<>(characters));
+  }
+
+  /**
+   * Whether this context speaks only about a value that is a PIECE of the text the program built.
+   *
+   * <p><b>Why the question exists.</b> A character bound answers "can this attack still be written
+   * down?". For most contexts the value is the payload and the bound answers it. For the shell it
+   * depends on where the value sits: a piece of a command can only add words to it, so a bound that
+   * excludes the metacharacters closes the attack; a value that IS the whole command names the
+   * command, and the bound says nothing about that -- so the engine must not let the context speak
+   * about it.
+   *
+   * @return true when the context answers only for a value that is a piece of a larger text
+   */
+  public boolean needsTheFragmentQuestion() {
+    return this == SHELL;
   }
 
   /**

@@ -1019,20 +1019,40 @@ families:
         # bare form would claim a call that is not a command at all.
         - pattern: '^(exec|execSync|execFileSync|spawnSync)(/\d+)?'
           arg_index: 0
+        # `exec` and `execSync` hand the text to a shell; `execFile` and
+        # `spawn` start a process without one. So only the two that read
+        # the text through a shell claim the shell's characters.
+        - pattern: '^(?:node:)?child_process\.(execSync|exec)\b(/\d+)?'
+          arg_index: 0
+          breakout: shell
+        - pattern: '^(execSync|exec)(/\d+)?'
+          arg_index: 0
+          breakout: shell
       python3:
         # os.system runs its argument through the SHELL, so a tainted
         # argument is a command injection. The owner is the MODULE the
         # function was imported from, so `from os import system` arrives
         # as os.system -- the alias is resolved away.
+        #
+        # `breakout: shell` says what the sink does with the value: the
+        # shell reads the text, so the characters that open an attack in
+        # a shell are the ones a bound has to exclude.
         - pattern: '^os\.system\b(/\d+)?'
           arg_index: 0
+          breakout: shell
         - pattern: '^os\.popen\b(/\d+)?'
           arg_index: 0
+          breakout: shell
         # The exec family: the process is replaced by the command.
         - pattern: '^os\.(execl|execle|execlp|execlpe|execv|execve|execvp|execvpe)\b(/\d+)?'
           arg_index: 0
         # The subprocess family. The command is the first argument, and
         # with shell=True it is what the shell runs.
+        #
+        # The shell is NOT claimed here: a subprocess call runs the shell
+        # only when the program says so, and the entry cannot see that
+        # argument. A sink that may or may not run a shell keeps its
+        # finding.
         - pattern: '^subprocess\.(run|call|check_call|check_output|Popen)\b(/\d+)?'
           arg_index: 0
       php:
@@ -1041,6 +1061,12 @@ families:
         # leading backslash.
         - pattern: '^\\(system|exec|shell_exec|passthru|popen|proc_open|pcntl_exec)\b(/\d+)?'
           arg_index: 0
+        # The ones that hand the text to a shell. `pcntl_exec` is not one
+        # of them: it replaces the process and the shell never reads the
+        # text.
+        - pattern: '^\\(system|exec|shell_exec|passthru|popen|proc_open)\b(/\d+)?'
+          arg_index: 0
+          breakout: shell
 
   cookie.sinks:
     cwe: CWE-113

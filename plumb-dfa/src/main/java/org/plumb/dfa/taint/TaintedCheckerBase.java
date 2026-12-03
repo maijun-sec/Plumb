@@ -1129,15 +1129,18 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   private final EqualityAllowlistTracker equalityAllowlists = new EqualityAllowlistTracker();
 
   /**
-   * the allowlist-guard proof: a regular-expression check that narrows the characters a value may
-   * contain.
+   * the allowlist-guard proof: a check that narrows the characters a value may contain.
    *
    * <p>Kept as its own tracker because it answers a different question from the equality
    * allowlist's: that one asks "is this variable still allowed to hold anything the user typed",
    * this one asks "which characters may this value's tainted part contain". Only the second one can
    * say that a path traversal or an XPath injection is no longer expressible.
+   *
+   * <p>The tracker reads every shape of that check: the regular-expression guard, the set
+   * allowlist, and the schema validation. They are read by one object so that the caller sees ONE
+   * stream of proofs and does not have to know which recogniser produced which.
    */
-  private final RegexGuardTracker regexGuards = new RegexGuardTracker();
+  private final ValidationGuards validationGuards = new ValidationGuards();
 
   /**
    * Per-function: the taint sources whose values ARE the host of a URL.
@@ -1157,6 +1160,27 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * are only recognisable as the same value by where they came from.
    */
   private final java.util.Map<TacOperand.TacVar, java.util.Set<String>> hostSourceLabels =
+      new java.util.HashMap<>();
+
+  /**
+   * Per-function: the taint sources whose URL was PARSED into an object the program reads a host
+   * out of.
+   *
+   * <p><b>Why this is a separate fact from the host's.</b> The host is what says where a request
+   * goes, and the engine needs to know that the value a guard checked is the host of the URL the
+   * sink consumes. That takes TWO links the program spells out: the call that parses the URL, and
+   * the read that takes the host out of the parsed URL. The first link is this map -- it says that
+   * a value is the parsed form of a URL that came from a given source -- and the second link is
+   * {@link #hostSourceLabels}, which says that a value is the host of such a URL.
+   *
+   * <p>The key is the taint SOURCE (see {@link #sourceKeyOf}), not the variable, for the same
+   * reason the host's map is keyed that way: the URL the program parsed and the URL the sink
+   * consumes are two variables holding one value, and what says they are the same is where they
+   * came from.
+   *
+   * @see #hostSourceLabels
+   */
+  private final java.util.Map<TacOperand.TacVar, java.util.Set<String>> urlSourceLabels =
       new java.util.HashMap<>();
 
   /**
@@ -1883,10 +1907,11 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     equalityAllowlists.reset(fn.signature());
     // The allowlist guard is read from the function's own instructions, so its state is
     // per-function too.
-    regexGuards.reset(fn.signature());
+    validationGuards.reset(fn.signature());
     // The host of a URL, and the proof that it was validated, are facts about ONE function's
     // instructions, so they are cleared with the other per-function state.
     hostSourceLabels.clear();
+    urlSourceLabels.clear();
     hostAllowlistedSources.clear();
     // The deserialization filter is installed and read in the same
     // function, so its state is per-function too.  The lambda BODIES are
@@ -2056,23 +2081,29 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // work at all. Clearing at the MOVE lets ordinary propagation carry the cleanliness through the
     // concatenation and leaves every rule's sink code untouched.
     equalityAllowlists.observe(ins, fn);
-    // The allowlist guard: a regular-expression check that rejects a value the program does not
-    // want. The proof is about the VALUE's characters, so it is read here and attached to the
-    // value's fact; everything downstream inherits it with the fact.
-    for (RegexGuardTracker.GuardProof proof : regexGuards.observe(ins, fn)) {
-      TaintFact fact = taintedVars.get(proof.variable());
-      if (fact == null) continue;
-      taintedVars.put(proof.variable(), fact.withRestriction(proof.restriction()));
+    // The allowlist guard: a check that rejects a value the program does not want -- a regular
+    // expression, a set of allowed values, or a schema the value has to match. The proof is about
+    // the VALUE's characters, so it is read here and attached to the value's fact; everything
+    // downstream inherits it with the fact.
+    for (ValidationGuards.GuardProof proof : validationGuards.observe(ins, fn)) {
       // A host that was checked against an allow-list of literal hosts says the DESTINATION of a
       // request is not the caller's to choose. The proof is about the value the allow-list named,
       // which is not the value the sink receives, so it is recorded against the SOURCE they both
       // come from.
+      //
+      // This part does NOT need the named value to be tainted. The host of a URL the client chose
+      // is a piece of the client's own text, and the engine does not model that taint -- but the
+      // proof stands either way: what the program checked is the host of the URL the sink
+      // consumes, and the check was against a list of literal hosts.
       if (proof.restriction() != null && proof.restriction().isEnumerated()) {
         java.util.Set<String> hostSources = hostSourceLabels.get(proof.variable());
         if (hostSources != null) {
           hostAllowlistedSources.addAll(hostSources);
         }
       }
+      TaintFact fact = taintedVars.get(proof.variable());
+      if (fact == null) continue;
+      taintedVars.put(proof.variable(), fact.withRestriction(proof.restriction()));
     }
     // The deserialization filter is observed for the same reason and at the
     // same place: the filter is installed by a CALL, and the read that
@@ -2106,6 +2137,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       case FIELDLOAD -> {
         propagateMOVE(ins);
         recordClassRef(ins);
+        // A host read out of a parsed URL: `parsed.hostname`. The value is the host of the URL
+        // the program parsed, so the engine remembers which source that URL came from.
+        recordHostExtraction(ins);
         // A request bean's FIELD is the entry point, not the bean parameter.
         // The parameter only names the container; the binding annotation
         // lives on the field, so the taint flow starts at the field load.
@@ -2147,6 +2181,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         markSourceEntryOnLoad(ins, fn, ctx);
         propagateMOVE(ins);
         restoreArrayTaintOnLoad(ins, fn, ctx);
+        // A host read out of a parsed URL: `parsed.hostname`. The script languages lower an
+        // attribute read this way, so the key is the attribute's NAME.
+        recordHostExtraction(ins);
       }
       case UNARYOP -> propagateMOVE(ins);
       // ARRAYSTORE: arr[index] = value. If the
@@ -2256,6 +2293,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         // host against an allow-list has said the request's destination is not the caller's to
         // choose -- and the value the sink receives is a different variable.
         recordHostExtraction(ins);
+        // A call that PARSES a tainted URL produces an object the program reads a host out of.
+        // That object is the first link between the guard and the sink: the host it hands out is
+        // the host of the URL the sink consumes.
+        recordUrlParsing(ins);
         // An iterator hands out an array's elements one at a time, so the
         // taint of a tainted element crosses the iterator indirection.
         propagateIteratorTaint(ins, fn, ctx);
@@ -2407,6 +2448,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
           // rest.
           checkSinkAtNew(ins, fn, ctx);
         }
+        // A construction that PARSES a tainted URL -- the script languages' `new URL(...)` --
+        // produces an object the program reads a host out of. That object is the first link
+        // between the guard and the sink.
+        recordUrlParsing(ins);
         // forward taint through the
         // constructor. If any constructor
         // arg is currently tainted, the
@@ -3217,6 +3262,15 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (ins.lhs1 instanceof TacOperand.TacVar arraySrc) {
       arrayTaintTracker.alias(arraySrc, dv);
     }
+    // A copy of a host is still that host. The property travels with the VALUE, not with the
+    // taint, so it is carried whether or not the copy happens to be tainted: a program that
+    // validated a host it read out of a URL it parsed has said where the request may go, and
+    // that is a fact about the URL rather than about the taint.
+    if (ins.lhs1 instanceof TacOperand.TacVar hostSrc) {
+      carryHostExtraction(hostSrc, dv);
+      // A copy of a parsed URL is that URL.
+      carryUrlParsing(hostSrc, dv);
+    }
     if (ins.lhs1 instanceof TacOperand.TacVar sv && taintedVars.containsKey(sv)) {
       // A COPY makes the two names one value. A guard on either of them then
       // constrains the other, which is what lets a path condition reach a sink
@@ -3228,8 +3282,6 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       if (ins.kind == TacInstruction.Kind.MOVE || ins.kind == TacInstruction.Kind.UNARYOP) {
         valueAliases.alias(dv.name(), sv.name(), currentInstructionIndex);
       }
-      // A copy of a host is still that host.
-      carryHostExtraction(sv, dv);
       taintedVars.put(
           dv,
           factFor(
@@ -6767,7 +6819,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // The bound holds on the path the guard let through. The path it REJECTED is the one where the
     // value is still whatever the client sent -- and a sink there is the very finding the guard
     // was written to prevent, so it keeps it.
-    if (regexGuards.isRejectBlock(currentBlockId)) return false;
+    if (validationGuards.isRejectBlock(currentBlockId)) return false;
     TaintFact fact = taintedVars.get(value);
     if (fact == null) return false;
     // The DESTINATION of the request is not the caller's to choose: the program checked the HOST
@@ -6796,6 +6848,15 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       // The family names the characters its attack needs, and they are the same whatever the
       // context is.
       if (restriction == null) return false;
+      // Some contexts speak only about a value that is a PIECE of the text the program built. The
+      // shell is the case: a piece of a command line can only add words to the command the program
+      // named, so a bound that excludes the metacharacters closes the attack -- but a value that IS
+      // the whole command line names the command, and no character bound says anything about that.
+      if (breakout != null
+          && breakout.needsTheFragmentQuestion()
+          && !literalContexts.isFragmentOfConstantText(value)) {
+        return false;
+      }
       for (char c : needed) {
         if (!restriction.excludes(c)) return false;
       }
@@ -6905,6 +6966,37 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       java.util.Set.of("getHost", "getHostName", "getAuthority");
 
   /**
+   * The attributes that name a URL's host.
+   *
+   * <p>Python's parsed URL answers {@code hostname}, and the script languages' own URL object
+   * answers both {@code hostname} and {@code host}. The engine reads the attribute the program
+   * wrote, so it reads both spellings.
+   */
+  private static final java.util.Set<String> HOST_ATTRIBUTE_NAMES =
+      java.util.Set.of("hostname", "host");
+
+  /**
+   * The module functions that parse a URL into an object the program can read a host out of.
+   *
+   * <p>Matched by the FULL qualified name, because these are Python's own standard library: a
+   * program that defines its own {@code urlparse} is a different function, and the engine must not
+   * read it as the standard library's.
+   */
+  private static final java.util.Set<String> URL_PARSER_NAMES =
+      java.util.Set.of("urllib.parse.urlparse", "urllib.parse.urlsplit");
+
+  /**
+   * The owners whose constructor parses a URL into an object.
+   *
+   * <p>Matched by SIMPLE NAME, because the IR keeps the short form when the symbol solver could not
+   * resolve the receiver's type.
+   */
+  private static final java.util.Set<String> URL_CONSTRUCTOR_OWNERS = java.util.Set.of("URL");
+
+  /** The constructors that parse a URL. */
+  private static final java.util.Set<String> URL_CONSTRUCTOR_NAMES = java.util.Set.of("<init>");
+
+  /**
    * Whether a call reads the host out of a URL.
    *
    * @param calleeSig the callee's signature; may be null
@@ -6934,15 +7026,124 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * @param ins the instruction
    */
   private void recordHostExtraction(TacInstruction ins) {
-    if (ins == null || !isHostAccessor(ins.calleeSig)) return;
+    if (ins == null) return;
     if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
-    if (ins.args == null || ins.args.isEmpty()) return;
-    if (!(ins.args.get(0) instanceof TacOperand.TacVar receiver)) return;
-    TaintFact fact = taintedVars.get(receiver);
+    if (isHostAccessor(ins.calleeSig)) {
+      // A Java-style accessor: the URL is the receiver of the call.
+      if (ins.args == null || ins.args.isEmpty()) return;
+      if (!(ins.args.get(0) instanceof TacOperand.TacVar receiver)) return;
+      TaintFact fact = taintedVars.get(receiver);
+      if (fact == null) return;
+      String source = sourceKeyOf(fact.label());
+      if (source == null) return;
+      hostSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).add(source);
+      return;
+    }
+    // A host read out of a PARSED URL: `parsed.hostname` in the script languages, which the
+    // front ends lower as an ARRAYLOAD whose key is the attribute name.
+    if (ins.kind == TacInstruction.Kind.ARRAYLOAD || ins.kind == TacInstruction.Kind.FIELDLOAD) {
+      String attribute = hostAttributeOf(ins);
+      if (attribute == null) return;
+      if (!(ins.lhs1 instanceof TacOperand.TacVar receiver)) return;
+      java.util.Set<String> sources = urlSourceLabels.get(receiver);
+      if (sources == null || sources.isEmpty()) return;
+      hostSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).addAll(sources);
+    }
+  }
+
+  /**
+   * The attribute a load reads, when that attribute names a URL's host.
+   *
+   * <p>The script languages lower an attribute read as an ARRAYLOAD whose key is the attribute's
+   * NAME, so the key is a string constant; the other front ends lower it as a FIELDLOAD whose field
+   * name says the same thing.
+   *
+   * @param ins the instruction
+   * @return the attribute's name, or null when the load does not read a host
+   */
+  private static String hostAttributeOf(TacInstruction ins) {
+    String name = null;
+    if (ins.kind == TacInstruction.Kind.FIELDLOAD) {
+      name = ins.fieldName;
+    } else if (ins.lhs2 instanceof TacOperand.Const key
+        && key.kind() == TacOperand.Const.Kind.STRING
+        && key.value() instanceof String text) {
+      name = text;
+    }
+    if (name == null) return null;
+    return HOST_ATTRIBUTE_NAMES.contains(name) ? name : null;
+  }
+
+  /**
+   * Record that a call PARSED a tainted URL into an object.
+   *
+   * <p>This is the first of the two links that connect a guard to the value the sink receives. The
+   * program parses the URL it was given, and the object it gets back is the parsed form of that
+   * URL: the host it will read out of it is the host of the URL the sink consumes.
+   *
+   * <p>The two shapes the script languages use are a module-level function -- Python's {@code
+   * urllib.parse.urlparse} -- and a constructor -- the script languages' {@code new URL(...)}. The
+   * difference is where the URL sits in the argument list: the module function keeps a slot for the
+   * module, and a constructor does not.
+   *
+   * @param ins the instruction
+   */
+  private void recordUrlParsing(TacInstruction ins) {
+    if (ins == null || !(ins.dest instanceof TacOperand.TacVar dest)) return;
+    if (ins.args == null) return;
+    TacOperand url = null;
+    if (ins.kind == TacInstruction.Kind.NEW) {
+      if (!isUrlConstructor(ins.calleeSig)) return;
+      if (ins.args.isEmpty()) return;
+      url = ins.args.get(0);
+    } else if (ins.kind == TacInstruction.Kind.CALL) {
+      if (!isUrlParser(ins.calleeSig)) return;
+      // The module occupies the first slot, so the URL is the second one.
+      if (ins.args.size() < 2) return;
+      url = ins.args.get(1);
+    } else {
+      return;
+    }
+    if (!(url instanceof TacOperand.TacVar urlVar)) return;
+    TaintFact fact = taintedVars.get(urlVar);
     if (fact == null) return;
     String source = sourceKeyOf(fact.label());
     if (source == null) return;
-    hostSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).add(source);
+    urlSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).add(source);
+  }
+
+  /**
+   * Whether a call parses a URL the way Python's own standard library does.
+   *
+   * @param calleeSig the callee's signature; may be null
+   * @return true when the call parses a URL
+   */
+  private static boolean isUrlParser(String calleeSig) {
+    if (calleeSig == null) return false;
+    int slash = calleeSig.lastIndexOf('/');
+    if (slash <= 0) return false;
+    String qualified = calleeSig.substring(0, slash);
+    return URL_PARSER_NAMES.contains(qualified);
+  }
+
+  /**
+   * Whether a construction parses a URL the way the script languages' own URL class does.
+   *
+   * @param calleeSig the callee's signature; may be null
+   * @return true when the construction parses a URL
+   */
+  private static boolean isUrlConstructor(String calleeSig) {
+    if (calleeSig == null) return false;
+    int slash = calleeSig.lastIndexOf('/');
+    if (slash <= 0) return false;
+    String qualified = calleeSig.substring(0, slash);
+    int dot = qualified.lastIndexOf('.');
+    if (dot < 0) return false;
+    String owner = qualified.substring(0, dot);
+    int ownerDot = owner.lastIndexOf('.');
+    String simpleOwner = ownerDot >= 0 ? owner.substring(ownerDot + 1) : owner;
+    if (!URL_CONSTRUCTOR_OWNERS.contains(simpleOwner)) return false;
+    return URL_CONSTRUCTOR_NAMES.contains(qualified.substring(dot + 1));
   }
 
   /**
@@ -6959,6 +7160,21 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     java.util.Set<String> sources = hostSourceLabels.get(source);
     if (sources == null || sources.isEmpty()) return;
     hostSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).addAll(sources);
+  }
+
+  /**
+   * Carry a value's "this is a parsed URL" property to the variable it is copied into.
+   *
+   * <p>A copy of a parsed URL is that URL: {@code parsed = urlparse(data)} names the parsed form of
+   * {@code data} under a second name, and the host read out of it is the host of the same URL.
+   *
+   * @param source the variable the value was copied from
+   * @param dest the variable the value was copied into
+   */
+  private void carryUrlParsing(TacOperand.TacVar source, TacOperand.TacVar dest) {
+    java.util.Set<String> sources = urlSourceLabels.get(source);
+    if (sources == null || sources.isEmpty()) return;
+    urlSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).addAll(sources);
   }
 
   /**
@@ -8637,7 +8853,14 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         // (e.g. "callee.toLowerCase().trim()").
         String enrichedLabel =
             enrichTaintLabelWithPassthroughs("callee-ret:" + calleeSig, calleeSummary);
-        taintedVars.put(destVar, factFor(destVar, enrichedLabel));
+        // The BOUND the destination already carries is kept. The destination may have been given
+        // one already -- a string rendering carries the bound about the text of the value it
+        // renders, and that bound is a fact about the VALUE, not about this call. Overwriting the
+        // fact with one that has no bound throws that fact away, and a guard that proved what the
+        // value may contain then stops counting at the call: the taint crosses the rendering and
+        // the bound does not, so the finding the bound was written to prevent is reported again.
+        CharsetRestriction keptBound = restrictionOf(destVar);
+        taintedVars.put(destVar, factFor(destVar, enrichedLabel).withRestriction(keptBound));
         // The taint crossed one more call edge on its way here, so it is now one hop deeper.
         recordLabelDepth(enrichedLabel, calleeCost);
         // Summary-fold for the

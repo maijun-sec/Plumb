@@ -118,6 +118,29 @@ public final class LiteralContextTracker {
   }
 
   /**
+   * Whether the value is a PIECE of a text the program built.
+   *
+   * <p><b>Why the question is asked.</b> A value that reaches a sink as a piece of a larger text --
+   * {@code os.system('echo ' + value)} -- can only add to the text the program wrote. A value that
+   * IS the whole text is a different thing: it says what the text is. The question decides which of
+   * the two the engine is looking at, and a sink that asks it (the shell) keeps its finding when
+   * the answer is no.
+   *
+   * <p><b>How the answer is read.</b> The chain of the value is walked, and the answer is yes when
+   * the chain contains a piece of literal text: the value is then part of a text the program wrote.
+   * A chain the engine cannot follow is not a yes: an unreadable chain is not evidence of anything.
+   *
+   * @param value the value
+   * @return true when the value is a piece of a text the program built
+   */
+  public boolean isFragmentOfConstantText(TacOperand.TacVar value) {
+    if (value == null) return false;
+    Walk walk = new Walk();
+    walk.collect(value, 0, new HashSet<>());
+    return walk.usable && walk.sawText;
+  }
+
+  /**
    * The context of the tainted part of the given value.
    *
    * @param value the value
@@ -154,6 +177,9 @@ public final class LiteralContextTracker {
 
     /** False when the chain is not understood, and no context may be claimed. */
     private boolean usable = true;
+
+    /** True when the chain contains a piece of literal text the program wrote. */
+    private boolean sawText;
 
     /**
      * Reads a piece of literal text.
@@ -207,7 +233,10 @@ public final class LiteralContextTracker {
       if (op instanceof TacOperand.Const k) {
         if (k.kind() == TacOperand.Const.Kind.STRING) {
           Object raw = k.value();
-          if (raw instanceof String text) scanLiteral(text);
+          if (raw instanceof String text) {
+            if (!text.isEmpty()) sawText = true;
+            scanLiteral(text);
+          }
         }
         return;
       }
