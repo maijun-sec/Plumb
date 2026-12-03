@@ -9143,6 +9143,23 @@ families:
       - pattern: '^django\.http\.HttpResponse\b(/\d+)?'
         arg_index: 0
         breakout: html
+      # The response WRITES the page as well as carrying it. A program that
+      # builds the body first and writes it later gives the constructor
+      # something else, so the body that reaches the browser is the one the
+      # WRITE carried -- which is why the constructor's argument is not the
+      # place to look for it.
+      #
+      # The key names the owner the program stated: `resp = HttpResponse()`
+      # says what `resp` is, and the engine reads that out of the assignment
+      # when the front end could not type the receiver.
+      - pattern: '^django\.http\.HttpResponse\.write\b(/\d+)?'
+        arg_index: 0
+        breakout: html
+      # Flask's response writes through its stream, so the owner is the
+      # member path: the stream OF a response.
+      - pattern: '^flask\.Response\.stream\.write\b(/\d+)?'
+        arg_index: 0
+        breakout: html
       # The HTML response of the ASGI frameworks. Same shape: the body is the
       # first argument.
       - pattern: '^(fastapi|starlette)\.responses\.HTMLResponse\b(/\d+)?'

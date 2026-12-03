@@ -316,6 +316,17 @@
                              too. -->
                         <include>org/plumb/dfa/taint/PythonXssSinkTest.java</include>
 
+                        <!-- The page a Python response is WRITTEN to, rather
+                             than carried by its constructor. The front end
+                             names the receiver of the write by the type it
+                             could not resolve, so the call arrived as
+                             <unknown>.write/1 and no catalogue entry could
+                             match it: the corpus wrote 29 pages that way and
+                             none of them was reported. The owner is in the
+                             program, in the assignment that built the
+                             response. -->
+                        <include>org/plumb/dfa/taint/PythonResponseWriteSinkTest.java</include>
+
                         <!-- The Python SQL-injection rule. The catalogue
                              was empty of both halves of the flow: the
                              framework's own request containers were not

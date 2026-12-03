@@ -1103,6 +1103,15 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   private final LiteralContextTracker literalContexts = new LiteralContextTracker();
 
   /**
+   * The owner of a value, when the program said what it is.
+   *
+   * <p>The front end names a receiver it could not type with a placeholder, so a catalogue written
+   * against real owners cannot match the call. The program itself says what the receiver is, and
+   * this tracker reads that out of the assignments.
+   */
+  private final ReceiverTypeTracker receiverTypes = new ReceiverTypeTracker();
+
+  /**
    * Per-function: where a value sits, as a dotted path.
    *
    * <p>A store into a container is a sink only when the container is a TRUSTED store, and the only
@@ -1765,6 +1774,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     valueAliases.clear();
     accumulatorValueOrigins.clear();
     literalContexts.clear();
+    receiverTypes.clear();
     storePaths.clear();
     containerMembers.clear();
     currentInstructionIndex = -1;
@@ -1929,6 +1939,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // text the tainted part sits. The record happens before the per-kind handlers, because
     // the handler for this instruction is what produces the value the next one reads.
     literalContexts.observe(ins, currentInstructionIndex);
+    // The owner of a value is a fact about the function's own assignments, and it is read the
+    // same way: before the per-kind handlers, because the handler for this instruction is what
+    // produces the value the next one reads.
+    receiverTypes.observe(ins, currentInstructionIndex);
     // The chain of loads that produced each value is recorded as it is seen, so that a store can
     // be told WHERE it stores: a write into a session is a different thing from a write into a
     // list, and the difference is the path of the container.
@@ -3510,6 +3524,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   private void checkSinkAtCall(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
     String calleeSig = ins.calleeSig;
     if (calleeSig == null) return;
+    // The front end names a receiver it could not type with a placeholder, and a catalogue
+    // written against real owners cannot match that. The program itself says what the receiver
+    // is, so the engine fills the placeholder in before it asks the catalogue.
+    String effectiveSig = receiverTypes.refine(calleeSig, ins.args);
     // A callee may match multiple
     // sink families (e.g. Logger#info
     // matches both sensitive.exfil.sinks
@@ -3517,11 +3535,11 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // matches; emit a finding for each
     // family the current rule watches.
     List<SinkFamily> families =
-        ctx.config().sinkFamilies().lookupAll(calleeSig, fn.sourceLanguage());
+        ctx.config().sinkFamilies().lookupAll(effectiveSig, fn.sourceLanguage());
     if (families.isEmpty()) return;
     for (SinkFamily family : families) {
       if (!rule.matchesSinkFamily(family.name())) continue;
-      checkSinkForFamily(ins, fn, ctx, family, calleeSig);
+      checkSinkForFamily(ins, fn, ctx, family, effectiveSig);
     }
   }
 
