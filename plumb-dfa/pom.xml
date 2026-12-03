@@ -209,6 +209,12 @@
                              rules never fire on the code they were written for. -->
                         <include>org/plumb/dfa/config/ScriptLanguagePassthroughTest.java</include>
                         <include>org/plumb/dfa/taint/InputSourcePatternsTest.java</include>
+                        <!-- Data that arrives from outside the program: the row read
+                             through a handle the front end could not name, the body of
+                             a fetched response, a message off a queue, the body of a
+                             request. Each one is a CALL, and the catalogue can only
+                             name a call the way the front end spells it. -->
+                        <include>org/plumb/dfa/taint/UntrustedDataSourceTest.java</include>
                         <include>org/plumb/dfa/taint/TaintDomainTest.java</include>
                         <include>org/plumb/dfa/taint/GuardTrackerTest.java</include>
                         <!-- The parameter origin across a program that declares the same method

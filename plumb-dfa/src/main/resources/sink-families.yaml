@@ -7608,6 +7608,17 @@ families:
         - pattern: '^http\.get\b(/\d+)?'
         - pattern: '^https\.get\b(/\d+)?'
         - pattern: '^fetch\.fetch\b(/\d+)?'
+        # The BODY of that response. The call that fetches is not where the
+        # untrusted value is: the value is what the response carries, and the
+        # program reads it off the response object. The fetch response's own
+        # getters take NO argument, and that is what tells them apart from the
+        # framework's `res.json(payload)`, which takes one and sends the
+        # payload OUT rather than reading anything in.
+        - pattern: '^(?:[\w.]+\.)?Response\.(json|text|arrayBuffer|blob|buffer)\b/0'
+        # A MESSAGE that arrived over a queue. The broker wrote it and the
+        # program did not choose its contents, so it is as untrusted as a row
+        # read back from the database.
+        - pattern: '^(?:[\w.]+\.)?receive\b(/\d+)?'
 
   taint.sources.database:
     cwe: null
@@ -7618,6 +7629,17 @@ families:
       # stored in it, so it is untrusted input like any other.
       - '^query\b(/\d+)?'
     by_language:
+      typescript,javascript,arkts:
+        # The handle the row is read from is a VALUE the program holds, and
+        # its type is usually one the front end cannot name: `const { db } =
+        # shared` gives the handle an anonymous type, so the call arrives as
+        # `__type.query/2` rather than as the bare `query/2` the pattern above
+        # names. The pattern therefore names the METHOD and accepts any owner.
+        #
+        # The one owner whose `query` is NOT a database read is the DOM's, and
+        # a selector is not a row: `document.query('#id')` returns an element,
+        # so that owner is refused.
+        - '^(?![\w.]*\b[Dd]ocument\b)(?:[\w.]+\.)?query\b(/\d+)?'
       php:
         # A row read back from the database carries whatever an earlier request
         # stored in it, so it is untrusted input as much as the request is.
@@ -7841,6 +7863,13 @@ families:
         - '^flask\.request\.cookies\.get\b(/\d+)?'
         - '^flask\.request\.headers\.get\b(/\d+)?'
         - '^flask\.request\.headers\.getlist\b(/\d+)?'
+        # FastAPI and Starlette hand the program a `Request`, and the BODY is
+        # a METHOD on it: `(await request.body())` is a call, not an
+        # attribute, so the variable list above cannot name it. The measured
+        # spelling of that call is `Request.body/0`.
+        #
+        # The body is the raw request, so everything in it is the caller's.
+        - '^Request\.(body|json|form)\b(/\d+)?'
         - '^flask\.request\.get_json\b(/\d+)?'
 
   # ----- calls whose result may be null -----
