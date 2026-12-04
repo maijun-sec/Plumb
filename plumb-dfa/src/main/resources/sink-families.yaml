@@ -3517,17 +3517,20 @@ families:
         breakout: ldap
         arg_index: 0
       - pattern: '^org\.springframework\.ldap\.support\.DirContextAdapter\.(\<init\>|exists|getAttributes|setAttribute)(/\d+)?'
+        breakout: ldap
         arg_index: 0
       - pattern: '^org\.springframework\.ldap\.support\.DirContextOperations\.(getAttributeSortedStringSet|getObjectAttribute|getStringAttributes|setAttributeValues|setDn)(/\d+)?'
         arg_index: 0
       - pattern: '^org\.springframework\.ldap\.support\.AbstractContextSource\.(getDirContextInstance|setBase|setBaseEnvironmentProperties|setupAuthenticatedEnvironment)(/\d+)?'
         arg_index: 0
       - pattern: '^org\.springframework\.ldap(\.core)?\.Ldap(Template|Operations)\.deleteRecursively(/\d+)?'
+        breakout: ldap
         arg_index: 1
       - pattern: '^org\.springframework\.ldap(\.core)?\.Ldap(Template|Operations)\.(rebind|list|listBindings|lookup|modifyAttributes|rename|unbind)(/\d+)?'
         breakout: ldap
         arg_index: 0
       - pattern: '^org\.springframework\.ldap\.(support\.)?filter\.CompareFilter\.\<init\>(/\d+)?'
+        breakout: ldap
         arg_index: 0
       - pattern: '^netscape\.ldap\.util\.RDN\.(\<init\>|isRDN|registerAttributeSyntax|unregisterAttributeSyntax)(/\d+)?'
         arg_index: 0
@@ -3588,10 +3591,13 @@ families:
       - pattern: '^netscape\.ldap\.LDAPv2\.(authenticate|bind)(/\d+)?'
         arg_index: 0
       - pattern: '^(netscape\.ldap\.LDAPAsynchronousConnection|netscape\.ldap\.LDAPv2)\.search(/\d+)?'
+        breakout: ldap
         arg_index: [0, 2]
       - pattern: '^(netscape\.ldap\.LDAPAsynchronousConnection|netscape\.ldap\.LDAPv2|netscape\.ldap\.LDAPv3)\.(compare|modify|rename)(/\d+)?'
+        breakout: ldap
         arg_index: 0
       - pattern: '^(netscape\.ldap\.LDAPAsynchronousConnection|netscape\.ldap\.LDAPv2)\.(add|bind|delete)(/\d+)?'
+        breakout: ldap
         arg_index: 0
       - pattern: '^netscape\.ldap\.beans\.LDAPGetProperty\.getProperty(/\d+)?'
         arg_index: 3
@@ -3625,6 +3631,7 @@ families:
       - pattern: '^javax\.naming\.ldap\.LdapName\.\<init\>(/\d+)?'
         arg_index: 0
       - pattern: '^javax\.naming\.directory\.DirContext\.(getAttributes|modifyAttributes)(/\d+)?'
+        breakout: ldap
         arg_index: 0
       - pattern: '^javax\.naming\.Context\.(createSubcontext|destroySubcontext|getURLOrDefaultInitCtx|list|listBindings|lookup|lookupLink|removeFromEnvironment|rename)(/\d+)?'
         arg_index: 0
@@ -3633,10 +3640,13 @@ families:
       - pattern: '^javax\.naming\.Context\.(addToEnvironment|\<init\>)(/\d+)?'
         arg_index: 0
       - pattern: '^javax\.naming\.InitialContext\.search(/\d+)?'
+        breakout: ldap
         arg_index: [0, 1]
       - pattern: '^javax\.naming\.InitialDirContext\.search(/\d+)?'
+        breakout: ldap
         arg_index: [0, 1]
       - pattern: '^javax\.naming\.ldap\.LdapContext\.search(/\d+)?'
+        breakout: ldap
         arg_index: [0, 1]
       - pattern: '^javax\.naming\.Context\.lookup(/\d+)?'
         arg_index: 0
@@ -3671,14 +3681,18 @@ families:
     by_language:
       csharp:
         - pattern: '^System\.DirectoryServices\.DirectorySearcher\.set_Filter(/\d+)?'
+          breakout: ldap
           arg_index: 0
         - pattern: '^System\.DirectoryServices\.Protocols\.SearchRequest\.set_Filter(/\d+)?'
+          breakout: ldap
           arg_index: 0
         - pattern: '^System\.DirectoryServices\.Protocols\.SearchRequest\.(\<init\>|set_Filter)(/\d+)?'
+          breakout: ldap
           arg_index: [0, 1]
         - pattern: '^System\.DirectoryServices\.DirectorySearcher\.\<init\>(/\d+)?'
           arg_index: [0, 1, 2]
         - pattern: '^System\.DirectoryServices\.DirectorySearcher\.(\<init\>|set_Filter)(/\d+)?'
+          breakout: ldap
           arg_index: 0
         - pattern: '^System\.DirectoryServices\.Protocols\.DsmlAuthRequest\.\<init\>(/\d+)?'
           arg_index: 0
@@ -3710,6 +3724,7 @@ families:
         # same shape the python3 SQL entry uses for a cursor. The FILTER is
         # the second argument, which is this family's own default.
         - pattern: '^<unknown>\.search\b(/\d+)?'
+          breakout: ldap
       typescript,javascript,arkts:
         # The client objects are local variables, so the catalogue cannot know
         # their owner: the method name alone is what the engine's callee key
@@ -5826,6 +5841,7 @@ families:
       - pattern: '^org\.springframework\.ldap(\.core)?\.Ldap(Template|Operations)\.listBindings(/\d+)?'
         arg_index: 0
       - pattern: '^org\.springframework\.ldap(\.core)?\.Ldap(Template|Operations)\.(authenticate|searchForObject|findByDn|findAll|find)(/\d+)?'
+        breakout: ldap
         arg_index: 0
       - pattern: '^org\.springframework\.ldap(\.core)?\.Ldap(Template|Operations)\.(lookupContext|lookup)(/\d+)?'
         arg_index: 0

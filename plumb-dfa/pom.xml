@@ -1212,6 +1212,27 @@
                              controls: an unguarded twin, a check that carries on, and a
                              set whose elements the program computed. -->
                         <include>org/plumb/dfa/taint/ScriptSetMembershipTest.java</include>
+                        <!-- PHP asks a collection about a value with a FUNCTION rather than
+                             with an operator, so the membership test is a call the engine
+                             has to read on its own. The test pins the guarded program and
+                             three controls: an unguarded twin, a check about another value,
+                             and a collection whose elements the program computed. -->
+                        <include>org/plumb/dfa/taint/PhpInArrayMembershipTest.java</include>
+                        <!-- A program may REPLACE the value a guard tested instead of
+                             rejecting it, and then neither edge of the branch leaves the
+                             function, so there is no rejecting edge to read. The test pins
+                             the guarded program and two controls: the same program with a
+                             condition that says nothing, and one that falls back to the
+                             caller's own value. -->
+                        <include>org/plumb/dfa/taint/JavaConditionalFallbackGuardTest.java</include>
+                        <!-- The LDAP family asks whether the attack can still be WRITTEN
+                             DOWN, and a character class only closes it when the engine
+                             knows the characters the LDAP syntax needs. The Python client
+                             object is a local variable, so the entry is named by the
+                             method alone. The test pins the guarded program and two
+                             controls: an unguarded twin, and a class that admits the
+                             wildcard. -->
+                        <include>org/plumb/dfa/taint/PythonLdapBreakoutContextTest.java</include>
                         <!-- A numeric constant may arrive on the wire as a JSON number or
                              as its text. The reader understood only one of them, so the
                              value of every numeric constant was lost, and with it the

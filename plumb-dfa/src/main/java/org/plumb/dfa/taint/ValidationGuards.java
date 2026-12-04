@@ -148,6 +148,14 @@ public final class ValidationGuards {
    */
   private record Membership(TacOperand.TacVar subject, List<String> elements, boolean negated) {}
 
+  /**
+   * An assignment the program made: the variable it wrote, and what it wrote into it.
+   *
+   * @param dest the variable written
+   * @param source what was written into it
+   */
+  private record Assignment(TacOperand.TacVar dest, TacOperand source) {}
+
   /** The regular-expression guard, which this tracker reads on the program's behalf. */
   private final RegexGuardTracker regexGuards = new RegexGuardTracker();
 
@@ -184,6 +192,9 @@ public final class ValidationGuards {
   /** The successors of every block, keyed by block id. */
   private Map<Integer, List<Integer>> successors;
 
+  /** The graph below, kept so that the blocks themselves can be read. */
+  private TacCfg cfg;
+
   /** The block each label starts, keyed by the label. */
   private Map<String, Integer> labelToBlock;
 
@@ -205,6 +216,7 @@ public final class ValidationGuards {
     rejectBlocks.clear();
     graphFunction = null;
     successors = null;
+    cfg = null;
     labelToBlock = null;
     instructionIndex = null;
   }
@@ -305,8 +317,48 @@ public final class ValidationGuards {
     if (sig.startsWith(PYDANTIC_MODEL)) {
       return pydanticProofs(ins, fn);
     }
+    recordPhpMembership(ins);
     recordSetMembership(ins);
     return List.of();
+  }
+
+  /**
+   * The membership test PHP's own {@code in_array} performs.
+   *
+   * <p><b>Why a call and not a comparison.</b> PHP asks a collection about a value with a FUNCTION:
+   * {@code in_array($data, ['ls', 'cat'], true)}. The collection is an array the program built out
+   * of constants, and the function answers whether the value is one of them. The engine already
+   * reads the membership of a comparison against such a collection -- Python's {@code x in items},
+   * which the front end lowers to an equality test -- and this is the same question asked in the
+   * other shape.
+   *
+   * <p><b>Why the strict flag does not matter.</b> The third argument says whether the comparison
+   * is by identity or by value. Both answers are membership answers here: the collection holds only
+   * strings, so the two ways of comparing agree about every value that is in it. The engine reads
+   * the collection's elements, not the flag.
+   *
+   * <p><b>Why the bound belongs to the value underneath the cast.</b> The idiom casts before it
+   * tests: {@code in_array((string) $data, [...], true)}. The text of the value is what the
+   * collection holds, and the value the sink receives is the text of the same value, so the bound
+   * belongs to the value the cast was taken of -- and every copy of that value carries it onwards.
+   *
+   * @param ins the call
+   */
+  private void recordPhpMembership(TacInstruction ins) {
+    if (ins.calleeSig == null || !ins.calleeSig.startsWith(PHP_IN_ARRAY)) return;
+    // The TAC keeps a slot at args[0] for the module -- a PHP call names its function there -- so
+    // the value is the first user argument and the collection the second.
+    if (ins.args == null || ins.args.size() < 3) return;
+    if (!(ins.args.get(1) instanceof TacOperand.TacVar subject)) return;
+    if (!(ins.args.get(2) instanceof TacOperand.TacVar collectionVar)) return;
+    if (!(ins.dest instanceof TacOperand.TacVar result)) return;
+    ConstantCollection collection = collections.get(collectionVar.name());
+    if (collection == null) return;
+    List<String> elements = literalElements(collection);
+    if (elements.isEmpty()) return;
+    // The test is TRUE when the collection HOLDS the value, so the condition says "is one of them"
+    // when it is true.
+    membershipByResult.put(result.name(), new Membership(underlying(subject), elements, false));
   }
 
   /**
@@ -406,6 +458,9 @@ public final class ValidationGuards {
 
   /** The suffix a constructor's name carries. */
   private static final String CONSTRUCTOR_SUFFIX = ".<init>";
+
+  /** PHP's own membership test: {@code in_array($value, ['a', 'b'], true)}. */
+  private static final String PHP_IN_ARRAY = "\\in_array/";
 
   /** The schema validator: {@code jsonschema.validate(instance, schema)}. */
   private static final String JSONSCHEMA_VALIDATE = "jsonschema.validate/";
@@ -744,8 +799,6 @@ public final class ValidationGuards {
    */
   private List<GuardProof> observeBranch(TacInstruction ins, TacFunction fn) {
     if (!(ins.lhs1 instanceof TacOperand.TacVar condition)) return List.of();
-    Membership membership = membershipByResult.get(condition.name());
-    if (membership == null) return List.of();
     ensureGraph(fn);
     if (successors == null || labelToBlock == null) return List.of();
     Integer trueBlock = ins.trueLabel == null ? null : labelToBlock.get(ins.trueLabel);
@@ -753,9 +806,12 @@ public final class ValidationGuards {
     if (trueBlock == null || falseBlock == null) return List.of();
     boolean trueEdgeExits = exits(trueBlock);
     boolean falseEdgeExits = exits(falseBlock);
-    // Both edges leave the function, so there is no path that reaches the sink at all; neither
-    // edge leaves it, so the guard rejects nothing and the value may be the rejected one.
-    if (trueEdgeExits == falseEdgeExits) return List.of();
+    // Neither edge leaves the function: the guard does not REJECT the value, it REPLACES it.
+    if (trueEdgeExits == falseEdgeExits) {
+      return observeFallbackBranch(ins, fn, condition, trueBlock, falseBlock);
+    }
+    Membership membership = membershipByResult.get(condition.name());
+    if (membership == null) return List.of();
     // The continuing edge is the one that does not leave the function.
     boolean conditionHoldsOnContinuingPath = !trueEdgeExits;
     boolean isOneOfThemOnContinuingPath =
@@ -765,6 +821,130 @@ public final class ValidationGuards {
     rejectBlocks.add(rejectBlock);
     return List.of(
         new GuardProof(membership.subject(), enumerationOf(membership.elements()), rejectBlock));
+  }
+
+  /**
+   * The bound a CONDITIONAL FALLBACK establishes.
+   *
+   * <p><b>Why there is a second shape of guard.</b> A guard that rejects the value and leaves the
+   * function is read above: the value that reaches the sink is the one the guard let through. A
+   * program may also REPLACE the value instead of rejecting it:
+   *
+   * <pre>{@code String processed = data.matches("^(plain|markdown)$") ? data : "plain";}</pre>
+   *
+   * <p>Neither edge of that branch leaves the function -- the program takes the value on one path
+   * and a literal of its own on the other -- so the reading above has nothing to work with. The
+   * value that reaches the sink is the tested value on the path where the test held, and a literal
+   * of the PROGRAM'S own on the path where it did not. A literal carries no tainted part at all, so
+   * the bound over the tainted part is exactly the bound the test established.
+   *
+   * <p><b>Why the shape decides it and not the polarity.</b> The edge that keeps the tested value
+   * is the edge the test held on -- that is what the program wrote, whichever way the condition was
+   * spelled. So the engine reads the two assignments and asks which edge keeps the tested value.
+   *
+   * <p><b>Why a literal on the other edge is required.</b> If the other edge wrote something the
+   * program computed, the value there is the client's again, and no bound holds.
+   *
+   * @param ins the branch
+   * @param fn the function being analysed
+   * @param condition the value the branch tests
+   * @param trueBlock the block the condition-true edge leads to
+   * @param falseBlock the block the condition-false edge leads to
+   * @return the proofs the branch established
+   */
+  private List<GuardProof> observeFallbackBranch(
+      TacInstruction ins,
+      TacFunction fn,
+      TacOperand.TacVar condition,
+      int trueBlock,
+      int falseBlock) {
+    if (fn == null) return List.of();
+    TacOperand.TacVar subject = null;
+    CharsetRestriction restriction = null;
+    Membership membership = membershipByResult.get(condition.name());
+    if (membership != null) {
+      subject = membership.subject();
+      restriction = enumerationOf(membership.elements());
+    } else {
+      RegexGuardTracker.Match match = regexGuards.matchFor(condition.name());
+      if (match != null) {
+        subject = match.subject();
+        restriction = match.restriction();
+      }
+    }
+    if (subject == null || restriction == null) return List.of();
+    TacOperand.TacVar tested = underlying(subject);
+    if (tested == null) return List.of();
+
+    // The shape decides it: one edge keeps the tested value, the other replaces it with a literal
+    // of the program's own. Which edge is which does not matter -- the edge that KEEPS the value is
+    // the edge the test held on, whichever way the condition was spelled.
+    boolean paired =
+        paired(assignmentsIn(trueBlock, fn), assignmentsIn(falseBlock, fn), tested) != null
+            || paired(assignmentsIn(falseBlock, fn), assignmentsIn(trueBlock, fn), tested) != null;
+    if (!paired) return List.of();
+    // The bound belongs to the TESTED value, not to the variable the fallback writes: the bound is
+    // about the value, and every copy of it carries the bound onwards. (The engine's convention
+    // everywhere else: a bound about a rendering or a cast belongs to the value underneath it.)
+    return List.of(new GuardProof(tested, restriction, -1));
+  }
+
+  /**
+   * The variable the first list writes the tested value into, when the second list writes a literal
+   * of the program's own into the SAME variable.
+   *
+   * @param kept the assignments of the edge that keeps the tested value
+   * @param replaced the assignments of the edge that replaces it
+   * @param tested the value the guard tested
+   * @return the variable, or null when the two edges do not pair up
+   */
+  private TacOperand.TacVar paired(
+      List<Assignment> kept, List<Assignment> replaced, TacOperand.TacVar tested) {
+    for (Assignment keeper : kept) {
+      if (!isTheTested(keeper.source(), tested)) continue;
+      for (Assignment replacer : replaced) {
+        if (!replacer.dest().name().equals(keeper.dest().name())) continue;
+        if (!(replacer.source() instanceof TacOperand.Const)) continue;
+        return keeper.dest();
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Whether an operand is the tested value itself.
+   *
+   * <p>Only the value ITSELF counts: a copy of it would have to be followed, and a copy may have
+   * been written on another path, so the engine claims no bound for it.
+   *
+   * @param source the operand
+   * @param tested the value the guard tested
+   * @return true when the operand is the tested value
+   */
+  private static boolean isTheTested(TacOperand source, TacOperand.TacVar tested) {
+    if (!(source instanceof TacOperand.TacVar var)) return false;
+    return var.name().equals(tested.name());
+  }
+
+  /**
+   * The assignments a block makes.
+   *
+   * @param blockId the block
+   * @param fn the function being analysed
+   * @return the assignments, empty when the block makes none
+   */
+  private List<Assignment> assignmentsIn(int blockId, TacFunction fn) {
+    List<Assignment> assignments = new ArrayList<>();
+    if (cfg == null || fn == null) return assignments;
+    TacBasicBlock block = cfg.block(blockId);
+    if (block == null) return assignments;
+    for (int index : block.indices()) {
+      TacInstruction ins = fn.instructionAt(index);
+      if (ins == null || ins.kind != TacInstruction.Kind.MOVE) continue;
+      if (!(ins.dest instanceof TacOperand.TacVar dest)) continue;
+      assignments.add(new Assignment(dest, ins.lhs1));
+    }
+    return assignments;
   }
 
   /**
@@ -825,7 +1005,9 @@ public final class ValidationGuards {
       if (source == null) break;
       current = source;
     }
-    return current;
+    // A CAST is followed as well: the text of a value is what a guard tests and what the sink
+    // receives, so the bound belongs to the value the cast was taken of.
+    return regexGuards.underlyingOf(current);
   }
 
   /**
@@ -857,8 +1039,9 @@ public final class ValidationGuards {
   private void ensureGraph(TacFunction fn) {
     if (fn == null || fn == graphFunction) return;
     graphFunction = fn;
-    TacCfg cfg = TacCfgBuilder.build(fn);
-    successors = cfg.successors();
+    TacCfg graph = TacCfgBuilder.build(fn);
+    cfg = graph;
+    successors = graph.successors();
     labelToBlock = new LinkedHashMap<>();
     for (TacBasicBlock block : cfg.blocks()) {
       TacInstruction first = fn.instructionAt(block.firstIndex());

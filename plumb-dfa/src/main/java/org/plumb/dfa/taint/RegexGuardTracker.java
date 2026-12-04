@@ -641,6 +641,36 @@ public final class RegexGuardTracker {
   }
 
   /**
+   * The match a temporary holds, if it holds one.
+   *
+   * <p>The tracker reads a match into two places: the result of the call, and the boolean
+   * expression built from it. A reader that wants to know what a BRANCH tested asks here -- the
+   * branch alone says nothing, and the match is what says which value the condition was about.
+   *
+   * <p>Only a temporary that holds exactly ONE match is answered: an expression built from several
+   * matches says something about the value only when all of them say the same thing, and that is
+   * the branch's question, not this one's.
+   *
+   * @param name the temporary's name
+   * @return the match, or null when the temporary says nothing about a single match
+   */
+  Match matchFor(String name) {
+    MatchExpr expr = exprFor(name);
+    if (expr == null || expr.matches().size() != 1) return null;
+    return expr.matches().get(0);
+  }
+
+  /**
+   * The value a bound about this variable is really about.
+   *
+   * @param subject the value
+   * @return the value the bound belongs to, or null when the value is null
+   */
+  TacOperand.TacVar underlyingOf(TacOperand.TacVar subject) {
+    return underlying(subject);
+  }
+
+  /**
    * The expression a temporary holds, if it is built from match results.
    *
    * @param name the temporary's name
