@@ -53,6 +53,7 @@ import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.summary.FunctionSummary;
 import org.plumb.dfa.summary.Operation;
 import org.plumb.dfa.taint.GuardTracker;
+import org.plumb.dfa.taint.NumericTypeModel;
 import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
@@ -132,16 +133,11 @@ public final class IntOverflowChecker extends TaintedCheckerBase {
       UnaryOperator uop = ins.unop;
       if (uop == UnaryOperator.PRE_INC || uop == UnaryOperator.POST_INC) {
         if (ins.dest instanceof TacOperand.TacVar destVar
-            && destVar.type() != TacType.FLOAT
-            && destVar.type() != TacType.DOUBLE
             && ins.lhs1 instanceof TacOperand.TacVar operand
             && this.taintedVars.containsKey(operand)) {
           TacType dt = destVar.type();
-          if (dt == TacType.BYTE
-              || dt == TacType.SHORT
-              || dt == TacType.INT
-              || dt == TacType.LONG
-              || dt == TacType.UNKNOWN) {
+          if (NumericTypeModel.isArithmeticHazardType(
+              dt, fn == null ? null : fn.sourceLanguage())) {
             if (this.guards.isGuardedBy(operand, BinaryOperator.LT)
                 || this.guards.isGuardedBy(operand, BinaryOperator.LE)
                 || this.guards.isGuardedBy(operand, BinaryOperator.GT)
@@ -208,11 +204,10 @@ public final class IntOverflowChecker extends TaintedCheckerBase {
     }
     TacOperand.TacVar destVar = (TacOperand.TacVar) tacOperand;
     TacType dt = destVar.type();
-    if (dt != TacType.BYTE
-        && dt != TacType.SHORT
-        && dt != TacType.INT
-        && dt != TacType.LONG
-        && dt != TacType.UNKNOWN) {
+    // The type gate. A script language's `double` is the front end's ONLY numeric type, so it
+    // stands for "a number the front end could not narrow further" rather than for "a
+    // floating-point value" -- and skipping it skipped every number in the language.
+    if (!NumericTypeModel.isArithmeticHazardType(dt, fn == null ? null : fn.sourceLanguage())) {
       return;
     }
     TacOperand tacOperand2 = ins.lhs1;
@@ -486,6 +481,12 @@ public final class IntOverflowChecker extends TaintedCheckerBase {
   private static long maxOf(TacType type) {
     if (type == TacType.BYTE || type == TacType.SHORT || type == TacType.INT) {
       return Integer.MAX_VALUE;
+    }
+    // A script language's number is a double, and the largest integer a double holds EXACTLY is
+    // 2^53. Treating it as a long would let the rule call a product of two bounded script numbers
+    // safe when it is not: the product would leave the range the double represents exactly.
+    if (type == TacType.DOUBLE) {
+      return 1L << 53;
     }
     return Long.MAX_VALUE;
   }

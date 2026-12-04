@@ -7447,6 +7447,19 @@ families:
         # the array carries flags as well, and a tainted flag is not a URL.
         - pattern: '^\\SoapClient\.\<init\>(/\d+)?'
           arg_index: 0
+        # Guzzle's PSR-7 request: the URL is the SECOND constructor argument,
+        # because the first one is the HTTP method. The client that sends it
+        # takes the REQUEST OBJECT, so the URL is not one of its arguments --
+        # the request is where the URL is, and the request is built here.
+        #
+        # The name is written WITHOUT the leading backslash, and that is the
+        # side car's spelling rather than the source's: the source says
+        # `new \GuzzleHttp\Psr7\Request(...)`, and a class with a namespace
+        # loses the marker that says "the root namespace" (a class in the root
+        # namespace KEEPS it -- `\SoapClient.<init>/1` -- because there the
+        # marker is the only thing that says which namespace it is in).
+        - pattern: '^GuzzleHttp\\Psr7\\Request\.\<init\>(/\d+)?'
+          arg_index: 1
 
   taint.sources.console:
     cwe: null

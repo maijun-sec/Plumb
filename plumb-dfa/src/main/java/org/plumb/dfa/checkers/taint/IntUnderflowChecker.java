@@ -54,6 +54,7 @@ import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.summary.FunctionSummary;
 import org.plumb.dfa.summary.Operation;
 import org.plumb.dfa.taint.GuardTracker;
+import org.plumb.dfa.taint.NumericTypeModel;
 import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
@@ -142,11 +143,10 @@ public final class IntUnderflowChecker extends TaintedCheckerBase {
     d = (TacOperand.TacVar) ins.dest;
     TacOperand.TacVar destVar = (TacOperand.TacVar) d;
     TacType dt = destVar.type();
-    if (dt != TacType.BYTE
-        && dt != TacType.SHORT
-        && dt != TacType.INT
-        && dt != TacType.LONG
-        && dt != TacType.UNKNOWN) {
+    // The type gate. A script language's `double` is the front end's ONLY numeric type, so it
+    // stands for "a number the front end could not narrow further" rather than for "a
+    // floating-point value" -- and skipping it skipped every number in the language.
+    if (!NumericTypeModel.isArithmeticHazardType(dt, fn == null ? null : fn.sourceLanguage())) {
       return;
     }
     if (ins.kind == TacInstruction.Kind.UNARYOP) {

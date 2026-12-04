@@ -1233,6 +1233,20 @@
                              controls: an unguarded twin, and a class that admits the
                              wildcard. -->
                         <include>org/plumb/dfa/taint/PythonLdapBreakoutContextTest.java</include>
+                        <!-- A script language has ONE numeric type, so the type name in the
+                             IR is the absence of a claim rather than a claim that the
+                             value is a float. The integer-overflow family used to read
+                             the type alone, which made it structurally dead in
+                             JavaScript and TypeScript. The test pins the unbounded
+                             program, the bounded twin, and a Java double, where the
+                             type IS a claim. -->
+                        <include>org/plumb/dfa/taint/ScriptNumericTypeTest.java</include>
+                        <!-- Guzzle builds the request first and sends it second, so the
+                             URL is an argument of a CONSTRUCTOR and not of the call
+                             that reaches the network. The test pins the caller's URL
+                             in the request, the program's own URL, and the same value
+                             reaching the network by another sink. -->
+                        <include>org/plumb/dfa/taint/PhpGuzzleSsrfTest.java</include>
                         <!-- A numeric constant may arrive on the wire as a JSON number or
                              as its text. The reader understood only one of them, so the
                              value of every numeric constant was lost, and with it the

@@ -79,7 +79,7 @@ The complete classification of the DFA checkers is in
 | DFA checker (registered) | 103 | `ScanRunner.buildDfaCheckers()` |
 | Taint rule | 12 | `TaintRuleRegistry` |
 | Taint source family / patterns | 12 / 251 | The source families of `sink-families.yaml` -- the ones that carry no CWE |
-| Taint sink family / patterns | 58 / 3999 | The sink families of `sink-families.yaml` -- the ones that carry a CWE |
+| Taint sink family / patterns | 58 / 4000 | The sink families of `sink-families.yaml` -- the ones that carry a CWE |
 | Taint source variable | 40 | The `source_variables:` blocks of `sink-families.yaml` -- the sources that are not calls |
 | Input source patterns (framework entry points) | 65 | `InputSourcePatterns` |
 | Fact kinds | 27 | Built-in + YAML |

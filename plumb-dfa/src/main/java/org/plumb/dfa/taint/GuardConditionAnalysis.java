@@ -161,6 +161,21 @@ final class GuardConditionAnalysis {
   private int nextMergedVid = -1;
 
   /**
+   * The id given to each set of definitions that has been merged, keyed by that set.
+   *
+   * <p><b>Why the id has to be a function of WHAT was merged.</b> A merged value has no single
+   * definition behind it, so the analysis gives it an id of its own. If that id were handed out
+   * afresh on every visit, the same merge would look different each time the walk came back to it
+   * -- and a function with a LOOP comes back to it for ever. The walk would then never reach a
+   * fixed point, and it would give up with nothing established: the guard in the function would be
+   * as if it were not there.
+   *
+   * <p>So the id is remembered per set of definitions. The same set always gets the same id, and a
+   * different set gets a different one -- which is what keeps two different merges apart.
+   */
+  private final Map<List<Integer>, Integer> mergedVids = new LinkedHashMap<>();
+
+  /**
    * Analyse one function.
    *
    * @param fn the function
@@ -609,11 +624,20 @@ final class GuardConditionAnalysis {
         whenFalse = List.of();
       }
       int vid = states.get(0).vid();
+      boolean oneDefinition = true;
+      List<Integer> mergedFrom = new ArrayList<>();
       for (VarState s : states) {
-        if (s.vid() != vid) {
-          vid = nextMergedVid--;
-          break;
+        mergedFrom.add(s.vid());
+        if (s.vid() != vid) oneDefinition = false;
+      }
+      if (!oneDefinition) {
+        mergedFrom.sort(null);
+        Integer given = mergedVids.get(mergedFrom);
+        if (given == null) {
+          given = nextMergedVid--;
+          mergedVids.put(List.copyOf(mergedFrom), given);
         }
+        vid = given;
       }
       merged.put(
           name,
