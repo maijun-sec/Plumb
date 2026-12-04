@@ -670,6 +670,16 @@
                              overflowing, `data < (Integer.MAX_VALUE / 2)` does. -->
                         <include>org/plumb/dfa/checkers/taint/IntOverflowCwe190GuardTest.java</include>
 
+                        <!-- CWE-197: a narrowing cast of a tainted value. The
+                             checker asked the tainted-variable table for the
+                             variable's NAME while the table is keyed by the
+                             variable itself, so the lookup always missed and
+                             the rule could not fire on anything. The control
+                             matters as much: a range check BEFORE the cast is
+                             the fix the CWE asks for, and the rule has to
+                             stay quiet on it. -->
+                        <include>org/plumb/dfa/checkers/taint/NumericTruncationCwe197Test.java</include>
+
                         <!-- A concatenation is not an arithmetic hazard. The
                              arithmetic rules could only see a string LITERAL next
                              to the operation, so a concatenation whose

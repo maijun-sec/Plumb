@@ -46,9 +46,12 @@ import org.plumb.tac.ir.UnaryOperator;
  *
  * <p>Built on the unified {@link TaintedCheckerBase} taint machinery: a var is tainted when it
  * flows from an input-source call (e.g. {@code readLine}, {@code parseInt}) via MOVE / BINOP /
- * CALL. When a {@code CAST} UNARYOP has a tainted source AND narrows the type, fire. Vars validated
- * by an {@code if (v >= LO && v <= HI)} range-check on the same cast type are suppressed (Juliet
- * goodB2G pattern).
+ * CALL. When a {@code CAST} UNARYOP has a tainted source AND narrows the type, fire.
+ *
+ * <p>A variable that a comparison has already bounded is suppressed, because an {@code if (v >= LO
+ * && v <= HI)} range check in front of the cast is the fix the CWE asks for (the Juliet goodB2G
+ * pattern). The suppression is by NAME and does not look at the bounds the comparison used, so it
+ * also silences a truncation whose value was checked against something else.
  */
 public final class NumericTruncationChecker extends TaintedCheckerBase {
 
@@ -86,6 +89,7 @@ public final class NumericTruncationChecker extends TaintedCheckerBase {
         && isRangeBound(ins.binop)
         && ins.lhs1 instanceof TacOperand.TacVar v) {
       validatedVars.add(v.name());
+      super.checkInstruction(ins, fn, ctx);
       return;
     }
     if (ins.kind != TacInstruction.Kind.UNARYOP) {
@@ -104,7 +108,7 @@ public final class NumericTruncationChecker extends TaintedCheckerBase {
       super.checkInstruction(ins, fn, ctx);
       return;
     }
-    if (!taintedVars.containsKey(src.name())) {
+    if (!taintedVars.containsKey(src)) {
       super.checkInstruction(ins, fn, ctx);
       return;
     }
@@ -121,6 +125,10 @@ public final class NumericTruncationChecker extends TaintedCheckerBase {
       super.checkInstruction(ins, fn, ctx);
       return;
     }
+    // The base class still has to see this instruction. A CAST is a MOVE for
+    // the taint state, so the cast's own destination carries the taint on --
+    // and a later narrowing cast of that destination is a second truncation.
+    super.checkInstruction(ins, fn, ctx);
     emit(ins, fn, ctx, src);
   }
 
@@ -162,8 +170,8 @@ public final class NumericTruncationChecker extends TaintedCheckerBase {
       TacInstruction ins, TacFunction fn, AnalysisContext ctx, TacOperand.TacVar src) {
     Finding f =
         Finding.violation(
-            "dfa-taint-numeric-truncation",
             "NumericTruncation",
+            "dfa-taint-numeric-truncation",
             "Narrow cast of tainted value '"
                 + src.name()
                 + "' from "
