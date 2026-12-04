@@ -36,6 +36,7 @@ import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacNamedArg;
 import org.plumb.tac.ir.TacOperand;
+import org.plumb.tac.ir.UnaryOperator;
 
 /**
  * The guards a program writes as a VALUE CHECK rather than as a regular expression.
@@ -245,7 +246,19 @@ public final class ValidationGuards {
         // written into. Both are the same thing to the engine: a set of named values the
         // program wrote down.
         if (ins.dest instanceof TacOperand.TacVar dest) {
-          collections.put(dest.name(), new ConstantCollection());
+          ConstantCollection collection = new ConstantCollection();
+          // A SET built out of a list of constants holds those constants. The set is the thing
+          // the program asks a question of -- `allowedFiles.has(value)` -- so the membership
+          // test ranges over the list the set was built from.
+          if (ins.kind == TacInstruction.Kind.NEW
+              && isSetConstructor(ins.calleeSig)
+              && ins.args != null
+              && !ins.args.isEmpty()
+              && ins.args.get(0) instanceof TacOperand.TacVar source) {
+            ConstantCollection built = collections.get(source.name());
+            if (built != null) collection.elements.putAll(built.elements);
+          }
+          collections.put(dest.name(), collection);
         }
       }
       case ARRAYSTORE -> recordArrayStore(ins);
@@ -258,6 +271,7 @@ public final class ValidationGuards {
           if (carried != null) collections.put(dest.name(), carried);
         }
       }
+      case UNARYOP -> observeNegation(ins);
       case BINOP -> observeBinary(ins);
       case BRANCH -> proofs.addAll(observeBranch(ins, fn));
       default -> {
@@ -291,8 +305,107 @@ public final class ValidationGuards {
     if (sig.startsWith(PYDANTIC_MODEL)) {
       return pydanticProofs(ins, fn);
     }
+    recordSetMembership(ins);
     return List.of();
   }
+
+  /**
+   * The membership test a SET performs.
+   *
+   * <p>The script languages ask a set whether it holds a value: {@code allowedFiles.has(data)}. The
+   * question is a membership test, and the engine reads it as one -- the value is one of the
+   * program's own words when the set holds it.
+   *
+   * <p>The set has to be one the program BUILT out of constants. A set of values the program
+   * computed says nothing about the caller, and the engine claims no bound for it.
+   *
+   * @param ins the call
+   */
+  private void recordSetMembership(TacInstruction ins) {
+    if (ins.calleeSig == null || !ins.calleeSig.contains("has")) return;
+    if (!isSetMembershipCall(ins.calleeSig)) return;
+    if (ins.args == null || ins.args.size() < 2) return;
+    if (!(ins.args.get(0) instanceof TacOperand.TacVar receiver)) return;
+    ConstantCollection collection = collections.get(receiver.name());
+    if (collection == null) return;
+    List<String> elements = literalElements(collection);
+    if (elements.isEmpty()) return;
+    if (!(ins.args.get(1) instanceof TacOperand.TacVar subject)) return;
+    if (!(ins.dest instanceof TacOperand.TacVar result)) return;
+    // The test is TRUE when the set HOLDS the value, so the condition says "is one of them"
+    // when it is true.
+    membershipByResult.put(result.name(), new Membership(subject, elements, false));
+  }
+
+  /**
+   * Read a negation of a membership test.
+   *
+   * <p>{@code if (!allowedFiles.has(data))} puts the negation in its own instruction, so the
+   * polarity the branch reads is the opposite of the test's own. Without this the engine would read
+   * the condition as saying "the value is one of the program's own words" on the path the program
+   * REJECTS it -- which is the opposite of what the program said.
+   *
+   * @param ins the instruction
+   */
+  private void observeNegation(TacInstruction ins) {
+    if (ins.unop != UnaryOperator.NOT) return;
+    if (!(ins.lhs1 instanceof TacOperand.TacVar from)) return;
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    Membership membership = membershipByResult.get(from.name());
+    if (membership == null) return;
+    membershipByResult.put(
+        dest.name(),
+        new Membership(membership.subject(), membership.elements(), !membership.negated()));
+  }
+
+  /**
+   * Whether a call is a construction of a set.
+   *
+   * @param calleeSig the callee's signature; may be null
+   * @return true when the call constructs a set
+   */
+  private static boolean isSetConstructor(String calleeSig) {
+    if (calleeSig == null) return false;
+    int slash = calleeSig.lastIndexOf('/');
+    if (slash <= 0) return false;
+    String qualified = calleeSig.substring(0, slash);
+    String owner =
+        qualified.endsWith(CONSTRUCTOR_SUFFIX)
+            ? qualified.substring(0, qualified.length() - CONSTRUCTOR_SUFFIX.length())
+            : qualified;
+    int dot = owner.lastIndexOf('.');
+    String simple = dot >= 0 ? owner.substring(dot + 1) : owner;
+    return SET_OWNER.equals(simple);
+  }
+
+  /**
+   * Whether a call asks a set whether it holds a value.
+   *
+   * @param calleeSig the callee's signature; may be null
+   * @return true when the call is a membership test on a set
+   */
+  private static boolean isSetMembershipCall(String calleeSig) {
+    if (calleeSig == null) return false;
+    int slash = calleeSig.lastIndexOf('/');
+    if (slash <= 0) return false;
+    String qualified = calleeSig.substring(0, slash);
+    int dot = qualified.lastIndexOf('.');
+    if (dot <= 0) return false;
+    String owner = qualified.substring(0, dot);
+    String name = qualified.substring(dot + 1);
+    int ownerDot = owner.lastIndexOf('.');
+    String ownerSimple = ownerDot >= 0 ? owner.substring(ownerDot + 1) : owner;
+    return SET_OWNER.equals(ownerSimple) && SET_MEMBERSHIP_METHOD.equals(name);
+  }
+
+  /** The set the script languages' own standard library provides. */
+  private static final String SET_OWNER = "Set";
+
+  /** The method that asks a set whether it holds a value. */
+  private static final String SET_MEMBERSHIP_METHOD = "has";
+
+  /** The suffix a constructor's name carries. */
+  private static final String CONSTRUCTOR_SUFFIX = ".<init>";
 
   /** The schema validator: {@code jsonschema.validate(instance, schema)}. */
   private static final String JSONSCHEMA_VALIDATE = "jsonschema.validate/";

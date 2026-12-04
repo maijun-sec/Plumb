@@ -108,7 +108,40 @@ public enum BreakoutContext {
    * bound says anything about that, so this context asks the fragment question before it speaks:
    * see {@link #needsTheFragmentQuestion()}.
    */
-  SHELL("shell", Set.of(';', '&', '|', '$', '(', ')', '<', '>', '\n', '\'', '"', '`', '\\'));
+  SHELL("shell", Set.of(';', '&', '|', '$', '(', ')', '<', '>', '\n', '\'', '"', '`', '\\')),
+
+  /**
+   * A value that reaches an LDAP filter or a distinguished name.
+   *
+   * <p><b>Why these characters and not fewer.</b> The set is the union of the ways an LDAP server
+   * can be told to do something the program did not ask for:
+   *
+   * <ul>
+   *   <li>{@code *} -- the wildcard. A filter that may hold it matches every entry, and that alone
+   *       is the answer the attacker wants.
+   *   <li>{@code (} and {@code )} -- the grouping. A filter is a bracketed expression, and the
+   *       brackets are what let a value close the expression it sits in and open another one.
+   *   <li>{@code \} -- the escape. A value that cannot hold the brackets can still hold their
+   *       escaped forms ({@code \28} is {@code (}), so the escape is what carries the others past a
+   *       bound that excludes them.
+   *   <li>{@code &} and {@code |} -- the AND and OR operators. They cannot open an expression on
+   *       their own, but they are what joins two of them, and they are excluded for that reason.
+   *   <li>{@code ,} and {@code +} and {@code =} and {@code ;} -- the separators of a distinguished
+   *       name. A name is a list of components, and a value that carries a separator can add one.
+   *   <li>{@code "} and {@code <} and {@code >} -- the quoting of a distinguished name's component.
+   *   <li>the NUL character -- the byte that truncates the filter the server reads.
+   * </ul>
+   *
+   * <p>A value that carries none of them cannot widen the filter it sits in, cannot close the
+   * expression it is written in, and cannot add a component to the name it is written in.
+   *
+   * <p><b>Why the DOT is not among them.</b> A dot is an ordinary character in a host name, and a
+   * distinguished name's component may carry one without changing its meaning; a filter's value may
+   * carry one too. The dot only becomes special when it is written twice in a row, and the bound
+   * this context answers is about the characters a value may hold -- not about how many times it
+   * may hold them.
+   */
+  LDAP("ldap", Set.of('*', '(', ')', '\\', '&', '|', ',', '+', '=', ';', '"', '<', '>', '\0'));
 
   private final String catalogueName;
 

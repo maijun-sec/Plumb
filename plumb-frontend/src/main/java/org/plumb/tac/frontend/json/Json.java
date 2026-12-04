@@ -152,6 +152,29 @@ public final class Json {
       return value instanceof JsonBoolean bool ? bool.value() : null;
     }
 
+    /**
+     * The member's value as TEXT, whether the wire carried it as a string or as a number.
+     *
+     * <p><b>Why the two spellings are the same.</b> A constant may be written on the wire either
+     * way: {@code "value": "0"} and {@code "value": 0} are the same constant, and a reader that
+     * understands only one of them turns the other into a DIFFERENT value -- the number 0 read as
+     * text becomes the empty string, and the index a program wrote is then lost. The number keeps
+     * its own text, so reading it as text gives the constant back exactly.
+     *
+     * <p>This is the same tri-state the boolean accessor has, for the same reason: a caller that
+     * must tell "absent" from "present but not text" needs the null.
+     *
+     * @param key the member name
+     * @return the value's text, or null when the member is absent or is neither a string nor a
+     *     number
+     */
+    public String getText(String key) {
+      Value value = members.get(key);
+      if (value instanceof JsonString string) return string.value();
+      if (value instanceof JsonNumber number) return number.text();
+      return null;
+    }
+
     /** The member's value as an integer, or the fallback when it is absent. */
     public int getInt(String key, int fallback) {
       Value value = members.get(key);

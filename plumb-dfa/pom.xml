@@ -1197,6 +1197,34 @@
                              two controls in both languages: an unguarded twin,
                              and a guard on something that is not the host. -->
                         <include>org/plumb/dfa/taint/ScriptHostAllowlistDestinationTest.java</include>
+                        <!-- PHP's own URL parser hands the COMPONENT back directly, so
+                             there is no parsed object to read an attribute out of, and
+                             every PHP library call arrives as a call the front end could
+                             not model. The host read therefore has to happen on that
+                             path too. The test pins the guarded program, its unguarded
+                             twin, the corpus's own `or` chain, and the control that
+                             checks the scheme instead of the host. -->
+                        <include>org/plumb/dfa/taint/PhpHostAllowlistDestinationTest.java</include>
+                        <!-- A SET the program built out of constants is an allowlist the
+                             program wrote down, and the membership test that asks the set
+                             about a value is a check that rejects and exits. The test pins
+                             the guarded program in both script languages and three
+                             controls: an unguarded twin, a check that carries on, and a
+                             set whose elements the program computed. -->
+                        <include>org/plumb/dfa/taint/ScriptSetMembershipTest.java</include>
+                        <!-- A numeric constant may arrive on the wire as a JSON number or
+                             as its text. The reader understood only one of them, so the
+                             value of every numeric constant was lost, and with it the
+                             index an array element is stored at. The test pins that the
+                             index survives, in both script languages. -->
+                        <include>org/plumb/dfa/taint/NumericConstantFidelityTest.java</include>
+                        <!-- The LDAP family asks whether the attack can still be WRITTEN
+                             DOWN, not whether the value was validated. So a character
+                             bound only removes the finding when the engine knows the
+                             characters the LDAP syntax needs. The test pins the guarded
+                             program and its two controls: an unguarded twin, and an
+                             allowlist that admits the wildcard. -->
+                        <include>org/plumb/dfa/taint/LdapBreakoutContextTest.java</include>
                         <!-- An Optional is a BOX around a value, and the box carries the
                              value's taint. The engine does not assume that a call it
                              does not know passes its argument's taint on, so the box came

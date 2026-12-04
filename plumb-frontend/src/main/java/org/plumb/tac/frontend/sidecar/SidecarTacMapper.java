@@ -663,7 +663,7 @@ public final class SidecarTacMapper {
     if (kindName == null) {
       kindName = "STRING";
     }
-    String value = wire.getString("value");
+    String value = wire.getText("value");
     switch (kindName) {
       case "INT" -> {
         Long parsed = parseIntegerLiteral(value);

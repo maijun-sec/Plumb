@@ -2413,6 +2413,12 @@ public abstract class TaintedCheckerBase implements DfaChecker {
             }
           }
         }
+        // A black box that READS THE HOST out of a URL is still a host read: PHP has no
+        // separate class for the standard library's own functions, so `parse_url($v,
+        // PHP_URL_HOST)` arrives here as a call the front end could not model. The value it
+        // produces is the host of the URL the program parsed, and a program that validates
+        // that host against an allow-list has said where the request may go.
+        recordHostExtraction(ins);
         // The call may also be a sink. A black-box call that receives tainted data is exactly
         // the case a taint engine must not skip.
         checkSinkAtCall(ins, fn, ctx);
@@ -7039,6 +7045,22 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       hostSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).add(source);
       return;
     }
+    // PHP's own URL parser: `parse_url($data, PHP_URL_HOST)` -- the component the program asks
+    // for is the LAST argument, and the host is what the call returns. There is no parsed object
+    // to read an attribute out of: the parser hands the component back directly.
+    if (isPhpUrlParser(ins.calleeSig)) {
+      if (ins.args == null || ins.args.size() < 2) return;
+      TacOperand component = ins.args.get(ins.args.size() - 1);
+      if (!isPhpHostComponent(component)) return;
+      TacOperand url = ins.args.get(ins.args.size() - 2);
+      if (!(url instanceof TacOperand.TacVar urlVar)) return;
+      TaintFact fact = taintedVars.get(urlVar);
+      if (fact == null) return;
+      String source = sourceKeyOf(fact.label());
+      if (source == null) return;
+      hostSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).add(source);
+      return;
+    }
     // A host read out of a PARSED URL: `parsed.hostname` in the script languages, which the
     // front ends lower as an ARRAYLOAD whose key is the attribute name.
     if (ins.kind == TacInstruction.Kind.ARRAYLOAD || ins.kind == TacInstruction.Kind.FIELDLOAD) {
@@ -7110,6 +7132,53 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     String source = sourceKeyOf(fact.label());
     if (source == null) return;
     urlSourceLabels.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).add(source);
+  }
+
+  /**
+   * PHP's own URL parser.
+   *
+   * <p>Matched by the FULL qualified name, because PHP writes a global function with a leading
+   * backslash: {@code \parse_url}. A program that defines its own {@code parse_url} is a different
+   * function, and the engine must not read it as the standard library's.
+   */
+  private static final java.util.Set<String> PHP_URL_PARSER_NAMES =
+      java.util.Set.of("parse_url", "\\parse_url");
+
+  /** The URL component that names the host. */
+  private static final String PHP_URL_HOST_COMPONENT = "PHP_URL_HOST";
+
+  /**
+   * Whether a call parses a URL the way PHP's own standard library does.
+   *
+   * @param calleeSig the callee's signature; may be null
+   * @return true when the call parses a URL
+   */
+  private static boolean isPhpUrlParser(String calleeSig) {
+    if (calleeSig == null) return false;
+    int slash = calleeSig.lastIndexOf('/');
+    if (slash <= 0) return false;
+    return PHP_URL_PARSER_NAMES.contains(calleeSig.substring(0, slash));
+  }
+
+  /**
+   * Whether an operand names the HOST component of a URL.
+   *
+   * <p>PHP writes the component as a constant, and the side car does not model constant values, so
+   * the operand is a variable whose NAME is the constant's name.
+   *
+   * @param op the operand
+   * @return true when the operand names the host component
+   */
+  private static boolean isPhpHostComponent(TacOperand op) {
+    String name = null;
+    if (op instanceof TacOperand.TacVar v) {
+      name = v.name();
+    } else if (op instanceof TacOperand.Const c
+        && c.kind() == TacOperand.Const.Kind.STRING
+        && c.value() instanceof String text) {
+      name = text;
+    }
+    return PHP_URL_HOST_COMPONENT.equals(name);
   }
 
   /**

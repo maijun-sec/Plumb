@@ -3508,10 +3508,13 @@ families:
     default_arg_index: 1
     patterns:
       - pattern: '^org\.springframework\.ldap(\.core)?\.Ldap(Template|Operations)\.search(/\d+)?'
+        breakout: ldap
         arg_index: [0, 1, 2, 3]
       - pattern: '^org\.springframework\.ldap\.support\.DistinguishedName\.add(/\d+)?'
+        breakout: ldap
         arg_index: 0
       - pattern: '^org\.springframework\.ldap\.support\.DistinguishedName\.(\<init\>|append|parse|prepend|removeFirst)(/\d+)?'
+        breakout: ldap
         arg_index: 0
       - pattern: '^org\.springframework\.ldap\.support\.DirContextAdapter\.(\<init\>|exists|getAttributes|setAttribute)(/\d+)?'
         arg_index: 0
@@ -3522,6 +3525,7 @@ families:
       - pattern: '^org\.springframework\.ldap(\.core)?\.Ldap(Template|Operations)\.deleteRecursively(/\d+)?'
         arg_index: 1
       - pattern: '^org\.springframework\.ldap(\.core)?\.Ldap(Template|Operations)\.(rebind|list|listBindings|lookup|modifyAttributes|rename|unbind)(/\d+)?'
+        breakout: ldap
         arg_index: 0
       - pattern: '^org\.springframework\.ldap\.(support\.)?filter\.CompareFilter\.\<init\>(/\d+)?'
         arg_index: 0
@@ -3594,6 +3598,7 @@ families:
       - pattern: '^netscape\.ldap\.beans\.LDAPGetEntries\.getEntries(/\d+)?'
         arg_index: 4
       - pattern: '^javax\.naming\.directory\.DirContext\.search(/\d+)?'
+        breakout: ldap
         arg_index: [0, 1, 2, 3]
       - pattern: '^javax\.naming\.spi\.DirStateFactory\$Result\.\<init\>(/\d+)?'
         arg_index: 0
@@ -3712,10 +3717,13 @@ families:
         # TypeScript resolves an imported class to its module, so the same call
         # arrives under a qualified key; the pattern names both shapes.
         - pattern: '^compare\b(/\d+)?'
+          breakout: ldap
           arg_index: 0
         - pattern: '^search\b(/\d+)?'
+          breakout: ldap
           arg_index: 0
         - pattern: '^"ldapjs"\.Client\.(compare|search)\b(/\d+)?'
+          breakout: ldap
           arg_index: 0
       php:
         # PHP's own LDAP functions. The filter is the third argument, but the
@@ -3724,6 +3732,7 @@ families:
         # as part of the same filter expression. Both positions are named:
         # one pattern, two positions.
         - pattern: '^\\ldap_(search|read|list)\b(/\d+)?'
+          breakout: ldap
           arg_index: [1, 2]
 
   log-injection.sinks:
@@ -5812,6 +5821,7 @@ families:
       - pattern: '^org\.springframework\.messaging\.core\.AbstractMessageTemplate\.convertSendAndReceive(/\d+)?'
         arg_index: [0, 1, 2]
       - pattern: '^org\.springframework\.ldap(\.core)?\.Ldap(Template|Operations)\.search(/\d+)?'
+        breakout: ldap
         arg_index: [0, 2]
       - pattern: '^org\.springframework\.ldap(\.core)?\.Ldap(Template|Operations)\.listBindings(/\d+)?'
         arg_index: 0
@@ -5914,6 +5924,7 @@ families:
       - pattern: '^(javax|jakarta)\.mail\.Folder\.(fetch|((append|copy)Messages))(/\d+)?'
         arg_index: 0
       - pattern: '^javax\.naming\.directory\.DirContext\.search(/\d+)?'
+        breakout: ldap
         arg_index: [0, 2, 3]
       - pattern: '^javax\.naming\.Context\.listBindings(/\d+)?'
         arg_index: 0
