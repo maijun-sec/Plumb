@@ -53,9 +53,9 @@ import org.plumb.tac.translate.TacTranslator;
  *
  * <p><b>What changed.</b> The taint fact is now one value that carries both halves of what the
  * engine knows: the LABEL (where the value came from) and the DOMAIN (what KIND of value it is).
- * The domain is derived at the moment the fact is written, from the DESTINATION variable's type --
- * so a value that flows into a variable of another kind changes kind on the way, with no chain to
- * keep in step. The comparison at the sink is then real: the fact's domain against the rule's.
+ * The domain is derived at the moment the fact is written, and it follows the TAINTED VALUE: the
+ * kind of what arrives is the kind of what came in, and a rendering of a number is the number's
+ * text. The comparison at the sink is then real: the fact's domain against the rule's.
  *
  * <p><b>Why the guard has to isolate the mechanism.</b> The engine has a second gate that also
  * suppresses a mismatched value: the TYPE gate, which asks the sink family's declared expected type
@@ -75,8 +75,8 @@ import org.plumb.tac.translate.TacTranslator;
  *       it is the shape people actually write, but it is stated here that the type gate could
  *       produce the same answer.
  *   <li>The <b>control</b> cases pin that the gate does NOT fire when it should not: a matching
- *       kind still reports, an UNKNOWN kind still reports, and a tainted number that becomes a
- *       string on the way still reports.
+ *       kind still reports, an UNKNOWN kind still reports, and a tainted string that reaches the
+ *       sink next to a tainted number still reports.
  * </ul>
  *
  * <p><b>What this deliberately does not claim.</b> The domain is a coarse kind, not a type lattice.
@@ -188,17 +188,40 @@ class TaintDomainGateTest {
       """;
 
   /**
-   * A tainted NUMBER that becomes a STRING on the way.
+   * A tainted NUMBER that is rendered into the query text.
    *
-   * <p>The kind follows the value, not the origin: once the number has been concatenated into a
-   * string, the string is what reaches the sink, and the string is what the SQL sink consumes.
+   * <p>The text a number is rendered into is the NUMBER's text: it carries no payload, because a
+   * number cannot hold one. So the value that reaches the SQL sink is still a number, and the sink
+   * does not take it.
+   *
+   * <p>This is the case the engine's own comment states: "the KIND of what arrives is the KIND of
+   * what came in. A rendering of a number is the number's text".
    */
-  private static final String SQL_CONCATENATED =
+  private static final String NUMBER_RENDERED_INTO_TEXT =
       """
       class G8 {
         void go(java.io.BufferedReader reader, java.sql.Statement stmt) throws Exception {
           int data = Integer.parseInt(reader.readLine().trim());
           String query = "SELECT * FROM t WHERE id = " + data;
+          stmt.executeQuery(query);
+        }
+      }
+      """;
+
+  /**
+   * A tainted STRING that reaches the query text NEXT to a tainted NUMBER.
+   *
+   * <p>The control for the case above: the number is still a number, but the string beside it is a
+   * string, and a string is what the SQL sink consumes. The two kinds meet, and the engine cannot
+   * say the value is only a number -- so the finding stands.
+   */
+  private static final String STRING_NEXT_TO_A_NUMBER =
+      """
+      class G9 {
+        void go(java.io.BufferedReader reader, java.sql.Statement stmt) throws Exception {
+          String data = reader.readLine();
+          int n = Integer.parseInt(data.trim());
+          String query = "SELECT * FROM t WHERE id = " + n + " AND x = '" + data + "'";
           stmt.executeQuery(query);
         }
       }
@@ -292,12 +315,23 @@ class TaintDomainGateTest {
   }
 
   @Test
-  @DisplayName("a tainted number that became a string still reaches the sink")
-  void aTaintedNumberThatBecameAStringStillReachesTheSink() throws Exception {
-    assertThat(scan(new SqlInjectionChecker(), SQL_RULE, SQL_CONCATENATED, "G8.java"))
+  @DisplayName("a tainted number rendered into the query text is still a number")
+  void aTaintedNumberRenderedIntoTextIsStillTheNumber() throws Exception {
+    assertThat(scan(new SqlInjectionChecker(), SQL_RULE, NUMBER_RENDERED_INTO_TEXT, "G8.java"))
         .as(
-            "the kind follows the value, not the origin: once the number has been concatenated "
-                + "into a string, the string is what the SQL sink consumes")
+            "the text a number is rendered into is the number's text, and a number cannot carry a"
+                + " payload -- so the value that reaches the SQL sink is a number, and the sink"
+                + " does not take it")
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("a tainted string next to a tainted number still reaches the sink")
+  void aTaintedStringNextToATaintedNumberStillReachesTheSink() throws Exception {
+    assertThat(scan(new SqlInjectionChecker(), SQL_RULE, STRING_NEXT_TO_A_NUMBER, "G9.java"))
+        .as(
+            "the control for the case above -- the number is still a number, but the string beside"
+                + " it is a string, and a string is what the SQL sink consumes")
         .isNotEmpty();
   }
 }

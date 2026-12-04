@@ -35,6 +35,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.plumb.dfa.checkers.taint.CommandInjectionChecker;
+import org.plumb.dfa.checkers.taint.UncontrolledMemAllocChecker;
 import org.plumb.dfa.config.ConfigLoader;
 import org.plumb.dfa.config.EngineConfig;
 import org.plumb.parser.JavaSourceParser;
@@ -86,6 +87,22 @@ import org.plumb.tac.translate.TacTranslator;
  * that, and it passed on the broken engine -- which is why the filler is here.
  */
 class ParallelContextIsolationTest {
+
+  /** The command family: a tainted STRING that reaches a command. */
+  private static final String COMMAND_FAMILY = "command";
+
+  private static final String COMMAND_RULE = "dfa-taint-command-injection";
+
+  /**
+   * The allocation family: a tainted NUMBER that reaches an allocation.
+   *
+   * <p>The family matters for the guard cases: the guard is a comparison of NUMBERS, and the
+   * engine's domain gate removes a tainted number that reaches a sink expecting a string before the
+   * guard is read. A family that consumes numbers keeps the guard in play.
+   */
+  private static final String ALLOCATION_FAMILY = "allocation";
+
+  private static final String ALLOCATION_RULE = "dfa-taint-uncontrolled-mem-alloc";
 
   @TempDir Path tmp;
 
@@ -288,13 +305,19 @@ class ParallelContextIsolationTest {
    * <p>The two names are one value, and the guard is written on one of them. The guard has to reach
    * the sink through the alias record -- without it, the contradictory guard below never reaches
    * the solver, and the sink looks reachable when it is not.
+   *
+   * <p>The sink is an allocation whose SIZE is the tainted value, so the tainted number reaches a
+   * sink that consumes a number. A tainted number concatenated into a command would not: the
+   * number's text carries no payload, and the engine's domain gate removes that finding before the
+   * path condition is read -- the guard would never be consulted, and this case would pass without
+   * saying anything about the alias record.
    */
   private static final String GUARD_ON_AN_ALIAS =
       """
           void run(int n) throws Exception {
             int copy = n;
             if (copy > 5 && copy < 3) {
-              Runtime.getRuntime().exec("cmd " + n);
+              new StringBuilder(n);
             }
           }
       """;
@@ -310,7 +333,7 @@ class ParallelContextIsolationTest {
           void run(int n) throws Exception {
             int copy = n;
             if (copy > 5 && copy < 100) {
-              Runtime.getRuntime().exec("cmd " + n);
+              new StringBuilder(n);
             }
           }
       """;
@@ -325,12 +348,12 @@ class ParallelContextIsolationTest {
   @Test
   @DisplayName("the alias record reaches the same conclusion in parallel")
   void theAliasRecordReachesTheSameConclusionInParallel() throws Exception {
-    List<String> satisfiable = run(GUARD_THAT_CAN_HOLD, 0);
+    List<String> satisfiable = run(GUARD_THAT_CAN_HOLD, 0, ALLOCATION_FAMILY);
     assertThat(satisfiable)
         .as("the control must produce a finding: the guard can hold, so the sink is reachable")
         .isNotEmpty();
 
-    List<String> contradictorySequential = run(GUARD_ON_AN_ALIAS, 0);
+    List<String> contradictorySequential = run(GUARD_ON_AN_ALIAS, 0, ALLOCATION_FAMILY);
     assertThat(contradictorySequential)
         .as(
             "the guard is written on the COPY and the sink receives the original, so the guard"
@@ -339,7 +362,7 @@ class ParallelContextIsolationTest {
         .isEmpty();
 
     for (int threads : new int[] {2, 4}) {
-      assertThat(run(GUARD_ON_AN_ALIAS, threads))
+      assertThat(run(GUARD_ON_AN_ALIAS, threads, ALLOCATION_FAMILY))
           .as("the alias record must be the same in parallel as it is sequentially")
           .isEqualTo(contradictorySequential);
     }
@@ -354,12 +377,12 @@ class ParallelContextIsolationTest {
   @Test
   @DisplayName("the guards in force at a sink are the same in parallel")
   void theGuardsInForceAtASinkAreTheSameInParallel() throws Exception {
-    List<String> satisfiable = run(GUARD_THAT_CAN_HOLD, 0);
+    List<String> satisfiable = run(GUARD_THAT_CAN_HOLD, 0, ALLOCATION_FAMILY);
     assertThat(satisfiable).as("the control must produce a finding").isNotEmpty();
 
-    List<String> sequential = run(GUARD_ON_AN_ALIAS, 0);
+    List<String> sequential = run(GUARD_ON_AN_ALIAS, 0, ALLOCATION_FAMILY);
     for (int threads : new int[] {2, 4, 8}) {
-      assertThat(run(GUARD_ON_AN_ALIAS, threads))
+      assertThat(run(GUARD_ON_AN_ALIAS, threads, ALLOCATION_FAMILY))
           .as("the guards in force at a sink must not depend on which worker analysed the function")
           .isEqualTo(sequential);
     }
@@ -459,16 +482,20 @@ class ParallelContextIsolationTest {
   }
 
   /**
-   * Runs a class body with the given number of workers and returns the command-injection findings.
+   * Runs a class body with the given number of workers and returns the findings of one family.
    *
    * <p>The body is wrapped in a class together with the filler functions, so that the workers have
    * something to overlap over.
    *
+   * <p>Each family runs on its own: a worker gets ONE checker, so a finding of another family can
+   * neither appear in the list nor change what the family under test sees.
+   *
    * @param body the class body
    * @param threads the worker count; zero means the sequential path
+   * @param family the sink family to report: the command one, or the allocation one
    * @return the findings, each as one comparable line
    */
-  private List<String> run(String body, int threads) throws Exception {
+  private List<String> run(String body, int threads, String family) throws Exception {
     // The SAME file name every time: a finding carries the file it was found in, so a name that
     // carried the worker count would make the comparison fail for a reason that has nothing to
     // do with the parallelism.
@@ -478,19 +505,30 @@ class ParallelContextIsolationTest {
     TacProgram program = new TacTranslator(ps).translate();
     EngineConfig base = ConfigLoader.loadFromClasspath();
     EngineConfig config = base.withTuning(base.tuning().withPathSensitivity("full"));
-    List<DfaChecker> checkers = List.of(new CommandInjectionChecker());
+    String ruleId = ALLOCATION_FAMILY.equals(family) ? ALLOCATION_RULE : COMMAND_RULE;
+    List<DfaChecker> checkers =
+        ALLOCATION_FAMILY.equals(family)
+            ? List.of(new UncontrolledMemAllocChecker())
+            : List.of(new CommandInjectionChecker());
     java.util.function.Supplier<List<DfaChecker>> factory =
-        () -> List.of(new CommandInjectionChecker());
+        ALLOCATION_FAMILY.equals(family)
+            ? () -> List.of(new UncontrolledMemAllocChecker())
+            : () -> List.of(new CommandInjectionChecker());
     FindingReporter reporter =
         new DfaEngine(config, checkers, "global", null, threads, factory)
             .runWithGlobalStore(List.of(program), threads);
     List<String> out = new ArrayList<>();
     for (Finding f : reporter.all()) {
-      if (!"dfa-taint-command-injection".equals(f.ruleId())) continue;
+      if (!ruleId.equals(f.ruleId())) continue;
       out.add(f.ruleId() + "@" + f.file() + ":" + f.line() + ":" + f.message());
     }
     out.sort(String::compareTo);
     return out;
+  }
+
+  /** Runs a class body and reports the command-injection findings. */
+  private List<String> run(String body, int threads) throws Exception {
+    return run(body, threads, COMMAND_FAMILY);
   }
 
   /** Waits for a latch, ignoring the interruption. */

@@ -16,8 +16,8 @@
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
  * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
  */
 package org.plumb.dfa.taint;
 
@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.plumb.dfa.checkers.taint.SqlInjectionChecker;
+import org.plumb.dfa.checkers.taint.UncontrolledMemAllocChecker;
 import org.plumb.dfa.config.ConfigLoader;
 import org.plumb.dfa.config.EngineConfig;
 import org.plumb.dfa.engine.DfaEngine;
@@ -72,37 +72,51 @@ import org.plumb.tac.translate.TacTranslator;
  *
  * <p>The last three are the controls: without them, "the guard applied" and "the engine stopped
  * reporting" would be the same claim.
+ *
+ * <h2>Why the vehicle is a NUMBER and an allocation</h2>
+ *
+ * <p>The vehicle decides whether the guard is ever CONSULTED, and the engine has a gate in front of
+ * the guard: a tainted value can only reach a sink that consumes that kind of value. A tainted
+ * NUMBER concatenated into SQL text is the number's text, and the number's text carries no payload
+ * — so the gate removes the finding before the path condition is even read. On that vehicle every
+ * case below came out the same way: no finding, whatever the guard said.
+ *
+ * <p>So the vehicle here is the family that consumes a NUMBER: an allocation whose size is the
+ * tainted value. The gate lets it through, the path condition is read, and the cases below say what
+ * the path condition does with it. The gate itself is pinned by {@code TaintDomainGateTest}; what
+ * these cases pin is the ALIAS record and the solver.
+ *
+ * <p>Each "not reported" case has a counterpart in the same file that IS reported, so a vehicle
+ * that reports nothing would fail the file rather than pass it.
  */
 class ValueAliasGuardTest {
+
+  private static final String RULE = "dfa-taint-uncontrolled-mem-alloc";
 
   /** The guard is on a copy; the sink receives the original. */
   private static final String GUARD_ON_COPY =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class GuardOnCopy {
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int n = Integer.parseInt(reader.readLine());
           int copy = n;
           if (copy > 5 && copy < 3) {
-            st.executeQuery("SELECT * FROM t WHERE c = '" + n + "'");
+            new StringBuilder(n);
           }
         }
       }
       """;
 
-  /** The guard is on the value; the sink receives a concatenation of it. */
+  /** The guard is on the value; the sink receives the value. */
   private static final String GUARD_ON_CONCAT =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class GuardOnConcat {
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int n = Integer.parseInt(reader.readLine());
           if (n > 5 && n < 3) {
-            st.executeQuery("SELECT * FROM t WHERE c = '" + n + "'");
+            new StringBuilder(n);
           }
         }
       }
@@ -112,14 +126,12 @@ class ValueAliasGuardTest {
   private static final String GUARD_ON_UNRELATED =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class GuardOnUnrelated {
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int n = Integer.parseInt(reader.readLine());
           int m = Integer.parseInt(reader.readLine());
           if (m > 5 && m < 3) {
-            st.executeQuery("SELECT * FROM t WHERE c = '" + n + "'");
+            new StringBuilder(n);
           }
         }
       }
@@ -129,14 +141,12 @@ class ValueAliasGuardTest {
   private static final String REACHABLE_GUARD =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class ReachableGuard {
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int n = Integer.parseInt(reader.readLine());
           int copy = n;
           if (copy > 5 && copy < 100) {
-            st.executeQuery("SELECT * FROM t WHERE c = '" + n + "'");
+            new StringBuilder(n);
           }
         }
       }
@@ -146,15 +156,13 @@ class ValueAliasGuardTest {
   private static final String REASSIGNED_COPY =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class ReassignedCopy {
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int n = Integer.parseInt(reader.readLine());
           int copy = n;
           copy = 7;
           if (copy > 5 && copy < 3) {
-            st.executeQuery("SELECT * FROM t WHERE c = '" + n + "'");
+            new StringBuilder(n);
           }
         }
       }
@@ -164,15 +172,13 @@ class ValueAliasGuardTest {
   private static final String GUARD_THROUGH_FIELD =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class GuardThroughField {
         private int stored;
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int v = Integer.parseInt(reader.readLine());
           if (v > 5 && v < 3) {
             this.stored = v;
-            st.executeQuery("SELECT * FROM t WHERE c = '" + this.stored + "'");
+            new StringBuilder(this.stored);
           }
         }
       }
@@ -182,16 +188,14 @@ class ValueAliasGuardTest {
   private static final String FIELD_HOLDS_ANOTHER_VALUE =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class FieldHoldsAnotherValue {
         private int stored;
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int v = Integer.parseInt(reader.readLine());
           int other = Integer.parseInt(reader.readLine());
           if (v > 5 && v < 3) {
             this.stored = other;
-            st.executeQuery("SELECT * FROM t WHERE c = '" + this.stored + "'");
+            new StringBuilder(this.stored);
           }
         }
       }
@@ -201,15 +205,13 @@ class ValueAliasGuardTest {
   private static final String GUARD_THROUGH_CONTAINER =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class GuardThroughContainer {
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int v = Integer.parseInt(reader.readLine());
           java.util.List<Integer> xs = new java.util.ArrayList<>();
           if (v > 5 && v < 3) {
             xs.add(v);
-            st.executeQuery("SELECT * FROM t WHERE c = '" + xs.get(0) + "'");
+            new StringBuilder(xs.get(0));
           }
         }
       }
@@ -219,16 +221,14 @@ class ValueAliasGuardTest {
   private static final String CONTAINER_HOLDS_ANOTHER_VALUE =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class ContainerHoldsAnotherValue {
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int v = Integer.parseInt(reader.readLine());
           int other = Integer.parseInt(reader.readLine());
           java.util.List<Integer> xs = new java.util.ArrayList<>();
           if (v > 5 && v < 3) {
             xs.add(other);
-            st.executeQuery("SELECT * FROM t WHERE c = '" + xs.get(0) + "'");
+            new StringBuilder(xs.get(0));
           }
         }
       }
@@ -241,8 +241,6 @@ class ValueAliasGuardTest {
   private static final String GUARD_IN_CALLEE =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class GuardInCallee {
         int parse(java.io.BufferedReader reader) throws Exception {
           int n = Integer.parseInt(reader.readLine());
@@ -251,9 +249,9 @@ class ValueAliasGuardTest {
           }
           return 0;
         }
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int v = parse(reader);
-          st.executeQuery("SELECT * FROM t WHERE c = '" + v + "'");
+          new StringBuilder(v);
         }
       }
       """;
@@ -262,15 +260,13 @@ class ValueAliasGuardTest {
   private static final String UNCONDITIONAL_RETURN =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class UnconditionalReturn {
         int parse(java.io.BufferedReader reader) throws Exception {
           return Integer.parseInt(reader.readLine());
         }
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int v = parse(reader);
-          st.executeQuery("SELECT * FROM t WHERE c = '" + v + "'");
+          new StringBuilder(v);
         }
       }
       """;
@@ -279,8 +275,6 @@ class ValueAliasGuardTest {
   private static final String REACHABLE_GUARD_IN_CALLEE =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class ReachableGuardInCallee {
         int parse(java.io.BufferedReader reader) throws Exception {
           int n = Integer.parseInt(reader.readLine());
@@ -289,9 +283,9 @@ class ValueAliasGuardTest {
           }
           return 0;
         }
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int v = parse(reader);
-          st.executeQuery("SELECT * FROM t WHERE c = '" + v + "'");
+          new StringBuilder(v);
         }
       }
       """;
@@ -306,8 +300,6 @@ class ValueAliasGuardTest {
   private static final String ONE_UNCONDITIONAL_RELEASE =
       """
       package mini;
-      import java.sql.SQLException;
-      import java.sql.Statement;
       public class OneUnconditionalRelease {
         int parse(java.io.BufferedReader reader) throws Exception {
           int n = Integer.parseInt(reader.readLine());
@@ -316,9 +308,9 @@ class ValueAliasGuardTest {
           }
           return n;
         }
-        public void go(Statement st, java.io.BufferedReader reader) throws Exception {
+        public void go(java.io.BufferedReader reader) throws Exception {
           int v = parse(reader);
-          st.executeQuery("SELECT * FROM t WHERE c = '" + v + "'");
+          new StringBuilder(v);
         }
       }
       """;
@@ -343,7 +335,7 @@ class ValueAliasGuardTest {
     List<Finding> findings = scan(List.of(translate(dir + "/GuardOnConcat.java", GUARD_ON_CONCAT)));
 
     assertThat(inFile(findings, "GuardOnConcat.java"))
-        .as("the sink's argument is a temporary built from the guarded value")
+        .as("the sink's argument is the value the guard talks about")
         .isEmpty();
   }
 
@@ -511,11 +503,11 @@ class ValueAliasGuardTest {
                 0),
             base.receiverPassthroughPatterns());
     FindingReporter reporter =
-        new DfaEngine(cfg, List.of(new SqlInjectionChecker()), "global", null)
+        new DfaEngine(cfg, List.of(new UncontrolledMemAllocChecker()), "global", null)
             .runWithGlobalStore(programs, 0);
     List<Finding> out = new ArrayList<>();
     for (Finding f : reporter.all()) {
-      if ("dfa-taint-sql-injection".equals(f.ruleId())) out.add(f);
+      if (RULE.equals(f.ruleId())) out.add(f);
     }
     return out;
   }

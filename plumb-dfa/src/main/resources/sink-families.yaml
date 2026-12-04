@@ -3606,6 +3606,14 @@ families:
       - pattern: '^javax\.naming\.directory\.DirContext\.search(/\d+)?'
         breakout: ldap
         arg_index: [0, 1, 2, 3]
+      # The JNDI list and lookup take the NAME of an entry, and a name that
+      # carries the attacker's text is an injection too -- the directory
+      # parses it as part of the same filter expression. The method is
+      # inherited from Context, but the CALL carries the receiver's own
+      # type, so the entry has to name DirContext as well as Context.
+      - pattern: '^javax\.naming\.directory\.DirContext\.(list|listBindings|lookup|lookupLink)(/\d+)?'
+        breakout: ldap
+        arg_index: 0
       - pattern: '^javax\.naming\.spi\.DirStateFactory\$Result\.\<init\>(/\d+)?'
         arg_index: 0
       - pattern: '^javax\.naming\.spi\.NamingManager\.(getInitialContext|getObjectInstance|getURLContext)(/\d+)?'
@@ -3725,6 +3733,17 @@ families:
         # the second argument, which is this family's own default.
         - pattern: '^<unknown>\.search\b(/\d+)?'
           breakout: ldap
+        # python-ldap's synchronous variants put the filter in the THIRD
+        # argument -- (base, scope, filter) -- and the distinguished name in
+        # the FIRST -- (dn, attribute, value). The word boundary is what
+        # keeps `search` from naming `search_s`, whose filter sits one
+        # position further along.
+        - pattern: '^<unknown>\.search_s\b(/\d+)?'
+          breakout: ldap
+          arg_index: 2
+        - pattern: '^<unknown>\.compare_s\b(/\d+)?'
+          breakout: ldap
+          arg_index: 0
       typescript,javascript,arkts:
         # The client objects are local variables, so the catalogue cannot know
         # their owner: the method name alone is what the engine's callee key
@@ -3738,6 +3757,26 @@ families:
           breakout: ldap
           arg_index: 0
         - pattern: '^"ldapjs"\.Client\.(compare|search)\b(/\d+)?'
+          breakout: ldap
+          arg_index: 0
+        # A bind names the entry it binds to, and that name is parsed by the
+        # directory just like a filter is.
+        - pattern: '^bind\b(/\d+)?'
+          breakout: ldap
+          arg_index: 0
+        - pattern: '^"ldapjs"\.Client\.bind\b(/\d+)?'
+          breakout: ldap
+          arg_index: 0
+      go:
+        # go-ldap builds the request object itself, and the filter is one of
+        # its arguments -- (base, scope, deref, size, time, typesOnly,
+        # filter, attributes, controls) -- so the filter is the seventh.
+        - pattern: '^github\.com/go-ldap/ldap/v3\.NewSearchRequest(/\d+)?'
+          breakout: ldap
+          arg_index: 6
+        # A compare names the entry it compares against, and that name is
+        # parsed by the directory just like a filter is.
+        - pattern: '^github\.com/go-ldap/ldap/v3\.Conn\.Compare(/\d+)?'
           breakout: ldap
           arg_index: 0
       php:
