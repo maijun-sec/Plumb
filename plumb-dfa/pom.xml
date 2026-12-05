@@ -519,6 +519,11 @@
                         <!-- R1099: Math.min / Math.max must narrow the
                              range domain like the equivalent guard. -->
                         <include>org/plumb/dfa/checkers/boundary/R1099MathClampRangeTest.java</include>
+                        <!-- The range lattice held plain integer literals only. A
+                             floating-point constant and a bound written as folded
+                             constant arithmetic both fell out of it, so a divisor
+                             or a bound the compiler already knew looked unknown. -->
+                        <include>org/plumb/dfa/checkers/boundary/ConstantFactBoundaryTest.java</include>
                         <!-- R1100: sink arg index comes from
                              sink-families.yaml; the legacy
                              sinkArgumentIndex overrides are unreachable. -->

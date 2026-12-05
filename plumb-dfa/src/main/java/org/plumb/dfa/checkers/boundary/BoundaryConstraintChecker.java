@@ -448,7 +448,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       // we treat constants here so the
       // range is set, not just left as
       // BOTTOM.
-      Long lv = asLong(c);
+      Long lv = constantValue(c);
       if (lv != null) {
         ranges.put(dest, Range.ofConst(lv));
         // Const sources don't have a
@@ -514,6 +514,32 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
             // the result safely).
             if (b.isBottom || b.canBeZero()) {
               yield Range.BOTTOM.withReason("divisor may be 0");
+            }
+            // Two integer constants fold to a known integer. The operands have to be
+            // integer literals: integer division truncates and stays an integer, while
+            // floating-point division does neither, so folding `100.0 / 3.0` to 33 would
+            // put a number in the lattice that the program never holds.
+            //
+            // This is what makes a bound written as a folded constant visible. Juliet's
+            // CWE-191 safe form guards the multiplication with `data > (Byte.MIN_VALUE/2)`,
+            // which the IR reaches as `(-128 DIV 2)`; while the division stayed unevaluated
+            // the guard's bound was unknown, the multiplication looked unbounded, and the
+            // rule reported a multiplication that cannot underflow.
+            if (ins.lhs1 instanceof TacOperand.Const c1
+                && ins.lhs2 instanceof TacOperand.Const c2) {
+              Long x = asLong(c1);
+              Long y = asLong(c2);
+              if (x != null && y != null && y != 0) {
+                if (ins.binop == BinaryOperator.DIV) {
+                  // Long.MIN_VALUE / -1 overflows, and the program would see the wrapped
+                  // value rather than the mathematical one. Leave it unknown.
+                  if (x == Long.MIN_VALUE && y == -1) {
+                    yield Range.BOTTOM.withReason("division overflows");
+                  }
+                  yield Range.ofConst(x / y);
+                }
+                yield Range.ofConst(y == -1 ? 0 : x % y);
+              }
             }
             yield Range.BOTTOM; // safe range is hard; keep BOTTOM
           }
@@ -584,8 +610,11 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
 
   private void propagateUnaryop(TacInstruction ins) {
     if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
-    if (!(ins.lhs1 instanceof TacOperand.TacVar src)) return;
-    Range srcRange = ranges.getOrDefault(src, Range.BOTTOM);
+    // The operand is not always a variable: `data = -1.0f` reaches the IR as a negation of a
+    // literal, and a literal is a known value. Reading the operand through rangeOf keeps that
+    // fact instead of dropping it on the floor, which left every float initialiser looking
+    // unknown to the rules.
+    Range srcRange = rangeOf(ins.lhs1);
     Range result =
         switch (ins.unop) {
           case NEG -> srcRange.neg();
@@ -1480,12 +1509,52 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       return ranges.getOrDefault(v, Range.BOTTOM);
     }
     if (op instanceof TacOperand.Const c) {
-      Long lv = asLong(c);
+      Long lv = constantValue(c);
       if (lv != null) return Range.ofConst(lv);
     }
     return Range.BOTTOM;
   }
 
+  /**
+   * The exact integer value of a constant operand, or {@code null} when the constant is not an
+   * exact integer.
+   *
+   * <p>A floating-point literal counts only when it denotes an integer exactly. {@code 2.0f} is the
+   * value 2; {@code 2.5f} is not, and neither is {@code 0.1f} (whose nearest double is not the
+   * rational number one tenth). Putting a non-integral float into the lattice as an integer would
+   * put a wrong number there, and every bound derived from it would be wrong in the direction that
+   * hides findings.
+   *
+   * <p>The magnitude bound is 2^53: past that a {@code double} cannot represent every integer, so
+   * the cast back to {@code long} would not be the number that was written.
+   */
+  private static Long constantValue(TacOperand.Const c) {
+    Object v = c.value();
+    if (v instanceof Long lv) return lv;
+    if (v instanceof Integer iv) return (long) iv;
+    if (v instanceof Short sv) return (long) sv;
+    if (v instanceof Byte bv) return (long) bv;
+    if (v instanceof Character cv) return (long) (int) cv;
+    if (v instanceof Float fv) return exactIntegral(fv.doubleValue());
+    if (v instanceof Double dv) return exactIntegral(dv);
+    return null;
+  }
+
+  /** The value of a floating-point constant when it denotes an integer exactly, else null. */
+  private static Long exactIntegral(double d) {
+    if (Double.isNaN(d) || Double.isInfinite(d)) return null;
+    if (d != Math.rint(d)) return null;
+    if (Math.abs(d) > 9007199254740992.0d) return null; // 2^53
+    return (long) d;
+  }
+
+  /**
+   * The integer value of a constant operand, or {@code null} when the constant is not an integer.
+   *
+   * <p>Where {@link #constantValue} answers "what number is this", this answers "is this number an
+   * integer". The difference matters wherever the answer decides a fold: integer division truncates
+   * and stays an integer, while floating-point division does neither.
+   */
   private static Long asLong(TacOperand.Const c) {
     Object v = c.value();
     if (v instanceof Long lv) return lv;
