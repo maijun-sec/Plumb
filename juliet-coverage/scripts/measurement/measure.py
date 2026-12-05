@@ -642,6 +642,16 @@ def scan_to_file(cwe: str, cwe_dir: str, rules: list[str], dest: Path) -> dict:
     }
     jar_before = jar_identity()
     status["jar_before"] = jar_before
+    # A failed scan must not leave the PREVIOUS run's findings where the reader
+    # expects this run's. Once the file is there, the two are indistinguishable,
+    # and a stale file reads as a fresh result: a diff against it reports
+    # "nothing changed", which is the answer a wrong jar also gives.
+    #
+    # So the destination is emptied BEFORE the scan, not after it: whatever the
+    # scan does, the file on disk afterwards belongs to this run -- or does not
+    # exist, which says the scan failed.
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.unlink(missing_ok=True)
     started = time.time()
     with tempfile.TemporaryDirectory(prefix="juliet-m-", dir=str(SCRATCH_DIR)) as tmp:
         ndjson = Path(tmp) / "f.ndjson"
@@ -737,6 +747,10 @@ def scan(cwe: str, cwe_dir: str, rules: list[str]) -> tuple[list[dict], str]:
     directory = JULIET_ROOT / cwe_dir
     config = CONFIG_DIR / f"CWE{cwe}.yaml"
     SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
+    # The jar is the engine. A jar that is replaced while the scan runs makes
+    # the result a property of the schedule, not of the program, so the identity
+    # is taken before and after and a change invalidates the measurement.
+    jar_before = jar_identity()
     with tempfile.TemporaryDirectory(prefix="juliet-m-", dir=str(SCRATCH_DIR)) as tmp:
         ndjson = Path(tmp) / "f.ndjson"
         cmd = ["java", "-Xmx" + JAVA_HEAP, "-jar", str(JAR), "scan",
@@ -795,6 +809,13 @@ def scan(cwe: str, cwe_dir: str, rules: list[str]) -> tuple[list[dict], str]:
                     findings.append(json.loads(line))
                 except json.JSONDecodeError:
                     continue
+        jar_after = jar_identity()
+        if jar_after != jar_before:
+            # The jar was replaced while the scan ran. The findings are a
+            # mixture of two engines, so they are not a measurement of either.
+            raise RuntimeError(
+                f"the scanner jar was replaced while the scan for CWE-{cwe} ran; "
+                "the result is not reproducible and is not a measurement.")
         return findings, stderr
 
 
@@ -890,6 +911,7 @@ def main() -> int:
     rule_cwes = load_rule_cwes()
 
     results = []
+    failed = 0
     for cwe in wanted:
         if cwe not in dirs:
             print(f"SKIP CWE-{cwe}: no Juliet directory", flush=True)
@@ -909,11 +931,23 @@ def main() -> int:
                       f"{status['seconds']:.0f}s  jar_stable={status['jar_stable']}",
                       flush=True)
             else:
+                # A family that did not measure is not a family with no findings.
+                # The count is what makes the run's exit code say so.
+                failed += 1
                 print(f"    FAILED: {status['error']}", flush=True)
             continue
 
-        findings, err = scan(cwe, dirs[cwe], rules)
         dest = findings_dir / f"CWE{cwe}.ndjson"
+        # Same reason as in scan_to_file: the previous run's findings must not
+        # survive a scan that fails, because a stale file reads as a fresh one.
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.unlink(missing_ok=True)
+        try:
+            findings, err = scan(cwe, dirs[cwe], rules)
+        except RuntimeError as exc:
+            failed += 1
+            print(f"    FAILED: {exc}", flush=True)
+            continue
         with dest.open("w", encoding="utf-8") as fh:
             for f in findings:
                 fh.write(json.dumps(f, ensure_ascii=False) + "\n")
@@ -935,9 +969,20 @@ def main() -> int:
         # files. There is no summary: the statistics are a separate step,
         # and a summary written here would be scored by the OLD engine's
         # findings whenever the two drifted apart.
+        #
+        # The exit code still says whether every family measured: a run that
+        # failed for one family is not a run whose other families can be read
+        # as a complete measurement.
+        if failed:
+            print(f"FAILED: {failed} of {len(wanted)} families did not measure",
+                  flush=True)
+            return 1
         return 0
     (out / "summary.json").write_text(json.dumps(results, ensure_ascii=False, indent=2),
                                        encoding="utf-8")
+    if failed:
+        print(f"FAILED: {failed} of {len(wanted)} families did not measure", flush=True)
+        return 1
     return 0
 
 

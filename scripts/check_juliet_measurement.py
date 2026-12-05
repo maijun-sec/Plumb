@@ -606,6 +606,109 @@ def check_calls(tmp: Path) -> list[str]:
     return failures
 
 
+def check_scan_integrity(tmp: Path) -> list[str]:
+    """A failed scan must not leave the previous run's findings behind.
+
+    THE DEFECT THIS EXISTS FOR
+
+    A scan that dies (out of memory, a full disk, a jar replaced mid-run) wrote
+    no findings file, so the file from the PREVIOUS run stayed where the reader
+    expected this run's. The two are indistinguishable once the file is there:
+    a diff against it reports "nothing changed", which is the same answer a
+    scan with a different jar gives. That is how a whole family of measurements
+    was read as "unchanged" when it had never been measured with that jar.
+
+    So: the destination is emptied BEFORE the scan, the jar's identity is
+    checked around it, and a run with a family that did not measure exits
+    non-zero.
+    """
+    failures: list[str] = []
+
+    # --- a failed scan leaves no findings file ------------------------------
+    dest = tmp / "CWE999.ndjson"
+    dest.write_text('{"stale": true}\n', encoding="utf-8")
+
+    class _DeadProc:
+        returncode = 1
+        stdout = b""
+        stderr = b"the scan died"
+
+    real_run = measure.subprocess.run
+    try:
+        measure.subprocess.run = lambda *a, **k: _DeadProc()
+        status = measure.scan_to_file("999", "CWE999_Whatever/s01", [], dest)
+    finally:
+        measure.subprocess.run = real_run
+
+    if status.get("ok"):
+        failures.append(
+            "a scan that exited non-zero was reported as a measurement")
+    if dest.exists():
+        failures.append(
+            f"a failed scan left the previous run's findings at {dest.name}: "
+            "a stale file reads as a fresh result, because a diff against it "
+            "reports 'nothing changed'")
+
+    # --- a jar replaced mid-scan invalidates the result ----------------------
+    class _LiveProc:
+        returncode = 0
+        stdout = b""
+        stderr = b""
+
+    def _live_run(cmd, *a, **k):
+        out = cmd[cmd.index("-o") + 1]
+        Path(out).write_text('{"file": "x", "line": 1}\n', encoding="utf-8")
+        return _LiveProc()
+
+    identities = iter(["jar-before", "jar-after"])
+    real_identity = measure.jar_identity
+    real_run = measure.subprocess.run
+    try:
+        measure.subprocess.run = _live_run
+        measure.jar_identity = lambda: next(identities)
+        try:
+            measure.scan("999", "CWE999_Whatever/s01", [])
+            failures.append(
+                "a scan whose jar was replaced while it ran was accepted as a "
+                "measurement: the findings are a mixture of two engines")
+        except RuntimeError:
+            pass
+    finally:
+        measure.subprocess.run = real_run
+        measure.jar_identity = real_identity
+
+    # --- a family that did not measure makes the run exit non-zero ----------
+    real_dirs = measure.cwe_dirs
+    real_scan_to_file = measure.scan_to_file
+    try:
+        measure.cwe_dirs = lambda: {"999": "CWE999_Whatever"}
+        measure.scan_to_file = lambda *a, **k: {
+            "ok": False, "error": "the scan died", "findings": 0, "seconds": 0.0,
+            "exit_code": 1, "jar_before": None, "jar_after": None,
+            "jar_stable": True, "whitelist_mode": "whitelist", "rules": 0,
+            "stderr_tail": "", "cwe": "999", "dir": "CWE999_Whatever",
+        }
+        import sys as _sys
+        argv = _sys.argv
+        _sys.argv = ["measure.py", "999", "--scan-only", "--out", str(tmp / "out"),
+                     "--findings-dir", str(tmp / "out" / "findings"),
+                     "--status-dir", str(tmp / "out" / "status")]
+        try:
+            rc = measure.main()
+        finally:
+            _sys.argv = argv
+    finally:
+        measure.cwe_dirs = real_dirs
+        measure.scan_to_file = real_scan_to_file
+
+    if rc == 0:
+        failures.append(
+            "a run in which a family did not measure exited 0: the caller "
+            "cannot tell a failed sweep from a complete one")
+
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -622,6 +725,7 @@ def main() -> int:
         failures += check_cross_file(tmp)
         failures += check_labels(tmp)
         failures += check_calls(tmp)
+        failures += check_scan_integrity(tmp)
     else:
         import tempfile
 
@@ -630,6 +734,7 @@ def main() -> int:
             failures += check_cross_file(Path(raw))
             failures += check_labels(Path(raw))
             failures += check_calls(Path(raw))
+            failures += check_scan_integrity(Path(raw))
 
     if failures:
         print("FAIL: the measurement does not attribute a helper to its caller")
@@ -640,6 +745,11 @@ def main() -> int:
             "A finding inside a helper belongs to the bad*/good* method that\n"
             "reaches it. Otherwise the measurement reports the corpus's shape\n"
             "as a miss and the engine's precision is unreadable."
+        )
+        print(
+            "A scan that did not finish is not a measurement either: its\n"
+            "findings file must not survive, because a stale file reads as a\n"
+            "fresh result and a diff against it reports 'nothing changed'."
         )
         return 1
     print("OK: a finding inside a helper is attributed to the method that reaches it.")

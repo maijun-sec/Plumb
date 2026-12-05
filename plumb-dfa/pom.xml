@@ -524,6 +524,10 @@
                              constant arithmetic both fell out of it, so a divisor
                              or a bound the compiler already knew looked unknown. -->
                         <include>org/plumb/dfa/checkers/boundary/ConstantFactBoundaryTest.java</include>
+                        <!-- A guard on an absolute value is a statement about the value it was
+                             taken of: Math.abs(data) > 0.000001 proves data is not zero, but the
+                             guard was recorded on the call's result, so the rule never saw it. -->
+                        <include>org/plumb/dfa/checkers/boundary/AbsGuardDivZeroTest.java</include>
                         <!-- R1100: sink arg index comes from
                              sink-families.yaml; the legacy
                              sinkArgumentIndex overrides are unreachable. -->

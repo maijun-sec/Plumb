@@ -25,6 +25,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.plumb.dfa.checkers.StringConcatTracker;
@@ -123,6 +124,21 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   private final GuardTracker guardTracker = new GuardTracker();
 
   /**
+   * The argument of every {@code Math.abs} call in this function, keyed by the call's result
+   * variable.
+   *
+   * <p>A guard on the absolute value says something about the value it was taken of: {@code
+   * Math.abs(data) > 0.000001} proves {@code data} is not zero, because a zero has an absolute
+   * value of zero. The guard itself is recorded on the RESULT of the call -- the guard's subject is
+   * the temporary the call wrote, not the variable the caller cares about -- so without this map
+   * the connection between the two cannot be made.
+   *
+   * <p>The engine has no semantics for {@code Math.abs} (it is a plain call in the IR), so this is
+   * where the one fact the arithmetic rules need is recovered.
+   */
+  private final Map<TacOperand.TacVar, TacOperand.TacVar> absArguments = new LinkedHashMap<>();
+
+  /**
    * Which values this function has shown to hold strings.
    *
    * <p>The arithmetic rules must not report a concatenation: adding two strings does not overflow.
@@ -188,6 +204,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     guardTracker.clear();
     reported.clear();
     strings.clear();
+    absArguments.clear();
     // The caller-seeded ranges are PER FUNCTION. They are cleared at every
     // CALL as well, but a function whose body has no call never clears them,
     // and the map's keys are variable names -- a TacVar is identified by its
@@ -246,6 +263,89 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       b.recordParamOp(i, new Operation.RangeSeed(i, r));
     }
     return b.build();
+  }
+
+  /**
+   * Record the argument of a {@code Math.abs} call, so a guard on the absolute value can be read
+   * back as a statement about the value it was taken of.
+   *
+   * <p>The IR carries {@code Math.abs} as an ordinary call with no semantics attached: the result
+   * is a fresh temporary and nothing else says what it holds. The one fact the arithmetic rules
+   * need is the link between that temporary and the argument, and this is where it is kept.
+   */
+  private void recordAbsCall(TacInstruction ins) {
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    String sig = ins.calleeSig;
+    if (sig == null) return;
+    if (!sig.equals("Math.abs/1") && !sig.equals("java.lang.Math.abs/1")) return;
+    // args[0] is the synthesised receiver slot; the caller's argument is args[1].
+    if (ins.args.size() < 2) return;
+    if (!(ins.args.get(1) instanceof TacOperand.TacVar arg)) return;
+    absArguments.put(dest, arg);
+  }
+
+  /**
+   * Is {@code varName} provably non-zero because a guard in force here says its absolute value is
+   * above a bound that excludes zero?
+   *
+   * <p>{@code Math.abs(x)} is never negative, so a guard that puts it strictly above a non-negative
+   * bound proves {@code x} is not zero:
+   *
+   * <pre>{@code
+   * if (Math.abs(data) > 0.000001) { 100.0 / data; }   // data cannot be zero here
+   * }</pre>
+   *
+   * <p>The guard is read from the ENGINE's guard stack, which is built in the translator's linear
+   * layout and snapshotted by instruction position. The checker's own tracker is fed in CFG order,
+   * where a guard that leaks past the end of its block would make this refutation fire on a path
+   * the guard does not hold -- and a leaked guard hides real findings, so the path-correct source
+   * is the one to read.
+   *
+   * @param ctx the analysis context
+   * @param varName the name of the variable the sink asks about
+   * @return true when the variable is provably non-zero
+   */
+  private boolean isProvenNonZeroByAbsGuard(AnalysisContext ctx, String varName) {
+    if (ctx == null || varName == null) return false;
+    GuardTracker tracker = ctx.functionGuards();
+    if (tracker == null) return false;
+    List<GuardTracker.Guard> active;
+    int index = ctx.currentInstructionIndex();
+    if (tracker.hasRecordedPositions() && index >= 0) {
+      active = tracker.guardsAt(index);
+    } else {
+      active = tracker.activeGuards();
+    }
+    if (active == null || active.isEmpty()) return false;
+    for (GuardTracker.Guard g : active) {
+      TacOperand.TacVar subject = g.boundedVar();
+      if (subject == null) continue;
+      TacOperand.TacVar argument = absArguments.get(subject);
+      if (argument == null || !argument.name().equals(varName)) continue;
+      String literal = g.literalDescription();
+      if (literal == null) continue;
+      if (g.op() == BinaryOperator.NE) {
+        // `Math.abs(x) != 0` says the same thing as `x != 0`.
+        return true;
+      }
+      double bound;
+      try {
+        bound = Double.parseDouble(literal.trim());
+      } catch (NumberFormatException nfe) {
+        // A bound that is not a number ("Byte.MAX_VALUE", "array.length") says nothing about
+        // zero-ness.
+        continue;
+      }
+      if (g.op() == BinaryOperator.GT && bound >= 0.0) {
+        // |x| > bound >= 0  =>  |x| > 0  =>  x != 0
+        return true;
+      }
+      if (g.op() == BinaryOperator.GE && bound > 0.0) {
+        // |x| >= bound > 0  =>  |x| > 0  =>  x != 0
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -409,7 +509,10 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       case BINOP -> propagateBinop(ins, ctx);
       case UNARYOP -> propagateUnaryop(ins);
       case FIELDLOAD -> propagateFieldLoad(ins);
-      case CALL -> propagateRangeFromCalleeSummary(ins, ctx);
+      case CALL -> {
+        propagateRangeFromCalleeSummary(ins, ctx);
+        recordAbsCall(ins);
+      }
       default -> {
         /* ARRAYLOAD / ARRAYSTORE / NEWARRAY handled below */
       }
@@ -801,7 +904,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // `emitGuard` only emits BOUNDING_OPS. This
     // hook fires BEFORE Tier 0 so the cheap
     // NE-vs-sink check short-circuits both tiers.
-    if (sinkPredicate != null && isRefutedByNonZeroGuard(sinkPredicate)) {
+    if (sinkPredicate != null && isRefutedByNonZeroGuard(ctx, sinkPredicate)) {
       return false;
     }
     // Tier -1 type-bound refutation. The
@@ -961,7 +1064,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * directly because it already holds the right set and is the same source of truth the {@code
    * isGuardedBy(rhs, NE)} query would consult.
    */
-  private boolean isRefutedByNonZeroGuard(String sinkPredicate) {
+  private boolean isRefutedByNonZeroGuard(AnalysisContext ctx, String sinkPredicate) {
     if (sinkPredicate == null || guardTracker == null) return false;
     // Parse the sink predicate for the
     // `var <op> <literal>` shape (optionally
@@ -1010,6 +1113,12 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       // (`var * k == L`) are rare; fall
       // through to Tier 0/1.
       return false;
+    }
+    // The guard may not name the variable at all: a guard on `Math.abs(data)` still says
+    // something about `data`. This is the shape the corpus uses to guard a divisor --
+    // `if (Math.abs(data) > 0.000001) { 100.0 / data; }` -- and the divisor is not zero there.
+    if ("==".equals(sinkOp) && adjustedLit == 0 && isProvenNonZeroByAbsGuard(ctx, sinkVar)) {
+      return true;
     }
     // Scan the active guard stack for a
     // matching NE on the same var against

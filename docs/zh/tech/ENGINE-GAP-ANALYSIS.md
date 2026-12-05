@@ -53,7 +53,7 @@
 **整条机制都在，而输入永远是 `null`。**
 
 后果：求解器实际只对**一类** checker 可达 —— boundary checker，它们自己构造合取式
-（`checkers/boundary/BoundaryConstraintChecker.java:854`）。
+（`checkers/boundary/BoundaryConstraintChecker.java:957`）。
 而误报真正发生的 55 条 taint 规则，**一次都没有问过求解器**。
 
 ### 1.1 同样形态的另外两处死结构

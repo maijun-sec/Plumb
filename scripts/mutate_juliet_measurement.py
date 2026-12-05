@@ -130,6 +130,33 @@ MUTATIONS = [
         "    body_lines = strip_comments(lines)",
         "    body_lines = lines",
     ),
+    (
+        "the previous run's findings survive a failed scan",
+        MEASUREMENT / "measure.py",
+        "    dest.parent.mkdir(parents=True, exist_ok=True)\n"
+        "    dest.unlink(missing_ok=True)\n",
+        "    dest.parent.mkdir(parents=True, exist_ok=True)\n",
+    ),
+    (
+        "a jar replaced while the scan runs is accepted",
+        MEASUREMENT / "measure.py",
+        "        jar_after = jar_identity()\n"
+        "        if jar_after != jar_before:\n",
+        "        jar_after = jar_identity()\n"
+        "        if False:\n",
+    ),
+    (
+        "a run with a family that did not measure exits zero",
+        MEASUREMENT / "measure.py",
+        "        if failed:\n"
+        "            print(f\"FAILED: {failed} of {len(wanted)} families did not measure\",\n"
+        "                  flush=True)\n"
+        "            return 1\n",
+        "        if failed:\n"
+        "            print(f\"FAILED: {failed} of {len(wanted)} families did not measure\",\n"
+        "                  flush=True)\n"
+        "            return 0\n",
+    ),
 ]
 
 
@@ -142,8 +169,12 @@ def main() -> int:
     for name, path, original, replacement in MUTATIONS:
         backup = path.read_text(encoding="utf-8")
         if original not in backup:
-            print(f"SKIP  {name}: the pattern is not in {path.name}")
-            continue
+            # A mutation whose pattern is missing was never applied, so it
+            # proves nothing. SKIPPING it says "the gate bites" about a
+            # mutation that never ran -- the silence is the failure mode
+            # this script exists to catch, so it fails instead.
+            print(f"MISSING {name}: the pattern is not in {path.name}")
+            return 1
         try:
             path.write_text(backup.replace(original, replacement, 1), encoding="utf-8")
             if run_gate():
