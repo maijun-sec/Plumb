@@ -110,13 +110,43 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * var x bounded by ...?" and we can reuse cross-checker guards (e.g. DivZeroChecker records
    * {@code data != 0}, our overflow check consumes it).
    *
-   * <p>value is a {@code List<String>} rather than a single string so that nested BRANCH guards on
-   * the same variable (e.g. Juliet CWE-190 s67b goodB2GSink: {@code if (data > 0) { if (data <
+   * <p>value is a {@code List<GuardFact>} rather than a single string so that nested BRANCH guards
+   * on the same variable (e.g. Juliet CWE-190 s67b goodB2GSink: {@code if (data > 0) { if (data <
    * Byte.MAX_VALUE/2) { data * 2 }}}) are all conjoined in the Z3 path condition. Previously this
    * map was {@code Map<TacVar, String>}; a second {@code emitGuard} call on the same var overwrote
    * the first, and nested guards never reached the solver.
    */
-  private final Map<TacOperand.TacVar, java.util.List<String>> guards = new LinkedHashMap<>();
+  private final Map<TacOperand.TacVar, java.util.List<GuardFact>> guards = new LinkedHashMap<>();
+
+  /**
+   * A guard, together with the instruction that established it.
+   *
+   * <p>The position matters. This table accumulates guards per variable for the whole function and
+   * never removes one, so a guard proved on one branch used to reach a sink on another branch: the
+   * bounds of the two branches were met together, the interval came out narrower than either
+   * branch, and a multiplication that could underflow was refuted as impossible.
+   *
+   * <p>Carrying the instruction index lets a sink see only the guards that were established
+   * <em>before</em> it, which is the path the program actually took to reach it.
+   */
+  private static final class GuardFact {
+    final String desc;
+    final int instructionIndex;
+
+    GuardFact(String desc, int instructionIndex) {
+      this.desc = desc;
+      this.instructionIndex = instructionIndex;
+    }
+  }
+
+  /**
+   * The index of the instruction currently being checked.
+   *
+   * <p>A guard is in force for a sink only if it was established at an earlier instruction. The
+   * checker instance belongs to one analysis worker (the engine hands each worker its own set via a
+   * supplier), so a plain field is safe here.
+   */
+  private int currentInstructionIndex = -1;
 
   /**
    * BRANCH/JUMP-aware literal comparison tracker (same machinery the strict taint checkers use).
@@ -499,6 +529,9 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   @Override
   public void checkInstruction(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
     super.checkInstruction(ins, fn, ctx);
+    // Where this instruction sits. A guard is in force for a sink only if the guard was
+    // established at an earlier instruction, so the guards table is filtered by this index.
+    currentInstructionIndex = ctx.currentInstructionIndex();
     guardTracker.track(ins);
     // Note what the instruction holds, before the sink test below reads it: a
     // concatenation is not arithmetic, and the value it produces is a string
@@ -564,6 +597,10 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
         lineage.remove(dest);
       }
     }
+    // A new value for this variable: the guards proved about the OLD value say nothing about it.
+    // `if (data > 100) { ... } data = 5; data * 2;` -- the `data > 100` bound does not hold after
+    // the assignment, and keeping it would let the rule refute a multiplication that can overflow.
+    guards.remove(dest);
   }
 
   /**
@@ -876,7 +913,29 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // append rather than overwrite so nested
     // BRANCH guards on the same variable stack up
     // and all reach the Z3 conjunction in isReachable.
-    guards.computeIfAbsent(v, k -> new java.util.ArrayList<>()).add(desc);
+    //
+    // The instruction index travels with the guard: a sink may only use the guards that were
+    // established before it, otherwise a guard proved on a sibling branch narrows the bounds of
+    // this branch too.
+    guards
+        .computeIfAbsent(v, k -> new java.util.ArrayList<>())
+        .add(new GuardFact(desc, currentInstructionIndex));
+  }
+
+  /**
+   * Is the guard in force at the instruction being checked?
+   *
+   * <p>A guard established at an earlier instruction holds on the path that reaches the current
+   * one. A guard established later does not: it was proved on a sibling branch, and using it would
+   * narrow that branch's sink with bounds that branch never had.
+   *
+   * <p>When the current position is unknown the answer is yes -- keeping every guard is the
+   * conservative direction, and it is the behaviour this checker had before the position was
+   * tracked.
+   */
+  private boolean isInForce(GuardFact gf) {
+    if (currentInstructionIndex < 0) return true;
+    return gf.instructionIndex < currentInstructionIndex;
   }
 
   /**
@@ -988,10 +1047,11 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
         }
       }
     }
-    for (java.util.List<String> guardList : guards.values()) {
-      for (String g : guardList) {
+    for (java.util.List<GuardFact> guardList : guards.values()) {
+      for (GuardFact gf : guardList) {
+        if (!isInForce(gf)) continue;
         if (conjunction.length() > 0) conjunction.append(" && ");
-        conjunction.append("(").append(g).append(")");
+        conjunction.append("(").append(gf.desc).append(")");
       }
     }
     if (conjunction.length() > 0) {
@@ -1279,11 +1339,12 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     for (var entry : withFalseEdges.entrySet()) {
       TacOperand.TacVar v = entry.getKey();
       Range r = entry.getValue();
-      java.util.List<String> guardList = guards.get(v);
+      java.util.List<GuardFact> guardList = guards.get(v);
       if (guardList == null) continue;
       Range narrowed = r;
-      for (String g : guardList) {
-        java.util.regex.Matcher m = symMatcher.reset(g);
+      for (GuardFact gf : guardList) {
+        if (!isInForce(gf)) continue;
+        java.util.regex.Matcher m = symMatcher.reset(gf.desc);
         if (!m.find()) continue;
         String sym = m.group(2);
         long lit = Long.parseLong(m.group(3));
