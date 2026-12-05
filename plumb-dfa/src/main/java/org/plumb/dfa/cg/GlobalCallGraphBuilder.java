@@ -164,6 +164,28 @@ public final class GlobalCallGraphBuilder {
         ownerKeyToCanonical.computeIfAbsent(key, k -> new ArrayList<>()).add(fn.signature());
       }
     }
+    // The OWNER-AWARE index that keeps the CLASS of the callee.
+    //
+    // The index above answers with the callee's SIGNATURE, and a signature does not name a class:
+    // two classes that declare a method of the same name and arity share it. The global store
+    // keeps ONE function per signature, so a lookup of a shared signature returns whichever class
+    // the store happened to hold -- and a call that NAMED its owner would then be wired to a
+    // different class's method.
+    //
+    // The effect is not a wrong summary under a right key: it is a call graph edge that points at
+    // the wrong method. The real callee becomes a node nobody calls, so it is analysed AFTER its
+    // caller, and the caller's lookup finds no summary for it at all. The taint that the callee
+    // produces never crosses the call, and the finding is missing from the file that holds the
+    // sink.
+    //
+    // This index answers with the callee's MERGED KEY, which names the class as well as the
+    // signature, so an owner-aware match is exact.
+    java.util.Map<String, java.util.List<String>> ownerKeyToMerged = new HashMap<>();
+    for (TacFunction fn : store.allFunctions()) {
+      for (String key : CallGraphBuilder.ownerKeysOf(fn)) {
+        ownerKeyToMerged.computeIfAbsent(key, k -> new ArrayList<>()).add(mergedKey(fn));
+      }
+    }
 
     for (TacFunction fn : store.allFunctions()) {
       // use the MergedProgram's merged key
@@ -210,7 +232,12 @@ public final class GlobalCallGraphBuilder {
         // callee node and breaking the cross-fn summary fold.
         String nodeSig =
             r723ResolveCalleeSigGlobal(
-                calleeSig, callerMk, bareNameToCanonical, ownerKeyToCanonical, ins.args);
+                calleeSig,
+                callerMk,
+                bareNameToCanonical,
+                ownerKeyToCanonical,
+                ownerKeyToMerged,
+                ins.args);
 
         // normalize to MergedProgram merged key so
         // {@link org.plumb.dfa.engine.DfaEngine#orderedFunctions}
@@ -285,7 +312,20 @@ public final class GlobalCallGraphBuilder {
       String callerMergedKey,
       java.util.Map<String, java.util.List<String>> bareNameToCanonical,
       java.util.Map<String, java.util.List<String>> ownerKeyToCanonical,
+      java.util.Map<String, java.util.List<String>> ownerKeyToMerged,
       List<TacOperand> args) {
+    // A call that NAMES its owner is resolved against the owner-aware index that keeps the
+    // CLASS of the callee.
+    //
+    // This has to come first, because the resolution below answers with the callee's bare
+    // signature, and a bare signature does not say which class it belongs to. Two classes that
+    // declare a method of the same name and arity share that signature, and the global store
+    // keeps one function per signature -- so the class the edge ends up pointing at would be
+    // decided by the store's slot rather than by the call site. The real callee would then be a
+    // node nobody calls, analysed after its caller, and the caller's lookup would find no
+    // summary for it: the taint the callee produces never crosses the call.
+    String byNamedOwner = resolveByNamedOwner(calleeSig, ownerKeyToMerged);
+    if (byNamedOwner != null) return byNamedOwner;
     // Delegate to existing core for the basic resolution.
     String resolved =
         CallGraphBuilder.r48ResolveCalleeSigCore(
@@ -328,6 +368,57 @@ public final class GlobalCallGraphBuilder {
       return callerEnc + " :: " + candidate.signature();
     }
     return resolved;
+  }
+
+  /**
+   * Resolve a call that NAMES its owner against the owner-aware index that keeps the class.
+   *
+   * <p>The index is keyed by "owner.method/arity" and answers with merged keys, so a hit names the
+   * class the method is declared in -- which a bare signature cannot.
+   *
+   * <p>When the call names its owner by its SIMPLE name and two classes of that name exist in the
+   * program, the call does not say which of them it means. No answer is returned then, and the
+   * caller falls back to its own resolution: guessing here would be the very defect this method
+   * exists to remove.
+   *
+   * @param calleeSig the call's callee signature
+   * @param ownerKeyToMerged the owner-aware index that keeps the class
+   * @return the merged key of the named method, or null when the call names no owner or the owner
+   *     is ambiguous
+   */
+  private static String resolveByNamedOwner(
+      String calleeSig, java.util.Map<String, java.util.List<String>> ownerKeyToMerged) {
+    if (calleeSig == null || ownerKeyToMerged == null || ownerKeyToMerged.isEmpty()) return null;
+    java.util.List<String> candidates =
+        CallGraphBuilder.ownerCandidatesFor(calleeSig, ownerKeyToMerged);
+    if (candidates == null || candidates.isEmpty()) return null;
+    if (candidates.size() == 1) return candidates.get(0);
+    // Several classes share the simple name the call used. The call may have spelled the owner
+    // in full, and then the full name decides.
+    String owner = ownerAsSpelled(calleeSig);
+    if (owner != null && owner.indexOf('.') >= 0) {
+      for (String merged : candidates) {
+        if (owner.equals(enclosingClassOf(merged))) return merged;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The owner of a call, spelled the way the call spelled it.
+   *
+   * @param calleeSig the call's callee signature
+   * @return the owner, or null when the call names none
+   */
+  private static String ownerAsSpelled(String calleeSig) {
+    if (calleeSig == null) return null;
+    String canonical = org.plumb.tac.ir.CalleeKeyNormalizer.canonicalCalleeKey(calleeSig);
+    if (canonical == null) return null;
+    int slash = canonical.lastIndexOf('/');
+    String qualified = slash < 0 ? canonical : canonical.substring(0, slash);
+    int dot = qualified.lastIndexOf('.');
+    if (dot < 0) return null;
+    return qualified.substring(0, dot);
   }
 
   /**

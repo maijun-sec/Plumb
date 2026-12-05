@@ -680,6 +680,19 @@
                              stay quiet on it. -->
                         <include>org/plumb/dfa/checkers/taint/NumericTruncationCwe197Test.java</include>
 
+                        <!-- A call site that NAMES its callee's class is wired to
+                             that class. The global store keeps one function per
+                             SIGNATURE, and a signature names no class, so the
+                             edge used to point at whichever class the store held
+                             for that signature. The real callee then became a
+                             node nobody calls, it was analysed after its caller,
+                             and the taint it produced never crossed the call:
+                             the finding was missing from the file that holds the
+                             sink. The control without a sibling matters, because
+                             the shape and the defect look the same when only one
+                             class declares the method. -->
+                        <include>org/plumb/dfa/cg/CrossClassSameNameCallTest.java</include>
+
                         <!-- A concatenation is not an arithmetic hazard. The
                              arithmetic rules could only see a string LITERAL next
                              to the operation, so a concatenation whose

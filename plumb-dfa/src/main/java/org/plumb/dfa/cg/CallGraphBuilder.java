@@ -685,7 +685,7 @@ public final class CallGraphBuilder {
    * @param ownerKeyToCanonical the owner-qualified index
    * @return the candidates, or {@code null} when the call names no owner
    */
-  private static java.util.List<String> ownerCandidatesFor(
+  static java.util.List<String> ownerCandidatesFor(
       String calleeSig, java.util.Map<String, java.util.List<String>> ownerKeyToCanonical) {
     if (calleeSig == null) return null;
     String canonical = org.plumb.tac.ir.CalleeKeyNormalizer.canonicalCalleeKey(calleeSig);
