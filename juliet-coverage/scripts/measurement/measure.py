@@ -46,6 +46,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent.parent
 JULIET_ROOT = Path(r"D:\work\tmp\Juliet_Java\src\testcases")
 JULIET_CSV = Path(r"D:\work\tmp\Juliet_Java\testcases_detail.csv")
+# The corpus's own per-example labels: which method of which file is a
+# vulnerable example and which is a fixed one.
+JULIET_EXAMPLES_CSV = Path(r"D:\work\tmp\Juliet_Java\examples_detail.csv")
 CONFIG_DIR = REPO / "juliet-coverage" / "configs"
 JAR = REPO / "plumb-main" / "target" / "plumb-main-0.1.0-SNAPSHOT-all.jar"
 
@@ -116,6 +119,11 @@ def live_rule_cwes() -> dict[str, list[str]]:
 # scratch space is chosen explicitly, and it is checked for room before
 # each scan.
 SCRATCH_DIR = Path(r"D:\cache\juliet-scratch")
+
+# How many processes build the method-span tables in parallel.
+# The corpus is 46,793 files and reading them all on one thread is the slowest
+# part of the scoring.
+SCORE_JOBS = max(1, (os.cpu_count() or 4) - 1)
 
 # Juliet's own driver files: they are not testcases.
 DRIVER_FILES = {"Main.java", "ServletMain.java"}
@@ -273,6 +281,182 @@ def method_spans(path: Path, wanted: list[str]) -> dict:
     return spans
 
 
+def load_case_groups() -> dict:
+    """{cwe: [ {"files": [...], "methods": [...]} ]} -- the ground truth's grouping.
+
+    A CROSS-FILE variant spans several files, and the CSV lists them together
+    in ONE row: the row is one testcase, made of a testcase file and the
+    helper files it reaches.  The per-file truth cannot keep that -- it keys
+    by file name -- and the scorer needs it, because the call that carries the
+    defect from the source file to the sink file crosses the group.
+
+    @return the groups, keyed by CWE number; never null
+    """
+    groups: dict[str, list[dict]] = {}
+    with JULIET_CSV.open(newline="", encoding="utf-8", errors="replace") as fh:
+        for row in csv.DictReader(fh):
+            cwe = norm_cwe(row.get("CWE_ID") or "")
+            files = (row.get("FILES") or "").strip()
+            methods = (row.get("METHODS") or "").strip()
+            if not cwe or not files:
+                continue
+            names = [m.strip() for m in re.split(r"[;,]", methods) if m.strip()]
+            bucket = groups.setdefault(cwe, [])
+            bucket.append({
+                "files": [f.strip() for f in files.split(";") if f.strip()],
+                "methods": names,
+                "variant": (row.get("FUNCTIONAL_VARIANT") or "").strip(),
+                "flow": (row.get("FLOW_VARIANT") or "").strip(),
+            })
+    return groups
+
+
+def load_example_labels() -> dict:
+    """{cwe: {(file, method): "POSITIVE" | "NEGATIVE"}} -- the corpus's labels.
+
+    The corpus labels every EXAMPLE it ships: which method of which file is
+    a vulnerable one and which is a fixed one.  That label is the ground
+    truth, and it says things the NAME cannot.
+
+    The corpus calls the vulnerable action of a testcase `action`, and calls
+    the fixed one `action` as well -- in two files of the SAME testcase.  A
+    rule that reads the name prefix calls both "neither", so a real positive
+    and a real negative both fall out of the measurement.  The corpus's own
+    labels are what tells them apart.
+
+    The label of a method is the label of its DECLARATION SITE: the same
+    name in two files of one testcase is a positive in one and a negative
+    in the other.
+
+    @return the labels, keyed by CWE number; never null
+    """
+    labels: dict[str, dict[tuple[str, str], str]] = {}
+    if not JULIET_EXAMPLES_CSV.is_file():
+        return labels
+    with JULIET_EXAMPLES_CSV.open(newline="", encoding="utf-8", errors="replace") as fh:
+        for row in csv.DictReader(fh):
+            cwe = norm_cwe(row.get("CWE_ID") or "")
+            label = (row.get("LABEL") or "").strip().upper()
+            method = (row.get("METHOD") or "").strip()
+            path = (row.get("FILE_PATH") or "").strip()
+            if not cwe or label not in ("POSITIVE", "NEGATIVE"):
+                continue
+            if not method or method.startswith("file:"):
+                continue
+            name = os.path.basename(path)
+            if not name.endswith(".java"):
+                continue
+            labels.setdefault(cwe, {})[(name, method)] = label
+    return labels
+
+
+def callers_of(path: Path, spans: dict) -> dict:
+    """callee method name -> the method that calls it.
+
+    The FULL call map of one file: every method that some method in the file
+    calls, and the caller.
+
+    This is what tells a CANONICAL method from a HELPER.  A method that
+    nothing in the file calls is canonical -- it is the method the corpus
+    calls the vulnerable one or the fixed one.  A method that something calls
+    is a helper of that something, and a finding inside it belongs to the
+    caller.
+
+    The NAME cannot make that distinction: Juliet names a helper after its
+    role, so the sink helper of the vulnerable method is called `badSink` and
+    the sink helper of a fixed method is called `goodG2BSink`.  Both start
+    with "bad"/"good", so a rule that reads the name calls them canonical.
+
+    @param path the file
+    @param spans the file's method spans
+    @return the call map; empty when the file cannot be read
+    """
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}
+    lines = text.splitlines()
+
+    out: dict[str, str] = {}
+    body_lines = strip_comments(lines)
+    for method, (start, end) in spans.items():
+        if method == "main":
+            # The corpus's `main` is the JUnit driver: it RUNS the testcase,
+            # it is not part of the testcase's flow.  A call from it says
+            # nothing about which method reaches the defect, and taking it
+            # for a call would make the testcase's own method a helper of
+            # the driver.
+            continue
+        body = body_lines[start - 1 : end]
+        for callee in spans:
+            if callee == method:
+                continue
+            pattern = call_pattern(callee)
+            for line in body:
+                if pattern.search(line) is None:
+                    continue
+                out.setdefault(callee, method)
+                break
+    return out
+
+
+def strip_comments(lines: list) -> list:
+    """The lines with the comments removed, and the line count unchanged.
+
+    A comment can NAME a method: the corpus writes
+    `/* goodG2B() - use goodsource and badsink */`.  A call map that reads
+    the comment believes a call that is not there, and the method it names
+    stops being a testcase method of its own.
+
+    @param lines the file's lines
+    @return the same lines, with the comments blanked out
+    """
+    out: list = []
+    in_block = False
+    for line in lines:
+        stripped = line
+        if in_block:
+            end = stripped.find("*/")
+            if end == -1:
+                out.append("")
+                continue
+            stripped = stripped[end + 2:]
+            in_block = False
+        while True:
+            start = stripped.find("/*")
+            if start == -1:
+                break
+            end = stripped.find("*/", start + 2)
+            if end == -1:
+                stripped = stripped[:start]
+                in_block = True
+                break
+            stripped = stripped[:start] + " " + stripped[end + 2:]
+        # A line comment.  `//` inside a URL is not a comment, so the search
+        # skips the one that follows a colon.
+        pos = stripped.find("//")
+        while pos != -1 and pos > 0 and stripped[pos - 1] == ":":
+            pos = stripped.find("//", pos + 1)
+        if pos != -1:
+            stripped = stripped[:pos]
+        out.append(stripped)
+    return out
+
+
+def call_pattern(callee: str) -> "re.Pattern":
+    """The pattern of a call to this method, anywhere in a line.
+
+    A call may be anywhere in the line and may have arguments:
+    `data = bad_source();` and `badSink(data);` are calls just as much as
+    `bad_source();` is.  The name has to be the WHOLE name, so
+    `myBadSource(` is not a call to `badSource`.
+
+    @param callee the method's name
+    @return the pattern that matches a call to it
+    """
+    return re.compile(r"(?<![\w])" + re.escape(callee) + r"\s*\(")
+
+
 def helper_callers(path: Path, spans: dict) -> dict:
     """helper method name -> the bad*/good* method that calls it.
 
@@ -293,35 +477,22 @@ def helper_callers(path: Path, spans: dict) -> dict:
 
     Only a DIRECT call counts, and only from a `bad*`/`good*` method: the
     corpus's helpers are called from exactly one place.
-    """
-    try:
-        text = path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return {}
-    lines = text.splitlines()
 
-    out: dict[str, str] = {}
-    for method, (start, end) in spans.items():
-        if not (method.startswith("bad") or method.startswith("good")):
-            continue
-        body = lines[start - 1 : end]
-        for helper in spans:
-            if helper == method:
-                continue
-            if helper.startswith("bad") or helper.startswith("good"):
-                continue
-            needle = helper + "("
-            for line in body:
-                stripped = line.strip()
-                if not stripped.startswith(needle):
-                    continue
-                # The call must be the helper's NAME and nothing else --
-                # `helperBad()` or `this.helperBad()`, not `helperBadCount`.
-                after = stripped[len(needle) :]
-                if after.startswith(")"):
-                    out.setdefault(helper, method)
-                    break
-    return out
+    This is the narrow view of {@link #callers_of}: the wide one.  The wide
+    one is the single implementation -- a second copy of the call-matching
+    rules would drift from this one, and the drift would be invisible.
+
+    @param path the file
+    @param spans the file's method spans
+    @return the helper -> caller map
+    """
+    full = callers_of(path, spans)
+    return {
+        helper: caller
+        for helper, caller in full.items()
+        if not (helper.startswith("bad") or helper.startswith("good"))
+        and (caller.startswith("bad") or caller.startswith("good"))
+    }
 
 
 # A method DECLARATION in a Juliet testcase: a visibility modifier or a
@@ -630,149 +801,53 @@ def scan(cwe: str, cwe_dir: str, rules: list[str]) -> tuple[list[dict], str]:
 # ---------------------------------------------------------------------------
 # Classification
 # ---------------------------------------------------------------------------
-def finding_cwes(finding: dict, rule_cwes: dict) -> list[str]:
-    """The CWE labels the finding itself carries."""
-    out = []
-    for key in ("cwe", "cwe_id", "cweIds", "cwes"):
-        v = finding.get(key)
-        if isinstance(v, list):
-            out.extend(norm_cwe(str(x)) for x in v)
-        elif v:
-            out.append(norm_cwe(str(v)))
-    rid = finding.get("rule_id") or ""
-    out.extend(rule_cwes.get(rid, []))
-    seen, uniq = set(), []
-    for c in out:
-        if c and c not in seen:
-            seen.add(c)
-            uniq.append(c)
-    return uniq
+def score_findings(cwe, findings_path, truth, rule_cwes, only_files=None,
+                   groups=None, labels=None):
+    """Score one CWE's findings with the METHOD-level scorer.
 
+    The unit of the measurement is the METHOD: a `bad*` method is a positive
+    and a `good*` method is a negative, and a finding inside a helper method
+    belongs to the `bad*`/`good*` method that calls it.  That is what
+    `score.py` measures, and `score.py` is the scorer the measurement README
+    documents.
 
-def classify(cwe: str, findings: list[dict], truth: dict, rule_cwes: dict) -> dict:
-    """Classify findings against the method-level ground truth, CWE-exactly."""
-    files = truth.get(cwe, {})
-    span_cache: dict[str, dict] = {}
+    **Why the file-level scorer is gone.**  It disagreed with the method-level
+    one on every CROSS-FILE variant, and it disagreed in the direction that
+    flatters the engine:
 
-    def spans_for(name: str) -> dict:
-        if name not in span_cache:
-            path = JULIET_ROOT / f"CWE{cwe}_{DIR_SUFFIX.get(cwe, cwe)}" / name
-            if not path.is_file():
-                # the file may live in a variant sub-directory
-                for sub in JULIET_ROOT.glob(f"CWE{cwe}_*"):
-                    probe = sub / name
-                    if probe.is_file():
-                        path = probe
-                        break
-                    for d2 in sub.glob("s*"):
-                        probe = d2 / name
-                        if probe.is_file():
-                            path = probe
-                            break
-                    if path.is_file():
-                        break
-            # EVERY method in the file, not only the ones the ground truth
-            # names.  Juliet's ground truth lists only `bad` for many files,
-            # and a span table built from it alone leaves every `goodG2B1()`
-            # finding unattributed -- which would be scored as "outside any
-            # method" instead of "inside a fixed method".
-            span_cache[name] = all_method_spans(path) if path.is_file() else {}
-        return span_cache[name]
+      * a cross-file variant spans two files -- the testcase that holds the
+        sink and the helper that holds the source -- and the ground truth
+        lists the two as ONE testcase.  The file-level scorer counted the
+        helper as a testcase of its own, so every cross-file variant put a
+        guaranteed miss into the denominator of the recall;
+      * a finding that lands in a helper method was attributed to "a method
+        that is neither bad* nor good*", so a true positive was counted as a
+        false positive.
 
-    tp = 0
-    fp = 0
-    fp_rows: list[dict] = []
-    tp_rows: list[dict] = []
-    covered_bad: set[str] = set()
-    fp_by_rule: Counter = Counter()
-    tp_by_rule: Counter = Counter()
-    wrong_cwe: Counter = Counter()
+    Neither is a rounding difference: both change what the number MEANS.  So
+    the measurement has one scorer now, and this function is the only path it
+    takes -- two scorers cannot drift apart again when only one of them is
+    reachable.
 
-    for finding in findings:
-        name = Path(finding.get("file") or "").name
-        line = int(finding.get("line") or 0)
-        rule = finding.get("rule_id") or "?"
-        cwes = finding_cwes(finding, rule_cwes)
+    @param cwe the CWE number, as a string
+    @param findings_path the NDJSON file with the CWE's findings
+    @param truth the ground truth, from {@link #load_ground_truth}
+    @param rule_cwes the rule -> CWE table
+    @param only_files the files the scan covered, when it covered a subset
+    @return the score, in {@code score.py}'s shape
+    """
+    # Imported here, not at the top: score.py imports measure, so a module
+    # level import in both directions would be circular.
+    import score as scorer
 
-        base = {"file": name, "line": line, "rule_id": rule,
-                "message": (finding.get("message") or "")[:300],
-                "sink_function": finding.get("sink_function") or "",
-                "severity": finding.get("severity") or "",
-                "finding_cwes": cwes}
-
-        if name in DRIVER_FILES:
-            fp += 1
-            fp_by_rule[rule] += 1
-            fp_rows.append({**base, "verdict": "FP",
-                            "reason": "on a Juliet driver file (Main/ServletMain), not a testcase"})
-            continue
-        if name not in files:
-            fp += 1
-            fp_by_rule[rule] += 1
-            fp_rows.append({**base, "verdict": "FP",
-                            "reason": "on a file Juliet's ground truth does not track"})
-            continue
-
-        # CWE-EXACT: the finding must be about THIS CWE.
-        if cwes and cwe not in cwes:
-            wrong_cwe[rule] += 1
-            fp += 1
-            fp_by_rule[rule] += 1
-            fp_rows.append({**base, "verdict": "FP",
-                            "reason": f"the finding is about CWE-{','.join(cwes)}, "
-                                      f"not CWE-{cwe}"})
-            continue
-
-        role = "other"
-        hit_method = None
-        for method, (start, end) in spans_for(name).items():
-            if start <= line <= end:
-                role = role_of(method)
-                hit_method = method
-                break
-
-        if role == "bad":
-            tp += 1
-            tp_by_rule[rule] += 1
-            covered_bad.add(name)
-            tp_rows.append({**base, "verdict": "TP", "method": hit_method})
-        else:
-            fp += 1
-            fp_by_rule[rule] += 1
-            why = {
-                "good": "in a fixed (good*) method",
-                "other": "outside any bad*/good* method (helper/field/init)",
-            }[role]
-            fp_rows.append({**base, "verdict": "FP", "reason": why,
-                            "method": hit_method})
-
-    # A file whose bad method was never hit is a false negative.
-    fn_files = []
-    for name, meta in files.items():
-        if not any(role_of(m) == "bad" for m in meta["methods"]):
-            continue
-        if name not in covered_bad:
-            fn_files.append(name)
-
-    positives = sum(1 for m in files.values()
-                    if any(role_of(x) == "bad" for x in m["methods"]))
-    tp_files = positives - len(fn_files)
-
-    return {
-        "cwe": cwe,
-        "files_positive": positives,
-        "files_tracked": len(files),
-        "tp": tp, "fp": fp,
-        "tp_files": tp_files, "fn_files": len(fn_files),
-        "fn_file_list": sorted(fn_files),
-        "recall": tp_files / positives if positives else 0.0,
-        "precision": tp / (tp + fp) if (tp + fp) else 0.0,
-        "fp_by_rule": dict(fp_by_rule.most_common(20)),
-        "tp_by_rule": dict(tp_by_rule.most_common(20)),
-        "wrong_cwe_by_rule": dict(wrong_cwe.most_common(20)),
-        "fp_rows": fp_rows,
-        "tp_rows": tp_rows,
-    }
+    if groups is None:
+        groups = load_case_groups()
+    if labels is None:
+        labels = load_example_labels()
+    spans, helpers = scorer.build_span_cache(
+        cwe, truth.get(cwe, {}), SCORE_JOBS)
+    return scorer.score_cwe(cwe, findings_path, truth, rule_cwes, spans, helpers,
+                             only_files=only_files, groups=groups, labels=labels)
 
 
 DIR_SUFFIX: dict[str, str] = {}
@@ -838,19 +913,22 @@ def main() -> int:
             continue
 
         findings, err = scan(cwe, dirs[cwe], rules)
-        with (findings_dir / f"CWE{cwe}.ndjson").open("w", encoding="utf-8") as fh:
+        dest = findings_dir / f"CWE{cwe}.ndjson"
+        with dest.open("w", encoding="utf-8") as fh:
             for f in findings:
                 fh.write(json.dumps(f, ensure_ascii=False) + "\n")
-        res = classify(cwe, findings, truth, rule_cwes)
+        res = score_findings(cwe, dest, truth, rule_cwes)
         res["whitelist_mode"] = mode
         res["whitelist"] = rules
         res["raw_findings"] = len(findings)
         if err.strip():
             res["stderr_tail"] = err.strip()[-500:]
         results.append(res)
-        print(f"    findings={len(findings)} TP={res['tp']} FP={res['fp']} "
-              f"TPfiles={res['tp_files']}/{res['files_positive']} "
-              f"recall={res['recall']:.3f} precision={res['precision']:.3f}", flush=True)
+        coverage = res["tp_coverage"]
+        coverage_text = "%.3f" % coverage if coverage is not None else "n/a"
+        print(f"    findings={len(findings)} TP={res['tp_methods']} "
+              f"FN={res['fn_methods']} FP={res['fp_methods']} "
+              f"TN={res['tn_methods']} coverage={coverage_text}", flush=True)
 
     if args.scan_only:
         # The scan-only mode's output is the NDJSON and the per-CWE status

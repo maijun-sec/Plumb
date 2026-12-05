@@ -21,6 +21,32 @@ fixed one (`good*`). So the unit of the measurement is the METHOD:
 A file-level measurement calls every finding a true positive and reports
 a recall above 1.
 
+**A METHOD IS COUNTED BY WHAT REACHES IT, NOT BY ITS NAME.** The corpus names
+a helper after its role -- the sink helper of the vulnerable method is
+`badSink`, the sink helper of the fixed one is `goodG2BSink` -- so both start
+with "bad" or "good", and a scorer that reads the name puts a helper that
+holds no defect of its own into the denominator of the coverage.
+
+The methods the measurement counts are therefore the CANONICAL ones: the
+methods the ground truth names, plus the methods of the testcase's anchor
+file that nothing calls. A method something calls is a HELPER, and a finding
+inside it belongs to the caller -- directly, through another helper, or
+through another file of the same testcase. A cross-file variant is ONE
+testcase made of several files, so the call that carries the defect from the
+source file to the sink file crosses the file boundary, and the attribution
+has to cross it as well.
+
+Because the credit and the denominator are the same set of methods, a
+coverage number cannot read above 1 and a miss count cannot read below 0.
+
+**THE SCORE NAMES THE METHODS.** `tp_method_list`, `fp_method_list` and
+`fn_method_list` carry the covered, the false-positive and the missed methods,
+each as `file::method` -- the declaration site, because every Juliet file of a
+CWE declares a method called `bad` and the name alone is not an identity. The
+miss list is what the next round's work list is built from, and a list that
+had to be rebuilt outside the scorer would drift from the number it is read
+next to.
+
 Only a finding whose rule is **about** the CWE under test is scored. A
 finding from a rule labelled with another CWE is counted separately,
 because counting it as a false positive would measure the breadth of the

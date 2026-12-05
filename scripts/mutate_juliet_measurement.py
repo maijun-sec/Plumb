@@ -71,14 +71,64 @@ MUTATIONS = [
     (
         "the helper is attributed to nobody",
         MEASUREMENT / "measure.py",
-        "                    out.setdefault(helper, method)",
-        "                    pass",
+        "                out.setdefault(callee, method)",
+        "                pass",
     ),
     (
         "a helper is attributed to any method, not just bad*/good*",
         MEASUREMENT / "measure.py",
-        "        if not (method.startswith(\"bad\") or method.startswith(\"good\")):\n            continue",
-        "        pass",
+        '        if not (helper.startswith("bad") or helper.startswith("good"))\n'
+        '        and (caller.startswith("bad") or caller.startswith("good"))',
+        "        True",
+    ),
+    (
+        "the sink helper is counted as a testcase of its own",
+        MEASUREMENT / "score.py",
+        "    canonical: set[tuple[str, str]] = set()\n"
+        "    for group in (groups or {}).get(cwe, []):",
+        "    canonical: set[tuple[str, str]] = set()\n"
+        "    for name in files:\n"
+        "        for m in span_cache.get(name, {}):\n"
+        "            if m.startswith(\"bad\") or m.startswith(\"good\"):\n"
+        "                canonical.add((name, m))\n"
+        "    for group in []:",
+    ),
+    (
+        "the call that leaves the file is not followed",
+        MEASUREMENT / "score.py",
+        "                out.setdefault((target, callee), (name, method))",
+        "                pass",
+    ),
+    (
+        "the method identity is the name instead of the declaration site",
+        MEASUREMENT / "score.py",
+        '    tp_method_list = sorted("%s::%s" % (f, m) for (f, m) in tp_methods)',
+        '    tp_method_list = sorted("%s::%s" % (m, f) for (f, m) in tp_methods)',
+    ),
+    (
+        "the missed methods are not named",
+        MEASUREMENT / "score.py",
+        '    fn_method_list = sorted("%s::%s" % (f, m)\n'
+        '                            for (f, m) in set(positives) - tp_methods)',
+        "    fn_method_list = []",
+    ),
+    (
+        "the corpus's label is ignored",
+        MEASUREMENT / "score.py",
+        '        label = labels_for_cwe.get((f, m))',
+        "        label = None",
+    ),
+    (
+        "a call in the middle of an expression is not seen",
+        MEASUREMENT / "measure.py",
+        "            pattern = call_pattern(callee)",
+        '            pattern = re.compile(r"^\\s*" + re.escape(callee) + r"\\s*\\(")',
+    ),
+    (
+        "a comment that names a method is taken for a call",
+        MEASUREMENT / "measure.py",
+        "    body_lines = strip_comments(lines)",
+        "    body_lines = lines",
     ),
 ]
 

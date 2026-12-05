@@ -55,6 +55,10 @@ import measure  # noqa: E402
 
 DRIVER_FILES = measure.DRIVER_FILES
 
+# How many links of the helper chain the attribution walks upwards.  A file is a
+# small program; a chain longer than this is a cycle, not a defect.
+MAX_HELPER_DEPTH = 8
+
 
 # ---------------------------------------------------------------------------
 # The live rule -> CWE map
@@ -153,7 +157,7 @@ def crosses_files(finding: dict, own_file: str) -> bool:
 # Method spans
 # ---------------------------------------------------------------------------
 def _spans_for(job: tuple[str, str]) -> tuple[str, dict, dict]:
-    """(filename, {method -> (start, end)}, {helper -> caller}) for one Juliet file.
+    """(filename, {method -> (start, end)}, {callee -> caller}) for one Juliet file.
 
     Runs in a worker process: the corpus is 46,793 files and reading
     them all on one thread is the slowest part of the scoring.
@@ -163,19 +167,26 @@ def _spans_for(job: tuple[str, str]) -> tuple[str, dict, dict]:
     if path is None:
         return name, {}, {}
     spans = measure.all_method_spans(path)
-    return name, spans, measure.helper_callers(path, spans)
+    return name, spans, measure.callers_of(path, spans)
 
 
 def build_span_cache(cwe: str, files: dict, jobs: int) -> tuple[dict, dict]:
-    """Every tracked file's method spans and helper callers, in parallel.
+    """Every tracked file's method spans and call map, in parallel.
 
     The span table is what turns a line number into a method, so it is
     what makes the METHOD the unit of the measurement. It is computed
     once per file and shared by every CWE that names the file.
 
-    The helper map says which `bad*`/`good*` method calls each helper, so a
-    finding inside a helper is attributed to the method that reaches the
-    defect rather than to "a method that is neither".
+    The call map says which method calls which, so the scorer can tell a
+    CANONICAL method from a HELPER: a method nothing in the file calls is
+    canonical, and a method something calls belongs to that something.
+
+    The NAME cannot make that distinction.  The corpus names a helper after
+    its role -- the sink helper of the vulnerable method is `badSink`, the
+    sink helper of a fixed method is `goodG2BSink` -- so both start with
+    "bad"/"good" and a scorer that reads the name puts the helper in the
+    denominator of the coverage and credits findings to a method the ground
+    truth does not name.
     """
     todo = []
     for name in files:
@@ -238,23 +249,144 @@ def roles_of(spans: dict) -> tuple[list[str], list[str]]:
 # ---------------------------------------------------------------------------
 # Scoring one CWE
 # ---------------------------------------------------------------------------
+def group_callers(cwe: str, files: list[str], spans_by_file: dict,
+                   callers_by_file: dict) -> dict:
+    """The call map of a GROUP of files: (file, callee) -> (file, caller).
+
+    A cross-file variant is a group of files, and the call that carries the
+    defect from the source file to the sink file leaves the file it starts
+    in.  The intra-file map cannot see it, so a finding in the sink helper of
+    the group belongs to no testcase and the coverage cannot count it.
+
+    The corpus names a class after the file it lives in, and the methods of
+    these files are distinctive -- `badSink`, `goodG2BSink`, `action` -- so a
+    call to a method that exactly ONE file of the group declares is a call
+    into that file.  A name that two files of the group declare is ambiguous,
+    and nothing is inferred from it.
+
+    @param cwe the CWE number
+    @param files the group's file names
+    @param spans_by_file {file: {method: (start, end)}}
+    @param callers_by_file {file: {callee: caller}} the intra-file maps
+    @return {(file, callee): (file, caller)}
+    """
+    owner_of_method: dict[str, str] = {}
+    ambiguous: set[str] = set()
+    for name in files:
+        for m in spans_by_file.get(name, {}):
+            if m in owner_of_method:
+                ambiguous.add(m)
+            else:
+                owner_of_method[m] = name
+    for m in ambiguous:
+        owner_of_method.pop(m, None)
+
+    out: dict[tuple[str, str], tuple[str, str]] = {}
+    for name in files:
+        for callee, caller in callers_by_file.get(name, {}).items():
+            out.setdefault((name, callee), (name, caller))
+
+    for name in files:
+        path = juliet_file(cwe, name)
+        if path is None:
+            continue
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for method, (start, end) in spans_by_file.get(name, {}).items():
+            body = "\n".join(lines[start - 1:end])
+            for callee, target in owner_of_method.items():
+                if target == name:
+                    continue
+                # The call must name the method, and not be part of a longer
+                # name: `badSink(` and `).badSink(` both count, `myBadSink(`
+                # does not.
+                if not re.search(r"(?<![\w])" + re.escape(callee) + r"\s*\(", body):
+                    continue
+                out.setdefault((target, callee), (name, method))
+    return out
+
+
 def score_cwe(cwe: str, findings_path: Path, truth: dict,
               rule_cwes: dict[str, list[str]],
               span_cache: dict[str, dict],
               helper_cache: dict[str, dict] | None = None,
-              only_files: set[str] | None = None) -> dict:
+              only_files: set[str] | None = None,
+              groups: dict | None = None,
+              labels: dict | None = None) -> dict:
     """Score one CWE's findings against its method-level ground truth.
 
     `only_files` restricts the ground truth to a subset of the CWE's
     files. It is what a sampled measurement needs: the denominator has
     to be the methods of the files that were actually scanned, or the
     coverage number describes a corpus that was never looked at.
+
+    `groups` is the ground truth's own grouping: the rows of the corpus's
+    table, each of which is ONE testcase made of one or more files.  A
+    cross-file variant is such a row, and the call that carries the defect
+    from the source file to the sink file crosses it.
     """
     files = truth.get(cwe, {})
     if only_files is not None:
         files = {k: v for k, v in files.items() if k in only_files}
     if helper_cache is None:
         helper_cache = {}
+
+    # The call map, keyed by (file, callee) -> (file, caller).  It holds the
+    # calls inside a file and the calls that LEAVE one, because the second
+    # kind is the one that carries a defect across a cross-file variant.
+    call_map: dict[tuple[str, str], tuple[str, str]] = {}
+    for name in files:
+        for callee, caller in helper_cache.get(name, {}).items():
+            call_map.setdefault((name, callee), (name, caller))
+    for group in (groups or {}).get(cwe, []):
+        present = [f for f in group["files"] if f in files]
+        if not present:
+            continue
+        for key, caller in group_callers(cwe, present, span_cache, helper_cache).items():
+            call_map.setdefault(key, caller)
+
+    # The CANONICAL methods: the ones a finding can be attributed to, and the
+    # ones the coverage is measured over.
+    #
+    # The canonical methods of a GROUP are the ones the ground truth row
+    # names, plus the methods nothing in the group's anchor file calls.  A
+    # method that something calls is a HELPER of that something, and a finding
+    # inside it belongs to the caller.
+    #
+    # The NAME cannot make that distinction, and the corpus makes it
+    # deliberately hard: the sink helper of the vulnerable method is called
+    # `badSink` and the sink helper of a fixed method is `goodG2BSink`.  A
+    # scorer that reads the name therefore
+    #
+    #   * counts the helper in the denominator of the coverage, although the
+    #     helper holds no sink and can never carry a finding, and
+    #   * credits a finding inside the helper to the HELPER rather than to
+    #     the method that reaches the defect.
+    #
+    # The first makes the coverage read lower than it is and points the list
+    # of misses at files the engine was never supposed to report.  The second
+    # puts the credit in a method that is not one of the positives, so the
+    # coverage reads ABOVE 1.
+    canonical: set[tuple[str, str]] = set()
+    for group in (groups or {}).get(cwe, []):
+        present = [f for f in group["files"] if f in files]
+        if not present:
+            continue
+        anchor = None
+        for m in group["methods"]:
+            for f in present:
+                if m in span_cache.get(f, {}):
+                    canonical.add((f, m))
+                    if anchor is None:
+                        anchor = f
+        if anchor is None:
+            continue
+        called = {c for (cf, c) in call_map if cf == anchor}
+        for m in span_cache.get(anchor, {}):
+            if m not in called:
+                canonical.add((anchor, m))
 
     # The method identity is (file, method), NOT the method name.
     #
@@ -263,12 +395,22 @@ def score_cwe(cwe: str, findings_path: Path, truth: dict,
     # method's identity is its declaration site.
     positives: dict[tuple[str, str], str] = {}   # (file, method) -> file
     negatives: dict[tuple[str, str], str] = {}
-    for name in files:
-        pos, neg = roles_of(span_cache.get(name, {}))
-        for m in pos:
-            positives.setdefault((name, m), name)
-        for m in neg:
-            negatives.setdefault((name, m), name)
+    # The corpus's OWN labels decide which side of the measurement a method
+    # is on, and the name is only the fallback.
+    #
+    # The corpus calls the vulnerable action of a testcase `action` and calls
+    # the fixed one `action` as well -- in two files of the SAME testcase --
+    # so a prefix rule calls both "neither" and drops a real positive and a
+    # real negative out of the measurement.  The corpus labels them, so the
+    # corpus is asked.
+    labels_for_cwe = (labels or {}).get(cwe, {})
+    for key in canonical:
+        f, m = key
+        label = labels_for_cwe.get((f, m))
+        if label == "POSITIVE" or (label is None and m.startswith("bad")):
+            positives.setdefault(key, f)
+        elif label == "NEGATIVE" or (label is None and m.startswith("good")):
+            negatives.setdefault(key, f)
 
     tp_methods: set[tuple[str, str]] = set()
     fp_methods: set[tuple[str, str]] = set()
@@ -286,36 +428,51 @@ def score_cwe(cwe: str, findings_path: Path, truth: dict,
     unattributed_samples: list[dict] = []
     fp_samples: list[dict] = []
 
-    def attribute(line: int, spans: dict, helper_map: dict) -> tuple[str, str]:
-        """(role, method) for a line, or ('none', '') when outside a method.
+    def attribute(line: int, name: str) -> tuple[str, str, str]:
+        """(role, file, method) for a line, or ('none', '', '') outside a method.
 
-        A finding inside a HELPER belongs to the `bad*`/`good*` method that
-        calls it. The corpus puts the defect in the helper and calls it from
-        the canonical method, so attributing by line alone would call every
-        such finding "in a method that is neither" -- which measures the
-        corpus's shape, not the engine's precision.
+        A finding inside a HELPER belongs to the method that reaches the
+        defect: the canonical `bad*`/`good*` method that calls it, directly,
+        through another helper, or through another FILE of the same testcase.
+        The corpus puts the defect in the helper and calls it from the
+        canonical method, so attributing by line alone would call every such
+        finding "in a method that is neither" -- which measures the corpus's
+        shape, not the engine's precision.
+
+        The credit has to land on a CANONICAL method, because that is the set
+        the coverage is measured over.  A credit outside that set makes the
+        coverage read above 1, which is how a measurement says that it has
+        found more than the corpus contains.
         """
-        for method, (start, end) in spans.items():
+        for method, (start, end) in span_cache.get(name, {}).items():
             if start <= line <= end:
-                if method.startswith("bad"):
-                    return "bad", method
-                if method.startswith("good"):
-                    return "good", method
-                # A helper: it belongs to its caller.
-                caller = helper_map.get(method)
-                if caller is not None:
-                    if caller.startswith("bad"):
-                        return "bad", caller
-                    if caller.startswith("good"):
-                        return "good", caller
-                return "other", method
-        return "none", ""
+                return role_of((name, method))
+        return "none", "", ""
 
-    def spans_of(name: str) -> dict:
-        return span_cache.get(name, {})
+    def role_of(key: tuple[str, str], depth: int = 0) -> tuple[str, str, str]:
+        """The role of a method, and the canonical method it is credited to.
 
-    def helpers_of(name: str) -> dict:
-        return helper_cache.get(name, {})
+        The chain is walked upwards: a helper is credited to its caller, and
+        a caller that is itself a helper is credited to ITS caller, until a
+        canonical method is reached.  A method with no canonical ancestor
+        belongs to no testcase and is credited to nobody.
+        """
+        f, m = key
+        if key in canonical:
+            if key in positives:
+                return "bad", f, m
+            if key in negatives:
+                return "good", f, m
+            return "other", f, m
+        if depth >= MAX_HELPER_DEPTH:
+            return "other", f, m
+        nxt = call_map.get(key)
+        if nxt is None:
+            return "other", f, m
+        role, cf, cm = role_of(nxt, depth + 1)
+        if role in ("bad", "good"):
+            return role, cf, cm
+        return "other", f, m
 
     with findings_path.open("r", encoding="utf-8", errors="replace") as fh:
         for raw in fh:
@@ -349,7 +506,7 @@ def score_cwe(cwe: str, findings_path: Path, truth: dict,
                 off_cwe_by_rule[rule] += 1
                 for c in cwes:
                     off_cwe_cwes[c] += 1
-                role, method = attribute(line, spans_of(name), helpers_of(name))
+                role, cred_file, method = attribute(line, name)
                 if role == "bad":
                     wrong_cwe_in_bad[rule] += 1
                 continue
@@ -360,10 +517,10 @@ def score_cwe(cwe: str, findings_path: Path, truth: dict,
                 off_cwe_by_rule[rule] += 1
                 continue
 
-            role, method = attribute(line, spans_of(name), helpers_of(name))
+            role, cred_file, method = attribute(line, name)
             if role == "bad":
                 counts["tp"] += 1
-                tp_methods.add((name, method))
+                tp_methods.add((cred_file, method))
                 tp_by_rule[rule] += 1
                 kind = rule_kind(rule)
                 tp_by_kind[kind] += 1
@@ -371,7 +528,7 @@ def score_cwe(cwe: str, findings_path: Path, truth: dict,
                     counts["tp_cross_file"] += 1
             elif role == "good":
                 counts["fp"] += 1
-                fp_methods.add((name, method))
+                fp_methods.add((cred_file, method))
                 fp_by_rule[rule] += 1
                 fp_by_reason["in a fixed (good*) method"] += 1
                 kind = rule_kind(rule)
@@ -400,6 +557,19 @@ def score_cwe(cwe: str, findings_path: Path, truth: dict,
     fn = len(positives) - tp
     fp = len(fp_methods)
     tn = len(negatives) - fp
+    # The scorer has to NAME the methods, not only count them.  A count says
+    # how many are missed; a list says WHICH ones, and the list is what the
+    # next round's work list is built from.  A measurement whose miss list has
+    # to be reconstructed outside the scorer is a measurement whose miss list
+    # drifts from the number it is read next to.
+    #
+    # The identity of a method is its declaration site: every Juliet file of a
+    # CWE declares a method called `bad`, so the name alone is not an
+    # identity.  The list therefore carries the file as well as the method.
+    tp_method_list = sorted("%s::%s" % (f, m) for (f, m) in tp_methods)
+    fp_method_list = sorted("%s::%s" % (f, m) for (f, m) in fp_methods)
+    fn_method_list = sorted("%s::%s" % (f, m)
+                            for (f, m) in set(positives) - tp_methods)
     return {
         "cwe": cwe,
         "findings_total": counts["total"],
@@ -419,6 +589,9 @@ def score_cwe(cwe: str, findings_path: Path, truth: dict,
         "fn_methods": fn,
         "fp_methods": fp,
         "tn_methods": tn,
+        "tp_method_list": tp_method_list,
+        "fp_method_list": fp_method_list,
+        "fn_method_list": fn_method_list,
         "tp_coverage": tp / len(positives) if positives else None,
         "tn_coverage": tn / len(negatives) if negatives else None,
         "precision": counts["tp"] / (counts["tp"] + counts["fp"]) if (counts["tp"] + counts["fp"]) else None,
@@ -452,6 +625,8 @@ def main() -> int:
 
     rule_cwes = load_live_rule_cwes(Path(args.rule_cwes))
     truth = measure.load_ground_truth()
+    groups = measure.load_case_groups()
+    labels = measure.load_example_labels()
     dirs = measure.cwe_dirs()
 
     # the scan status: a CWE is MEASURED only when its scan finished.
@@ -512,7 +687,8 @@ def main() -> int:
         span_cache.update(spans)
         helper_cache.update(helpers)
         entry.update(
-            score_cwe(cwe, nd, truth, rule_cwes, span_cache, helper_cache)
+            score_cwe(cwe, nd, truth, rule_cwes, span_cache, helper_cache,
+                       groups=groups, labels=labels)
         )
         results.append(entry)
 
