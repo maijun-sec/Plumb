@@ -60,6 +60,7 @@ import java.util.List;
 import java.util.Set;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.summary.FunctionSummary;
+import org.plumb.dfa.taint.GuardTracker;
 import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
@@ -69,6 +70,7 @@ import org.plumb.reporter.trace.OperandRef;
 import org.plumb.reporter.trace.Trace;
 import org.plumb.reporter.trace.TraceNode;
 import org.plumb.rules.RuleDef;
+import org.plumb.tac.ir.BinaryOperator;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -166,6 +168,11 @@ public final class ResourceExhaustionChecker extends TaintedCheckerBase {
         for (TacOperand arg : ins.args) {
           if (!(arg instanceof TacOperand.TacVar av)) continue;
           if (!taintedVars.containsKey(av)) continue;
+          // A duration the program has already capped is not a denial of service: the
+          // attacker picks the value, but only inside a range the program chose.
+          if (taintedValueIsCapped(av, ctx)) {
+            continue;
+          }
           String srcLabel = labelOf(av);
           String key = fn.enclosingClass() + "#" + fn.signature() + "|" + ins.line + "|400-sleep";
           if (!reported.add(key)) return;
@@ -259,6 +266,16 @@ public final class ResourceExhaustionChecker extends TaintedCheckerBase {
         label = labelOf(r);
       }
       if (label == null) return;
+      TacOperand.TacVar taintedOperand =
+          binop.lhs1 instanceof TacOperand.TacVar l && taintedVars.containsKey(l)
+              ? l
+              : binop.lhs2 instanceof TacOperand.TacVar r && taintedVars.containsKey(r) ? r : null;
+      // The loop is not an uncontrolled resource when its LIMIT -- the value that decides
+      // when the loop stops -- is capped by a constant that is in force here.
+      if (taintedOperandIsTheLoopLimit(binop, taintedOperand)
+          && taintedValueIsCapped(taintedOperand, ctx)) {
+        return;
+      }
       String key = fn.enclosingClass() + "#" + fn.signature() + "|" + ins.line + "|400-for";
       if (!reported.add(key)) return;
       // same v2 trace wiring as the
@@ -267,10 +284,7 @@ public final class ResourceExhaustionChecker extends TaintedCheckerBase {
       // class's per-function DAG, parented
       // to the tainted bound's v2 source
       // handle.
-      TacOperand.TacVar boundVar =
-          binop.lhs1 instanceof TacOperand.TacVar l && taintedVars.containsKey(l)
-              ? l
-              : binop.lhs2 instanceof TacOperand.TacVar r && taintedVars.containsKey(r) ? r : null;
+      TacOperand.TacVar boundVar = taintedOperand;
       if (boundVar != null) {
         int parentHandle = v2TraceHandleFor(boundVar);
         int sinkHandle =
@@ -363,6 +377,80 @@ public final class ResourceExhaustionChecker extends TaintedCheckerBase {
       }
     }
     return -1;
+  }
+
+  /**
+   * The guards that are in force AT this instruction.
+   *
+   * <p>The engine collects them once per function, walking the function in LINEAR instruction order
+   * -- the order the translator's push / pop discipline is written against -- and records a
+   * snapshot of the active guards at every instruction index. The snapshot is what makes a guard
+   * DOMINATING rather than merely "somewhere in this function": a guard pushed by a branch is in
+   * force inside that branch's block and gone after it, so a guard in a sibling branch cannot
+   * silence a sink outside it.
+   *
+   * <p>{@code null} means "nothing is known here" -- either the engine was run with path
+   * verification off, or the position is unknown. Both mean the same thing to the caller: suppress
+   * nothing.
+   */
+  private static List<GuardTracker.Guard> guardsInForceAt(AnalysisContext ctx) {
+    if (ctx == null) return null;
+    GuardTracker tracker = ctx.functionGuards();
+    if (tracker == null) return null;
+    int idx = ctx.currentInstructionIndex();
+    if (idx < 0 || !tracker.hasRecordedPositions()) return null;
+    List<GuardTracker.Guard> guards = tracker.guardsAt(idx);
+    if (guards == null || guards.isEmpty()) return null;
+    return guards;
+  }
+
+  /**
+   * Is the tainted value capped by a constant that is in force HERE?
+   *
+   * <p>A tainted count that the program has already bounded is not an uncontrolled resource: the
+   * attacker picks the value, but only inside a range the program chose. The range has to be proved
+   * AT the sink, and it has to be an UPPER bound -- a lower bound ({@code count > 0}) says nothing
+   * about how many iterations a loop can run.
+   *
+   * <p>Only NUMERIC guards answer this. {@code count < array.length} is a bound against a dynamic
+   * value, and it says nothing about how large a count can be.
+   *
+   * <p>The guard may be written about a COPY of the value ({@code int copy = count; if (copy <= 20)
+   * ...}), so the guard's variable is matched against the VALUE the sink receives, not against its
+   * name.
+   */
+  private boolean taintedValueIsCapped(TacOperand.TacVar value, AnalysisContext ctx) {
+    List<GuardTracker.Guard> guards = guardsInForceAt(ctx);
+    if (guards == null) return false;
+    Set<String> sameValue = valueAliasGroup(value.name(), ctx.currentInstructionIndex());
+    for (GuardTracker.Guard g : guards) {
+      if (g == null || !g.isNumeric()) continue;
+      if (!sameValue.contains(g.boundedVar().name())) continue;
+      if (g.op() == BinaryOperator.LE || g.op() == BinaryOperator.LT) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Is the tainted operand the one that decides when the loop stops?
+   *
+   * <p>Only the LIMIT of the comparison bounds the iteration count. In {@code for (i = 0; i <
+   * count; i++)} the limit is {@code count}, so a cap on {@code count} bounds the loop. In {@code
+   * for (i = 0; count < i; i++)} the limit is {@code i} -- the loop runs while the count is BELOW
+   * the counter, so a cap on the count says nothing about how many iterations happen.
+   *
+   * <p>So the answer is "yes" for a tainted operand on the right of {@code <} / {@code <=} and on
+   * the left of {@code >} / {@code >=} -- the two spellings of "the counter is below the limit".
+   */
+  private static boolean taintedOperandIsTheLoopLimit(
+      TacInstruction binop, TacOperand.TacVar tainted) {
+    BinaryOperator op = binop.binop;
+    if (op == null || tainted == null) return false;
+    boolean taintedOnRight = binop.lhs2 instanceof TacOperand.TacVar r && r.equals(tainted);
+    boolean taintedOnLeft = binop.lhs1 instanceof TacOperand.TacVar l && l.equals(tainted);
+    if (op == BinaryOperator.LT || op == BinaryOperator.LE) return taintedOnRight;
+    if (op == BinaryOperator.GT || op == BinaryOperator.GE) return taintedOnLeft;
+    return false;
   }
 
   /**

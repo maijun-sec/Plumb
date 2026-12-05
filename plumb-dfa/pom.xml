@@ -250,6 +250,11 @@
                              original, and the guard on the value constrains the
                              temporary the sink receives. -->
                         <include>org/plumb/dfa/taint/ValueAliasGuardTest.java</include>
+                        <!-- A tainted count that the program has already bounded
+                             is not an uncontrolled resource: the validation has
+                             to be in force AT the loop, and a validation in a
+                             sibling branch does not reach it. -->
+                        <include>org/plumb/dfa/taint/ResourceExhaustionGuardTest.java</include>
                         <!-- The Go sink catalogue: the Go front end's symbols must
                              be the ones the catalogue names, and the Go
                              accumulators must carry the taint both ways. -->

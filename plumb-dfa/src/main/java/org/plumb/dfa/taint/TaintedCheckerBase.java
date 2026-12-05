@@ -1076,6 +1076,27 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   private final ValueAliasTracker valueAliases = new ValueAliasTracker();
 
   /**
+   * The names that hold the SAME VALUE as {@code name} at {@code atIndex}.
+   *
+   * <p>A guard is written about a value, and the value is often carried by more than one name: the
+   * guard is on {@code copy} and the sink receives {@code n}, but {@code int copy = n} made them
+   * one value. So a checker that wants to know "what does the guard say about THIS value" has to
+   * ask about the value, not about the name -- and the answer is this set.
+   *
+   * <p>The set always contains {@code name} itself, so a caller that only cares about a guard on
+   * the same name can use it unchanged. It contains the other members only when the group was
+   * already in being at {@code atIndex}, and an assignment removes a name from its group, so the
+   * answer never claims that two names hold one value when they do not.
+   *
+   * @param name the name to ask about
+   * @param atIndex the instruction index to ask at
+   * @return the names holding the same value (never empty)
+   */
+  protected java.util.Set<String> valueAliasGroup(String name, int atIndex) {
+    return valueAliases.groupAt(name, atIndex);
+  }
+
+  /**
    * Per accumulator: the names of the values that went INTO it.
    *
    * <p>An accumulator's state keeps a taint LABEL, and a label says nothing about the value — so a
