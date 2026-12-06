@@ -540,6 +540,10 @@
                              the comparison cannot widen the value, and the arm it excludes cannot
                              run. -->
                         <include>org/plumb/dfa/checkers/boundary/ExactValueBranchTest.java</include>
+                        <!-- A comparison of two constants decides the branch, and arms that write the
+                             same value leave the value known: the value is what the program holds,
+                             whichever way the branch went. -->
+                        <include>org/plumb/dfa/checkers/boundary/ConstantComparisonBranchTest.java</include>
                         <!-- R1100: sink arg index comes from
                              sink-families.yaml; the legacy
                              sinkArgumentIndex overrides are unreachable. -->

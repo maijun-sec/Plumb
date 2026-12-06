@@ -172,11 +172,7 @@ public final class ExactValueBranches {
         int blockId = graph.blockOf(index);
         if (blockId < 0) continue;
         Set<Integer> writes = reachingFor(fn, graph, varName, reaching).reachingAt(index, blockId);
-        if (writes.size() != 1) continue;
-        int write = writes.iterator().next();
-        // Nothing wrote the variable on one of the paths: the value is not known.
-        if (write == UNWRITTEN) continue;
-        Long value = constantOfWrite(fn, graph, write, reaching, new LinkedHashSet<>());
+        Long value = agreedValue(fn, graph, writes, reaching, new LinkedHashSet<>());
         if (value == null) continue;
         out.computeIfAbsent(index, k -> new LinkedHashMap<>()).put(varName, value);
       }
@@ -250,10 +246,50 @@ public final class ExactValueBranches {
     int blockId = graph.blockOf(atIndex);
     if (blockId < 0) return null;
     Set<Integer> writes = reachingFor(fn, graph, src.name(), reaching).reachingAt(atIndex, blockId);
-    if (writes.size() != 1) return null;
-    int write = writes.iterator().next();
-    if (write == UNWRITTEN) return null;
-    return constantOfWrite(fn, graph, write, reaching, visiting);
+    return agreedValue(fn, graph, writes, reaching, visiting);
+  }
+
+  /**
+   * The value the reaching writes agree on, when they agree.
+   *
+   * <p>A value is known when EVERY path that reaches the point wrote the same constant. That is
+   * stronger than "one write reaches the point", and it is what the program means: two branches
+   * that both assign {@code data = 2} leave the same value behind whichever way the branch went.
+   *
+   * <p>The writes that reach a point are the ones that MAY reach it, so a set with a single member
+   * says the value is known only when that write is the only one that can get there. A set with
+   * several members says the value is known when they all carry the same constant -- and the marker
+   * for "this path wrote nothing" makes it unknown, because the path that wrote nothing holds
+   * whatever the variable held before.
+   *
+   * @param fn the function
+   * @param graph the pruned graph the analysis runs on
+   * @param writes the writes that can reach the point
+   * @param reaching the reaching writes, computed once per variable
+   * @param visiting the writes being read, so a cycle cannot loop forever
+   * @return the value, or {@code null} when it is not known
+   */
+  private static Long agreedValue(
+      TacFunction fn,
+      Graph graph,
+      Set<Integer> writes,
+      Map<String, Reaching> reaching,
+      Set<Integer> visiting) {
+    if (writes.isEmpty()) return null;
+    Long value = null;
+    for (int write : writes) {
+      // Nothing wrote the variable on one of the paths: the value is not known.
+      if (write == UNWRITTEN) return null;
+      Long one = constantOfWrite(fn, graph, write, reaching, visiting);
+      if (one == null) return null;
+      if (value == null) {
+        value = one;
+      } else if (!value.equals(one)) {
+        // The paths disagree: the program may hold either.
+        return null;
+      }
+    }
+    return value;
   }
 
   /** The reaching writes of one variable, computed once. */
@@ -468,39 +504,71 @@ public final class ExactValueBranches {
       int comparisonIndex = definingComparison(fn, block, branchIndex, condition);
       if (comparisonIndex < 0) continue;
       TacInstruction comparison = fn.instructionAt(comparisonIndex);
-      String varName;
-      Long literal;
-      BinaryOperator op;
-      if (comparison.lhs2 instanceof TacOperand.Const c
-          && comparison.lhs1 instanceof TacOperand.TacVar lv) {
-        varName = lv.name();
-        literal = integerValue(c);
-        op = comparison.binop;
-      } else if (comparison.lhs1 instanceof TacOperand.Const c
-          && comparison.lhs2 instanceof TacOperand.TacVar rv) {
-        varName = rv.name();
-        literal = integerValue(c);
-        op = flip(comparison.binop);
-      } else {
-        continue;
-      }
-      if (literal == null) continue;
-      Map<String, Long> values = exact.get(comparisonIndex);
-      if (values == null) continue;
-      Long value = values.get(varName);
-      if (value == null) continue;
+      Boolean outcome = comparisonOutcome(comparison, exact, comparisonIndex);
+      if (outcome == null) continue;
       Integer trueBlock =
           branch.trueLabel == null ? null : graph.labelToBlock.get(branch.trueLabel);
       Integer falseBlock =
           branch.falseLabel == null ? null : graph.labelToBlock.get(branch.falseLabel);
       if (trueBlock == null || falseBlock == null || trueBlock.equals(falseBlock)) continue;
-      Integer untaken = holds(value, op, literal) ? falseBlock : trueBlock;
+      Integer untaken = outcome ? falseBlock : trueBlock;
       // The handler of an exception runs when the code before it throws. An arm that leads to one
       // is never the arm a value can exclude.
       if (ConstantBranchReachability.isExceptionHandler(fn, graph.cfg, untaken)) continue;
       decided.put(blockId, untaken);
     }
     return decided;
+  }
+
+  /**
+   * Whether the comparison holds, when the answer is known.
+   *
+   * <p>Two ways the answer is known. A comparison of two constants holds or does not, at every run:
+   * {@code 5 != 5} is false whatever the program does, and the arm it excludes cannot run. And a
+   * comparison of a variable whose value is known with a constant holds or does not, because the
+   * value is known.
+   *
+   * @param comparison the comparison
+   * @param exact the values known at the comparisons of the function
+   * @param comparisonIndex the index of the comparison
+   * @return whether the comparison holds, or {@code null} when it is not known
+   */
+  private static Boolean comparisonOutcome(
+      TacInstruction comparison, Map<Integer, Map<String, Long>> exact, int comparisonIndex) {
+    // Both sides constant: the comparison decides itself.
+    Long left = integerConstant(comparison.lhs1);
+    Long right = integerConstant(comparison.lhs2);
+    if (left != null && right != null) {
+      return holdsBetween(left, comparison.binop, right);
+    }
+    String varName;
+    Long literal;
+    BinaryOperator op;
+    if (comparison.lhs2 instanceof TacOperand.Const c
+        && comparison.lhs1 instanceof TacOperand.TacVar lv) {
+      varName = lv.name();
+      literal = integerValue(c);
+      op = comparison.binop;
+    } else if (comparison.lhs1 instanceof TacOperand.Const c
+        && comparison.lhs2 instanceof TacOperand.TacVar rv) {
+      varName = rv.name();
+      literal = integerValue(c);
+      op = flip(comparison.binop);
+    } else {
+      return null;
+    }
+    if (literal == null) return null;
+    Map<String, Long> values = exact.get(comparisonIndex);
+    if (values == null) return null;
+    Long value = values.get(varName);
+    if (value == null) return null;
+    return holds(value, op, literal);
+  }
+
+  /** The integer value of an operand, when the operand is an integer constant. */
+  private static Long integerConstant(TacOperand operand) {
+    if (operand instanceof TacOperand.Const c) return integerValue(c);
+    return null;
   }
 
   /**
@@ -534,11 +602,16 @@ public final class ExactValueBranches {
     return found;
   }
 
-  /** Is this a comparison whose result is a boolean? */
+  /**
+   * Is this a comparison whose result is a boolean?
+   *
+   * <p>Equality counts. A branch on {@code data == 0} decides an arm exactly the way a branch on
+   * {@code data < 0} does, and the divide-by-zero rules are written against that shape.
+   */
   private static boolean isComparison(BinaryOperator op) {
     if (op == null) return false;
     return switch (op) {
-      case LT, LE, GT, GE -> true;
+      case LT, LE, GT, GE, EQ, NE -> true;
       default -> false;
     };
   }
@@ -566,7 +639,29 @@ public final class ExactValueBranches {
       case LE -> value <= literal;
       case GT -> value > literal;
       case GE -> value >= literal;
+      case EQ -> value == literal;
+      case NE -> value != literal;
       default -> false;
+    };
+  }
+
+  /**
+   * Does the comparison of two constants hold?
+   *
+   * @param left the left side
+   * @param op the comparison
+   * @param right the right side
+   * @return whether the comparison holds, or {@code null} when the operator is not a comparison
+   */
+  private static Boolean holdsBetween(long left, BinaryOperator op, long right) {
+    return switch (op) {
+      case LT -> left < right;
+      case LE -> left <= right;
+      case GT -> left > right;
+      case GE -> left >= right;
+      case EQ -> left == right;
+      case NE -> left != right;
+      default -> null;
     };
   }
 
