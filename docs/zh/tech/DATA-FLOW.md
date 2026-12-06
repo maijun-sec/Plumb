@@ -427,7 +427,7 @@ sink 目录是 `ssrf.sinks` 和 `open-redirect.sinks`。
 
 ### 3.2 边界分析（boundary）
 
-`checkers/boundary/`，全部继承 `BoundaryConstraintChecker`（`:90`）。每个子类把算术谓词
+`checkers/boundary/`，全部继承 `BoundaryConstraintChecker`（`:91`）。每个子类把算术谓词
 写成字符串交给 Z3：
 
 | checker | 检测 | 谓词位置 |

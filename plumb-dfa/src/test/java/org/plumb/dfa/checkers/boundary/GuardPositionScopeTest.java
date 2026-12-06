@@ -87,6 +87,8 @@ import org.plumb.tac.translate.TacTranslator;
  *   <li>a guard established before the variable was assigned does not apply to the new value — the
  *       division is still reported;
  *   <li>a guard established after the variable was assigned does apply — the division is not
+ *       reported;
+ *   <li>a guard that does not hold for the new value is not a fact — the division is still
  *       reported.
  * </ul>
  *
@@ -96,6 +98,9 @@ import org.plumb.tac.translate.TacTranslator;
  * have to provide — along a straight line the guard is emitted after the sink, so it was never in
  * the table yet; it is there to pin that down, because the blocks are walked in reverse post-order
  * and a guard on a later block CAN reach an earlier sink.
+ *
+ * <p>The last one is a control for the guard itself: a guard that the value contradicts is not a
+ * fact about the path, and using it to refute a finding would swallow one that is real.
  */
 class GuardPositionScopeTest {
 
@@ -176,16 +181,45 @@ class GuardPositionScopeTest {
       }
       """;
 
-  /** The guard is proved about the new value of the variable. */
+  /**
+   * The guard is proved about the new value of the variable.
+   *
+   * <p>The new value is 5, so the guard `data > 0` HOLDS for it: the guard is a fact about this
+   * path, and the division by 5 cannot divide by zero. The value has to be one the guard holds -- a
+   * new value the guard does not hold is a different case, and it is covered by {@code
+   * aGuardThatDoesNotHoldIsNotAFact}.
+   */
   private static final String GUARD_AFTER_ASSIGNMENT =
       """
       class GuardAfterAssignment {
+        void go(int data) {
+          data = 5;
+          if (data > 0) {
+            System.out.println(data);
+          }
+          int result = 100 / data;
+          System.out.println(result);
+        }
+      }
+      """;
+
+  /**
+   * The guard does not hold for the new value of the variable.
+   *
+   * <p>The new value is 0 and the guard says `data > 0`, so the guard is FALSE on this path: the
+   * arm it guards cannot run, and the code after the branch runs on the other arm. The divisor is
+   * still 0, so the division divides by zero -- and a guard that does not hold must not be used to
+   * refute that.
+   */
+  private static final String GUARD_FALSE_AFTER_ASSIGNMENT =
+      """
+      class GuardFalseAfterAssignment {
         void go(int data) {
           data = 0;
           if (data > 0) {
             System.out.println(data);
           }
-          int result = 100 / data;
+          int result = 100 / data; // SINK
           System.out.println(result);
         }
       }
@@ -256,6 +290,20 @@ class GuardPositionScopeTest {
             "the guard is proved after the assignment, so it applies to the value the variable"
                 + " holds")
         .isEmpty();
+  }
+
+  @Test
+  void aGuardThatDoesNotHoldIsNotAFact() throws Exception {
+    List<Finding> findings = scan(GUARD_FALSE_AFTER_ASSIGNMENT, "GuardFalseAfterAssignment.java");
+
+    assertThat(inFile(findings, DIV_ZERO_RULE, "GuardFalseAfterAssignment.java"))
+        .as(
+            "the guard says `data > 0` and the new value is 0, so the guard does not hold: the"
+                + " arm it guards cannot run, and the code after the branch runs on the other arm"
+                + " with the divisor still 0 -- a guard that is not a fact must not refute the"
+                + " divide by zero that is real")
+        .extracting(Finding::line)
+        .containsExactly(lineOf(GUARD_FALSE_AFTER_ASSIGNMENT, "SINK"));
   }
 
   /** The findings a scan reported for one rule in one file of the program. */

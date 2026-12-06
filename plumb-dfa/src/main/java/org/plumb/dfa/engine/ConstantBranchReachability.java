@@ -83,8 +83,8 @@ public final class ConstantBranchReachability {
     Set<Integer> dead = new LinkedHashSet<>();
     if (fn == null || cfg == null || cfg.blocks().isEmpty()) return dead;
     Map<String, Integer> labelToBlock = labelToBlock(fn, cfg);
-    Set<Integer> withoutConstants = reachable(fn, cfg, labelToBlock, false);
-    Set<Integer> withConstants = reachable(fn, cfg, labelToBlock, true);
+    Set<Integer> withoutConstants = reachable(fn, cfg, labelToBlock, false, Map.of());
+    Set<Integer> withConstants = reachable(fn, cfg, labelToBlock, true, Map.of());
     for (Integer blockId : withoutConstants) {
       if (withConstants.contains(blockId)) continue;
       TacBasicBlock block = cfg.block(blockId);
@@ -101,10 +101,15 @@ public final class ConstantBranchReachability {
    * @param cfg the function's control-flow graph
    * @param labelToBlock the block each label starts
    * @param pruneConstants whether a branch on a literal drops the arm it cannot take
+   * @param dropped the successors a caller drops from a block, on top of the constant conditions
    * @return the ids of the reachable blocks
    */
-  private static Set<Integer> reachable(
-      TacFunction fn, TacCfg cfg, Map<String, Integer> labelToBlock, boolean pruneConstants) {
+  static Set<Integer> reachable(
+      TacFunction fn,
+      TacCfg cfg,
+      Map<String, Integer> labelToBlock,
+      boolean pruneConstants,
+      Map<Integer, Set<Integer>> dropped) {
     Set<Integer> reached = new LinkedHashSet<>();
     int entry = cfg.entryId();
     if (entry < 0) return reached;
@@ -116,7 +121,8 @@ public final class ConstantBranchReachability {
       TacBasicBlock block = cfg.block(blockId);
       if (block == null) continue;
       TacInstruction last = fn.instructionAt(block.lastIndex());
-      for (int successor : successorsOf(fn, cfg, labelToBlock, blockId, last, pruneConstants)) {
+      for (int successor :
+          successorsOf(fn, cfg, labelToBlock, blockId, last, pruneConstants, dropped)) {
         if (!reached.contains(successor)) queue.add(successor);
       }
       // The exception edges are followed as well: a catch handler runs when the code before it
@@ -137,39 +143,50 @@ public final class ConstantBranchReachability {
    * @param blockId the block whose successors are asked for
    * @param last the block's last instruction
    * @param pruneConstants whether a branch on a literal drops the arm it cannot take
+   * @param dropped the successors a caller drops from this block, on top of the constant conditions
    * @return the ids of the successor blocks
    */
-  private static List<Integer> successorsOf(
+  static List<Integer> successorsOf(
       TacFunction fn,
       TacCfg cfg,
       Map<String, Integer> labelToBlock,
       int blockId,
       TacInstruction last,
-      boolean pruneConstants) {
+      boolean pruneConstants,
+      Map<Integer, Set<Integer>> dropped) {
     List<Integer> successors = cfg.succs(blockId);
-    if (!pruneConstants) return successors;
-    if (last == null || last.kind != TacInstruction.Kind.BRANCH) return successors;
+    Set<Integer> extraDropped = dropped == null ? null : dropped.get(blockId);
+    if (!pruneConstants && (extraDropped == null || extraDropped.isEmpty())) {
+      return successors;
+    }
+    List<Integer> kept = new ArrayList<>(successors.size());
+    for (int successor : successors) {
+      if (extraDropped != null && extraDropped.contains(successor)) continue;
+      kept.add(successor);
+    }
+    if (!pruneConstants) return kept;
+    if (last == null || last.kind != TacInstruction.Kind.BRANCH) return kept;
     Boolean taken = constantCondition(last);
-    if (taken == null) return successors;
+    if (taken == null) return kept;
     Integer trueBlock = last.trueLabel == null ? null : labelToBlock.get(last.trueLabel);
     Integer falseBlock = last.falseLabel == null ? null : labelToBlock.get(last.falseLabel);
     // An arm whose label could not be resolved is not pruned: the graph does not say where it
     // goes, and a block the graph does not reach is a block whose reachability is unknown.
-    if (trueBlock == null || falseBlock == null) return successors;
+    if (trueBlock == null || falseBlock == null) return kept;
     // Both arms lead to the same block, so there is no arm to drop.
-    if (trueBlock.equals(falseBlock)) return successors;
-    Integer dropped = taken ? falseBlock : trueBlock;
+    if (trueBlock.equals(falseBlock)) return kept;
+    Integer droppedArm = taken ? falseBlock : trueBlock;
     // A branch can have a constant condition and still be a branch the PROGRAM takes: a front end
     // that models "the code before this threw" as a constant condition puts the catch handler on
     // one of its arms. The handler block says which arm that is -- it carries the catch
     // instruction -- and an arm that leads to one is never dropped.
-    if (isExceptionHandler(fn, cfg, dropped)) return successors;
-    List<Integer> kept = new ArrayList<>(successors.size());
-    for (int successor : successors) {
-      if (successor == dropped) continue;
-      kept.add(successor);
+    if (isExceptionHandler(fn, cfg, droppedArm)) return kept;
+    List<Integer> result = new ArrayList<>(kept.size());
+    for (int successor : kept) {
+      if (successor == droppedArm) continue;
+      result.add(successor);
     }
-    return kept;
+    return result;
   }
 
   /**
@@ -198,7 +215,7 @@ public final class ConstantBranchReachability {
    * @param blockId the block to look at
    * @return true when the block catches or finalises an exception
    */
-  private static boolean isExceptionHandler(TacFunction fn, TacCfg cfg, int blockId) {
+  static boolean isExceptionHandler(TacFunction fn, TacCfg cfg, int blockId) {
     TacBasicBlock block = cfg.block(blockId);
     if (block == null) return false;
     for (int index : block.indices()) {
@@ -221,7 +238,7 @@ public final class ConstantBranchReachability {
    * @param cfg the function's control-flow graph
    * @return the block id of each label
    */
-  private static Map<String, Integer> labelToBlock(TacFunction fn, TacCfg cfg) {
+  static Map<String, Integer> labelToBlock(TacFunction fn, TacCfg cfg) {
     Map<String, Integer> labels = new HashMap<>();
     for (TacBasicBlock block : cfg.blocks()) {
       TacInstruction first = fn.instructionAt(block.firstIndex());

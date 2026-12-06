@@ -31,6 +31,7 @@ import java.util.Set;
 import org.plumb.dfa.checkers.StringConcatTracker;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.engine.ConstantBranchReachability;
+import org.plumb.dfa.engine.ExactValueBranches;
 import org.plumb.dfa.solver.SolverZ3Bridge;
 import org.plumb.dfa.summary.CalleeSummaryKeys;
 import org.plumb.dfa.summary.FunctionSummary;
@@ -190,6 +191,18 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   private final Set<Integer> deadInstructions = new LinkedHashSet<>();
 
   /**
+   * The values this function's comparisons know exactly, and the arms those values exclude.
+   *
+   * <p>A comparison against a value the program already knows does not narrow anything: the value
+   * is what it is, and the comparison says which way it goes. The narrowing that the comparison
+   * used to do threw the fact away, and a multiplication that cannot underflow was reported as one
+   * that can.
+   *
+   * <p>Computed per function in {@link #initFunction}, and cleared there.
+   */
+  private ExactValueBranches.Facts exactFacts = ExactValueBranches.Facts.EMPTY;
+
+  /**
    * Which values this function has shown to hold strings.
    *
    * <p>The arithmetic rules must not report a concatenation: adding two strings does not overflow.
@@ -263,6 +276,12 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     TacCfg cfg = ctx == null ? null : ctx.currentFunctionCfg();
     if (cfg != null) {
       deadInstructions.addAll(ConstantBranchReachability.deadInstructions(fn, cfg));
+      // The values the program already knows. A comparison against one of them decides itself,
+      // and the arm it excludes cannot run.
+      exactFacts = ExactValueBranches.of(fn, cfg);
+      deadInstructions.addAll(exactFacts.deadInstructions());
+    } else {
+      exactFacts = ExactValueBranches.Facts.EMPTY;
     }
     // The caller-seeded ranges are PER FUNCTION. They are cleared at every
     // CALL as well, but a function whose body has no call never clears them,
@@ -741,19 +760,44 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       if (ins.lhs2 instanceof TacOperand.Const c && ins.lhs1 instanceof TacOperand.TacVar lv) {
         Long cv = asLong(c);
         if (cv != null) {
-          Range narrowed = narrowFromCompare(lv, ins.binop, cv).narrowToType(lv.type());
-          ranges.merge(lv, narrowed, Range::join);
-          emitGuard(lv, ins.binop, c.toString());
-          propagate(lv);
+          Long exact = exactValue(lv.name());
+          if (exact != null) {
+            // The value is known exactly, so the comparison cannot narrow it: it says which way
+            // the value goes, not what the value is. Narrowing here would join the two ranges
+            // into an envelope that is neither -- a byte of 2 compared with 0 would end up in
+            // [-128, 2], and a multiplication of that looks like an underflow.
+            ranges.put(lv, Range.ofConst(exact));
+            // A comparison that does not hold for this value is not a fact about this path.
+            // Emitting it would put a contradiction into the path condition of every sink that
+            // comes after it, and a contradiction refutes findings that are real.
+            if (holdsExactly(exact, ins.binop, cv)) {
+              emitGuard(lv, ins.binop, c.toString());
+            }
+            propagate(lv);
+          } else {
+            Range narrowed = narrowFromCompare(lv, ins.binop, cv).narrowToType(lv.type());
+            ranges.merge(lv, narrowed, Range::join);
+            emitGuard(lv, ins.binop, c.toString());
+            propagate(lv);
+          }
         }
       }
       if (ins.lhs1 instanceof TacOperand.Const c && ins.lhs2 instanceof TacOperand.TacVar rv) {
         Long cv = asLong(c);
         if (cv != null) {
-          Range narrowed = narrowFromCompare(rv, flipOp(ins.binop), cv).narrowToType(rv.type());
-          ranges.merge(rv, narrowed, Range::join);
-          emitGuard(rv, flipOp(ins.binop), c.toString());
-          propagate(rv);
+          Long exact = exactValue(rv.name());
+          if (exact != null) {
+            ranges.put(rv, Range.ofConst(exact));
+            if (holdsExactly(exact, flipOp(ins.binop), cv)) {
+              emitGuard(rv, flipOp(ins.binop), c.toString());
+            }
+            propagate(rv);
+          } else {
+            Range narrowed = narrowFromCompare(rv, flipOp(ins.binop), cv).narrowToType(rv.type());
+            ranges.merge(rv, narrowed, Range::join);
+            emitGuard(rv, flipOp(ins.binop), c.toString());
+            propagate(rv);
+          }
         }
       }
       // Single-point TacVar RHS.
@@ -1776,6 +1820,35 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       case GT -> BinaryOperator.LT;
       case GE -> BinaryOperator.LE;
       default -> op;
+    };
+  }
+
+  /**
+   * The value a variable holds at the instruction being checked, when that value is known exactly.
+   *
+   * @param varName the variable
+   * @return the value, or {@code null} when it is not known
+   */
+  private Long exactValue(String varName) {
+    if (exactFacts == null || currentInstructionIndex < 0) return null;
+    return exactFacts.exactValueAt(currentInstructionIndex, varName);
+  }
+
+  /**
+   * Does the comparison hold for this value?
+   *
+   * @param value the value the variable holds
+   * @param op the comparison
+   * @param literal the other side of the comparison
+   * @return true when the comparison holds
+   */
+  private static boolean holdsExactly(long value, BinaryOperator op, long literal) {
+    return switch (op) {
+      case LT -> value < literal;
+      case LE -> value <= literal;
+      case GT -> value > literal;
+      case GE -> value >= literal;
+      default -> false;
     };
   }
 
