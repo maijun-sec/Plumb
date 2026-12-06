@@ -279,7 +279,7 @@ Kotlin 和 Scala 便宜，**是因为它们共享 Java 库**：它们标准库�
 2. **引擎只对 `CALL` 指令咨询目录。** `DfaEngine` 的指令遍历专门区分
    `ins.kind == TacInstruction.Kind.CALL` 以应用摘要与副作用消费者，污点检查器
    拿到指令后按它的 `calleeSig` 匹配（[MEASURED]：
-   `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:1976`）。
+   `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:2003`）。
 3. **`FIELDSTORE` 携带的是字段名，不是被调用者签名。** `TacInstruction` 给
    `FIELDSTORE` 一个 `fieldName` 和一个 `dest`，没有 `calleeSig`（[MEASURED]：
    `plumb-tac/src/main/java/org/plumb/tac/ir/TacInstruction.java:173`）。
@@ -1422,8 +1422,8 @@ C# 前端必须遵守同样的纪律：如果 sidecar 起不来，扫描要报�
 | `by_language` 携带带 `arg_index` 的逐语言模式 | `plumb-dfa/src/main/resources/sink-families.yaml:59-85` |
 | `LanguageFilter` 收窄逐语言表 | `plumb-dfa/src/main/java/org/plumb/dfa/config/LanguageFilter.java:190` |
 | 未知语言是错误，不是静默跳过 | `plumb-dfa/src/main/java/org/plumb/dfa/config/LanguageFilter.java:100` |
-| 引擎的指令遍历专门区分 `CALL` | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:1976` |
-| 跨函数边来自 `CALL` 指令 | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:1215` |
+| 引擎的指令遍历专门区分 `CALL` | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:2003` |
+| 跨函数边来自 `CALL` 指令 | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:1216` |
 | `TacFrontend` 是唯一扩展点；不允许语言专用 opcode | `plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java` |
 | 结构化问题通道已存在 | `plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java`（`StructuredParseResult`） |
 | Scala 前端通过编译器插件 phase 在进程内运行 | `plumb-frontend/src/main/java/org/plumb/tac/frontend/scala/ScalaTacFrontend.java` |

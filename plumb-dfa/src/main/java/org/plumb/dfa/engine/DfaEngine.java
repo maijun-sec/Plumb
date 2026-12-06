@@ -636,6 +636,7 @@ public final class DfaEngine {
     // function it may call.
     warmUpMethodSummaries(ctx, programView);
     computeParamOrigins(ctx, programView, cg);
+    computeCallBoundaryConstants(ctx, programView);
     solvePointsTo(ctx, programView);
     // worklist
     int fnCount = 0;
@@ -1774,6 +1775,32 @@ public final class DfaEngine {
     /* diag removed */
   }
 
+  /**
+   * Pre-pass: compute the constants the program hands to itself across its own call boundaries.
+   *
+   * <p>Functions are analysed in reverse post-order, so a callee is analysed before any of its
+   * callers and never learns what the callers pass it. A callee that receives a constant therefore
+   * looks like an entry boundary to the boundary rules, and every arithmetic operation on that
+   * parameter is reported as a hazard it cannot have.
+   *
+   * <p>This pass closes the gap the other way round: it runs over the WHOLE program before any
+   * function is analysed, and publishes what every call site agrees on. See {@link
+   * CallBoundaryConstants} for the rules -- in particular the one that keeps a parameter unknown
+   * unless every resolvable call site passes the same constant.
+   */
+  private void computeCallBoundaryConstants(AnalysisContext ctx, TacProgram program) {
+    try {
+      CallBoundaryConstants.Facts facts =
+          CallBoundaryConstants.compute(program, program.functionView());
+      ctx.setCallBoundaryConstants(facts);
+    } catch (RuntimeException | StackOverflowError e) {
+      // A pre-pass that cannot answer leaves every call boundary unknown, which is the
+      // conservative direction: the analysis reports what it cannot prove is safe.
+      ctx.setCallBoundaryConstants(CallBoundaryConstants.Facts.empty());
+      LOG.debug("call-boundary constants unavailable, continuing without them", e);
+    }
+  }
+
   /** name of the variable an instruction writes, or {@code null}. */
   private static String destVarName(TacInstruction ins) {
     if (ins == null) return null;
@@ -2427,7 +2454,7 @@ public final class DfaEngine {
    * @param name the class name, qualified or not
    * @return the simple name, or null when there is no name to reduce
    */
-  private static String simpleClassName(String name) {
+  static String simpleClassName(String name) {
     if (name == null || name.isEmpty()) return null;
     int dot = name.lastIndexOf('.');
     String simple = dot < 0 ? name : name.substring(dot + 1);
@@ -2463,7 +2490,7 @@ public final class DfaEngine {
   }
 
   /** {@code "SourceLayer.readRequestParam/1"} -> {@code "readRequestParam/1"}. */
-  private static String nameArityOfCall(String calleeSig) {
+  static String nameArityOfCall(String calleeSig) {
     if (calleeSig == null) return "";
     String s = calleeSig;
     int sep = s.indexOf(" :: ");
@@ -2486,7 +2513,7 @@ public final class DfaEngine {
    * was {@code "run/1 :: run"} instead of {@code "run/1 :: demo.JavaSink"} -- so a cross-language
    * call never resolved to its callee, and the caller's taint stopped at the language boundary.
    */
-  private static String qualifierOf(String calleeSig) {
+  static String qualifierOf(String calleeSig) {
     if (calleeSig == null) return null;
     String s = calleeSig;
     int sep = s.indexOf(" :: ");
@@ -2503,7 +2530,7 @@ public final class DfaEngine {
    * of top-level commas in the parameter list, so a generic parameter containing a comma ({@code
    * Map<String,Integer>}) is counted as one parameter, not two.
    */
-  private static String nameArity(String fnSignature) {
+  static String nameArity(String fnSignature) {
     if (fnSignature == null) return "";
     String s = fnSignature;
     int sep = s.indexOf(" :: ");
@@ -2628,6 +2655,7 @@ public final class DfaEngine {
     ctx.guardStore().setBridge(boundedSolverBridge(ctx));
     this.warmUpMethodSummaries(ctx, program);
     this.computeParamOrigins(ctx, program, cg);
+    this.computeCallBoundaryConstants(ctx, program);
     this.solvePointsTo(ctx, program);
     int fnCount = 0;
     int summaryCount = 0;
@@ -2681,6 +2709,7 @@ public final class DfaEngine {
     }
     this.warmUpMethodSummaries(ctx, program);
     this.computeParamOrigins(ctx, program, cg);
+    this.computeCallBoundaryConstants(ctx, program);
     this.solvePointsTo(ctx, program);
     Set analysedOrigins = this.config.tuning().analysedOrigins();
     ConcurrentHashMap<String, AtomicInteger> deps = new ConcurrentHashMap<String, AtomicInteger>();

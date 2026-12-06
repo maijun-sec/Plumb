@@ -96,6 +96,34 @@ public final class OverflowConstraintChecker extends BoundaryConstraintChecker {
   protected String sinkPredicate(TacInstruction ins, AnalysisContext ctx) {
     if (!(ins.dest instanceof TacOperand.TacVar dest)) return null;
     TacType t = dest.type();
+    // D: TAC IR often leaves UNARYOP / BINOP
+    // dest type as <unknown> (the front-end
+    // hasn't propagated the operand type to
+    // the new temp). Fall back to lhs1 type
+    // so byte/short arithmetic emits the
+    // byte/short MAX_VALUE predicate instead
+    // of the int default.
+    //
+    // This is the same fallback the underflow
+    // rule has always had, and the two have to
+    // agree: the underflow rule judges
+    // `data - 1` on a byte against the byte
+    // range, so the overflow rule has to judge
+    // `data + 1` on a byte against the byte
+    // range too. When the overflow rule used
+    // the int default instead, a byte
+    // arithmetic that left the byte range
+    // looked like an arithmetic that stayed
+    // inside the int range, and the finding
+    // disappeared as soon as the value became
+    // known -- 127 + 1 is 128, which fits an
+    // int and does not fit a byte.
+    if (t == TacType.UNKNOWN && ins.lhs1 instanceof TacOperand.TacVar lv) {
+      TacType lt = lv.type();
+      if (lt != null && lt != TacType.UNKNOWN) {
+        t = lt;
+      }
+    }
     Range typeR = Range.ofType(t);
     if (typeR.isBottom) return null;
     if (ins.kind == TacInstruction.Kind.BINOP) {

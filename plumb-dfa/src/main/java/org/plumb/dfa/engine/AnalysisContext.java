@@ -537,6 +537,28 @@ public final class AnalysisContext {
   }
 
   /**
+   * The constants the program hands to itself across its own call boundaries.
+   *
+   * <p>Functions are analysed in reverse post-order, so a callee is analysed before any of its
+   * callers and never learns what the callers pass it. This map is what the whole-program pre-pass
+   * established instead: the constant every call site passes to a parameter, and the constant a
+   * function returns.
+   *
+   * <p>Absent means "unknown", and every consumer must keep its previous behaviour on absent.
+   */
+  private volatile org.plumb.dfa.engine.CallBoundaryConstants.Facts callBoundaryConstants =
+      org.plumb.dfa.engine.CallBoundaryConstants.Facts.empty();
+
+  public org.plumb.dfa.engine.CallBoundaryConstants.Facts callBoundaryConstants() {
+    return callBoundaryConstants;
+  }
+
+  public void setCallBoundaryConstants(org.plumb.dfa.engine.CallBoundaryConstants.Facts facts) {
+    this.callBoundaryConstants =
+        facts == null ? org.plumb.dfa.engine.CallBoundaryConstants.Facts.empty() : facts;
+  }
+
+  /**
    * Is this parameter known to receive only containers whose contents are provably clean?
    *
    * @param fn the function the parameter belongs to

@@ -292,6 +292,61 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // boundary finding fires or not would depend on which function happened
     // to be analysed before it -- a schedule, not a property of the program.
     callerSeededRanges.clear();
+    // The constants the program hands to itself across its call boundaries. The engine
+    // analyses a callee BEFORE its callers, so the callee cannot learn the constant from
+    // the call site on its own -- the whole-program pre-pass established it instead.
+    seedParameterConstants(ctx, fn);
+  }
+
+  /**
+   * Seed the parameter ranges with the constants every call site passes.
+   *
+   * <p>The engine analyses a callee before any of its callers, so when the callee's body is walked
+   * the caller's assignment has not been seen yet. A parameter that every call site fills with the
+   * same constant therefore looks like an entry boundary, and every arithmetic operation on it is
+   * reported as a hazard it cannot have.
+   *
+   * <p>The pre-pass that established the constant is {@link
+   * org.plumb.dfa.engine.CallBoundaryConstants}: a parameter only has one when EVERY resolvable
+   * call site passes the SAME value, and a call site that cannot be resolved leaves it unknown.
+   *
+   * @param ctx the analysis context
+   * @param fn the function being analysed
+   */
+  private void seedParameterConstants(AnalysisContext ctx, TacFunction fn) {
+    if (ctx == null || fn == null) return;
+    org.plumb.dfa.engine.CallBoundaryConstants.Facts facts = ctx.callBoundaryConstants();
+    if (facts == null || facts.isEmpty()) return;
+    String fnKey = org.plumb.tac.ir.MergedProgram.mergedKey(fn);
+    java.util.List<TacOperand.TacVar> params = fn.params();
+    for (int i = 0; i < params.size(); i++) {
+      Long c = facts.paramConstant(fnKey, i);
+      if (c == null) continue;
+      ranges.put(params.get(i), Range.ofConst(c));
+    }
+  }
+
+  /**
+   * Seed the result of a call with the constant the callee returns.
+   *
+   * <p>The callee is analysed before its callers, so a caller that receives a constant back from a
+   * helper never learned it either. The pre-pass established the constant of every return site, so
+   * the call's destination can start out holding it.
+   *
+   * @param ins the call instruction
+   * @param fn the function the call sits in
+   * @param ctx the analysis context
+   */
+  private void seedCallResultConstant(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
+    if (ctx == null || fn == null) return;
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    org.plumb.dfa.engine.CallBoundaryConstants.Facts facts = ctx.callBoundaryConstants();
+    if (facts == null || facts.isEmpty()) return;
+    Long c =
+        facts.callResultConstant(
+            org.plumb.tac.ir.MergedProgram.mergedKey(fn), currentInstructionIndex);
+    if (c == null) return;
+    ranges.put(dest, Range.ofConst(c));
   }
 
   // ─────────── Cross-function range seed ───────────
@@ -598,6 +653,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       case CALL -> {
         propagateRangeFromCalleeSummary(ins, ctx);
         recordAbsCall(ins);
+        seedCallResultConstant(ins, fn, ctx);
       }
       default -> {
         /* ARRAYLOAD / ARRAYSTORE / NEWARRAY handled below */

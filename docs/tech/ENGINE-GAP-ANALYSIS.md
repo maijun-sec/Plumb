@@ -55,7 +55,7 @@ bridge is consulted at `TaintedCheckerBase.java:3973`, and an `UNSAT` verdict su
 finding. **The entire machinery is present and the input is always `null`.**
 
 Consequence: the solver is reachable for exactly **one** family of checkers — the boundary
-checkers, which build their own conjunction (`checkers/boundary/BoundaryConstraintChecker.java:1106`).
+checkers, which build their own conjunction (`checkers/boundary/BoundaryConstraintChecker.java:1162`).
 The 55 taint rules, which are where the false positives actually live, **never consult the
 solver at all**.
 
@@ -83,7 +83,7 @@ Stated plainly, so nothing downstream has to guess:
 - The analysis is **flow-sensitive** — instructions are visited in BB-RPO order, forward inside a
   block (`plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:94`).
 - The analysis is **not path-sensitive** — there is no CFG join and no lattice meet. One forward
-  pass per function (`DfaEngine.java:1738-1743`), a flat fact map, no re-iteration.
+  pass per function (`DfaEngine.java:1739-1744`), a flat fact map, no re-iteration.
 - The analysis is **call-string context-sensitive at the call site, and context-free inside the
   callee** — the callee's own facts are computed once and keyed by plain signature
   (`plumb-dfa/src/main/java/org/plumb/dfa/summary/FunctionSummaryCache.java:77`); the caller's side

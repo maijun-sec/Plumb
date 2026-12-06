@@ -327,7 +327,7 @@ The chain of evidence, each link read out of the code:
    `DfaEngine`'s instruction walk special-cases `ins.kind == TacInstruction.Kind.CALL`
    for the summary application and the side-effect consumer, and the taint
    checkers receive the instruction and match on its `calleeSig`
-   ([MEASURED]: `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:1976`).
+   ([MEASURED]: `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:2003`).
 3. **A `FIELDSTORE` carries a field name, not a callee signature.**
    `TacInstruction` gives `FIELDSTORE` a `fieldName` and a `dest`, and no
    `calleeSig` ([MEASURED]:
@@ -1655,8 +1655,8 @@ the scan reports that it could not analyse C#, and exits non-zero.
 | `by_language` carries per-language patterns with `arg_index` | `plumb-dfa/src/main/resources/sink-families.yaml:59-85` |
 | `LanguageFilter` narrows the per-language table | `plumb-dfa/src/main/java/org/plumb/dfa/config/LanguageFilter.java:190` |
 | An unknown language is an error, not a silent skip | `plumb-dfa/src/main/java/org/plumb/dfa/config/LanguageFilter.java:100` |
-| The engine's instruction walk special-cases `CALL` | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:1976` |
-| Cross-function edges come from `CALL` instructions | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:1215` |
+| The engine's instruction walk special-cases `CALL` | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:2003` |
+| Cross-function edges come from `CALL` instructions | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:1216` |
 | `TacFrontend` is the one extension point; no language-specific opcodes allowed | `plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java` |
 | The structured-problem channel exists | `plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java` (`StructuredParseResult`) |
 | The Scala frontend runs the compiler in-process via a plugin phase | `plumb-frontend/src/main/java/org/plumb/tac/frontend/scala/ScalaTacFrontend.java` |

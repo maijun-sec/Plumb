@@ -53,7 +53,7 @@
 **整条机制都在，而输入永远是 `null`。**
 
 后果：求解器实际只对**一类** checker 可达 —— boundary checker，它们自己构造合取式
-（`checkers/boundary/BoundaryConstraintChecker.java:1106`）。
+（`checkers/boundary/BoundaryConstraintChecker.java:1162`）。
 而误报真正发生的 55 条 taint 规则，**一次都没有问过求解器**。
 
 ### 1.1 同样形态的另外两处死结构
@@ -79,7 +79,7 @@
 - 分析是**流敏感**的 —— 指令按 BB-RPO 顺序访问，块内向前
   （`plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:94`）。
 - 分析**不是路径敏感**的 —— 没有 CFG 合流，没有格的 meet。每个函数一遍前向扫描
-  （`DfaEngine.java:1738-1743`），一个扁平的事实表，不重迭代。
+  （`DfaEngine.java:1739-1744`），一个扁平的事实表，不重迭代。
 - 分析**在调用点上是调用字符串上下文敏感的，在被调方内部是上下文无关的** —— 被调方自己的事实
   只算一次，按普通签名做键
   （`plumb-dfa/src/main/java/org/plumb/dfa/summary/FunctionSummaryCache.java:77`）；
