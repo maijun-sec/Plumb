@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import org.plumb.dfa.checkers.StringConcatTracker;
 import org.plumb.dfa.engine.AnalysisContext;
+import org.plumb.dfa.engine.ConstantBranchReachability;
 import org.plumb.dfa.solver.SolverZ3Bridge;
 import org.plumb.dfa.summary.CalleeSummaryKeys;
 import org.plumb.dfa.summary.FunctionSummary;
@@ -40,6 +41,7 @@ import org.plumb.dfa.taint.TaintedCheckerBase;
 import org.plumb.reporter.Finding;
 import org.plumb.reporter.FlowStep;
 import org.plumb.tac.ir.BinaryOperator;
+import org.plumb.tac.ir.TacCfg;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -169,6 +171,25 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   private final Map<TacOperand.TacVar, TacOperand.TacVar> absArguments = new LinkedHashMap<>();
 
   /**
+   * The instructions this function's constant conditions make unreachable.
+   *
+   * <p>Code that cannot run says nothing about the values of the program: it is not read, and
+   * nothing is reported on it. The dead arm of a constant branch is the case that matters:
+   *
+   * <pre>{@code
+   * if (false) { data = 0.0f; } else { data = 2.0f; }
+   * int result = (int) (100.0 / data);   // data is 2.0f here
+   * }</pre>
+   *
+   * <p>The blocks are walked in reverse post-order, so the dead arm is often walked AFTER the live
+   * one, and the value it assigns overwrites the value the live arm assigned. The division above
+   * was reported as a divide by zero.
+   *
+   * <p>Computed per function in {@link #initFunction}, and cleared there.
+   */
+  private final Set<Integer> deadInstructions = new LinkedHashSet<>();
+
+  /**
    * Which values this function has shown to hold strings.
    *
    * <p>The arithmetic rules must not report a concatenation: adding two strings does not overflow.
@@ -235,6 +256,14 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     reported.clear();
     strings.clear();
     absArguments.clear();
+    // The code that cannot run. The control-flow graph is published by the engine before the
+    // checkers walk the function, so the answer to "which instructions are unreachable" is
+    // read from there -- a checker that built its own graph would answer about its own.
+    deadInstructions.clear();
+    TacCfg cfg = ctx == null ? null : ctx.currentFunctionCfg();
+    if (cfg != null) {
+      deadInstructions.addAll(ConstantBranchReachability.deadInstructions(fn, cfg));
+    }
     // The caller-seeded ranges are PER FUNCTION. They are cleared at every
     // CALL as well, but a function whose body has no call never clears them,
     // and the map's keys are variable names -- a TacVar is identified by its
@@ -532,6 +561,11 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // Where this instruction sits. A guard is in force for a sink only if the guard was
     // established at an earlier instruction, so the guards table is filtered by this index.
     currentInstructionIndex = ctx.currentInstructionIndex();
+    // Code that cannot run says nothing about the values of the program. The base class has
+    // already seen the instruction -- the taint rules walk the whole function and their
+    // behaviour is not changed here -- but the boundary rules must not read a value the dead
+    // code assigns, nor report a sink inside it.
+    if (deadInstructions.contains(currentInstructionIndex)) return;
     guardTracker.track(ins);
     // Note what the instruction holds, before the sink test below reads it: a
     // concatenation is not arithmetic, and the value it produces is a string

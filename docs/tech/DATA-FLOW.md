@@ -455,7 +455,7 @@ a constructor reported findings the engine had already proved were wrong.
 
 ### 3.2 Boundary analysis (boundary)
 
-`checkers/boundary/`, all extending `BoundaryConstraintChecker` (`:64`). Each subclass writes the arithmetic predicate
+`checkers/boundary/`, all extending `BoundaryConstraintChecker` (`:90`). Each subclass writes the arithmetic predicate
 as a string and hands it to Z3:
 
 | checker | Detects | Predicate location |

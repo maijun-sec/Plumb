@@ -55,7 +55,7 @@ bridge is consulted at `TaintedCheckerBase.java:3973`, and an `UNSAT` verdict su
 finding. **The entire machinery is present and the input is always `null`.**
 
 Consequence: the solver is reachable for exactly **one** family of checkers — the boundary
-checkers, which build their own conjunction (`checkers/boundary/BoundaryConstraintChecker.java:1016`).
+checkers, which build their own conjunction (`checkers/boundary/BoundaryConstraintChecker.java:1062`).
 The 55 taint rules, which are where the false positives actually live, **never consult the
 solver at all**.
 
