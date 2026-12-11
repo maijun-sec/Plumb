@@ -47,6 +47,7 @@ import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
 import org.plumb.tac.ir.TacType;
+import org.plumb.tac.ir.UnaryOperator;
 
 /**
  * Abstract base for "boundary constraint" checkers -- those that fire when an arithmetic / division
@@ -94,6 +95,37 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * Per-var interval lattice. Populated forward in {@link #checkInstruction}. Cleared in {@link
    * #initFunction}.
    */
+  /**
+   * The comparison forms the interval refuter reads.
+   *
+   * <p>They are compiled once. The refuter runs for every sink of every function, and a pattern
+   * compiled per call is a large part of what a scan spends its time on.
+   */
+  private static final java.util.regex.Pattern ATOMIC_SIGNED_PATTERN =
+      java.util.regex.Pattern.compile(
+          "^[\\(\\s]*([A-Za-z_][A-Za-z_0-9]*)"
+              + "(?:\\s*([+\\-])\\s*(-?\\d+))?"
+              + "[\\)\\s]*"
+              + "\\s*(==|!=|<=|<|>=|>)\\s*(-?\\d+)[\\s)]*$");
+
+  /** The same form, with a multiplication allowed on the left of the comparison. */
+  private static final java.util.regex.Pattern ATOMIC_PATTERN =
+      java.util.regex.Pattern.compile(
+          "^[\\(\\s]*([A-Za-z_][A-Za-z_0-9]*)"
+              + "(?:\\s*([+\\-*])\\s*(-?\\d+))?"
+              + "[\\)\\s]*"
+              + "\\s*(==|!=|<=|<|>=|>)\\s*(-?\\d+)$");
+
+  /** An arithmetic over two variables, compared against a literal. */
+  private static final java.util.regex.Pattern TWO_VARIABLE_PATTERN =
+      java.util.regex.Pattern.compile(
+          "^\\(*\\s*([A-Za-z_][A-Za-z_0-9]*)\\s*([+\\-*])\\s*([A-Za-z_][A-Za-z_0-9]*)"
+              + "\\s*\\)*\\s*(==|!=|<=|<|>=|>)\\s*(-?\\d+)$");
+
+  /** A one-sided bound a guard puts on a variable. */
+  private static final java.util.regex.Pattern GUARD_BOUND_PATTERN =
+      java.util.regex.Pattern.compile("([A-Za-z_][A-Za-z_0-9]*)\\s*(<=|>=|<|>)\\s*(-?\\d+)");
+
   private final Map<TacOperand.TacVar, Range> ranges = new LinkedHashMap<>();
 
   /**
@@ -136,9 +168,17 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     final String desc;
     final int instructionIndex;
 
+    /** The two-sided bound the guard puts on the variable; null when the guard is one-sided. */
+    final Range bound;
+
     GuardFact(String desc, int instructionIndex) {
+      this(desc, instructionIndex, null);
+    }
+
+    GuardFact(String desc, int instructionIndex, Range bound) {
       this.desc = desc;
       this.instructionIndex = instructionIndex;
+      this.bound = bound;
     }
   }
 
@@ -170,6 +210,65 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * where the one fact the arithmetic rules need is recovered.
    */
   private final Map<TacOperand.TacVar, TacOperand.TacVar> absArguments = new LinkedHashMap<>();
+
+  /**
+   * The exact integer a square root of a constant has, keyed by the variable that holds it.
+   *
+   * <p>The engine has no semantics for {@code Math.sqrt}: the call is an ordinary call and its
+   * result is a fresh temporary nobody knows the value of. The square root of a constant is a
+   * constant, and the guard that uses it wants the integer it truncates to -- {@code (long)
+   * Math.sqrt(Byte.MAX_VALUE)} is 11.
+   */
+  private final Map<TacOperand.TacVar, Long> sqrtResults = new LinkedHashMap<>();
+
+  /**
+   * The variable a narrowing cast reads, keyed by the variable the cast writes.
+   *
+   * <p>The cast is what turns the square root into the integer the comparison uses, so the link
+   * from the cast's result back to the call is what makes the bound reachable.
+   */
+  private final Map<TacOperand.TacVar, TacOperand.TacVar> castSources = new LinkedHashMap<>();
+
+  /**
+   * The join of every range a variable has been assigned in this function.
+   *
+   * <p>The live {@link #ranges} map holds the value the last assignment wrote. When the function
+   * has branches, that value can come from a sibling branch the current path never took, and a
+   * refutation built on it hides a finding that is real. This map holds the join of every
+   * assignment instead: an over-approximation of the value on every path.
+   */
+  private final Map<TacOperand.TacVar, Range> assignedRanges = new LinkedHashMap<>();
+
+  /**
+   * The two-sided bounds a branch's condition establishes, keyed by the bounded variable.
+   *
+   * <p>These bounds are kept out of {@link #guards} on purpose: that map is read by the solver
+   * bridge, which expects a comparison the solver understands, and a bound on both sides is not
+   * one.
+   */
+  private final Map<TacOperand.TacVar, java.util.List<GuardFact>> boundGuards =
+      new LinkedHashMap<>();
+
+  /**
+   * The absolute-value bound a comparison established, keyed by the temporary that holds the
+   * comparison's result. A boolean conjunction carries the bounds of the comparisons it conjoins,
+   * so a bound only counts when the branch that guards the sink asks for it.
+   */
+  private final Map<TacOperand.TacVar, java.util.Map<TacOperand.TacVar, Long>> absBoundFacts =
+      new LinkedHashMap<>();
+
+  /**
+   * The variables a comparison proved different from the minimum of their type, keyed by the
+   * temporary that holds the comparison's result.
+   */
+  private final Map<TacOperand.TacVar, java.util.Set<TacOperand.TacVar>> minExcludedFacts =
+      new LinkedHashMap<>();
+
+  /** The sound effective ranges for the instruction being checked, rebuilt when it changes. */
+  private Map<TacOperand.TacVar, Range> soundEffectiveCache;
+
+  /** The instruction the cached sound ranges belong to. */
+  private int soundEffectiveIndex = -2;
 
   /**
    * The instructions this function's constant conditions make unreachable.
@@ -269,6 +368,14 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     reported.clear();
     strings.clear();
     absArguments.clear();
+    sqrtResults.clear();
+    castSources.clear();
+    assignedRanges.clear();
+    boundGuards.clear();
+    absBoundFacts.clear();
+    minExcludedFacts.clear();
+    soundEffectiveCache = null;
+    soundEffectiveIndex = -2;
     // The code that cannot run. The control-flow graph is published by the engine before the
     // checkers walk the function, so the answer to "which instructions are unreachable" is
     // read from there -- a checker that built its own graph would answer about its own.
@@ -292,6 +399,13 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // boundary finding fires or not would depend on which function happened
     // to be analysed before it -- a schedule, not a property of the program.
     callerSeededRanges.clear();
+    // A parameter the program does not fill with a constant is unknown here. The sound map
+    // needs an entry for it, or a guard that bounds it would have nothing to meet with.
+    if (fn != null) {
+      for (TacOperand.TacVar p : fn.params()) {
+        assignedRanges.put(p, Range.BOTTOM);
+      }
+    }
     // The constants the program hands to itself across its call boundaries. The engine
     // analyses a callee BEFORE its callers, so the callee cannot learn the constant from
     // the call site on its own -- the whole-program pre-pass established it instead.
@@ -323,6 +437,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       Long c = facts.paramConstant(fnKey, i);
       if (c == null) continue;
       ranges.put(params.get(i), Range.ofConst(c));
+      assignedRanges.put(params.get(i), Range.ofConst(c));
     }
   }
 
@@ -653,12 +768,15 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       case CALL -> {
         propagateRangeFromCalleeSummary(ins, ctx);
         recordAbsCall(ins);
+        recordSqrtCall(ins);
         seedCallResultConstant(ins, fn, ctx);
       }
+      case BRANCH -> emitConjunctiveGuards(ins);
       default -> {
         /* ARRAYLOAD / ARRAYSTORE / NEWARRAY handled below */
       }
     }
+    recordAssignment(ins);
     if (isBoundarySensitive(ins)) {
       String predicate = sinkPredicate(ins, ctx);
       if (predicate == null) return;
@@ -670,6 +788,37 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       }
       reportFinding(ins, fn, ctx, predicate);
     }
+  }
+
+  /**
+   * Fold the value an instruction assigned into the sound map.
+   *
+   * <p>An unknown value poisons the join. The live map reads an unknown value as "nothing to add",
+   * but here the unknown is the point: a variable that was read from the console can hold anything,
+   * and no later assignment narrows that.
+   */
+  private void recordAssignment(TacInstruction ins) {
+    switch (ins.kind) {
+      case MOVE, BINOP, UNARYOP, FIELDLOAD, CALL -> {
+        /* these assign the destination */
+      }
+      default -> {
+        return;
+      }
+    }
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    Range r = ranges.get(dest);
+    if (r == null) return;
+    Range prev = assignedRanges.get(dest);
+    if (prev == null) {
+      assignedRanges.put(dest, r);
+      return;
+    }
+    if (r.isBottom || prev.isBottom) {
+      assignedRanges.put(dest, Range.BOTTOM);
+      return;
+    }
+    assignedRanges.put(dest, prev.join(r));
   }
 
   private void propagateMove(TacInstruction ins) {
@@ -879,11 +1028,44 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
           propagate(rv);
         }
       }
+      // The comparison may be against the RESULT of an absolute value. The bound then says
+      // something about the value the absolute value was taken of, and that value is the one the
+      // arithmetic downstream uses. The bound is recorded as a fact of the comparison's result;
+      // it becomes a guard only where a branch asks for it.
+      recordAbsBoundFact(ins);
+    }
+    if (ins.binop == BinaryOperator.NE
+        && ins.lhs1 instanceof TacOperand.TacVar nv
+        && ins.lhs2 instanceof TacOperand.Const nc
+        && ins.dest instanceof TacOperand.TacVar ndest) {
+      // A comparison that proves a variable different from the minimum of its type. The
+      // absolute value of the minimum is the minimum itself, so `abs(x) <= k` says nothing
+      // about it unless the program ruled it out first.
+      Long lit = asLong(nc);
+      Long min = typeMinimum(nv.type());
+      if (lit != null && min != null && lit.longValue() == min.longValue()) {
+        minExcludedFacts.computeIfAbsent(ndest, k -> new java.util.LinkedHashSet<>()).add(nv);
+      }
+    }
+    if (ins.binop == BinaryOperator.LAND && ins.dest instanceof TacOperand.TacVar conjDest) {
+      // A conjunction carries the facts of the comparisons it conjoins.
+      java.util.Map<TacOperand.TacVar, Long> bounds =
+          absBoundFacts.computeIfAbsent(conjDest, k -> new java.util.LinkedHashMap<>());
+      java.util.Set<TacOperand.TacVar> excluded =
+          minExcludedFacts.computeIfAbsent(conjDest, k -> new java.util.LinkedHashSet<>());
+      for (TacOperand side : new TacOperand[] {ins.lhs1, ins.lhs2}) {
+        if (!(side instanceof TacOperand.TacVar sv)) continue;
+        java.util.Map<TacOperand.TacVar, Long> sb = absBoundFacts.get(sv);
+        if (sb != null) bounds.putAll(sb);
+        java.util.Set<TacOperand.TacVar> se = minExcludedFacts.get(sv);
+        if (se != null) excluded.addAll(se);
+      }
     }
   }
 
   private void propagateUnaryop(TacInstruction ins) {
     if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    recordCast(ins);
     // The operand is not always a variable: `data = -1.0f` reaches the IR as a negation of a
     // literal, and a literal is a known value. Reading the operand through rangeOf keeps that
     // fact instead of dropping it on the floor, which left every float initialiser looking
@@ -1264,13 +1446,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // `var <op> <literal>` shape (optionally
     // with `var +/- k` arith on the LHS, as
     // emitted by some Boundary sinks).
-    java.util.regex.Matcher m =
-        java.util.regex.Pattern.compile(
-                "^[\\(\\s]*([A-Za-z_][A-Za-z_0-9]*)"
-                    + "(?:\\s*([+\\-])\\s*(-?\\d+))?"
-                    + "[\\)\\s]*"
-                    + "\\s*(==|!=|<=|<|>=|>)\\s*(-?\\d+)[\\s)]*$")
-            .matcher(sinkPredicate.trim());
+    java.util.regex.Matcher m = ATOMIC_SIGNED_PATTERN.matcher(sinkPredicate.trim());
     if (!m.matches()) return false;
     String sinkVar = m.group(1);
     String sinkArithOp = m.group(2);
@@ -1465,11 +1641,23 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    */
   private Map<TacOperand.TacVar, Range> withGuardsMetRanges(Map<TacOperand.TacVar, Range> base) {
     Map<TacOperand.TacVar, Range> withFalseEdges = withFalseEdgeBoundsMet(base);
-    if (guards.isEmpty()) return withFalseEdges;
-    java.util.regex.Matcher symMatcher =
-        java.util.regex.Pattern.compile("([A-Za-z_][A-Za-z_0-9]*)\\s*(<=|>=|<|>)\\s*(-?\\d+)")
-            .matcher("");
+    if (guards.isEmpty() && boundGuards.isEmpty()) return withFalseEdges;
+    java.util.regex.Matcher symMatcher = GUARD_BOUND_PATTERN.matcher("");
     Map<TacOperand.TacVar, Range> effective = new LinkedHashMap<>(withFalseEdges);
+    for (var entry : boundGuards.entrySet()) {
+      TacOperand.TacVar v = entry.getKey();
+      Range r = effective.get(v);
+      if (r == null) continue;
+      Range narrowed = r;
+      for (GuardFact gf : entry.getValue()) {
+        if (!isInForce(gf)) continue;
+        if (gf.bound == null) continue;
+        narrowed = narrowed.meet(gf.bound);
+      }
+      if (!narrowed.equals(r)) {
+        effective.put(v, narrowed);
+      }
+    }
     for (var entry : withFalseEdges.entrySet()) {
       TacOperand.TacVar v = entry.getKey();
       Range r = entry.getValue();
@@ -1568,13 +1756,9 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * met with guard-derived ranges for each var).
    */
   private boolean atomicRefutesWith(String p, Map<TacOperand.TacVar, Range> effective) {
-    java.util.regex.Matcher m =
-        java.util.regex.Pattern.compile(
-                "^[\\(\\s]*([A-Za-z_][A-Za-z_0-9]*)"
-                    + "(?:\\s*([+\\-*])\\s*(-?\\d+))?"
-                    + "[\\)\\s]*"
-                    + "\\s*(==|!=|<=|<|>=|>)\\s*(-?\\d+)$")
-            .matcher(p.trim());
+    Boolean overTwo = atomicRefutesOverTwoVariables(p, soundEffective());
+    if (overTwo != null) return overTwo;
+    java.util.regex.Matcher m = ATOMIC_PATTERN.matcher(p.trim());
     if (!m.matches()) return false;
     String name = m.group(1);
     String arithOp = m.group(2);
@@ -1619,6 +1803,109 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       case ">=" -> r.hi < adjustedLit;
       default -> false;
     };
+  }
+
+  /**
+   * Refute an arithmetic over TWO variables, when both of them are known.
+   *
+   * <p>{@code data * data} is just as common as {@code data * 2}, and the form the refuter reads
+   * above is a variable and a literal. When both sides are variables, the interval of the
+   * arithmetic encloses every value it can take, and the comparison against the literal is settled
+   * by that interval.
+   *
+   * @param p the comparison
+   * @param effective the ranges in force
+   * @return whether the comparison is refuted, or null when the comparison is not of this shape
+   */
+  private static Boolean atomicRefutesOverTwoVariables(
+      String p, Map<TacOperand.TacVar, Range> effective) {
+    java.util.regex.Matcher both = TWO_VARIABLE_PATTERN.matcher(p.trim());
+    if (!both.matches()) return null;
+    Range left = rangeNamed(effective, both.group(1));
+    Range right = rangeNamed(effective, both.group(3));
+    if (left == null || right == null || left.isBottom || right.isBottom) return null;
+    Range value = arithmeticRange(left, right, both.group(2));
+    if (value == null) return null;
+    String op = both.group(4);
+    long lit = Long.parseLong(both.group(5));
+    return switch (op) {
+      case ">" -> value.hi < lit;
+      case ">=" -> value.hi < lit;
+      case "<" -> value.lo > lit;
+      case "<=" -> value.lo > lit;
+      case "==" -> value.lo > lit || value.hi < lit;
+      case "!=" -> value.lo == lit && value.hi == lit;
+      default -> false;
+    };
+  }
+
+  /**
+   * The range a variable has, looked up by name in the effective ranges.
+   *
+   * @param effective the ranges in force
+   * @param name the variable's name
+   * @return the range, or null when the variable has none
+   */
+  /**
+   * The ranges in force for the instruction being checked, built from the sound map.
+   *
+   * <p>The live map's value for a variable can come from a branch the current path never took. The
+   * sound map holds the join of every assignment, so a refutation built on it cannot hide a finding
+   * that is real.
+   */
+  private Map<TacOperand.TacVar, Range> soundEffective() {
+    if (soundEffectiveCache != null && soundEffectiveIndex == currentInstructionIndex) {
+      return soundEffectiveCache;
+    }
+    soundEffectiveCache = withGuardsMetRanges(assignedRanges);
+    soundEffectiveIndex = currentInstructionIndex;
+    return soundEffectiveCache;
+  }
+
+  private static Range rangeNamed(Map<TacOperand.TacVar, Range> effective, String name) {
+    for (var e : effective.entrySet()) {
+      if (e.getKey().name().equals(name)) return e.getValue();
+    }
+    return null;
+  }
+
+  /**
+   * The interval an arithmetic over two intervals takes.
+   *
+   * <p>The endpoints are the extremes of the four products (or the two sums, or the two
+   * differences), so the interval encloses every value the arithmetic can take. An overflow returns
+   * null: the caller then refuses to refute anything.
+   *
+   * @param a the left interval
+   * @param b the right interval
+   * @param op the operator
+   * @return the interval, or null when it cannot be computed
+   */
+  private static Range arithmeticRange(Range a, Range b, String op) {
+    try {
+      switch (op) {
+        case "+" -> {
+          return Range.of(a.lo + b.lo, a.hi + b.hi);
+        }
+        case "-" -> {
+          return Range.of(a.lo - b.hi, a.hi - b.lo);
+        }
+        case "*" -> {
+          long p1 = a.lo * b.lo;
+          long p2 = a.lo * b.hi;
+          long p3 = a.hi * b.lo;
+          long p4 = a.hi * b.hi;
+          return Range.of(
+              Math.min(Math.min(p1, p2), Math.min(p3, p4)),
+              Math.max(Math.max(p1, p2), Math.max(p3, p4)));
+        }
+        default -> {
+          return null;
+        }
+      }
+    } catch (ArithmeticException overflow) {
+      return null;
+    }
   }
 
   /**
@@ -1689,13 +1976,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // arithLit is optional — when absent,
     // the predicate is just `<name> <op>
     // <lit>`.
-    java.util.regex.Matcher m =
-        java.util.regex.Pattern.compile(
-                "^[\\(\\s]*([A-Za-z_][A-Za-z_0-9]*)"
-                    + "(?:\\s*([+\\-*])\\s*(-?\\d+))?"
-                    + "[\\)\\s]*"
-                    + "\\s*(==|!=|<=|<|>=|>)\\s*(-?\\d+)$")
-            .matcher(p.trim());
+    java.util.regex.Matcher m = ATOMIC_PATTERN.matcher(p.trim());
     if (!m.matches()) return false;
     String name = m.group(1);
     String arithOp = m.group(2);
@@ -1905,6 +2186,163 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       case GT -> value > literal;
       case GE -> value >= literal;
       default -> false;
+    };
+  }
+
+  /**
+   * Narrow the argument of an absolute value from a comparison against it.
+   *
+   * <p>{@code Math.abs(data) <= 11} says that {@code data} is between -11 and 11. The comparison is
+   * against the RESULT of the call, so narrowing that result says nothing about the number the
+   * arithmetic downstream uses -- and the arithmetic is what the boundary rules look at.
+   *
+   * <p>The bound is the integer square root of a constant, which the IR keeps as a call and a cast.
+   * The call's exact value and the cast's link are recorded when they are walked; this method puts
+   * the two together.
+   *
+   * @param ins the comparison instruction
+   */
+  /**
+   * Record the bound an absolute value's comparison puts on the value it was taken of.
+   *
+   * <p>Only the comparisons that say the absolute value is at most the bound say anything: {@code
+   * abs(x) >= k} says {@code x} is outside the interval, and that is not an interval.
+   *
+   * <p>The bound is a fact of the comparison's result, not a narrowing of the variable. The
+   * variable may be used before the comparison, and a bound the comparison established says nothing
+   * about that use.
+   */
+  private void recordAbsBoundFact(TacInstruction ins) {
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    if (ins.binop != BinaryOperator.LE && ins.binop != BinaryOperator.LT) return;
+    if (!(ins.lhs1 instanceof TacOperand.TacVar lv)) return;
+    TacOperand.TacVar arg = absArguments.get(lv);
+    if (arg == null) return;
+    Long bound = absBound(ins.lhs2);
+    if (bound == null) return;
+    long limit = ins.binop == BinaryOperator.LT ? bound - 1 : bound;
+    if (limit < 0) return;
+    absBoundFacts.computeIfAbsent(dest, k -> new java.util.LinkedHashMap<>()).put(arg, limit);
+  }
+
+  /**
+   * Turn the bounds a branch's condition carries into guards on the variables.
+   *
+   * <p>The condition is a conjunction of comparisons, and the bound on an absolute value only holds
+   * when the program also ruled out the minimum of the type: the absolute value of the minimum is
+   * the minimum, so {@code abs(x) <= k} is true for it. The branch is where the whole condition
+   * comes together, and the bound is recorded with the branch's index, so it applies to the code
+   * the branch guards and not to the code before it.
+   */
+  private void emitConjunctiveGuards(TacInstruction ins) {
+    for (TacOperand side : new TacOperand[] {ins.lhs1, ins.lhs2}) {
+      if (!(side instanceof TacOperand.TacVar cond)) continue;
+      java.util.Map<TacOperand.TacVar, Long> bounds = absBoundFacts.get(cond);
+      if (bounds == null || bounds.isEmpty()) continue;
+      java.util.Set<TacOperand.TacVar> excluded = minExcludedFacts.get(cond);
+      for (var entry : bounds.entrySet()) {
+        TacOperand.TacVar v = entry.getKey();
+        // The absolute value of the minimum of an int or a long is the minimum itself, so a bound
+        // on the absolute value says nothing about that value unless the program ruled it out
+        // first. A narrower type cannot reach the problem: Math.abs widens it to an int.
+        if (typeMinimum(v.type()) != null && (excluded == null || !excluded.contains(v))) continue;
+        long limit = entry.getValue();
+        if (limit < 0) continue;
+        Range bound = Range.of(-limit, limit).narrowToType(v.type());
+        boundGuards
+            .computeIfAbsent(v, k -> new java.util.ArrayList<>())
+            .add(
+                new GuardFact(
+                    v.name() + " in [" + bound.lo + "," + bound.hi + "]",
+                    currentInstructionIndex,
+                    bound));
+      }
+    }
+  }
+
+  /**
+   * The integer bound the other side of the comparison carries.
+   *
+   * <p>The bound is a literal, or the integer square root of a constant -- the IR keeps the square
+   * root as a call and the integer it truncates to as a cast, so the two have to be put back
+   * together before the comparison can be read.
+   *
+   * @param op the other side of the comparison
+   * @return the bound, or null when the other side carries no known bound
+   */
+  private Long absBound(TacOperand op) {
+    if (op instanceof TacOperand.Const c) {
+      return asLong(c);
+    }
+    if (!(op instanceof TacOperand.TacVar v)) return null;
+    Long direct = sqrtResults.get(v);
+    if (direct != null) return direct;
+    TacOperand.TacVar src = castSources.get(v);
+    if (src == null) return null;
+    return sqrtResults.get(src);
+  }
+
+  /**
+   * Record the exact integer a square root of a constant has.
+   *
+   * <p>{@code Math.sqrt} is an ordinary call in the IR, so the result is a fresh temporary nobody
+   * knows the value of, and a comparison against it cannot be resolved.
+   *
+   * @param ins the call instruction
+   */
+  private void recordSqrtCall(TacInstruction ins) {
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    String sig = ins.calleeSig;
+    if (sig == null) return;
+    if (!sig.equals("Math.sqrt/1") && !sig.equals("java.lang.Math.sqrt/1")) return;
+    // args[0] is the synthesised receiver slot; the caller's argument is args[1].
+    if (ins.args.size() < 2) return;
+    if (!(ins.args.get(1) instanceof TacOperand.Const c)) return;
+    Long arg = asLong(c);
+    if (arg == null || arg < 0) return;
+    sqrtResults.put(dest, integerSqrt(arg));
+  }
+
+  /**
+   * Record what a narrowing cast reads.
+   *
+   * @param ins the instruction
+   */
+  private void recordCast(TacInstruction ins) {
+    if (ins.unop != UnaryOperator.CAST) return;
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    if (!(ins.lhs1 instanceof TacOperand.TacVar src)) return;
+    castSources.put(dest, src);
+  }
+
+  /**
+   * The integer the square root of a non-negative value truncates to.
+   *
+   * @param value the value under the root
+   * @return the truncated square root
+   */
+  private static long integerSqrt(long value) {
+    if (value <= 0) return 0;
+    long r = (long) Math.sqrt((double) value);
+    while (r > 0 && r * r > value) r--;
+    while ((r + 1) * (r + 1) <= value) r++;
+    return r;
+  }
+
+  /**
+   * The smallest value of a type whose absolute value is itself, or null for every other type.
+   *
+   * <p>Only the signed types that Math.abs does not widen have one: the absolute value of
+   * Integer.MIN_VALUE is Integer.MIN_VALUE, and so is the absolute value of Long.MIN_VALUE. A byte
+   * or a short is widened to an int before the absolute value is taken, so their minima come out
+   * positive and no bound can let them through.
+   */
+  private static Long typeMinimum(org.plumb.tac.ir.TacType type) {
+    if (type == null) return null;
+    return switch (type.kind()) {
+      case INT -> (long) Integer.MIN_VALUE;
+      case LONG -> Long.MIN_VALUE;
+      default -> null;
     };
   }
 

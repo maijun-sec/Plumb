@@ -552,6 +552,10 @@
                              underflow rule has always judged it: the value being known must not
                              make the finding disappear. -->
                         <include>org/plumb/dfa/checkers/boundary/NarrowArithmeticRangeTest.java</include>
+                        <!-- A bound on an absolute value is a bound on the value it was taken
+                             of: the comparison is against the result of the call, and the
+                             arithmetic downstream uses the value under the root. -->
+                        <include>org/plumb/dfa/checkers/boundary/AbsBoundNarrowingTest.java</include>
                         <!-- R1100: sink arg index comes from
                              sink-families.yaml; the legacy
                              sinkArgumentIndex overrides are unreachable. -->
