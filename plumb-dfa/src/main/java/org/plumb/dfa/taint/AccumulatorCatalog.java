@@ -222,6 +222,11 @@ public final class AccumulatorCatalog {
       return method.equals("put")
           || method.equals("putall")
           || method.equals("add")
+          // `set` is the script languages' spelling of the same write: a JavaScript
+          // `Map.set(k, v)` and a PHP `$map[$k] = $v` put a value into the map, and a
+          // map that took the value holds it. Without this the write was invisible and
+          // the read that fetched the value back out read a clean map.
+          || method.equals("set")
           || method.equals("set_item");
     }
     // Character / byte streams and writers: written bytes are part of the stream's state.
@@ -391,6 +396,7 @@ public final class AccumulatorCatalog {
     return method.equals("put")
         || method.equals("putall")
         || method.equals("add")
+        || method.equals("set")
         || method.equals("set_item");
   }
 

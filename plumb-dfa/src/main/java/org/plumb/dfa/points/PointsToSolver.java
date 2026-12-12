@@ -381,6 +381,36 @@ public final class PointsToSolver {
         }
         return false;
       }
+      case NEW -> {
+        // A construction allocates an object, and the class's initialiser runs on THAT
+        // object. Binding the initialiser's receiver to the allocated object is what
+        // makes the members the initialiser writes reachable from the code that
+        // allocated it.
+        //
+        // Without the binding the constructor's `this` points at nothing, so every
+        // write it makes lands on no object: `o.inner` was empty because the
+        // constructor that filled it had no object to fill, and the taint that went
+        // into `o.inner.v` stopped there.
+        if (!(ins.dest instanceof TacOperand.TacVar d)) return false;
+        Set<Obj> allocated = points(signature, d, ctx);
+        if (allocated.isEmpty()) return false;
+        String ctor = constructorFunction(ins);
+        if (ctor == null) return false;
+        TacOperand.TacVar receiver = receiverVars.get(ctor);
+        if (receiver == null) return false;
+        // An initialiser that TAKES AN ARGUMENT is handed that argument by the
+        // caller, and the engine does not model that handover yet. Binding the
+        // receiver there would make the initialiser's parameter -- which the engine
+        // treats as a trust boundary -- the origin of every read of a member of the
+        // field it wrote, and a member holding a constant would be reported.
+        //
+        // So the binding is made only where it cannot invent that: an initialiser
+        // with no arguments of its own writes only what the class knows.
+        if (userArityOf(functions.get(ctor)) > 0) return false;
+        Context ctorCtx = constructionContext(signature, ctx, index, allocated);
+        ensureContext(ctor, ctorCtx);
+        return add(new VarKey(ctor, receiver.name(), qual(ctorCtx)), allocated);
+      }
       case FIELDSTORE -> {
         if (!(ins.lhs1 instanceof TacOperand.TacVar recv)) return false;
         boolean ch = false;
@@ -426,6 +456,21 @@ public final class PointsToSolver {
         if (value == null && !storeNull) return false;
         boolean ch = false;
         for (Obj o : points(signature, arr, ctx)) {
+          // A subscript whose key is a STRING names an ENTRY of a keyed namespace, and an
+          // entry's identity is the pair (object, key). A subscript whose key is an
+          // INTEGER names a POSITION, and a position's identity is (object, index).
+          //
+          // They are different locations, and treating a string key as the position zero
+          // gave every member of one object the same slot: `o.first` and `o.second` were
+          // one location, so a value written into one of them reached the other.
+          if (isStringKey(ins)) {
+            ContainerCell cell = new ContainerCell(o, keyOf(ins.lhs2), true);
+            ch |=
+                storeNull
+                    ? nullContainerCells.add(cell)
+                    : addContainer(cell, points(signature, value, ctx));
+            continue;
+          }
           AbstractArrayIndex cell = AbstractArrayIndex.of(o, literalIndex(ins));
           ch |=
               storeNull ? nullArrayCells.add(cell) : addArray(cell, points(signature, value, ctx));
@@ -437,11 +482,35 @@ public final class PointsToSolver {
         if (!(ins.lhs1 instanceof TacOperand.TacVar arr)) return false;
         boolean ch = false;
         for (Obj o : points(signature, arr, ctx)) {
+          if (isStringKey(ins)) {
+            // The same split as the write side: a string key names an entry, and the
+            // entry is read together with the container's catch-all cell -- a write
+            // through a key the analysis could not resolve may have landed in it.
+            ContainerCell cell = new ContainerCell(o, keyOf(ins.lhs2), true);
+            ch |= add(key(signature, d, ctx), containerObjects(cell));
+            ch |=
+                add(
+                    key(signature, d, ctx),
+                    containerObjects(new ContainerCell(o, ContainerCell.ANY_KEY, true)));
+            if (nullContainerCells.contains(cell)
+                || nullContainerCells.contains(new ContainerCell(o, ContainerCell.ANY_KEY, true))) {
+              ch |= nullVars.add(key(signature, d, ctx));
+            }
+            continue;
+          }
           ch |=
               add(
                   key(signature, d, ctx),
                   arrayObjects(AbstractArrayIndex.of(o, literalIndex(ins))));
           ch |= add(key(signature, d, ctx), arrayObjects(AbstractArrayIndex.any(o)));
+          // A key the analysis could not resolve may have named ANY entry, so every
+          // entry of this object is a candidate. This is the read side of the rule that
+          // makes a literal key and an unresolved key meet.
+          if (!isIntKey(ins)) {
+            for (ContainerCell cell : containerCellsOf(o, true)) {
+              ch |= add(key(signature, d, ctx), containerObjects(cell));
+            }
+          }
           // a known index must also see null written at an unknown index, mirroring the
           // ANY read above. Without this a `new String[n]` default-initialised cell -- which is
           // null by language definition -- would be invisible.
@@ -634,9 +703,19 @@ public final class PointsToSolver {
       case "put", "remove" ->
           args.size() >= 3 && keyOf(args.get(1)) != null ? "map:" + keyOf(args.get(1)) : null;
       case "get" -> keyOf(args.get(1)) != null ? "map:" + keyOf(args.get(1)) : null;
-      case "set" ->
-          args.size() >= 3 && indexOf(args.get(1)) != null ? "list:" + indexOf(args.get(1)) : null;
-      case "add", "offer", "push" -> ContainerCell.ANY_KEY;
+      // A `set` is a map's write when the key is a STRING and a list's write when it is an
+      // INDEX. The two are different locations, and reading one as the other loses the
+      // entry: a map's `set("k", v)` written into the list's cell is invisible to the
+      // map's `get("k")`, which reads the map's cell.
+      case "set" -> {
+        if (args.size() < 3) yield null;
+        TacOperand key = args.get(1);
+        if (key instanceof TacOperand.Const c && c.kind() == TacOperand.Const.Kind.STRING) {
+          yield "map:" + keyOf(key);
+        }
+        yield "list:" + indexOf(key);
+      }
+      case "add", "offer", "push", "append" -> ContainerCell.ANY_KEY;
       default -> null;
     };
   }
@@ -666,7 +745,14 @@ public final class PointsToSolver {
         || qualifier.contains("Set")
         || qualifier.contains("Queue")
         || qualifier.contains("Deque")
-        || qualifier.contains("Collection");
+        || qualifier.contains("Collection")
+        // The script languages' own container types. A JavaScript array is written through
+        // `Array.push`, and a Python list through `list.append` -- neither is a JDK type,
+        // and without them a value pushed into a list was invisible to the read that
+        // fetched it back out.
+        || qualifier.contains("Array")
+        || "list".equals(qualifier)
+        || "dict".equals(qualifier);
   }
 
   /**
@@ -966,6 +1052,16 @@ public final class PointsToSolver {
           // The unsound direction is covered on the read side instead: an unrecognised key
           // consults every cell, and an unrecognised write populates ANY_KEY.
           addContainer(new ContainerCell(o, key, mapCell), stored);
+          // A write whose key is NOT known may have landed at any position of a positional
+          // container, so the array's catch-all cell takes it as well.
+          //
+          // This is what makes `arr.push(x)` visible to `arr[0]`. The push does not know
+          // the index it will occupy, and the ANY cell is where an unknown index lives --
+          // the array read already consults it, because a read of a KNOWN index must also
+          // see whatever an unknown-index write could have stored.
+          if (ContainerCell.ANY_KEY.equals(key)) {
+            addArray(AbstractArrayIndex.any(o), stored);
+          }
         }
       }
     }
@@ -1465,6 +1561,23 @@ public final class PointsToSolver {
   }
 
   /**
+   * Whether a subscript's key is a string constant -- an ENTRY of a keyed namespace rather than a
+   * POSITION.
+   *
+   * <p>The IR does not say which kind of namespace a subscript reaches; the KEY does. A string key
+   * names an entry, and an entry's identity is the pair (object, key); an integer key names a
+   * position, and a position's identity is (object, index).
+   */
+  private static boolean isStringKey(TacInstruction ins) {
+    return ins.lhs2 instanceof TacOperand.Const c && c.kind() == TacOperand.Const.Kind.STRING;
+  }
+
+  /** Whether a subscript's key is an integer constant -- a POSITION rather than an entry. */
+  private static boolean isIntKey(TacInstruction ins) {
+    return ins.lhs2 instanceof TacOperand.Const c && c.kind() == TacOperand.Const.Kind.INT;
+  }
+
+  /**
    * The declared signature of a CALL's callee, or null when it cannot be resolved.
    *
    * <p>The IR spells a call two ways and they do not match each other: a same-class call is {@code
@@ -1504,6 +1617,132 @@ public final class PointsToSolver {
       if (targetOwner != null && !targetOwner.equals(owner)) return null;
     }
     return resolved;
+  }
+
+  /**
+   * The class a NEW allocates, by its SIMPLE name.
+   *
+   * <p>The IR states the class two ways: the instruction's {@code ctorType} names it, and the
+   * callee signature spells it ({@code Outer.<init>/0}). The simple name is what the front ends
+   * agree on -- the Python one calls the class {@code Outer} where the function's own signature
+   * says {@code pkg.Outer.<init>}.
+   *
+   * @param ins the NEW instruction
+   * @return the class's simple name, or null when the instruction names no class
+   */
+  private static String constructedClassName(TacInstruction ins) {
+    if (ins == null) return null;
+    if (ins.ctorType != null && ins.ctorType.kind() == TacType.Kind.CLASS) {
+      String name = ins.ctorType.className();
+      if (name != null && !name.isEmpty()) {
+        int dot = name.lastIndexOf('.');
+        return dot < 0 ? name : name.substring(dot + 1);
+      }
+    }
+    String sig = ins.calleeSig;
+    if (sig == null || sig.isEmpty()) return null;
+    int slash = sig.lastIndexOf('/');
+    String head = slash > 0 ? sig.substring(0, slash) : sig;
+    int dot = head.lastIndexOf('.');
+    String name = dot < 0 ? head : head.substring(dot + 1);
+    if ("<init>".equals(name) && dot > 0) {
+      String owner = head.substring(0, dot);
+      int inner = owner.lastIndexOf('.');
+      return inner < 0 ? owner : owner.substring(inner + 1);
+    }
+    return name.isEmpty() ? null : name;
+  }
+
+  /**
+   * The function that initialises the instances of a class.
+   *
+   * <p>Two shapes exist and a program may use either. An explicit constructor is named {@code
+   * <init>}, and the front ends that have one emit it under that name. A class that declares no
+   * constructor of its own is given a SYNTHETIC initialiser, and that one is named after the CLASS
+   * -- it is the function that runs when the class is initialised, and it holds the field
+   * initialisers. The explicit one wins when a class has both.
+   *
+   * @param ins the NEW instruction
+   * @return the initialiser's signature, or null when the program declares no such function
+   */
+  private String constructorFunction(TacInstruction ins) {
+    String className = constructedClassName(ins);
+    if (className == null) return null;
+    String explicit = null;
+    String synthetic = null;
+    for (TacFunction fn : functions.values()) {
+      if (!className.equals(declaringClassOf(fn))) continue;
+      if (isConstructorFunction(fn)) {
+        if (explicit == null) explicit = fn.signature();
+      } else if (synthetic == null) {
+        synthetic = fn.signature();
+      }
+    }
+    return explicit != null ? explicit : synthetic;
+  }
+
+  /**
+   * The class a function belongs to, by its SIMPLE name.
+   *
+   * <p>A constructor's qualified name ends in {@code .<init>}, and the class is the segment before
+   * it. Every other member's qualified name ends in the member's own name, so the class cannot be
+   * read that way -- and the synthetic initialiser is named after the class itself, which is what
+   * makes the class the last segment there.
+   *
+   * @param fn the function
+   * @return the class's simple name, or null when the function names no class
+   */
+  private static String declaringClassOf(TacFunction fn) {
+    String qualified = qualifiedNameOf(fn);
+    if (qualified == null || qualified.isEmpty()) return null;
+    if (qualified.endsWith(".<init>")) {
+      String owner = qualified.substring(0, qualified.length() - ".<init>".length());
+      int dot = owner.lastIndexOf('.');
+      return dot < 0 ? owner : owner.substring(dot + 1);
+    }
+    int dot = qualified.lastIndexOf('.');
+    return dot < 0 ? qualified : qualified.substring(dot + 1);
+  }
+
+  /**
+   * Whether a function is a class's constructor rather than one of its methods.
+   *
+   * @param fn the function
+   * @return true when the function is named {@code <init>}
+   */
+  private static boolean isConstructorFunction(TacFunction fn) {
+    if (fn == null) return false;
+    String name = fn.name();
+    if (name == null) return false;
+    return "<init>".equals(name) || name.endsWith(".<init>");
+  }
+
+  /**
+   * The context a constructor is analysed under, given the caller's context and the construction.
+   *
+   * <p>It is the caller's context extended with the construction's identity -- the same shape a
+   * call site gets, because a construction IS a call on the object it allocates. Under {@link
+   * Policy#OBJECT} the allocated object is part of the context, so two constructions of one class
+   * at two sites do not share it.
+   *
+   * @param callerSig the allocating function's signature
+   * @param callerCtx the allocating function's context
+   * @param index the construction's index in the allocating function
+   * @param allocated the objects the construction allocates
+   * @return the constructor's context
+   */
+  private Context constructionContext(
+      String callerSig, Context callerCtx, int index, Set<Obj> allocated) {
+    if (policy == Policy.CONTEXT_INSENSITIVE) {
+      return Context.empty();
+    }
+    Context base = callerCtx == null ? Context.empty() : callerCtx;
+    List<String> elements = new ArrayList<>(base.elements());
+    elements.add(callerSig + "#" + index);
+    if (policy == Policy.OBJECT && allocated != null && !allocated.isEmpty()) {
+      elements.add("recv:" + allocated.stream().map(Obj::site).sorted().toList());
+    }
+    return Context.of(elements.toArray(new String[0]));
   }
 
   /** `2`, `+2`, `?2` -> 2; anything else -> -1. */

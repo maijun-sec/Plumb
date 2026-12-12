@@ -1,0 +1,185 @@
+{
+  "cases": [
+    {
+      "id": "TP-15-01",
+      "kind": "tp",
+      "file": "TsNestedMember.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the environment value lands in a member OF a member: `holder.inner.value`. The value passes through two access steps, so the engine has to name the object `holder.inner` reaches -- and that object is the one the constructor filled",
+      "line": 12
+    },
+    {
+      "id": "TN-15-02",
+      "kind": "tn",
+      "file": "TsNestedMemberClean.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in TypeScript with a constant instead of the environment value: the member of a member holds a literal, so nothing about it is untrusted. The control for TP-15-01, and it differs in nothing but the value",
+      "line": 12
+    },
+    {
+      "id": "TP-15-03",
+      "kind": "tp",
+      "file": "TsElementMember.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the environment value lands in a member OF a container element: `boxes[0].value`. The element was pushed in, so the engine has to know which object `boxes[0]` reaches -- a push does not say which index it will occupy",
+      "line": 9
+    },
+    {
+      "id": "TN-15-04",
+      "kind": "tn",
+      "file": "TsElementMemberClean.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in TypeScript with a constant instead of the environment value: the control for TP-15-03",
+      "line": 9
+    },
+    {
+      "id": "TP-15-05",
+      "kind": "tp",
+      "file": "JavaNestedMember.java",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in Java, where a member is a FIELD rather than a keyed entry: the field of the field has to keep the taint, and the field the constructor wrote is the one the value lands in",
+      "line": 18
+    },
+    {
+      "id": "TN-15-06",
+      "kind": "tn",
+      "file": "JavaNestedMemberClean.java",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Java with a constant instead of the environment value: the control for TP-15-05",
+      "line": 18
+    },
+    {
+      "id": "TP-15-07",
+      "kind": "tp",
+      "file": "JavaElementMember.java",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in Java, where the element was WRITTEN through an index rather than pushed in: `boxes[0] = new SlotBox()`. The engine has to know which object `boxes[0]` reaches here too",
+      "line": 15
+    },
+    {
+      "id": "TN-15-08",
+      "kind": "tn",
+      "file": "JavaElementMemberClean.java",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Java with a constant instead of the environment value: the control for TP-15-07",
+      "line": 15
+    },
+    {
+      "id": "TP-15-09",
+      "kind": "tp",
+      "file": "PyNestedMember.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in Python, where the receiver of the initialiser is `self` -- the first PARAMETER rather than a local -- so the object the constructor filled has to be bound on a different kind of variable",
+      "line": 17
+    },
+    {
+      "id": "TN-15-10",
+      "kind": "tn",
+      "file": "PyNestedMemberClean.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Python with a constant instead of the environment value: the control for TP-15-09",
+      "line": 17
+    },
+    {
+      "id": "TP-15-11",
+      "kind": "tp",
+      "file": "PyElementMember.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in Python, where the element was appended rather than pushed in: `boxes.append(...)`",
+      "line": 13
+    },
+    {
+      "id": "TN-15-12",
+      "kind": "tn",
+      "file": "PyElementMemberClean.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Python with a constant instead of the environment value: the control for TP-15-11",
+      "line": 13
+    },
+    {
+      "id": "TN-15-13",
+      "kind": "tn",
+      "file": "TsTwoMembers.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the environment value lands in ONE member of an object and the sink reads ANOTHER member of the same object: `holder.first.value` is written and `holder.second.value` is logged. The two members are two locations, so the value written into one must not reach the other",
+      "line": 13
+    },
+    {
+      "id": "TN-15-14",
+      "kind": "tn",
+      "file": "PyTwoMembers.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Python, where the members are ATTRIBUTES: `holder.first.value` is written and `holder.second.value` is printed. The control for TN-15-13",
+      "line": 18
+    },
+    {
+      "id": "TP-15-15",
+      "kind": "tp",
+      "file": "PhpNestedMember.php",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in PHP, where the receiver of the constructor is `this` -- and where `this` has to be DECLARED as a local of the method, or the engine cannot say which object the constructor ran on",
+      "line": 22
+    },
+    {
+      "id": "TN-15-16",
+      "kind": "tn",
+      "file": "PhpNestedMemberClean.php",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in PHP with a constant instead of the environment value: the control for TP-15-15",
+      "line": 22
+    }
+  ]
+}

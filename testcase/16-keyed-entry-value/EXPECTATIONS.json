@@ -1,0 +1,96 @@
+{
+  "cases": [
+    {
+      "id": "TP-16-01",
+      "kind": "tp",
+      "file": "TsMapEntry.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the environment value is written into a keyed entry and read back out of it: `entries.set('headline', ...)` then `entries.get('headline')`. The value passes through the container's state, so the write has to be the same write the read sees",
+      "line": 4
+    },
+    {
+      "id": "TN-16-02",
+      "kind": "tn",
+      "file": "TsMapEntryClean.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in TypeScript with a constant instead of the environment value: the control for TP-16-01",
+      "line": 4
+    },
+    {
+      "id": "TP-16-03",
+      "kind": "tp",
+      "file": "JsMapEntry.js",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in JavaScript: a JavaScript map is a keyed namespace too, and the write and the read are two calls on it",
+      "line": 4
+    },
+    {
+      "id": "TN-16-04",
+      "kind": "tn",
+      "file": "JsMapEntryClean.js",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in JavaScript with a constant instead of the environment value: the control for TP-16-03",
+      "line": 4
+    },
+    {
+      "id": "TP-16-05",
+      "kind": "tp",
+      "file": "PyMapEntry.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in Python, where the entry is a subscript rather than a call: `entries['headline'] = ...` then `entries['headline']`. The spelling is different and the mechanism is different, and the value still has to survive the container",
+      "line": 7
+    },
+    {
+      "id": "TN-16-06",
+      "kind": "tn",
+      "file": "PyMapEntryClean.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Python with a constant instead of the environment value: the control for TP-16-05",
+      "line": 7
+    },
+    {
+      "id": "TP-16-07",
+      "kind": "tp",
+      "file": "JavaMapEntry.java",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in Java, where the entry is reached through a METHOD call and the write is spelled `put`: `entries.put(...)` then `entries.get(...)`. The control for the script languages' `set` spelling -- the engine has to recognise every spelling of the same write",
+      "line": 12
+    },
+    {
+      "id": "TN-16-08",
+      "kind": "tn",
+      "file": "JavaMapEntryClean.java",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Java with a constant instead of the environment value: the control for TP-16-07",
+      "line": 12
+    }
+  ]
+}

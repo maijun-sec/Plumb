@@ -930,6 +930,13 @@ export class Translator {
     this.state = state;
     if (enclosingClass) {
       state.types.set("this", enclosingClass);
+      // `this` is a LOCAL of the method -- it is the object the method was called
+      // on -- and not a name the method invents. The TypeScript, Java and ArkTS
+      // front ends declare it as one, and the engine binds a call's receiver to
+      // it, so a PHP method that was not declared to carry a receiver could not
+      // be told WHICH object it ran on: every write it made landed on no object,
+      // and a member of that member was not a location.
+      this.declareLocal(varOp("this", { kind: TYPE.CLASS, name: enclosingClass }));
     }
     return state;
   }

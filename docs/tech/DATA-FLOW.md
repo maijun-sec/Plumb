@@ -332,6 +332,18 @@ whose index operand is the key -- a string constant for a name the front end kno
 does not. The languages whose subscripts are array positions keep the array tracker's semantics, which is
 why the answer to "is this a keyed namespace" follows the language rather than the opcode.
 
+**Where a container's entries live.** The points-to solver keeps a container's entries in cells, and a
+cell's identity is the pair (object, key). A key the analysis can resolve names ONE cell; a key it
+cannot stands for the container's catch-all cell. The KEY's shape decides what kind of cell it is: a
+string constant names an ENTRY and an integer constant names a POSITION. The two are different
+locations, and reading every string key as the position zero gave every member of one object the
+same slot -- a value written into one of them reached the others. A write through an unresolved key
+populates the array's catch-all cell as well, because a push does not say which index it will
+occupy, and a read of a KNOWN index has to see whatever an unknown-index write could have stored. The
+script languages' own container types are part of that model: `Array.push` in TypeScript and
+`list.append` in Python are container operations, and without them a value pushed into a list was
+invisible to the read that fetched it back out.
+
 ### 3.1.4 What a checker may read as a proof
 
 A sink check does not ask one question. It asks the question the FAMILY declares, and the engine has a
@@ -480,6 +492,15 @@ and the `Range` with a method length threshold is defined at `:56`.
 - **Call binding**: a call's receiver is bound to the callee's receiver variable -- `this`, a LOCAL in
   TypeScript, JavaScript, Java and PHP, and `self`, the first PARAMETER in Python -- so a method knows
   which object it was called on, and two objects of one class are two locations rather than one
+- **Construction binding**: a `NEW` binds the object it allocates to the receiver variable of the class's
+  initialiser -- the constructor the program wrote, or the synthetic one a front end writes for a class that
+  declares none -- so the members the initialiser writes belong to the object the allocating code holds.
+  Without it, a field written in a constructor was written on an object nobody has, and a member of that
+  member was not a location. The binding is made only where the initialiser takes no argument of its own:
+  an initialiser that is HANDED an argument by the caller is a handover the engine does not model yet, and
+  binding the receiver there would make the initialiser's parameter -- which the engine treats as a trust
+  boundary -- the origin of every read of a member the field wrote, so a member holding a constant would be
+  reported
 - **No use of Z3**: there is no solver reference anywhere under `points/`; Z3 only appears in the path conditions of `solver/`
 - Solved once (`DfaEngine.solvePointsTo`, `:1149`); on failure it degrades to "no alias information" rather than crashing
 
