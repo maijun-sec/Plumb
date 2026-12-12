@@ -1,0 +1,103 @@
+{
+  "category": "13-python-string-format",
+  "scan_mode": "directory",
+  "cg_strategy": "global",
+  "rules_enabled": [
+    "dfa-taint-divide-by-zero",
+    "dfa-boundary-divide-by-zero",
+    "dfa-taint-log-injection"
+  ],
+  "total_findings": 2,
+  "cases": [
+    {
+      "id": "TN-13-01",
+      "kind": "tn",
+      "file": "PyStringFormat.py",
+      "rule_ids": [
+        "dfa-taint-divide-by-zero"
+      ],
+      "note": "'%s' is a format string, so the % cannot divide by anything: the program divides by no value at all",
+      "line": 6,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TN-13-02",
+      "kind": "tn",
+      "file": "PyStringFormat.py",
+      "rule_ids": [
+        "dfa-boundary-divide-by-zero"
+      ],
+      "note": "the same line, measured by the constraint rule: a formatting has no divisor, so there is no divisor that could be zero",
+      "line": 6,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-13-03",
+      "kind": "tp",
+      "file": "PyStringFormat.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the taint still has to reach the log: lowering the formatting as a concatenation must not lose the taint of the formatted value",
+      "line": 7,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        7
+      ]
+    },
+    {
+      "id": "TP-13-04",
+      "kind": "tp",
+      "file": "PyModulo.py",
+      "rule_ids": [
+        "dfa-taint-divide-by-zero"
+      ],
+      "cwes": [
+        "CWE-369"
+      ],
+      "note": "a real modulo: the divisor comes from the environment and can be zero, so the division can fail",
+      "line": 6,
+      "status": "false-negative",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-13-05",
+      "kind": "tp",
+      "file": "PyModulo.py",
+      "rule_ids": [
+        "dfa-boundary-divide-by-zero"
+      ],
+      "cwes": [
+        "CWE-369"
+      ],
+      "note": "the same real modulo, measured by the constraint rule: telling the two apart is what the fix has to keep",
+      "line": 6,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        6
+      ]
+    }
+  ],
+  "summary": {
+    "tp_total": 3,
+    "tp_supported": 2,
+    "tp_false_negative": 1,
+    "tn_total": 2,
+    "tn_supported": 2,
+    "tn_false_positive": 0
+  },
+  "cwe_histogram": {
+    "CWE-369": 1,
+    "CWE-117": 1
+  }
+}

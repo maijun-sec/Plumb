@@ -1,0 +1,63 @@
+{
+  "cases": [
+    {
+      "id": "TN-13-01",
+      "kind": "tn",
+      "file": "PyStringFormat.py",
+      "rule_ids": [
+        "dfa-taint-divide-by-zero"
+      ],
+      "note": "'%s' is a format string, so the % cannot divide by anything: the program divides by no value at all",
+      "line": 6
+    },
+    {
+      "id": "TN-13-02",
+      "kind": "tn",
+      "file": "PyStringFormat.py",
+      "rule_ids": [
+        "dfa-boundary-divide-by-zero"
+      ],
+      "note": "the same line, measured by the constraint rule: a formatting has no divisor, so there is no divisor that could be zero",
+      "line": 6
+    },
+    {
+      "id": "TP-13-03",
+      "kind": "tp",
+      "file": "PyStringFormat.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the taint still has to reach the log: lowering the formatting as a concatenation must not lose the taint of the formatted value",
+      "line": 7
+    },
+    {
+      "id": "TP-13-04",
+      "kind": "tp",
+      "file": "PyModulo.py",
+      "rule_ids": [
+        "dfa-taint-divide-by-zero"
+      ],
+      "cwes": [
+        "CWE-369"
+      ],
+      "note": "a real modulo: the divisor comes from the environment and can be zero, so the division can fail",
+      "line": 6
+    },
+    {
+      "id": "TP-13-05",
+      "kind": "tp",
+      "file": "PyModulo.py",
+      "rule_ids": [
+        "dfa-boundary-divide-by-zero"
+      ],
+      "cwes": [
+        "CWE-369"
+      ],
+      "note": "the same real modulo, measured by the constraint rule: telling the two apart is what the fix has to keep",
+      "line": 6
+    }
+  ]
+}

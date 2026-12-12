@@ -9,7 +9,7 @@
     "dfa-taint-format-string",
     "dfa-taint-path-traversal"
   ],
-  "total_findings": 19,
+  "total_findings": 20,
   "cases": [
     {
       "id": "TP-1-full-chain",
@@ -299,7 +299,7 @@
     "tn_false_positive": 0
   },
   "cwe_histogram": {
-    "CWE-89": 11,
+    "CWE-89": 12,
     "CWE-22": 5,
     "CWE-23": 5,
     "CWE-36": 5,

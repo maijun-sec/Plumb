@@ -1,0 +1,314 @@
+{
+  "category": "12-multilang-hard-cases",
+  "scan_mode": "directory",
+  "cg_strategy": "global",
+  "rules_enabled": [
+    "dfa-taint-xss-injection",
+    "dfa-taint-log-injection",
+    "dfa-boundary-array-out-of-bounds",
+    "dfa-taint-sql-injection"
+  ],
+  "total_findings": 11,
+  "cases": [
+    {
+      "id": "TP-12-01",
+      "kind": "tp",
+      "file": "PhpFieldAcross.php",
+      "rule_ids": [
+        "dfa-taint-xss-injection"
+      ],
+      "cwes": [
+        "CWE-79"
+      ],
+      "note": "the request value lands in a property and is echoed from another method of the same class: the taint has to survive the property, the object and the method boundary. The value enters INSIDE the method that writes the property, so the finding cannot come from the parameter being a trust boundary",
+      "line": 10,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        10
+      ]
+    },
+    {
+      "id": "TN-12-02",
+      "kind": "tn",
+      "file": "PhpFieldConstant.php",
+      "rule_ids": [
+        "dfa-taint-xss-injection"
+      ],
+      "note": "the property holds a literal, so the echoed value is a constant: the control for TP-12-01, and the same shape without the taint",
+      "line": 10,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-12-03",
+      "kind": "tp",
+      "file": "TsFieldAcross.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the environment value lands in a field and is logged from another method: the field write, the object and the method boundary all have to keep the taint",
+      "line": 9,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        9
+      ]
+    },
+    {
+      "id": "TN-12-04",
+      "kind": "tn",
+      "file": "TsFieldConstant.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the field holds a literal, so the logged value is a constant: the control for TP-12-03",
+      "line": 9,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-12-05",
+      "kind": "tp",
+      "file": "PyFieldAcross.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the environment value lands in an attribute and is printed from another method: the attribute write, the instance and the method boundary all have to keep the taint",
+      "line": 12,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        12
+      ]
+    },
+    {
+      "id": "TN-12-06",
+      "kind": "tn",
+      "file": "PyFieldConstant.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the attribute holds a literal, so the printed value is a constant: the control for TP-12-05",
+      "line": 9,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-12-07",
+      "kind": "tp",
+      "file": "PyInterproc.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the tainted argument reaches the sink inside the helper, so the taint has to cross the call and come back with the return value",
+      "line": 9,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        9
+      ]
+    },
+    {
+      "id": "TP-12-08",
+      "kind": "tp",
+      "file": "TsInterproc.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the tainted argument reaches the sink inside the helper, so the taint has to cross the call and come back with the return value",
+      "line": 6,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        6
+      ]
+    },
+    {
+      "id": "TP-12-09",
+      "kind": "tp",
+      "file": "PyContainerAlias.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the tainted value sits in a list and is read out of it: the alias has to survive the container",
+      "line": 6,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        6
+      ]
+    },
+    {
+      "id": "TP-12-10",
+      "kind": "tp",
+      "file": "JsContainerAlias.js",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the tainted value sits in an array and is read out of it: the alias has to survive the container",
+      "line": 3,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        3
+      ]
+    },
+    {
+      "id": "TN-12-11",
+      "kind": "tn",
+      "file": "PyDomainRole.py",
+      "rule_ids": [
+        "dfa-boundary-array-out-of-bounds"
+      ],
+      "note": "idx is 0, 1 or 2 whichever branch ran, and the list has three elements, so the read is in range on every path. The parameter is annotated, so the program says the index is a number",
+      "line": 7,
+      "status": "false-positive",
+      "hits": 1,
+      "hit_lines": [
+        7
+      ]
+    },
+    {
+      "id": "TN-12-12",
+      "kind": "tn",
+      "file": "TsDomainRole.ts",
+      "rule_ids": [
+        "dfa-boundary-array-out-of-bounds"
+      ],
+      "note": "idx is 0, 1 or 2 whichever branch ran, and the array has three elements, so the read is in range on every path",
+      "line": 9,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-12-13",
+      "kind": "tp",
+      "file": "PySqlSink.py",
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "cwes": [
+        "CWE-89"
+      ],
+      "note": "the environment value is concatenated into the statement the cursor executes",
+      "line": 6,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        6
+      ]
+    },
+    {
+      "id": "TP-12-14",
+      "kind": "tp",
+      "file": "TsSqlSink.ts",
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "cwes": [
+        "CWE-89"
+      ],
+      "note": "the caller's value is concatenated into the statement that is prepared",
+      "line": 2,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        2
+      ]
+    },
+    {
+      "id": "TP-12-15",
+      "kind": "tp",
+      "file": "PhpSqlSink.php",
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "cwes": [
+        "CWE-89"
+      ],
+      "note": "the request value is concatenated into the statement the connection executes",
+      "line": 4,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        4
+      ]
+    },
+    {
+      "id": "TN-12-16",
+      "kind": "tn",
+      "file": "TsCrossClass.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "two classes declare a property of the same name, and only ONE of them holds an environment value: the other class logs its own constant, so the receiver's class is what tells the two properties apart",
+      "line": 13,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TN-12-17",
+      "kind": "tn",
+      "file": "PyCrossClass.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Python: two classes, one attribute name, and the class that prints holds a constant",
+      "line": 17,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TN-12-18",
+      "kind": "tn",
+      "file": "PhpCrossClass.php",
+      "rule_ids": [
+        "dfa-taint-xss-injection"
+      ],
+      "note": "the same shape in PHP: two classes, one property name, and the class that echoes holds a constant",
+      "line": 14,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    }
+  ],
+  "summary": {
+    "tp_total": 10,
+    "tp_supported": 10,
+    "tp_false_negative": 0,
+    "tn_total": 8,
+    "tn_supported": 7,
+    "tn_false_positive": 1
+  },
+  "cwe_histogram": {
+    "CWE-117": 6,
+    "CWE-89": 3,
+    "CWE-79": 1,
+    "CWE-129": 1
+  }
+}

@@ -341,6 +341,12 @@ class FunctionState:
         # no static types, so they come from the annotations and from the
         # few assignments that name a class.
         self.types = {}
+        # The names this scope bound to a STRING. The `%` operator is a
+        # formatting when its left operand is one and a modulo otherwise, and
+        # a string literal says which one it is. This is kept apart from
+        # `types` on purpose: a string is not a TYPE the TAC needs, it is
+        # only the answer to "is this the left operand of a formatting".
+        self.string_vars = set()
         # The names this scope binds that shadow a name from an outer scope.
         # Python decides the scope of a name when the function is compiled,
         # not when a statement runs, so a local named after one of the
@@ -2378,6 +2384,10 @@ class Translator:
                     target.id, node.value if isinstance(node, ast.Assign) else None
                 )
                 return
+            # The type is worked out BEFORE the variable is built, because the
+            # variable carries it: a copy of a typed value is a typed value,
+            # and the engine reasons about a value's range.
+            self.infer_type_of(target.id, node.value if isinstance(node, ast.Assign) else None)
             variable = var_op(self.comp_local(target.id), self.tac_type_of_variable(target.id))
             self.declare_local(variable)
             # A variable that holds a closure: the call of that variable
@@ -2399,7 +2409,6 @@ class Translator:
                     **self.position(target),
                 }
             )
-            self.infer_type_of(target.id, node.value if isinstance(node, ast.Assign) else None)
             return
         if isinstance(target, ast.Attribute):
             receiver = self.lower_expression(target.value)
@@ -2501,16 +2510,50 @@ class Translator:
         Python has no static types, so this is the narrow set of cases
         where the source names a class: a construction of a class that the
         module declares, and an annotation.
+
+        A name bound to a STRING is recorded too, apart from the types: the
+        `%` operator is a formatting when its left operand is a string, and
+        the operator asks this question about the name it reads.
+
+        A COPY of another variable holds what that variable holds, so it
+        takes its type. That matters more than it looks: the engine reasons
+        about a value's RANGE, and the range of the original does not reach
+        the copy unless the copy is a typed value in the first place.
         """
         if value is None:
             return
         self.state.types.pop(name, None)
+        self.state.string_vars.discard(name)
         if isinstance(value, ast.Call):
             function = value.func
             if isinstance(function, ast.Name) and function.id in self.defined_classes:
                 self.state.types[name] = function.id
             elif isinstance(function, ast.Attribute) and function.attr in self.defined_classes:
                 self.state.types[name] = function.attr
+        elif isinstance(value, ast.Name):
+            source = self.state.types.get(value.id)
+            if source:
+                self.state.types[name] = source
+        elif isinstance(value, ast.Constant):
+            # A literal's type is the one thing the source states outright.
+            # It matters here because a variable's type has to be the SAME on
+            # every path: a name that holds an int on one branch and an
+            # unknown on another is an unknown.
+            literal = value.value
+            if isinstance(literal, bool):
+                self.state.types[name] = "bool"
+            elif isinstance(literal, int):
+                self.state.types[name] = "int"
+            elif isinstance(literal, float):
+                self.state.types[name] = "float"
+            elif isinstance(literal, str):
+                self.state.types[name] = "str"
+                self.state.string_vars.add(name)
+        elif isinstance(value, ast.JoinedStr):
+            self.state.types[name] = "str"
+            self.state.string_vars.add(name)
+        elif isinstance(value, (ast.List, ast.Tuple)):
+            self.state.types[name] = "list"
 
     def lower_if(self, node):
         """An if statement."""
@@ -3488,6 +3531,41 @@ class Translator:
         )
         return dest
 
+    def is_string_expression(self, node):
+        """Whether an expression is a string, as far as the source says so.
+
+        Python's ``%`` is TWO operators: the modulo of numbers and the
+        formatting of a format string. Which one a piece of code means is
+        decided by the type of the LEFT operand -- a string on the left makes
+        it a formatting, a number makes it a modulo.
+
+        The TAC has one operator for both, and the arithmetic one is the
+        dangerous one: a modulo whose divisor may be zero is a
+        divide-by-zero, so lowering ``"..." % value`` as a modulo reports a
+        divide-by-zero on a piece of code that cannot divide at all.
+
+        So the left operand is asked what it is. A literal is known, an
+        f-string is known, a call to a builtin whose result is a string is
+        known, and a name is known when this scope saw it bound to a string.
+        A name the source says nothing about is NOT known: the operator stays
+        a modulo, because a number is the reading that is safe to report.
+        """
+        if node is None:
+            return False
+        if isinstance(node, ast.Constant):
+            return isinstance(node.value, str)
+        if isinstance(node, ast.JoinedStr):
+            return True
+        if isinstance(node, ast.Name):
+            return node.id in self.state.string_vars
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            return BUILTIN_RETURN_TYPES.get(node.func.id) == "str"
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+            # `"..." % a % b` formats twice: the left operand is a string
+            # whenever the inner one is.
+            return self.is_string_expression(node.left)
+        return False
+
     def lower_binary(self, node):
         """A binary operator."""
         operator = BINARY_OPERATORS.get(type(node.op))
@@ -3495,6 +3573,16 @@ class Translator:
         if approximation is not None:
             operator, note = approximation
             self.report(Problem.SOURCE_LOWERED, node, note)
+        if isinstance(node.op, ast.Mod) and self.is_string_expression(node.left):
+            # The string `%` is a FORMATTING, not a modulo: the result is a
+            # string, and the TAC's modulo would say the right-hand operand is
+            # a divisor that may be zero.
+            operator = "ADD"
+            self.report(
+                Problem.SOURCE_LOWERED,
+                node,
+                "the string % operator is modelled as a concatenation, not as a modulo",
+            )
         left = self.lower_expression(node.left)
         right = self.lower_expression(node.right)
         if operator is None:
@@ -3569,48 +3657,126 @@ class Translator:
         self.emit_label(end_label, LabelKind.BLOCK, node)
         return dest
 
-    def lower_compare(self, node):
-        """A comparison."""
-        result = None
-        left = self.lower_expression(node.left)
-        for operator_node, comparator in zip(node.ops, node.comparators):
-            operator = COMPARISON_OPERATORS.get(type(operator_node))
-            right = self.lower_expression(comparator)
-            if operator is None:
-                self.report(
-                    Problem.UNHANDLED_NODE,
-                    node,
-                    "this comparison has no TAC lowering, so its result is unknown",
-                )
-                return self.emit_havoc(node)
-            dest = self.state.new_temp(Type.BOOLEAN)
-            self.emit(
-                {
-                    "kind": Kind.BINOP,
-                    "dest": dest,
-                    "lhs1": left,
-                    "lhs2": right,
-                    "binop": operator,
-                    **self.position(node),
-                }
+    def lower_comparison_pair(self, node, operator_node, left, right):
+        """One comparison of a chain: the two operands and the operator.
+
+        The operands are already lowered: a chain evaluates each of them
+        ONCE, so the operand between two comparisons is the same value in
+        both.
+        """
+        operator = COMPARISON_OPERATORS.get(type(operator_node))
+        if operator is None:
+            self.report(
+                Problem.UNHANDLED_NODE,
+                node,
+                "this comparison has no TAC lowering, so its result is unknown",
             )
-            if result is None:
-                result = dest
-            else:
-                combined = self.state.new_temp(Type.BOOLEAN)
-                self.emit(
-                    {
-                        "kind": Kind.BINOP,
-                        "dest": combined,
-                        "lhs1": result,
-                        "lhs2": dest,
-                        "binop": "LAND",
-                        **self.position(node),
-                    }
+            return self.emit_havoc(node)
+        dest = self.state.new_temp(Type.BOOLEAN)
+        self.emit(
+            {
+                "kind": Kind.BINOP,
+                "dest": dest,
+                "lhs1": left,
+                "lhs2": right,
+                "binop": operator,
+                **self.position(node),
+            }
+        )
+        return dest
+
+    def lower_compare(self, node):
+        """A comparison.
+
+        A chained comparison -- ``a <= b <= c`` -- is a CONJUNCTION that
+        Python evaluates left to right and stops at the first false one: it
+        is ``a <= b and b <= c``, not two independent comparisons.
+
+        The difference matters to the analysis. When every comparison is
+        computed BEFORE the branch, the engine sees one boolean value and
+        has to work backwards through it to learn what the branch says; when
+        the second comparison is computed INSIDE the branch the first one
+        opened, the engine learns it on the path that reaches it. So a chain
+        is lowered the way ``and`` is: short-circuit.
+
+        The single comparison is the same shape as before, and the chain is
+        the one that changed.
+        """
+        operators = list(node.ops)
+        comparators = list(node.comparators)
+        if len(operators) == 1:
+            left = self.lower_expression(node.left)
+            right = self.lower_expression(comparators[0])
+            return self.lower_comparison_pair(node, operators[0], left, right)
+
+        operands = [
+            self.lower_expression(node.left),
+            self.lower_expression(comparators[0]),
+        ]
+
+        dest = self.state.new_temp(Type.BOOLEAN)
+        end_label = self.state.new_label("L")
+        value = self.lower_comparison_pair(
+            node, operators[0], operands[0], operands[1]
+        )
+        self.emit({"kind": Kind.MOVE, "dest": dest, "lhs1": value, **self.position(node)})
+        rhs_label = self.state.new_label("L")
+        self.emit_branch(
+            value,
+            rhs_label,
+            end_label,
+            self.comparison_guard(node, operators[0], operands[0], operands[1]),
+            node,
+        )
+        self.emit_label(rhs_label, LabelKind.BLOCK, node)
+        for index in range(1, len(operators)):
+            # The next operand is evaluated only when the comparison before it
+            # held -- that is what the chain means.
+            operands.append(self.lower_expression(comparators[index]))
+            value = self.lower_comparison_pair(
+                node, operators[index], operands[index], operands[index + 1]
+            )
+            self.emit(
+                {"kind": Kind.MOVE, "dest": dest, "lhs1": value, **self.position(node)}
+            )
+            if index < len(operators) - 1:
+                next_label = self.state.new_label("L")
+                self.emit_branch(
+                    value,
+                    next_label,
+                    end_label,
+                    self.comparison_guard(
+                        node, operators[index], operands[index], operands[index + 1]
+                    ),
+                    node,
                 )
-                result = combined
-            left = right
-        return result
+                self.emit_label(next_label, LabelKind.BLOCK, node)
+            else:
+                self.emit_jump(end_label, node)
+        self.emit_label(end_label, LabelKind.BLOCK, node)
+        return dest
+
+    def comparison_guard(self, node, operator_node, left, right):
+        """The guard of a comparison, for the branch that tests it.
+
+        The guard is the COMPARISON, not the truthiness of the boolean it
+        produced. A branch whose condition is a boolean temporary tells the
+        engine nothing about the values: it has to work backwards through the
+        temporary to learn what the branch says, and what it learns is that
+        the branch tests a boolean. The comparison says what the source
+        says, and that is what the engine turns into a path condition.
+
+        So a single comparison and a chain carry the same kind of guard, and
+        the range a guard puts on a value is the range the engine can use.
+        """
+        operator = COMPARISON_OPERATORS.get(type(operator_node))
+        if operator is None:
+            return {
+                "kind": Guard.TRUTHINESS,
+                "operand": left,
+                "sense": "TRUE",
+            }
+        return {"kind": Guard.COMPARE, "lhs": left, "op": operator, "rhs": right}
 
     def lower_ifexp(self, node):
         """A conditional expression: ``a if test else b``."""
@@ -3640,20 +3806,79 @@ class Translator:
 
     def lower_sequence(self, node):
         """A list or a tuple literal."""
-        dest = self.state.new_temp({"kind": Type.ARRAY, "component": {"kind": Type.UNKNOWN}})
-        self.emit({"kind": Kind.NEWARRAY, "dest": dest, **self.position(node)})
-        for index, element in enumerate(node.elts):
-            value = self.lower_expression(element)
+        # The elements are lowered FIRST, so that the array can carry the
+        # type they share. An array whose component type is unknown is an
+        # array the engine cannot reason about: the question a bound check
+        # asks -- "is this index inside this array" -- is about the array.
+        values = [self.lower_expression(element) for element in node.elts]
+        component = self.component_type_of(values)
+        dest = self.state.new_temp({"kind": Type.ARRAY, "component": component})
+        # The literal's LENGTH is known: it is the number of elements it
+        # holds. The TAC's array allocation carries its size, and an
+        # allocation whose size is unknown leaves the engine unable to say
+        # whether an index is in range -- which is exactly the question a
+        # bound check asks.
+        self.emit(
+            {
+                "kind": Kind.NEWARRAY,
+                "dest": dest,
+                "lhs1": const_op(Const.INT, str(len(node.elts))),
+                **self.position(node),
+            }
+        )
+        for index, value in enumerate(values):
             self.emit(
                 {
                     "kind": Kind.ARRAYSTORE,
                     "lhs1": dest,
                     "lhs2": const_op(Const.INT, str(index)),
                     "dest": value,
-                    **self.position(element),
+                    **self.position(node.elts[index]),
                 }
             )
         return dest
+
+    def component_type_of(self, values):
+        """The type the elements of a container share, when they share one.
+
+        A container whose elements are all ints is a container of ints, and
+        saying so is what lets the engine reason about what is read out of
+        it. When the elements disagree, or when one of them says nothing,
+        the container holds what it holds: the unknown type.
+        """
+        shared = None
+        for value in values:
+            kind = self.tac_type_of_operand(value)
+            if kind is None:
+                return {"kind": Type.UNKNOWN}
+            if shared is None:
+                shared = kind
+            elif shared.get("kind") != kind.get("kind"):
+                return {"kind": Type.UNKNOWN}
+        return shared if shared is not None else {"kind": Type.UNKNOWN}
+
+    def tac_type_of_operand(self, operand):
+        """The TAC type of a lowered operand, when the operand carries one."""
+        if not isinstance(operand, dict):
+            return None
+        declared = operand.get("type")
+        if isinstance(declared, dict):
+            return declared
+        if operand.get("kind") == "CONST":
+            const_kind = operand.get("constKind")
+            if const_kind == Const.INT:
+                return {"kind": Type.INT}
+            if const_kind == Const.LONG:
+                return {"kind": Type.LONG}
+            if const_kind == Const.FLOAT:
+                return {"kind": Type.FLOAT}
+            if const_kind == Const.DOUBLE:
+                return {"kind": Type.DOUBLE}
+            if const_kind == Const.STRING:
+                return {"kind": Type.STRING}
+            if const_kind == Const.BOOL:
+                return {"kind": Type.BOOLEAN}
+        return None
 
     def lower_set(self, node):
         """A set literal.

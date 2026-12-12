@@ -231,10 +231,16 @@ def var_op(name, type_=None, is_temp=False):
 
     The type is optional; an absent type means UNKNOWN. ``is_temp`` marks a
     synthetic temporary.
+
+    The wire carries a type as an OBJECT -- ``{"kind": "BOOLEAN"}`` -- and
+    the translator often has only the KIND NAME to hand (``Type.BOOLEAN``).
+    A bare name is wrapped here: the Java side reads ``type.kind``, so a
+    bare name is a type it cannot find, and every typed value would arrive
+    as UNKNOWN.
     """
     op = {"kind": "VAR", "name": name}
     if type_:
-        op["type"] = type_
+        op["type"] = {"kind": type_} if isinstance(type_, str) else type_
     if is_temp:
         op["isTemp"] = True
     return op

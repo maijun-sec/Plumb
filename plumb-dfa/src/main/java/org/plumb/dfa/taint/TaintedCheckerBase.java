@@ -63,6 +63,7 @@ import org.plumb.tac.ir.TacCfg;
 import org.plumb.tac.ir.TacCfgBuilder;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
+import org.plumb.tac.ir.TacMemberKind;
 import org.plumb.tac.ir.TacOperand;
 import org.plumb.tac.ir.TacType;
 import org.plumb.tac.ir.UnaryOperator;
@@ -1975,6 +1976,23 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         markCarrier(p, fn);
         continue;
       }
+      // The RECEIVER of a Python method is not input.
+      //
+      // A script language has no types, so every parameter of every function
+      // is a trust boundary: the value came from outside the program. The
+      // receiver is the one parameter that did NOT come from outside -- it is
+      // the object the method was called on -- and treating it as untrusted
+      // makes every read of an attribute a finding, on a program that read a
+      // constant: the finding then names "param:self" as the origin, which is
+      // not where the value came from.
+      //
+      // Python's own convention says which parameter is the receiver: the
+      // first one, named `self` (or `cls` for a class method). A static method
+      // has no receiver, so its first parameter is an ordinary one and is
+      // left alone.
+      if (isReceiverParameter(fn, paramIndex, p.name())) {
+        continue;
+      }
       // A parameter whose EVERY observed call site passes a value the analysis
       // can prove clean is not a source.
       //
@@ -2028,6 +2046,42 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       // `$GET` is not the superglobal and stays clean.
       if (!name.startsWith("$")) seedSourceVariable("$" + name, fn);
     }
+  }
+
+  /**
+   * Whether a parameter is the RECEIVER of the function it belongs to.
+   *
+   * <p>The receiver is the object a method was called on. It is not input: it is whatever the
+   * program already had, and a value read out of it carries what was stored there -- not what an
+   * attacker sent.
+   *
+   * <p>Only Python has a receiver that is also a parameter. In Java, Kotlin, C# and Go the receiver
+   * is not in the parameter list at all, and in JavaScript and TypeScript it is a local named
+   * {@code this}. Python is the one language that passes the object explicitly, and it says which
+   * parameter it is by name: {@code self} for an instance method, {@code cls} for a class method.
+   *
+   * <p>A static method has no receiver, so its first parameter is an ordinary one and keeps being a
+   * trust boundary.
+   *
+   * @param fn the function the parameter belongs to
+   * @param index the parameter's position
+   * @param name the parameter's name
+   * @return true when the parameter is the receiver
+   */
+  private static boolean isReceiverParameter(TacFunction fn, int index, String name) {
+    if (fn == null || index != 0) {
+      return false;
+    }
+    if (fn.sourceLanguage() != SourceLanguage.PYTHON3) {
+      return false;
+    }
+    if (!"self".equals(name) && !"cls".equals(name)) {
+      return false;
+    }
+    TacMemberKind kind = fn.memberKind();
+    return kind == TacMemberKind.METHOD
+        || kind == TacMemberKind.GETTER
+        || kind == TacMemberKind.SETTER;
   }
 
   /**
@@ -6468,8 +6522,53 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       TacAccessPath.Selector selector) {
     if (recv == null || selector == null) return List.of();
     return List.of(
-        TacAccessPath.root(AccessPathBuilder.variableRoot(coarseScope(fn, ctx), recv.name()))
+        TacAccessPath.root(
+                AccessPathBuilder.variableRoot(
+                    coarseScope(fn, ctx), recv.name(), implicitReceiverClass(recv)))
             .with(selector));
+  }
+
+  /**
+   * The class a receiver of a property access is an instance of.
+   *
+   * <p><b>Why the receiver of a method is special.</b> The receiver of a method is the SAME
+   * SPELLING in every class that declares one: {@code this} in TypeScript, JavaScript and PHP,
+   * {@code self} in Python. A location keyed by that spelling alone therefore gives two classes'
+   * same-named properties one slot, and the taint one class holds reaches the other -- so a program
+   * that writes an environment value into one class's property and logs ANOTHER class's property
+   * reports a finding on a value that is a constant. The class is what tells the two apart, and the
+   * front ends state it: the receiver carries the class it is an instance of.
+   *
+   * <p><b>Why only the implicit receiver.</b> A plain local is not the receiver of a method, and
+   * two functions may bind the same name to different things -- so the class of a local is not an
+   * identity the engine may assume. The implicit receiver is one thing in one class, by
+   * construction.
+   *
+   * <p><b>Why the class SPLITS slots rather than merging them.</b> Two classes are two slots, and
+   * two instances of ONE class stay one slot. That is the coarseness the name-keyed root already
+   * had, kept: over-reporting is the conservative direction, and the engine still cannot tell two
+   * instances of one class apart.
+   *
+   * @param recv the receiver of the access
+   * @return the class name, or {@code null} when the receiver names none
+   */
+  private static String implicitReceiverClass(TacOperand.TacVar recv) {
+    if (recv == null) return null;
+    String name = recv.name();
+    if (name == null) return null;
+    if (!"this".equals(name)
+        && !"self".equals(name)
+        && !"cls".equals(name)
+        && !"$this".equals(name)) {
+      return null;
+    }
+    TacType type = recv.type();
+    if (type == null || type.kind() != TacType.Kind.CLASS) return null;
+    // A VALUE type is not a class the engine can look up: `java.lang.String` is the type of a
+    // string, not the identity of an object.
+    if (FieldOpClassifier.isLikelyUserArgType(type)) return null;
+    String className = FieldOpClassifier.classNameOfType(type);
+    return className == null || className.isEmpty() ? null : className;
   }
 
   /**

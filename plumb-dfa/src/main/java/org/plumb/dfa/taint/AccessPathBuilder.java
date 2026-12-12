@@ -183,10 +183,39 @@ public final class AccessPathBuilder {
    * @return the root naming the variable
    */
   public static String variableRoot(String scope, String receiverName) {
+    return variableRoot(scope, receiverName, null);
+  }
+
+  /**
+   * The coarse root of a path: the receiver's VARIABLE, not its object, and -- when the receiver is
+   * the receiver of a method -- the class it is an instance of.
+   *
+   * <p><b>Why the class is part of the root.</b> The receiver of a method is the SAME SPELLING in
+   * every class that declares one: {@code this} in TypeScript and JavaScript, {@code self} in
+   * Python. A root that names only the spelling therefore gives two classes' same-named properties
+   * one slot, and the taint one of them holds reaches the other: a program that writes an
+   * environment value into one class's property and logs another class's property reports a finding
+   * on a value that is a constant.
+   *
+   * <p>The class is the identity the IR states, and it SPLITS slots the spelling merged: two
+   * classes are two slots, and two instances of ONE class stay one slot -- which is the coarseness
+   * the variable root already had, and is the conservative direction (over-report) rather than the
+   * other one.
+   *
+   * @param scope the file the variable lives in
+   * @param receiverName the receiver variable's name
+   * @param ownerClass the class the receiver is an instance of, or {@code null} when it names none
+   * @return the root naming the variable
+   */
+  public static String variableRoot(String scope, String receiverName, String ownerClass) {
+    String name = receiverName == null ? "" : receiverName;
+    if (ownerClass != null && !ownerClass.isEmpty()) {
+      name = name + "@" + ownerClass;
+    }
     return VARIABLE_ROOT_PREFIX
         + (scope == null ? "" : scope)
         + VARIABLE_ROOT_SCOPE_SEPARATOR
-        + (receiverName == null ? "" : receiverName);
+        + name;
   }
 
   /**

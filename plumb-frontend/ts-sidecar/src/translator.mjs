@@ -2841,8 +2841,18 @@ export class Translator {
     if (node.kind === SyntaxKind.ThisKeyword) {
       // The receiver of an object's own property. It is the one object the
       // property accesses are keyed by.
-      this.declareThis();
-      return varOp("this", TYPE.UNKNOWN);
+      //
+      // The receiver carries the CLASS it is an instance of. Without it the
+      // engine cannot tell that the `this` of one method and the `this` of
+      // another are the same object: the two are two variables with no type
+      // between them, so a value one method stores in a property never
+      // reaches the method that reads it. The class is the one the function's
+      // own signature carries -- the same identity the call key of
+      // `this.m(...)` uses -- so the two ends of a property agree on which
+      // class they mean.
+      const receiverType = this.thisType();
+      this.declareThis(receiverType);
+      return varOp("this", receiverType);
     }
     if (isSuperExpression(node)) {
       // `super` is the object itself: the base class's member is read from
@@ -4672,9 +4682,34 @@ export class Translator {
     }
   }
 
-  /** Declare the receiver of a class's or a struct's own properties. */
-  declareThis() {
-    this.declareLocal(varOp("this", TYPE.UNKNOWN));
+  /**
+   * Declare the receiver of a class's or a struct's own properties.
+   *
+   * <p>The receiver carries the CLASS it is an instance of, unless the caller
+   * says otherwise. Two classes may declare a property of the same name, and
+   * the engine's per-class field table tells them apart -- so the receiver has
+   * to say which class it is. This is the same shape the PHP front end emits.
+   *
+   * @param {object} [type] the receiver's type; the enclosing class when omitted
+   */
+  declareThis(type) {
+    this.declareLocal(varOp("this", type ?? this.thisType()));
+  }
+
+  /**
+   * The type of the receiver: the class the function is a member of.
+   *
+   * <p>It is the class's IDENTITY -- the module it lives in plus its name --
+   * because that is the spelling the function's own signature and the call
+   * key of `this.m(...)` use, and a property's two ends have to agree on
+   * which class they mean.
+   *
+   * @returns {object} the TAC type, or the unknown type outside a class
+   */
+  thisType() {
+    const owner = this.state?.enclosingClass;
+    if (!owner) return TYPE.UNKNOWN;
+    return { kind: TYPE.CLASS, name: owner };
   }
 
   /**
