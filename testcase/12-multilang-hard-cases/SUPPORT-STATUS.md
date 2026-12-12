@@ -23,6 +23,11 @@ measurement of the languages, and it asks the same questions in each of them.
 - **Two classes, one property name.** Two classes declare a property of the same name and only
   one of them holds an environment value. The class that logs its own property logs a constant,
   so the class of the receiver is what tells the two properties apart.
+- **A container that collects.** The value is put into a container that keeps what it is given,
+  and the container hands it back. The taint has to live in the container, not in the variable.
+- **A quote the program doubled.** The value is put inside a quoted literal, and the program
+  doubles the quote on the way there. A quote written twice cannot end the literal it is in, so
+  the value cannot change the shape of the statement and there is nothing to report.
 
 Each shape is paired with the shape that must stay silent: a property that holds a literal, a
 sink that is never reached.
@@ -60,8 +65,19 @@ it.
 
 ## What the measurement says
 
-Twelve of the twelve true positives are found, in all six languages, and all ten of the ten
-true negatives stay silent.
+Fourteen of the fourteen true positives are found, in all six languages, and all twelve of the
+twelve true negatives stay silent.
+
+The two shapes that were added last measure something the earlier ones did not: they measure the
+**directory layout**. The cases of this category live under `src/ts`, so their module names hold a
+slash already, and a callee signature read at the wrong slash makes a contract answer about a name
+the program never wrote. The container case is the one that shows it: the accumulator catalogue
+recognises a container by the owner's last segment, so a class called `TsTaskList` in a module
+called `src/ts` is a container only when the signature is read at its last slash. Without that, the
+container does not collect the value, the value it hands back reads clean, and the finding is
+missed. The doubled-quote case is the same defect with the other sign: the literal-context reader
+misses the doubling, the quote it cannot prove inert is treated as live, and a program that
+already escaped the quote is reported as an injection.
 
 ArkTS is the same front end as TypeScript with a different compiler, and it behaves the same:
 the field-across shape is reported and its constant control is silent. C# is a different front
@@ -99,8 +115,8 @@ states the guard.
 
 ## Measured
 
-- True positives: **TP 12/12**
-- True negatives: **TN 10/10**
+- True positives: **TP 14/14**
+- True negatives: **TN 12/12**
 - Scan mode: directory, callgraph strategy: `global`.
 
 ## Outstanding cases
@@ -112,5 +128,7 @@ none
 - **A method of the same name in two languages loses one of them.** A project that holds a TypeScript class and a Python class whose methods share a bare name and an arity keeps only one of them in the merged program, and the other one's field taint is never reported. The two classes do not have to share a name, and they do not have to share a field name: the bare method name is enough. Each language's corpus here uses its own method names, because a category that measures one capability must not also trip over another one.
 - **The tainted-index heuristic still fires on a proven-in-range index.** `dfa-taint-unchecked-array-index` is a deprecated heuristic: it reports an index whose value is untrusted unless it sees a `>=`/`>` guard. The cases in this category are measured against `dfa-boundary-array-out-of-bounds`, which is the range-precise rule that replaced it.
 - **A member of a member is not a location in C#.** The shape category 15 measures -- an intermediate object reached through a property, and a member of THAT object -- is not reported in C#, in a program that writes the environment value into it and logs it. The property chain of a C# object is not resolved to an object identity the way the script languages' keyed entries are, so the second access step has no location. The field-across shape IS reported, so this is a gap in the nested shape and not in the front end as a whole. Measured on 2026-12-12 with a program that holds the environment value in `holder.Inner.Value` and logs it.
+- **A user-defined container is only a container when its name says so.** The accumulator catalogue recognises a container by the owner's last segment, so a script-language class called `TaskList` collects what it is given and a class called `TaskBucket` does not. The plain array of the language is not affected -- it arrives with the global `Array` as its owner -- but a program that declares its own collection type has to name it like one. Measured on 2026-12-12 with `TsTaskList`, whose `add` writes into the receiver's state and whose `get` hands it back.
+- **The directory layout is only measured on the front ends whose module name holds a path.** The property "the same program gives the same findings wherever it sits in the tree" is measured on TypeScript, because its front end spells a module as the file's path under the scan root. The JVM languages spell an owner with dots and carry no slash, so a contract that misreads the signature there is not exercised by this measurement. Go's package paths do hold slashes, but this machine has no Go toolchain and the repository ships no prebuilt Go side car, so the Go case is unmeasured rather than passing.
 
 Full per-case detail: `RESULT.json`. Expectations: `EXPECTATIONS.json`.

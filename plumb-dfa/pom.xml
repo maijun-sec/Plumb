@@ -1599,6 +1599,27 @@
                              nothing. The test pins the rule for a name that holds a
                              slash, for one that does not, and for a JVM internal owner. -->
                         <include>org/plumb/dfa/engine/CalleeAritySeparatorTest.java</include>
+
+                        <!-- The same rule, in the four contracts of the taint layer
+                             that read a callee signature: the throwable-message
+                             recognition, the method-name extraction, the accumulator
+                             catalogue and the numeric-parser catalogue. Each of them
+                             reads the signature in its own file, and a name that holds
+                             a slash has to be read the same way in all of them. -->
+                        <include>org/plumb/dfa/taint/CalleeSignatureSlashTest.java</include>
+
+                        <!-- The key a call site looks a callee's summary up under.
+                             A parser that cuts the signature at the first slash does
+                             not build a wrong key, it builds none: the text after
+                             that slash is not a number, so the summary is never found
+                             and the callee's return shape never reaches the caller. -->
+                        <include>org/plumb/dfa/summary/SummaryKeySlashTest.java</include>
+
+                        <!-- The call graph connects a caller to a callee by comparing
+                             a key, and the key it compares is the bare name and the
+                             arity. The same rule, on the resolution that decides
+                             whether the edge is built at all. -->
+                        <include>org/plumb/dfa/cg/CalleeResolutionSlashTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

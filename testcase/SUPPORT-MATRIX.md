@@ -16,7 +16,7 @@ Re-run `python testcase/run_category.py testcase/<category>` to refresh.
 | 09-domain-sensitive-fields | TP 3/3 | TN 1/3 |
 | 10-interprocedural-context | TP 2/3 | TN 4/4 |
 | 11-resource-lifecycle | TP 4/4 | TN 3/3 |
-| 12-multilang-hard-cases | TP 12/12 | TN 10/10 |
+| 12-multilang-hard-cases | TP 14/14 | TN 12/12 |
 | 13-python-string-format | TP 3/3 | TN 2/2 |
 | 14-receiver-instance-separation | TP 4/4 | TN 4/4 |
 | 15-nested-member-paths | TP 9/9 | TN 11/11 |
@@ -353,6 +353,11 @@ measurement of the languages, and it asks the same questions in each of them.
 - **Two classes, one property name.** Two classes declare a property of the same name and only
   one of them holds an environment value. The class that logs its own property logs a constant,
   so the class of the receiver is what tells the two properties apart.
+- **A container that collects.** The value is put into a container that keeps what it is given,
+  and the container hands it back. The taint has to live in the container, not in the variable.
+- **A quote the program doubled.** The value is put inside a quoted literal, and the program
+  doubles the quote on the way there. A quote written twice cannot end the literal it is in, so
+  the value cannot change the shape of the statement and there is nothing to report.
 
 Each shape is paired with the shape that must stay silent: a property that holds a literal, a
 sink that is never reached.
@@ -390,8 +395,19 @@ it.
 
 ## What the measurement says
 
-Twelve of the twelve true positives are found, in all six languages, and all ten of the ten
-true negatives stay silent.
+Fourteen of the fourteen true positives are found, in all six languages, and all twelve of the
+twelve true negatives stay silent.
+
+The two shapes that were added last measure something the earlier ones did not: they measure the
+**directory layout**. The cases of this category live under `src/ts`, so their module names hold a
+slash already, and a callee signature read at the wrong slash makes a contract answer about a name
+the program never wrote. The container case is the one that shows it: the accumulator catalogue
+recognises a container by the owner's last segment, so a class called `TsTaskList` in a module
+called `src/ts` is a container only when the signature is read at its last slash. Without that, the
+container does not collect the value, the value it hands back reads clean, and the finding is
+missed. The doubled-quote case is the same defect with the other sign: the literal-context reader
+misses the doubling, the quote it cannot prove inert is treated as live, and a program that
+already escaped the quote is reported as an injection.
 
 ArkTS is the same front end as TypeScript with a different compiler, and it behaves the same:
 the field-across shape is reported and its constant control is silent. C# is a different front

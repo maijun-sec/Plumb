@@ -762,6 +762,37 @@ finding is a false positive produced by a missing edge, in a program that logs a
 `DfaEngine.nameArityOfCall` and `DfaEngine.qualifierOf` are the two that decide whether a call
 resolves at all; the rest read the owner and the method name out of the same spelling.
 
+### 6.3 The directory layout does not change what the analysis finds
+
+The rule above has a consequence that is worth stating on its own, because it is the only claim
+that covers **every** contract at once: **the same program has to give the same findings wherever
+it sits in the tree.**
+
+A contract that reads a callee signature does not know whether the owner it holds is a package, a
+class, or a path. The script front ends make it a path — `ts/Helper` — and a contract that cuts
+the signature at the wrong slash then answers about a name the program never wrote. The layout is
+the input that turns that mistake from a wrong answer into a right one, so the layout is what a
+test has to vary.
+
+**What the property is.** Scan the program twice — once at the root of the scan, once in a
+subdirectory — and compare the two finding sets. They have to be equal. The flat scan is the
+control: a rule that reported everything would satisfy "the subdirectory scan finds something", and
+would be just as wrong as the defect. Equality is the claim, and the answer may be a finding or
+silence, because a layout that turns silence into a finding is the same defect with the other sign.
+
+**Where it is pinned.** `LayoutEquivalenceE2ETest` (in `plumb-main`) states it over seven shapes,
+each of which reaches a different contract: a member of a member (the parameter-cleanliness
+contract), an accumulator (the accumulator catalogue), a numeric parse (the numeric-parser
+catalogue), a quoted literal and a doubled quote (the literal-context tracker), an exception message
+(the throwable-message recognition), and a call across a function boundary (the summary and the call
+graph). The corpus carries the same property: the cases of category 12 live under `src/ts`, so
+their module names hold a slash already.
+
+**Why it is a property and not a list of shapes.** The defect was never one rule getting one shape
+wrong. Every contract that reads a callee signature reads it in its own file, and a fix in one of
+them leaves the others answering differently. A claim about one shape cannot see that; a claim about
+the layout can.
+
 ---
 
 ## 7. Number of rules

@@ -9,7 +9,7 @@
     "dfa-taint-sql-injection",
     "dfa-taint-privacy-violation"
   ],
-  "total_findings": 12,
+  "total_findings": 16,
   "cases": [
     {
       "id": "TP-12-01",
@@ -356,19 +356,82 @@
       "status": "supported",
       "hits": 0,
       "hit_lines": []
+    },
+    {
+      "id": "TP-12-23",
+      "kind": "tp",
+      "file": "TsTaskList.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the environment value is put into a container that collects what it is given, and the container hands it back: the taint has to survive the container, not just the variable. The container's type name ends in 'list', which is what the accumulator catalogue matches on -- and the catalogue reads the owner out of the callee signature, whose owner here holds the module's path",
+      "line": 16,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        16
+      ]
+    },
+    {
+      "id": "TN-12-24",
+      "kind": "tn",
+      "file": "TsTaskListClean.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape with a constant instead of the environment value: the control for TP-12-23",
+      "line": 16,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TN-12-25",
+      "kind": "tn",
+      "file": "TsEscapedSql.ts",
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "the environment value is put inside a quoted literal, and the program doubles the quote on the way there. A quote the program wrote twice cannot end the literal it is in, so the value cannot change the shape of the statement and there is nothing to report. The reading of the doubling depends on the method name in the callee signature, and that owner holds the module's path",
+      "line": 13,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-12-26",
+      "kind": "tp",
+      "file": "TsUnescapedSql.ts",
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "cwes": [
+        "CWE-89"
+      ],
+      "note": "the same escaper, but it removes a character that is not the quote, so the quote the value carries is still live: the control for TN-12-25",
+      "line": 13,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        13
+      ]
     }
   ],
   "summary": {
-    "tp_total": 12,
-    "tp_supported": 12,
+    "tp_total": 14,
+    "tp_supported": 14,
     "tp_false_negative": 0,
-    "tn_total": 10,
-    "tn_supported": 10,
+    "tn_total": 12,
+    "tn_supported": 12,
     "tn_false_positive": 0
   },
   "cwe_histogram": {
-    "CWE-117": 7,
-    "CWE-89": 3,
+    "CWE-117": 8,
+    "CWE-89": 4,
+    "CWE-129": 2,
     "CWE-215": 1,
     "CWE-359": 1,
     "CWE-489": 1,
