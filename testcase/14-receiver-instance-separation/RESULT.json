@@ -1,0 +1,148 @@
+{
+  "category": "14-receiver-instance-separation",
+  "scan_mode": "directory",
+  "cg_strategy": "global",
+  "rules_enabled": [
+    "dfa-taint-log-injection",
+    "dfa-taint-data-leak"
+  ],
+  "total_findings": 4,
+  "cases": [
+    {
+      "id": "TP-14-01",
+      "kind": "tp",
+      "file": "TsOneInstance.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "ONE object of the class: the environment value lands in its property and the same object logs that property, so the taint has to survive the property, the object and the method boundary. This is the control for TN-14-02: the two cases differ in nothing but the number of objects",
+      "line": 9,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        9
+      ]
+    },
+    {
+      "id": "TN-14-02",
+      "kind": "tn",
+      "file": "TsTwoInstances.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "TWO objects of ONE class: the environment value lands in the first object's property and the SECOND object's property is logged. The second object never held that value -- it still holds the empty string it was built with -- so the two objects have to be told apart, and the receiver of the call is what tells them apart",
+      "line": 9,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-14-03",
+      "kind": "tp",
+      "file": "JsOneInstance.js",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in JavaScript: one object, one tainted property, one log sink",
+      "line": 11,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        11
+      ]
+    },
+    {
+      "id": "TN-14-04",
+      "kind": "tn",
+      "file": "JsTwoInstances.js",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in JavaScript with two objects of one class: the second object's property still holds the empty string it was built with",
+      "line": 11,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-14-05",
+      "kind": "tp",
+      "file": "PyOneInstance.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in Python, where the receiver is `self` and it is the method's first PARAMETER rather than a local: the taint has to reach the attribute of the one object",
+      "line": 12,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        12
+      ]
+    },
+    {
+      "id": "TN-14-06",
+      "kind": "tn",
+      "file": "PyTwoInstances.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Python with two objects of one class: the second object's attribute still holds the empty string it was built with",
+      "line": 12,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-14-07",
+      "kind": "tp",
+      "file": "SingleCard.java",
+      "rule_ids": [
+        "dfa-taint-data-leak"
+      ],
+      "cwes": [
+        "CWE-200"
+      ],
+      "note": "the same shape in Java, where the log sink is `PrintStream.println` and the rule that watches it is the data-leak one: one object, one tainted field, one sink",
+      "line": 11,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        11
+      ]
+    },
+    {
+      "id": "TN-14-08",
+      "kind": "tn",
+      "file": "BodyBoard.java",
+      "rule_ids": [
+        "dfa-taint-data-leak"
+      ],
+      "note": "the same shape in Java with two objects of one class: the second object's field still holds the empty string it was built with",
+      "line": 11,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    }
+  ],
+  "summary": {
+    "tp_total": 4,
+    "tp_supported": 4,
+    "tp_false_negative": 0,
+    "tn_total": 4,
+    "tn_supported": 4,
+    "tn_false_positive": 0
+  },
+  "cwe_histogram": {
+    "CWE-117": 3,
+    "CWE-200": 1
+  }
+}

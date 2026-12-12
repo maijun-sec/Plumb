@@ -42,8 +42,13 @@ logged another class's property reported a finding on a value that is a constant
 The root now carries the class the receiver is an instance of, and the front ends state it: the
 Python and PHP front ends already did, and the TypeScript front end now does -- `this` carries
 the class the function is a member of, the same identity the call key of `this.m(...)` uses. The
-root SPLITS slots the spelling merged: two classes are two slots, while two instances of ONE
-class stay one slot, which is the coarseness the name-keyed root already had.
+root SPLITS slots the spelling merged: two classes are two slots.
+
+Two objects of ONE class are two slots as well, and that is not the root's doing: the receiver of
+a method call is bound to the object the call was made on, so the property of one object is a
+location of its own and the property of the other is a different location. The category
+`14-receiver-instance-separation` measures that, and it is the reason the coarse root is only the
+answer when the engine cannot say which object the receiver holds.
 
 A range is the other thing the measurement asks about, and it needs the same kind of fact: the
 value has to be a number, and the container has to have a size. A Python list literal now

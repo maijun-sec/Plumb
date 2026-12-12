@@ -44,8 +44,13 @@ logged another class's property reported a finding on a value that is a constant
 The root now carries the class the receiver is an instance of, and the front ends state it: the
 Python and PHP front ends already did, and the TypeScript front end now does -- `this` carries
 the class the function is a member of, the same identity the call key of `this.m(...)` uses. The
-root SPLITS slots the spelling merged: two classes are two slots, while two instances of ONE
-class stay one slot, which is the coarseness the name-keyed root already had.
+root SPLITS slots the spelling merged: two classes are two slots.
+
+Two objects of ONE class are two slots as well, and that is not the root's doing: the receiver of
+a method call is bound to the object the call was made on, so the property of one object is a
+location of its own and the property of the other is a different location. The category
+`14-receiver-instance-separation` measures that, and it is the reason the coarse root is only the
+answer when the engine cannot say which object the receiver holds.
 
 A range is the other thing the measurement asks about, and it needs the same kind of fact: the
 value has to be a number, and the container has to have a size. A Python list literal now
@@ -95,7 +100,6 @@ none
 
 ## Known limitations
 
-- **Two instances of ONE class still share a slot.** The root that names a receiver carries the class it is an instance of, so two CLASSES are two slots -- but two objects of the same class are still one slot when the engine cannot say which object the receiver holds. A program that writes an environment value into one instance's property and logs another instance's property of the same class reports a finding on a constant. That is the conservative direction: the engine cannot prove the two objects apart, and over-reporting is safer than losing a real one.
 - **A method of the same name in two languages loses one of them.** A project that holds a TypeScript class and a Python class whose methods share a bare name and an arity keeps only one of them in the merged program, and the other one's field taint is never reported. The two classes do not have to share a name, and they do not have to share a field name: the bare method name is enough. Each language's corpus here uses its own method names, because a category that measures one capability must not also trip over another one.
 - **The tainted-index heuristic still fires on a proven-in-range index.** `dfa-taint-unchecked-array-index` is a deprecated heuristic: it reports an index whose value is untrusted unless it sees a `>=`/`>` guard. The cases in this category are measured against `dfa-boundary-array-out-of-bounds`, which is the range-precise rule that replaced it.
 

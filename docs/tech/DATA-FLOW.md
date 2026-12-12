@@ -477,6 +477,9 @@ and the `Range` with a method length threshold is defined at `:56`.
   Map/List `containerCells` (`:115`)
 - **Context-sensitive**: `AbstractObject.Policy` has three levels, the default being **`CALL_SITE` (1-CFA)**
   (`points/AbstractObject.java:309`), overridable through `TuningConfig.effectivePointsToPolicy()`
+- **Call binding**: a call's receiver is bound to the callee's receiver variable -- `this`, a LOCAL in
+  TypeScript, JavaScript, Java and PHP, and `self`, the first PARAMETER in Python -- so a method knows
+  which object it was called on, and two objects of one class are two locations rather than one
 - **No use of Z3**: there is no solver reference anywhere under `points/`; Z3 only appears in the path conditions of `solver/`
 - Solved once (`DfaEngine.solvePointsTo`, `:1149`); on failure it degrades to "no alias information" rather than crashing
 

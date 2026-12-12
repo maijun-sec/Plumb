@@ -211,6 +211,38 @@ public final class PointsToSolver {
    */
   private final Map<String, String> byNameArity = new LinkedHashMap<>();
 
+  /**
+   * {@code qualifiedName/arity -> declared signature}, where the qualified name is the signature
+   * without its parameter list, and the arity is the number of arguments the call PASSES.
+   *
+   * <p><b>Why this table exists.</b> A CALL spells its callee in the IR's own way -- {@code
+   * G1.Notice.setPayload/1} in TypeScript, {@code Notice.setPayload/1} in Java, {@code
+   * Notice.set_payload/1} in Python -- while {@link #byNameArity} holds the BARE method name. The
+   * two namespaces therefore never met: the lookup below asked for {@code G1.Notice.setPayload/1}
+   * and the table held {@code setPayload/1}, so it found nothing.
+   *
+   * <p>The consequence was not a detail. The whole CALL binding -- the receiver's objects and the
+   * arguments' -- never ran for a method call, so the receiver of a method call was never bound to
+   * the callee's {@code this}. A callee could not say WHICH object it had been called on, so every
+   * field of every instance of a class was one slot: two objects of one class shared their
+   * properties, and the taint one of them held reached the other.
+   *
+   * <p>Every SUFFIX of the qualified name is a key, so a call that names the class by its simple
+   * name finds the function whose class has that simple name -- which is what the Java and Python
+   * frontends emit -- while a call that names the class in full finds it exactly.
+   */
+  private final Map<String, String> byQualifiedArity = new LinkedHashMap<>();
+
+  /**
+   * The receiver variable of a function, by signature.
+   *
+   * <p>The receiver is a LOCAL in some languages and a PARAMETER in others: TypeScript's and Java's
+   * {@code this} is a local, while Python's {@code self} is the first parameter. Which one it is
+   * decides where the caller's arguments land in the callee's formal list, so the answer is needed
+   * before the arguments can be bound at all.
+   */
+  private final Map<String, TacOperand.TacVar> receiverVars = new LinkedHashMap<>();
+
   private final Policy policy;
 
   /** Parameters of a method, indexed positionally; the argument constraints target these. */
@@ -267,6 +299,17 @@ public final class PointsToSolver {
         // Prefer the first declaration so overloads resolve deterministically; the
         // callgraph, not the points-to solver, is where overload selection belongs.
         byNameArity.putIfAbsent(key, fn.signature());
+      }
+      // The same function under the names a CALL SITE spells it with, and under the arity the
+      // call passes -- which is the number of USER arguments, not the number of declared
+      // parameters: Python's `self` is a parameter, so a Python method with one argument
+      // declares two and is called with one.
+      registerByQualifiedName(fn);
+      // The receiver variable of this function, so the call site knows where to put the
+      // receiver's objects.
+      TacOperand.TacVar receiver = receiverVarOf(fn);
+      if (receiver != null) {
+        receiverVars.put(fn.signature(), receiver);
       }
     }
     // Seed every method's trivial context. Contexts discovered later are seeded by ensureContext
@@ -439,9 +482,25 @@ public final class PointsToSolver {
         List<TacOperand.TacVar> formals = paramsBySignature.get(callee);
         if (formals != null) {
           // The TAC keeps the receiver at args[0]; user arguments start at args[1].
+          //
+          // The receiver is a FORMAL in some languages and a LOCAL in others: Python declares
+          // `self` as the first parameter, while TypeScript and Java keep `this` a local. The
+          // user's arguments therefore start at a different FORMAL index in the two cases, and
+          // the offset is the receiver's own position in the formal list.
+          TacOperand.TacVar receiver = receiverVars.get(callee);
+          int receiverFormalIndex = -1;
+          if (receiver != null) {
+            for (int i = 0; i < formals.size(); i++) {
+              if (formals.get(i).name().equals(receiver.name())) {
+                receiverFormalIndex = i;
+                break;
+              }
+            }
+          }
+          int userFormalBase = receiverFormalIndex >= 0 ? receiverFormalIndex + 1 : 0;
           for (int a = 1; a < ins.args.size(); a++) {
             if (!(ins.args.get(a) instanceof TacOperand.TacVar actual)) continue;
-            int p = a - 1;
+            int p = (a - 1) + userFormalBase;
             if (p < formals.size()) {
               // Bound into the CALLEE's context, not the empty one: under a context-sensitive
               // policy this is what keeps two invocations' parameters disjoint.
@@ -451,14 +510,22 @@ public final class PointsToSolver {
                       points(signature, actual, ctx));
             }
           }
-          // The receiver binds to the `this` / first formal, which is params[0] for an
-          // instance method in this IR's convention when there is one.
+          // The receiver binds to the callee's RECEIVER variable -- `this` or `self` -- and not
+          // to the first user formal.
+          //
+          // The two are different variables. `this` is a LOCAL in TypeScript, JavaScript, Java
+          // and PHP, and the first USER formal is the method's first argument; binding the
+          // receiver's objects to that formal gave the argument the receiver's identity and
+          // left `this` with none. A callee that could not say which object it was called on
+          // could not say which object its fields belonged to, so every instance of a class
+          // shared every field of that class -- one instance's tainted property reached
+          // another's clean one.
           if (!ins.args.isEmpty()
               && ins.args.get(0) instanceof TacOperand.TacVar recv
-              && !formals.isEmpty()) {
+              && receiver != null) {
             ch |=
                 add(
-                    new VarKey(callee, formals.get(0).name(), qual(calleeCtx)),
+                    new VarKey(callee, receiver.name(), qual(calleeCtx)),
                     points(signature, recv, ctx));
           }
         }
@@ -1260,6 +1327,126 @@ public final class PointsToSolver {
 
   // ── helpers ───────────────────────────────────────────────────────────
 
+  /**
+   * Register a function under every name a call site may spell it with, with the arity the call
+   * passes.
+   *
+   * <p>The arity is the number of USER arguments. A Python method declares its receiver as a
+   * parameter, so {@code def set_payload(self, value)} declares two parameters and is called with
+   * one argument -- and the declared arity is registered as well, because a call site that spells
+   * the receiver as an argument counts it.
+   */
+  private void registerByQualifiedName(TacFunction fn) {
+    String qualified = qualifiedNameOf(fn);
+    if (qualified == null || qualified.isEmpty()) return;
+    int userArity = userArityOf(fn);
+    int declaredArity = fn.params().size();
+    for (String suffix : qualifiedSuffixes(qualified)) {
+      byQualifiedArity.putIfAbsent(suffix + "/" + userArity, fn.signature());
+      if (declaredArity != userArity) {
+        byQualifiedArity.putIfAbsent(suffix + "/" + declaredArity, fn.signature());
+      }
+    }
+  }
+
+  /**
+   * The name a call site addresses a function by: its signature without the parameter list.
+   *
+   * <p>The signature is {@code Owner.method(Type):Return}, so the name is everything before the
+   * opening parenthesis. A signature that spells the declaring class with a hash ({@code
+   * pkg.Class#run(int):void}) is cut at the hash instead.
+   */
+  private static String qualifiedNameOf(TacFunction fn) {
+    if (fn == null) return null;
+    String sig = fn.signature();
+    if (sig == null || sig.isEmpty()) return null;
+    int paren = sig.indexOf('(');
+    if (paren >= 0) return sig.substring(0, paren);
+    int hash = sig.indexOf('#');
+    if (hash >= 0) return sig.substring(0, hash);
+    return sig;
+  }
+
+  /**
+   * Every suffix of a qualified name that starts at a segment boundary.
+   *
+   * <p>{@code G1.Notice.setPayload} yields {@code G1.Notice.setPayload}, {@code Notice.setPayload}
+   * and {@code setPayload}. A call site that names the class in full finds the first; one that
+   * names it by its simple name finds the second; one that names no class at all finds the third.
+   */
+  private static List<String> qualifiedSuffixes(String qualified) {
+    List<String> out = new ArrayList<>();
+    out.add(qualified);
+    for (int i = qualified.indexOf('.'); i >= 0 && i < qualified.length() - 1; ) {
+      String suffix = qualified.substring(i + 1);
+      if (!out.contains(suffix)) out.add(suffix);
+      i = qualified.indexOf('.', i + 1);
+    }
+    return out;
+  }
+
+  /**
+   * The number of arguments a call to this function passes.
+   *
+   * <p>It is the number of declared parameters minus the receiver, when the receiver is one of
+   * them: Python declares {@code self} as a parameter and the call does not pass it.
+   */
+  private int userArityOf(TacFunction fn) {
+    if (fn == null) return 0;
+    TacOperand.TacVar receiver = receiverVarOf(fn);
+    boolean receiverIsParam = false;
+    if (receiver != null) {
+      for (TacOperand.TacVar p : fn.params()) {
+        if (p.name().equals(receiver.name())) {
+          receiverIsParam = true;
+          break;
+        }
+      }
+    }
+    return Math.max(0, fn.params().size() - (receiverIsParam ? 1 : 0));
+  }
+
+  /**
+   * The variable a method is called on: {@code this} in TypeScript, JavaScript, Java and PHP,
+   * {@code self} in Python.
+   *
+   * <p>It is a LOCAL in some languages and a PARAMETER in others, and which one it is decides where
+   * the caller's arguments land in the callee's formal list.
+   *
+   * @param fn the function
+   * @return the receiver variable, or null when the function is not a method
+   */
+  private static TacOperand.TacVar receiverVarOf(TacFunction fn) {
+    if (fn == null) return null;
+    for (TacOperand.TacVar v : fn.locals()) {
+      if (isReceiverName(v.name())) return v;
+    }
+    for (TacOperand.TacVar v : fn.params()) {
+      if (isReceiverName(v.name())) return v;
+    }
+    return null;
+  }
+
+  /** Whether a variable name is the receiver of a method. */
+  private static boolean isReceiverName(String name) {
+    return "this".equals(name) || "self".equals(name);
+  }
+
+  /**
+   * The class a callee name names, by SIMPLE name, or null when it names none.
+   *
+   * <p>The simple name is what the frontends agree on: the Python one calls the class {@code
+   * Notice} where the function's own signature says {@code G1PyTwoInstances.Notice}.
+   */
+  private static String ownerSimpleNameOf(String calleeName) {
+    if (calleeName == null) return null;
+    int dot = calleeName.lastIndexOf('.');
+    if (dot <= 0) return null;
+    String owner = calleeName.substring(0, dot);
+    int inner = owner.lastIndexOf('.');
+    return inner < 0 ? owner : owner.substring(inner + 1);
+  }
+
   private static TacOperand.TacVar asVar(Object operand) {
     return operand instanceof TacOperand.TacVar v ? v : null;
   }
@@ -1284,6 +1471,13 @@ public final class PointsToSolver {
    * make/0} or {@code Class.method/arity}, while a declared function is {@code make():Object} or
    * {@code Class.method(Type):Ret}. Both namespaces have to be reduced to {@code name/arity} before
    * a callee can be found, which is the same normalisation the callgraph strategies perform.
+   *
+   * <p><b>Why the class the call names has to match.</b> The table keeps the FIRST declaration
+   * under a shared name, and the bare method name is shared by every class that declares a method
+   * of that name. A call that names a class must therefore reach a method of THAT class: the check
+   * is what keeps a call to one class's method from binding another class's receiver. A call that
+   * names no class names a method of the CALLER's own class, and the caller knows that class --
+   * which is why the table holds the class-qualified names as well as the bare one.
    */
   private String resolveCallee(TacInstruction ins) {
     String sig = ins.calleeSig;
@@ -1295,8 +1489,21 @@ public final class PointsToSolver {
     int arity = parseArity(sig.substring(slash + 1));
     if (arity < 0) return null;
     String key = name + "/" + arity;
-    if (byNameArity.containsKey(key)) return byNameArity.get(key);
-    return null;
+    String resolved = byQualifiedArity.get(key);
+    if (resolved == null) {
+      resolved = byNameArity.get(key);
+    }
+    if (resolved == null) return null;
+    // A call that names a class must reach a method of THAT class. The table keeps the first
+    // declaration under a shared name, so the check is what keeps a call to one class's method
+    // from binding another class's receiver.
+    String owner = ownerSimpleNameOf(name);
+    if (owner != null) {
+      TacFunction target = functions.get(resolved);
+      String targetOwner = ownerSimpleNameOf(qualifiedNameOf(target));
+      if (targetOwner != null && !targetOwner.equals(owner)) return null;
+    }
+    return resolved;
   }
 
   /** `2`, `+2`, `?2` -> 2; anything else -> -1. */

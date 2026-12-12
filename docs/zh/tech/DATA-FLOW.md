@@ -450,6 +450,9 @@ sink 目录是 `ssrf.sinks` 和 `open-redirect.sinks`。
 - **上下文敏感**：`AbstractObject.Policy` 三档，默认 **`CALL_SITE`（1-CFA）**
   （`points/AbstractObject.java:309`），可经 `TuningConfig.effectivePointsToPolicy()`
   覆盖
+- **调用绑定**：调用的接收者绑到被调方的接收者变量——TypeScript / JavaScript / Java / PHP 里是
+  `this`（**局部量**），Python 里是 `self`（**第一个形参**）——于是方法知道自己是被哪个对象调用的，
+  同一个类的两个对象是两个位置，而不是一个
 - **不使用 Z3**：`points/` 下没有任何 solver 引用；Z3 只出现在 `solver/` 的路径条件里
 - 求解一次（`DfaEngine.solvePointsTo`，`:1149`），失败降级为「无 alias 信息」而非崩溃
 
