@@ -180,6 +180,52 @@
       ],
       "note": "the same shape in PHP with a constant instead of the environment value: the control for TP-15-15",
       "line": 22
+    },
+    {
+      "id": "TP-15-17",
+      "kind": "tp",
+      "file": "TsParameterObject.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the intermediate object arrives as a PARAMETER of the function that uses it, and the caller hands it a freshly allocated one. The member of the member still holds the environment value, so the taint has to reach the sink through the parameter",
+      "line": 11
+    },
+    {
+      "id": "TN-15-18",
+      "kind": "tn",
+      "file": "TsParameterObjectClean.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in TypeScript with a constant instead of the environment value: the control for TP-15-17. The parameter's trust boundary is discharged by the call site that hands it a fresh object, so the constant it holds must not be reported",
+      "line": 11
+    },
+    {
+      "id": "TP-15-19",
+      "kind": "tp",
+      "file": "PyParameterObject.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in Python, where the receiver of the initialiser is `self`: the intermediate object arrives as a parameter, and the caller hands it a freshly allocated one",
+      "line": 16
+    },
+    {
+      "id": "TN-15-20",
+      "kind": "tn",
+      "file": "PyParameterObjectClean.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Python with a constant instead of the environment value: the control for TP-15-19",
+      "line": 13
     }
   ]
 }

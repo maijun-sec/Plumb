@@ -730,6 +730,38 @@ inside one function), but at depth `1` and above that view is not graded further
 depth comes from `tuning.yaml`; `CheckerConfig.contextDepth()` has no caller. The two knobs therefore
 cannot disagree today — because only one of them exists.
 
+### 6.2 The arity separator of a callee signature is the last slash
+
+A callee is spelled `<qualified name>/<arity>`: `Console.log/1`, `demo.ShapeScoped.run/2`. The arity
+is a number appended at the end, so the separator is the **last** slash — and that is the convention
+the repository's own code already follows (`CalleeKeyNormalizer`, `PointsToSolver`, `SinkFamily`,
+`LanguageSemantics`).
+
+**Why the qualified name may hold a slash of its own.** The script front ends spell a module as the
+file's path under the scan root, so a file in a subdirectory has a module name that holds a slash:
+`ts/Helper`. A function in that file is `ts/Helper.run`, and its call signature `ts/Helper.run/1`
+holds **two** slashes. Only the last one separates the name from the arity.
+
+**What a cut at the first slash costs.** The engine looks a call up twice: by the name and arity of
+the **declaration** (`DfaEngine.nameArity` takes the segment after the last dot) and by the name and
+arity of the **call** (`DfaEngine.nameArityOfCall`). When the two spellings disagree, the call
+resolves to nothing — and a call that resolves to nothing is invisible to every contract that
+depends on one:
+
+| Contract | What it asks the call sites |
+| --- | --- |
+| the parameter-cleanliness contract | "does EVERY call site pass a value the analysis can prove clean?" |
+| the content contract | "does every call site pass a container whose contents are provably clean?" |
+| the parameter-origin map | "which origin does this parameter receive?" |
+
+With the call unresolved, all three answer "unknown", the parameter stays a **trust boundary**, and
+a member holding a constant is reported as tainted — with the parameter named as the origin. The
+finding is a false positive produced by a missing edge, in a program that logs a literal.
+
+**The rule.** Every parser that reads a callee signature splits it at the **last** slash.
+`DfaEngine.nameArityOfCall` and `DfaEngine.qualifierOf` are the two that decide whether a call
+resolves at all; the rest read the owner and the method name out of the same spelling.
+
 ---
 
 ## 7. Number of rules

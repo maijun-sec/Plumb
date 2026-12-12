@@ -157,7 +157,7 @@ public final class SummaryApplier {
    */
   static FunctionSignature fallbackParse(String calleeSig, String callerClass) {
     if (calleeSig == null || calleeSig.isEmpty()) return null;
-    int slash = calleeSig.indexOf('/');
+    int slash = calleeSig.lastIndexOf('/');
     String head = slash < 0 ? calleeSig : calleeSig.substring(0, slash);
     // Validate the arity if present — it is not part of the key, but a non-numeric slash
     // means the signature is not a shape this parser understands.

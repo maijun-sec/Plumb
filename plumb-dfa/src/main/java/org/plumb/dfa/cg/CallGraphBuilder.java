@@ -533,7 +533,7 @@ public final class CallGraphBuilder {
     // calls), strip "QueryBuilder."
     // to get "setQuery/1".
     if (bare != null) {
-      int slash = bare.indexOf('/');
+      int slash = bare.lastIndexOf('/');
       if (slash > 0) {
         int dot = bare.lastIndexOf('.', slash);
         if (dot > 0) {

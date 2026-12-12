@@ -21,7 +21,9 @@ they are not the same problem.
   made the second step reachable has to be measured against: an engine that cannot tell the members
   apart reports the value where it is not.
 
-This category is the measurement of all three, in TypeScript, Java, Python and PHP.
+- **An object that arrives as a PARAMETER.** The intermediate object is not allocated in the function that uses it: it is HANDED to it, and the caller hands it a freshly allocated one. A parameter is a trust boundary unless the engine can prove that every call site passes something clean, and a fresh object whose members hold constants is exactly that -- so the shape measures the CALL SITE, not the member path.
+
+This category is the measurement of all four, in TypeScript, Java, Python and PHP.
 
 ## What the engine does
 
@@ -78,7 +80,7 @@ front ends declare the receiver as one, and the PHP sidecar now does the same.
 
 ## What the measurement says
 
-All seven true positives are found, and all nine true negatives stay silent: **TP 7/7, TN 9/9**.
+All nine true positives are found, and all eleven true negatives stay silent: **TP 9/9, TN 11/11**.
 
 The four languages are not the same problem and they behave the same. In TypeScript and Java a
 member is a property or a field reached through the receiver; in Python it is an attribute, and
@@ -88,12 +90,23 @@ intermediate object reaches the sink in all of them, and the shape of the progra
 member of a member, a member of an element, one member read through another -- does not change
 the answer.
 
-Two limitations are recorded, and both are measured rather than assumed.
+One limitation is recorded, and it is measured rather than assumed.
+
+**The parameter shape needed a CALL SITE to be resolved.** A parameter is a trust boundary unless
+the engine can prove that every call site passes something clean, and that proof is made over the
+WHOLE program. A program in one file proved it; the same program in a tree did not, and the constant
+was reported with the parameter named as the origin (`param:holder`). The reason was not the shape
+but the SPELLING: the script front ends name a module by the file's path under the scan root, so a
+file in a subdirectory has a module name that holds a slash -- and the engine cut a callee signature
+at the FIRST slash, which is inside the module name. Every call site of every file in a subdirectory
+therefore resolved to nothing, and a call that resolves to nothing is invisible to the contracts
+that depend on one. The separator is the LAST slash, because the arity is a number appended at the
+end; `DATA-FLOW.md` §6.2 has the rule.
 
 ## Measured
 
-- True positives: **TP 7/7**
-- True negatives: **TN 9/9**
+- True positives: **TP 9/9**
+- True negatives: **TN 11/11**
 - Scan mode: directory, callgraph strategy: `global`.
 
 ## Outstanding cases
@@ -103,6 +116,5 @@ none
 ## Known limitations
 
 - **A constructor that takes an argument does not bind its receiver.** The engine binds the object a construction allocates to the receiver of the class's initialiser, but only where the initialiser takes no argument of its own. An initialiser that is HANDED an argument by the caller is a handover the engine does not model yet, and binding the receiver there would make the initialiser's parameter -- which the engine treats as a trust boundary -- the origin of every read of a member the field wrote, so a member holding a constant would be reported. Measured: a program whose constructor takes the inner object as an argument, and in which the environment value is written into the member of that inner object, is NOT reported -- in TypeScript and in Python alike. The same program is also not reported in the state before this round, so the gap was already there; what this round had to avoid is a NEW false positive on the same shape, and the narrowing is what keeps the constant case silent.
-- **A formal parameter that is handed an object stays a trust boundary in a merged program.** A parameter is a trust boundary unless the engine can prove every call site passes it something clean, and that proof is made over the WHOLE program. It holds when the program is one file: a program that takes an object as a parameter, writes the environment value into a member of that object's member, and logs it is reported, and the same program with a constant instead of the environment value stays silent. In a scan of SEVERAL files the constant is reported too. The trace says why: the source is the parameter itself (`param:holder`), and the construction binding this round added is what makes the member path resolve at all -- so it is what lets the trust boundary reach the sink. The shape is therefore measured but not admitted to the corpus: a claim without a control that stays silent is not a measurement. Measured on 2026-12-12 in TypeScript, with the same reading in Python; the readings and the next step are in the round's report.
 
 Full per-case detail: `RESULT.json`. Expectations: `EXPECTATIONS.json`.

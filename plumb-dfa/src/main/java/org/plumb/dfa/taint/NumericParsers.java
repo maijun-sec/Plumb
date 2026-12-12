@@ -91,7 +91,7 @@ public final class NumericParsers {
     if (calleeSig == null || calleeSig.isEmpty()) return false;
     String sig = calleeSig;
     // The arity is not part of the name.
-    int slash = sig.indexOf('/');
+    int slash = sig.lastIndexOf('/');
     if (slash >= 0) sig = sig.substring(0, slash);
     int dot = sig.lastIndexOf('.');
     if (dot < 0) return false;

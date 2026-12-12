@@ -5,7 +5,7 @@
   "rules_enabled": [
     "dfa-taint-log-injection"
   ],
-  "total_findings": 7,
+  "total_findings": 9,
   "cases": [
     {
       "id": "TP-15-01",
@@ -249,17 +249,79 @@
       "status": "supported",
       "hits": 0,
       "hit_lines": []
+    },
+    {
+      "id": "TP-15-17",
+      "kind": "tp",
+      "file": "TsParameterObject.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the intermediate object arrives as a PARAMETER of the function that uses it, and the caller hands it a freshly allocated one. The member of the member still holds the environment value, so the taint has to reach the sink through the parameter",
+      "line": 11,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        11
+      ]
+    },
+    {
+      "id": "TN-15-18",
+      "kind": "tn",
+      "file": "TsParameterObjectClean.ts",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in TypeScript with a constant instead of the environment value: the control for TP-15-17. The parameter's trust boundary is discharged by the call site that hands it a fresh object, so the constant it holds must not be reported",
+      "line": 11,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-15-19",
+      "kind": "tp",
+      "file": "PyParameterObject.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in Python, where the receiver of the initialiser is `self`: the intermediate object arrives as a parameter, and the caller hands it a freshly allocated one",
+      "line": 16,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        16
+      ]
+    },
+    {
+      "id": "TN-15-20",
+      "kind": "tn",
+      "file": "PyParameterObjectClean.py",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in Python with a constant instead of the environment value: the control for TP-15-19",
+      "line": 13,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
     }
   ],
   "summary": {
-    "tp_total": 7,
-    "tp_supported": 7,
+    "tp_total": 9,
+    "tp_supported": 9,
     "tp_false_negative": 0,
-    "tn_total": 9,
-    "tn_supported": 9,
+    "tn_total": 11,
+    "tn_supported": 11,
     "tn_false_positive": 0
   },
   "cwe_histogram": {
-    "CWE-117": 7
+    "CWE-117": 9
   }
 }

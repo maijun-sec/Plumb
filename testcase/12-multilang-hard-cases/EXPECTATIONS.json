@@ -209,6 +209,52 @@
       ],
       "note": "the same shape in PHP: two classes, one property name, and the class that echoes holds a constant",
       "line": 14
+    },
+    {
+      "id": "TP-12-19",
+      "kind": "tp",
+      "file": "ArkTsFieldAcross.ets",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in ArkTS, whose front end lowers the file the way TypeScript's does: the environment value lands in a field, and the field is read by another method of the same object",
+      "line": 9
+    },
+    {
+      "id": "TN-12-20",
+      "kind": "tn",
+      "file": "ArkTsFieldConstant.ets",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in ArkTS with a constant instead of the environment value: the control for TP-12-19",
+      "line": 9
+    },
+    {
+      "id": "TP-12-21",
+      "kind": "tp",
+      "file": "CsFieldAcross.cs",
+      "rule_ids": [
+        "dfa-taint-privacy-violation"
+      ],
+      "cwes": [
+        "CWE-215"
+      ],
+      "note": "the same shape in C#, where the environment value is read through `Environment.GetEnvironmentVariable` and the console is a PRIVACY sink rather than a log sink -- so the rule that fires is a different one, and the case has to name it",
+      "line": 16
+    },
+    {
+      "id": "TN-12-22",
+      "kind": "tn",
+      "file": "CsFieldConstant.cs",
+      "rule_ids": [
+        "dfa-taint-privacy-violation"
+      ],
+      "note": "the same shape in C# with a constant instead of the environment value: the control for TP-12-21",
+      "line": 16
     }
   ]
 }

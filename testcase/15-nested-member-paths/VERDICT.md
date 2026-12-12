@@ -19,7 +19,9 @@ they are not the same problem.
   made the second step reachable has to be measured against: an engine that cannot tell the members
   apart reports the value where it is not.
 
-This category is the measurement of all three, in TypeScript, Java, Python and PHP.
+- **An object that arrives as a PARAMETER.** The intermediate object is not allocated in the function that uses it: it is HANDED to it, and the caller hands it a freshly allocated one. A parameter is a trust boundary unless the engine can prove that every call site passes something clean, and a fresh object whose members hold constants is exactly that -- so the shape measures the CALL SITE, not the member path.
+
+This category is the measurement of all four, in TypeScript, Java, Python and PHP.
 
 ## What the engine does
 
@@ -76,7 +78,7 @@ front ends declare the receiver as one, and the PHP sidecar now does the same.
 
 ## What the measurement says
 
-All seven true positives are found, and all nine true negatives stay silent: **TP 7/7, TN 9/9**.
+All nine true positives are found, and all eleven true negatives stay silent: **TP 9/9, TN 11/11**.
 
 The four languages are not the same problem and they behave the same. In TypeScript and Java a
 member is a property or a field reached through the receiver; in Python it is an attribute, and
@@ -86,4 +88,15 @@ intermediate object reaches the sink in all of them, and the shape of the progra
 member of a member, a member of an element, one member read through another -- does not change
 the answer.
 
-Two limitations are recorded, and both are measured rather than assumed.
+One limitation is recorded, and it is measured rather than assumed.
+
+**The parameter shape needed a CALL SITE to be resolved.** A parameter is a trust boundary unless
+the engine can prove that every call site passes something clean, and that proof is made over the
+WHOLE program. A program in one file proved it; the same program in a tree did not, and the constant
+was reported with the parameter named as the origin (`param:holder`). The reason was not the shape
+but the SPELLING: the script front ends name a module by the file's path under the scan root, so a
+file in a subdirectory has a module name that holds a slash -- and the engine cut a callee signature
+at the FIRST slash, which is inside the module name. Every call site of every file in a subdirectory
+therefore resolved to nothing, and a call that resolves to nothing is invisible to the contracts
+that depend on one. The separator is the LAST slash, because the arity is a number appended at the
+end; `DATA-FLOW.md` §6.2 has the rule.

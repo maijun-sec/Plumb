@@ -16,10 +16,10 @@ Re-run `python testcase/run_category.py testcase/<category>` to refresh.
 | 09-domain-sensitive-fields | TP 3/3 | TN 1/3 |
 | 10-interprocedural-context | TP 2/3 | TN 4/4 |
 | 11-resource-lifecycle | TP 4/4 | TN 3/3 |
-| 12-multilang-hard-cases | TP 10/10 | TN 8/8 |
+| 12-multilang-hard-cases | TP 12/12 | TN 10/10 |
 | 13-python-string-format | TP 3/3 | TN 2/2 |
 | 14-receiver-instance-separation | TP 4/4 | TN 4/4 |
-| 15-nested-member-paths | TP 7/7 | TN 9/9 |
+| 15-nested-member-paths | TP 9/9 | TN 11/11 |
 | 16-keyed-entry-value | TP 4/4 | TN 4/4 |
 
 ## Verdicts
@@ -334,10 +334,10 @@ Known limitations:
 matter.**
 
 Every category before this one was Java. The engine has front ends for PHP, JavaScript,
-TypeScript and Python, and no corpus said anything about what those front ends are worth: a
-finding in a script language could be a real detection, a coincidence, or a front end that
-lowered the source into something the engine cannot reason about. This category is the first
-measurement of the four languages, and it asks the same questions in each of them.
+TypeScript, Python, ArkTS and C#, and no corpus said anything about what those front ends are
+worth: a finding in a script language could be a real detection, a coincidence, or a front end
+that lowered the source into something the engine cannot reason about. This category is the
+measurement of the languages, and it asks the same questions in each of them.
 
 - **A field.** The value is stored in a property of an object and read back by another method
   of the same class. The taint has to survive the property, the object and the method boundary.
@@ -390,8 +390,17 @@ it.
 
 ## What the measurement says
 
-Ten of the ten true positives are found, in all four languages, and all eight of the eight
+Twelve of the twelve true positives are found, in all six languages, and all ten of the ten
 true negatives stay silent.
+
+ArkTS is the same front end as TypeScript with a different compiler, and it behaves the same:
+the field-across shape is reported and its constant control is silent. C# is a different front
+end entirely -- a Roslyn-based sidecar -- and the shape it is measured on is the field-across
+one, where the environment value is read through `Environment.GetEnvironmentVariable` and the
+console is written to. What differs is the SINK, not the analysis: `Console.WriteLine` is a
+privacy sink rather than a log sink, so the rule that fires is `dfa-taint-privacy-violation`
+and the case has to name that rule. A case that named the log rule instead would measure
+nothing at all, and would pass.
 
 The one that used not to stay silent was the Python two-roles case. The program says the index
 is between 0 and 2, and the list has three elements, so the read is in range -- and the
@@ -575,7 +584,9 @@ they are not the same problem.
   made the second step reachable has to be measured against: an engine that cannot tell the members
   apart reports the value where it is not.
 
-This category is the measurement of all three, in TypeScript, Java, Python and PHP.
+- **An object that arrives as a PARAMETER.** The intermediate object is not allocated in the function that uses it: it is HANDED to it, and the caller hands it a freshly allocated one. A parameter is a trust boundary unless the engine can prove that every call site passes something clean, and a fresh object whose members hold constants is exactly that -- so the shape measures the CALL SITE, not the member path.
+
+This category is the measurement of all four, in TypeScript, Java, Python and PHP.
 
 ## What the engine does
 
@@ -632,7 +643,7 @@ front ends declare the receiver as one, and the PHP sidecar now does the same.
 
 ## What the measurement says
 
-All seven true positives are found, and all nine true negatives stay silent: **TP 7/7, TN 9/9**.
+All nine true positives are found, and all eleven true negatives stay silent: **TP 9/9, TN 11/11**.
 
 The four languages are not the same problem and they behave the same. In TypeScript and Java a
 member is a property or a field reached through the receiver; in Python it is an attribute, and
@@ -642,7 +653,18 @@ intermediate object reaches the sink in all of them, and the shape of the progra
 member of a member, a member of an element, one member read through another -- does not change
 the answer.
 
-Two limitations are recorded, and both are measured rather than assumed.
+One limitation is recorded, and it is measured rather than assumed.
+
+**The parameter shape needed a CALL SITE to be resolved.** A parameter is a trust boundary unless
+the engine can prove that every call site passes something clean, and that proof is made over the
+WHOLE program. A program in one file proved it; the same program in a tree did not, and the constant
+was reported with the parameter named as the origin (`param:holder`). The reason was not the shape
+but the SPELLING: the script front ends name a module by the file's path under the scan root, so a
+file in a subdirectory has a module name that holds a slash -- and the engine cut a callee signature
+at the FIRST slash, which is inside the module name. Every call site of every file in a subdirectory
+therefore resolved to nothing, and a call that resolves to nothing is invisible to the contracts
+that depend on one. The separator is the LAST slash, because the arity is a number appended at the
+end; `DATA-FLOW.md` §6.2 has the rule.
 
 Outstanding: 
 - none

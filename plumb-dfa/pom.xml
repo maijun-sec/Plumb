@@ -1591,6 +1591,14 @@
                              The test pins both directions: the division has to be
                              reported, and a parsed constant must not report anything. -->
                         <include>org/plumb/dfa/taint/PythonNumericParseTaintTest.java</include>
+                        <!-- The arity separator of a callee signature is the LAST slash.
+                             The script front ends name a module by the file's path under
+                             the scan root, so a file in a subdirectory has a module name
+                             that holds a slash, and a first-slash cut split that name:
+                             every call site of every file in a subdirectory resolved to
+                             nothing. The test pins the rule for a name that holds a
+                             slash, for one that does not, and for a JVM internal owner. -->
+                        <include>org/plumb/dfa/engine/CalleeAritySeparatorTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

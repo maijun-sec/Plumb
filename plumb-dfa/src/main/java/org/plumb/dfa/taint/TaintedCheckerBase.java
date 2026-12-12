@@ -2949,7 +2949,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   static boolean isThrowableMessageMethod(String calleeSig) {
     if (calleeSig == null || calleeSig.isEmpty()) return false;
-    int slash = calleeSig.indexOf('/');
+    int slash = calleeSig.lastIndexOf('/');
     if (slash < 0) return false;
     String qualified = calleeSig.substring(0, slash);
     int dot = qualified.lastIndexOf('.');
@@ -5144,7 +5144,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   static String extractMethodName(String calleeSig) {
     if (calleeSig == null || calleeSig.isEmpty()) return null;
-    int slash = calleeSig.indexOf('/');
+    int slash = calleeSig.lastIndexOf('/');
     String head = slash < 0 ? calleeSig : calleeSig.substring(0, slash);
     int dot = head.lastIndexOf('.');
     int hash = head.lastIndexOf('#');

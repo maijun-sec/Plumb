@@ -2072,7 +2072,7 @@ public final class DfaEngine {
    */
   private static String simpleMethodName(String calleeSig) {
     if (calleeSig == null) return "";
-    int slash = calleeSig.indexOf('/');
+    int slash = calleeSig.lastIndexOf('/');
     String head = slash >= 0 ? calleeSig.substring(0, slash) : calleeSig;
     int dot = head.lastIndexOf('.');
     String name = dot >= 0 ? head.substring(dot + 1) : head;
@@ -2495,7 +2495,7 @@ public final class DfaEngine {
     String s = calleeSig;
     int sep = s.indexOf(" :: ");
     if (sep >= 0) s = s.substring(sep + 4);
-    int slash = s.indexOf('/');
+    int slash = s.lastIndexOf('/');
     if (slash < 0) return s;
     String head = s.substring(0, slash);
     int dot = head.lastIndexOf('.');
@@ -2518,7 +2518,7 @@ public final class DfaEngine {
     String s = calleeSig;
     int sep = s.indexOf(" :: ");
     if (sep >= 0) s = s.substring(sep + 4);
-    int slash = s.indexOf('/');
+    int slash = s.lastIndexOf('/');
     String head = slash < 0 ? s : s.substring(0, slash);
     int dot = head.lastIndexOf('.');
     // Everything BEFORE the last dot is the owner; the last segment is the method.

@@ -2,10 +2,10 @@
 matter.**
 
 Every category before this one was Java. The engine has front ends for PHP, JavaScript,
-TypeScript and Python, and no corpus said anything about what those front ends are worth: a
-finding in a script language could be a real detection, a coincidence, or a front end that
-lowered the source into something the engine cannot reason about. This category is the first
-measurement of the four languages, and it asks the same questions in each of them.
+TypeScript, Python, ArkTS and C#, and no corpus said anything about what those front ends are
+worth: a finding in a script language could be a real detection, a coincidence, or a front end
+that lowered the source into something the engine cannot reason about. This category is the
+measurement of the languages, and it asks the same questions in each of them.
 
 - **A field.** The value is stored in a property of an object and read back by another method
   of the same class. The taint has to survive the property, the object and the method boundary.
@@ -58,8 +58,17 @@ it.
 
 ## What the measurement says
 
-Ten of the ten true positives are found, in all four languages, and all eight of the eight
+Twelve of the twelve true positives are found, in all six languages, and all ten of the ten
 true negatives stay silent.
+
+ArkTS is the same front end as TypeScript with a different compiler, and it behaves the same:
+the field-across shape is reported and its constant control is silent. C# is a different front
+end entirely -- a Roslyn-based sidecar -- and the shape it is measured on is the field-across
+one, where the environment value is read through `Environment.GetEnvironmentVariable` and the
+console is written to. What differs is the SINK, not the analysis: `Console.WriteLine` is a
+privacy sink rather than a log sink, so the rule that fires is `dfa-taint-privacy-violation`
+and the case has to name that rule. A case that named the log rule instead would measure
+nothing at all, and would pass.
 
 The one that used not to stay silent was the Python two-roles case. The program says the index
 is between 0 and 2, and the list has three elements, so the read is in range -- and the

@@ -6,9 +6,10 @@
     "dfa-taint-xss-injection",
     "dfa-taint-log-injection",
     "dfa-boundary-array-out-of-bounds",
-    "dfa-taint-sql-injection"
+    "dfa-taint-sql-injection",
+    "dfa-taint-privacy-violation"
   ],
-  "total_findings": 10,
+  "total_findings": 12,
   "cases": [
     {
       "id": "TP-12-01",
@@ -293,19 +294,85 @@
       "status": "supported",
       "hits": 0,
       "hit_lines": []
+    },
+    {
+      "id": "TP-12-19",
+      "kind": "tp",
+      "file": "ArkTsFieldAcross.ets",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "cwes": [
+        "CWE-117"
+      ],
+      "note": "the same shape in ArkTS, whose front end lowers the file the way TypeScript's does: the environment value lands in a field, and the field is read by another method of the same object",
+      "line": 9,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        9
+      ]
+    },
+    {
+      "id": "TN-12-20",
+      "kind": "tn",
+      "file": "ArkTsFieldConstant.ets",
+      "rule_ids": [
+        "dfa-taint-log-injection"
+      ],
+      "note": "the same shape in ArkTS with a constant instead of the environment value: the control for TP-12-19",
+      "line": 9,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "TP-12-21",
+      "kind": "tp",
+      "file": "CsFieldAcross.cs",
+      "rule_ids": [
+        "dfa-taint-privacy-violation"
+      ],
+      "cwes": [
+        "CWE-215"
+      ],
+      "note": "the same shape in C#, where the environment value is read through `Environment.GetEnvironmentVariable` and the console is a PRIVACY sink rather than a log sink -- so the rule that fires is a different one, and the case has to name it",
+      "line": 16,
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        16
+      ]
+    },
+    {
+      "id": "TN-12-22",
+      "kind": "tn",
+      "file": "CsFieldConstant.cs",
+      "rule_ids": [
+        "dfa-taint-privacy-violation"
+      ],
+      "note": "the same shape in C# with a constant instead of the environment value: the control for TP-12-21",
+      "line": 16,
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
     }
   ],
   "summary": {
-    "tp_total": 10,
-    "tp_supported": 10,
+    "tp_total": 12,
+    "tp_supported": 12,
     "tp_false_negative": 0,
-    "tn_total": 8,
-    "tn_supported": 8,
+    "tn_total": 10,
+    "tn_supported": 10,
     "tn_false_positive": 0
   },
   "cwe_histogram": {
-    "CWE-117": 6,
+    "CWE-117": 7,
     "CWE-89": 3,
+    "CWE-215": 1,
+    "CWE-359": 1,
+    "CWE-489": 1,
+    "CWE-497": 1,
     "CWE-79": 1
   }
 }

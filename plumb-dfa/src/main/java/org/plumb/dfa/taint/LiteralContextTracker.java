@@ -287,7 +287,7 @@ public final class LiteralContextTracker {
     String sig = call.calleeSig;
     if (sig == null) return Set.of();
     String bare = sig;
-    int slash = bare.indexOf('/');
+    int slash = bare.lastIndexOf('/');
     if (slash >= 0) bare = bare.substring(0, slash);
     int dot = bare.lastIndexOf('.');
     String name = dot >= 0 ? bare.substring(dot + 1) : bare;

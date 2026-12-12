@@ -115,7 +115,7 @@ public final class AccumulatorCatalog {
    * @return the lower-cased owner, or an empty string when the signature has no owner
    */
   private static String ownerOf(String calleeSig) {
-    int slash = calleeSig.indexOf('/');
+    int slash = calleeSig.lastIndexOf('/');
     if (slash >= 0) calleeSig = calleeSig.substring(0, slash);
     int dot = calleeSig.lastIndexOf('.');
     if (dot < 0) return calleeSig.toLowerCase(Locale.ROOT);
@@ -129,7 +129,7 @@ public final class AccumulatorCatalog {
    * @return the lower-cased method name, or an empty string when the signature has no method
    */
   private static String methodOf(String calleeSig) {
-    int slash = calleeSig.indexOf('/');
+    int slash = calleeSig.lastIndexOf('/');
     if (slash >= 0) calleeSig = calleeSig.substring(0, slash);
     int dot = calleeSig.lastIndexOf('.');
     if (dot < 0) return "";

@@ -160,7 +160,7 @@ public final class FilePermissionChecker implements DfaChecker {
    * name is the segment after the last dot, up to the arity slash.
    */
   private static String simpleMethodName(String calleeSig) {
-    int slash = calleeSig.indexOf('/');
+    int slash = calleeSig.lastIndexOf('/');
     String withoutArity = slash < 0 ? calleeSig : calleeSig.substring(0, slash);
     int dot = withoutArity.lastIndexOf('.');
     if (dot < 0) return null;

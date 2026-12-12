@@ -4,10 +4,10 @@
 matter.**
 
 Every category before this one was Java. The engine has front ends for PHP, JavaScript,
-TypeScript and Python, and no corpus said anything about what those front ends are worth: a
-finding in a script language could be a real detection, a coincidence, or a front end that
-lowered the source into something the engine cannot reason about. This category is the first
-measurement of the four languages, and it asks the same questions in each of them.
+TypeScript, Python, ArkTS and C#, and no corpus said anything about what those front ends are
+worth: a finding in a script language could be a real detection, a coincidence, or a front end
+that lowered the source into something the engine cannot reason about. This category is the
+measurement of the languages, and it asks the same questions in each of them.
 
 - **A field.** The value is stored in a property of an object and read back by another method
   of the same class. The taint has to survive the property, the object and the method boundary.
@@ -60,8 +60,17 @@ it.
 
 ## What the measurement says
 
-Ten of the ten true positives are found, in all four languages, and all eight of the eight
+Twelve of the twelve true positives are found, in all six languages, and all ten of the ten
 true negatives stay silent.
+
+ArkTS is the same front end as TypeScript with a different compiler, and it behaves the same:
+the field-across shape is reported and its constant control is silent. C# is a different front
+end entirely -- a Roslyn-based sidecar -- and the shape it is measured on is the field-across
+one, where the environment value is read through `Environment.GetEnvironmentVariable` and the
+console is written to. What differs is the SINK, not the analysis: `Console.WriteLine` is a
+privacy sink rather than a log sink, so the rule that fires is `dfa-taint-privacy-violation`
+and the case has to name that rule. A case that named the log rule instead would measure
+nothing at all, and would pass.
 
 The one that used not to stay silent was the Python two-roles case. The program says the index
 is between 0 and 2, and the list has three elements, so the read is in range -- and the
@@ -90,8 +99,8 @@ states the guard.
 
 ## Measured
 
-- True positives: **TP 10/10**
-- True negatives: **TN 8/8**
+- True positives: **TP 12/12**
+- True negatives: **TN 10/10**
 - Scan mode: directory, callgraph strategy: `global`.
 
 ## Outstanding cases
@@ -102,5 +111,6 @@ none
 
 - **A method of the same name in two languages loses one of them.** A project that holds a TypeScript class and a Python class whose methods share a bare name and an arity keeps only one of them in the merged program, and the other one's field taint is never reported. The two classes do not have to share a name, and they do not have to share a field name: the bare method name is enough. Each language's corpus here uses its own method names, because a category that measures one capability must not also trip over another one.
 - **The tainted-index heuristic still fires on a proven-in-range index.** `dfa-taint-unchecked-array-index` is a deprecated heuristic: it reports an index whose value is untrusted unless it sees a `>=`/`>` guard. The cases in this category are measured against `dfa-boundary-array-out-of-bounds`, which is the range-precise rule that replaced it.
+- **A member of a member is not a location in C#.** The shape category 15 measures -- an intermediate object reached through a property, and a member of THAT object -- is not reported in C#, in a program that writes the environment value into it and logs it. The property chain of a C# object is not resolved to an object identity the way the script languages' keyed entries are, so the second access step has no location. The field-across shape IS reported, so this is a gap in the nested shape and not in the front end as a whole. Measured on 2026-12-12 with a program that holds the environment value in `holder.Inner.Value` and logs it.
 
 Full per-case detail: `RESULT.json`. Expectations: `EXPECTATIONS.json`.

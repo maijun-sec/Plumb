@@ -347,7 +347,7 @@ public final class GlobalCallGraphBuilder {
     }
     String bare = CallGraphBuilder.bareNameAndArity(calleeSig);
     if (bare == null) return resolved;
-    int slash = bare.indexOf('/');
+    int slash = bare.lastIndexOf('/');
     if (slash > 0) {
       int dot = bare.lastIndexOf('.', slash);
       if (dot > 0) bare = bare.substring(dot + 1);

@@ -321,7 +321,7 @@ public final class DeserializationFilterTracker {
     if (callee == null || method == null) {
       return false;
     }
-    int slash = callee.indexOf('/');
+    int slash = callee.lastIndexOf('/');
     String withoutArity = slash < 0 ? callee : callee.substring(0, slash);
     return withoutArity.endsWith(method);
   }
@@ -408,7 +408,7 @@ public final class DeserializationFilterTracker {
    * owner here would hand the caller a name that several bodies answer to.
    */
   private static String lambdaQualifiedName(String callee) {
-    int slash = callee.indexOf('/');
+    int slash = callee.lastIndexOf('/');
     String withoutArity = slash < 0 ? callee : callee.substring(0, slash);
     if (withoutArity.isEmpty()) {
       return null;
