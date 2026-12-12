@@ -1,0 +1,102 @@
+{
+  "category": "08-alias-field-sensitive",
+  "scan_mode": "directory",
+  "cg_strategy": "global",
+  "rules_enabled": [
+    "dfa-taint-sql-injection"
+  ],
+  "total_findings": 1,
+  "cases": [
+    {
+      "id": "slots-clean-slot",
+      "kind": "tn",
+      "file": "FieldSlots.java",
+      "line": 30,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "cleanSlotReachesSink: the tainted slot is assigned but only the clean slot reaches the sink. A field-insensitive analysis would report it.",
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "slots-tainted-slot",
+      "kind": "tp",
+      "file": "FieldSlots.java",
+      "line": 39,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "taintedSlotReachesSink: the tainted slot reaches the sink in the same method.",
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        39
+      ]
+    },
+    {
+      "id": "across-methods-clean-slot",
+      "kind": "tn",
+      "file": "FieldAcrossMethods.java",
+      "line": 34,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "cleanSlotReachesSink: the slot was written in another method, but the clean one reaches the sink.",
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "across-methods-tainted-slot",
+      "kind": "tp",
+      "file": "FieldAcrossMethods.java",
+      "line": 40,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "taintedSlotReachesSink: the taint has to survive the field and the method boundary to reach the sink.",
+      "status": "false-negative",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "hops-constant",
+      "kind": "tn",
+      "file": "AliasThroughHops.java",
+      "line": 35,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "constantTravels: the same chain of hops, carrying a constant.",
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "hops-input",
+      "kind": "tp",
+      "file": "AliasThroughHops.java",
+      "line": 44,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "inputTravels: request -> local -> field -> field -> sink.",
+      "status": "false-negative",
+      "hits": 0,
+      "hit_lines": []
+    }
+  ],
+  "summary": {
+    "tp_total": 3,
+    "tp_supported": 1,
+    "tp_false_negative": 2,
+    "tn_total": 3,
+    "tn_supported": 3,
+    "tn_false_positive": 0
+  },
+  "cwe_histogram": {
+    "CWE-89": 1
+  }
+}

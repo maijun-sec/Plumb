@@ -1,0 +1,3 @@
+- **The deferred-release rule cannot be measured in this corpus.** It fires on a DEFERRED call, which only the Go and Python front ends mark, and a Go file needs a Go project to be parsed at all.
+- **The collection self-reference is LOCAL aliasing only.** The alias is tracked through the assignments inside the function; a collection reached through a field load is a different object and is not recognised.
+- **The unbounded-allocation rule reads the size's taint, not its value.** A size that is bounded by a CONSTANT the program chose is not reported; a size that is bounded by a value the program computed (`Math.min(size, 100)`) is reported, because the rule has no range for the computed value at that site.

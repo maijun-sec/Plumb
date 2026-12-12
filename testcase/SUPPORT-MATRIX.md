@@ -12,6 +12,10 @@ Re-run `python testcase/run_category.py testcase/<category>` to refresh.
 | 05-real-cve-derived | TP 14/14 | TN 5/5 (1 unsupported, 1 known-limitation) |
 | 06-framework-orms | TP 18/18 | TN 8/8 |
 | 07-unchecked-return | TP 10/10 | TN 14/14 |
+| 08-alias-field-sensitive | TP 1/3 | TN 3/3 |
+| 09-domain-sensitive-fields | TP 3/3 | TN 1/3 |
+| 10-interprocedural-context | TP 2/3 | TN 4/4 |
+| 11-resource-lifecycle | TP 4/4 | TN 3/3 |
 
 ## Verdicts
 
@@ -124,6 +128,194 @@ The void check needs symbol resolution, and the scan pipeline **translates to TA
 The visible symptom was narrow -- one rule reporting void methods as unchecked returns -- but the cause was shared: **the translation silently disabled type resolution for every AST checker that ran after it**, and a checker that cannot resolve a type has no way to say "I do not know". The translator now *copies* the declarator instead of moving it, and `TranslationKeepsSymbolResolutionTest` holds that in place.
 
 The same resolution is what lets the rule ask the callee what it does with an argument. That question has no answer from the name alone, and the name alone is what the rule used to ask.
+
+Outstanding: 
+- none
+
+Known limitations: 
+- none
+
+### 08-alias-field-sensitive
+
+**The question is whether a value's taint survives the trip through a field.**
+
+A field is the cheapest way for a value to leave the place it was read. The program does not
+move the value; it stores it and reads it back somewhere else, and the analysis has to carry it
+across that gap. Three shapes, each one a hop further:
+
+```java
+row.fromUser = request.getParameter("id");   // the write
+...                                          // somewhere else
+st.executeQuery("... " + row.fromUser);      // the read
+```
+
+The three cases in this category are the three shapes that gap can have.
+
+- **Two slots of one object.** The object carries a tainted slot and a clean one. A
+  field-insensitive analysis confuses them and reports the clean slot; a field-sensitive one
+  does not. This is the case that decides whether the engine can tell two fields apart at all.
+- **The write is in another method.** Nothing about the program changed except where the value
+  was put. This is the case that decides whether the field survives a call boundary.
+- **A chain of hops.** The value goes request -> local -> field of one object -> field of
+  another -> sink. Every hop is one step the analysis has to survive, and the receiver of a hop
+  is a DIFFERENT variable each time.
+
+## What the engine does
+
+The engine keeps three views of a field, and each answers a different question.
+
+- The **coarse** view is per function and keyed by the receiver's NAME and the field's name.
+  It answers "was this variable's field written with something tainted, in this function?".
+- The **location-sensitive** view is keyed by the OBJECT the receiver holds, so two objects
+  reached through the same name stay apart. It answers "was THIS object's field written?".
+- The **class-level** view is keyed by the CLASS and the field, and it is the only one that
+  crosses a function boundary.
+
+## What the measurement says
+
+The same-method hop works. The cross-method hop does not, and the reason is in the IR rather
+than in the tracker: the TAC states `t_t1 = this.FieldAcrossMethods.row` with **no type on the
+destination**, so the receiver of the field store carries no class identity. The class-level
+table is keyed by that identity, so there is no key to write and nothing for the reader in
+another method to find.
+
+The chain of hops breaks for the other reason: the coarse table is keyed by the receiver's
+NAME, and the receiver of the second hop is the temporary that holds the loaded field, not the
+local that was written to.
+
+Both are consequences of the same missing fact -- **which object the receiver holds** -- which
+is why the next step for this category is in the IR, not in the tracker.
+
+Outstanding: 
+- `across-methods-tainted-slot`
+- `hops-input`
+
+Known limitations: 
+- none
+
+### 09-domain-sensitive-fields
+
+**The question is whether the range domain answers the question the USE asks, or the question the DECLARATION asks.**
+
+A number can mean different things at different places. The same field can be the length of
+one array and the index into another; the same expression can be a byte multiplication and an
+int multiplication; the same array access can take its index from a parameter or from a
+constant. An analysis that keeps one range per variable answers the declaration's question, and
+the answer is wrong at the use.
+
+## The three pairs
+
+- **One field, two roles.** The field holds a constant, so both uses are decidable. The two
+  methods differ by one term of arithmetic (`count - 1` against `count`), and the two answers
+  differ in kind: one access is in range, the other is one past the end.
+- **One expression, two types.** Two ints can overflow; two bytes cannot leave the int range,
+  because the product of two bytes is at most 127 * 127. Only the declared type tells them
+  apart.
+- **One access, two index origins.** The same `arr[...]` on the same array, with the index
+  coming from a parameter and from a constant.
+
+## What the engine does
+
+The engine knows an array's length from the allocation: `new String[2]` gives the array a
+length of 2, and a constant index against that array is decided without a report. The
+constant-index case passes.
+
+The field's constant does not survive. The TAC states the initializer where it belongs --
+`<init>` writes `count = 2` and then `this.count = count` -- but the range table is built per
+function, so the function that reads the field does not see the value the constructor wrote.
+
+A byte multiplication is judged against the BYTE range, not the int range the promotion would
+give it. That is deliberate: the underflow rule has always judged a byte arithmetic against
+the byte's range, and the truncations a narrow destination can suffer are only visible that
+way. This category records the trade-off rather than the defect.
+
+## What the measurement says
+
+- `constant-index` passes: the array's length is known and the constant index is in range.
+- `field-index-out-of-range` passes: the index is one past the end and is reported.
+- `field-index-in-range` does not: the field's constant is not visible, so the access looks
+  unbounded and is reported.
+- `byte-product` does not: the byte range is the bound the rule uses.
+
+The two failures are different in kind. The first is a missing fact (the constructor's write);
+the second is a trade-off the repository has already made on purpose.
+
+Outstanding: 
+- `field-index-in-range`
+- `byte-product`
+
+Known limitations: 
+- none
+
+### 10-interprocedural-context
+
+**The question is what the caller can learn about the callee.**
+
+Interprocedural analysis is a question about information crossing a call. There are several
+kinds of information, and they are not equally hard:
+
+- **The return value.** The callee hands something back. The engine summarises the callee and
+  the caller reads the summary, so a callee that returns its input carries the taint back and
+  a callee that returns a constant carries nothing.
+- **A trust boundary crossed inside the callee.** The caller cannot see the crossing -- it
+  happens in another method -- so the caller has to learn it from the callee's summary. This
+  is the same mechanism as the return value, applied to the fact "this value is clean".
+- **What the callee does depends on the CALLER.** The same method is safe when a flag is on
+  and unsafe when it is off. An analysis that gives every call site the same answer for the
+  callee has to choose, and either way one of the two call sites is wrong.
+
+## What the measurement says
+
+The first two work. A callee that returns its input carries the taint to the sink; a callee
+that returns a constant does not; and a trust boundary crossed inside the callee is honoured
+as well as one crossed in the caller.
+
+The third does not, and it cannot work without a change of kind: the callee is analysed ONCE,
+without the caller's state, so the call site that turns the cleaning on and the call site that
+leaves it off get the same answer. The measurement shows which way it falls: the call site
+that leaves the flag off is NOT reported.
+
+Outstanding: 
+- `caller-sets-flag-off`
+
+Known limitations: 
+- none
+
+### 11-resource-lifecycle
+
+**The question is whether the fact that decides the report lives somewhere the analysis can reach.**
+
+Three shapes, three different places for the deciding fact:
+
+- **The null comes from the callee.** A method returns null on one path, and the caller
+  dereferences the result. The null is not in a parameter and not in a field: it exists only
+  in the callee's own control flow.
+- **The collection refers to itself.** The receiver and the argument of the call are the same
+  collection. The deciding fact is an ALIAS, and it has to be tracked: `a = list; b = list;
+  a.addAll(b);` is the same defect as `list.addAll(list)`, and a syntactic rule sees only the
+  second one.
+- **The allocation's size is unbounded.** A byte array of attacker-chosen length is the same
+  defect as an ArrayList of attacker-chosen length, and CWE-789 is the class that names it.
+
+## What the measurement says
+
+The null from the callee is caught. The self-reference is caught, through the aliasing fact
+rather than through the syntax.
+
+The allocation is caught by CWE-789 -- but only since r45. The rule's sink family names the
+CONSTRUCTOR calls that take a size (`new ArrayList<>(n)`), and a family entry is matched
+against a call's callee signature. An array allocation is not a call: the TAC states it as a
+NEWARRAY instruction whose size lives in `lhs1`. So the family could not match it, and
+`new byte[size]` -- the most common unbounded allocation in Java -- was invisible to the rule
+even though the rule's own contract named it.
+
+## The case this corpus does NOT measure
+
+The deferred-release rule (CWE-772) fires on a DEFERRED call, and only the Go and Python front
+ends mark one, so a Java fixture cannot reach it. A Go fixture cannot be measured here either:
+the scanner resolves a Go file's imports from the build's export data and reports the file as
+not part of an open project, so the fixture is never parsed. The case was removed rather than
+kept: a case that measures nothing is worse than no case, because its "pass" is vacuous.
 
 Outstanding: 
 - none

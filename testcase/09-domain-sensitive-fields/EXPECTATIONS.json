@@ -1,0 +1,75 @@
+{
+  "category": "09-domain-sensitive-fields",
+  "notes": [
+    "Domain sensitivity: the range domain has to answer the question the USE asks, not the question the DECLARATION asks.",
+    "Every TN here is a program that is PROVABLY safe: a constant that is in range, a byte product that fits an int. A TN the engine cannot prove is a TN that measures the harness rather than the engine."
+  ],
+  "cases": [
+    {
+      "id": "field-index-in-range",
+      "kind": "tn",
+      "file": "FieldTwoRoles.java",
+      "line": 18,
+      "rule_ids": [
+        "dfa-boundary-array-out-of-bounds",
+        "dfa-taint-unchecked-array-index"
+      ],
+      "note": "inRange: the field holds the constant 2, so the index is 1 and the array holds 2 elements. A rule that reports only accesses that MAY be out of range must stay silent here."
+    },
+    {
+      "id": "field-index-out-of-range",
+      "kind": "tp",
+      "file": "FieldTwoRoles.java",
+      "line": 24,
+      "rule_ids": [
+        "dfa-boundary-array-out-of-bounds",
+        "dfa-taint-unchecked-array-index"
+      ],
+      "note": "outOfRange: the same field, the same array, one term of arithmetic more -- the index is 2 and the array holds 2 elements (0 and 1)."
+    },
+    {
+      "id": "int-product",
+      "kind": "tp",
+      "file": "TypeDomain.java",
+      "line": 14,
+      "rule_ids": [
+        "dfa-boundary-integer-overflow",
+        "dfa-taint-integer-overflow"
+      ],
+      "note": "intProduct: two ints whose product does not fit an int."
+    },
+    {
+      "id": "byte-product",
+      "kind": "tn",
+      "file": "TypeDomain.java",
+      "line": 19,
+      "rule_ids": [
+        "dfa-boundary-integer-overflow",
+        "dfa-taint-integer-overflow"
+      ],
+      "note": "byteProduct: two bytes. The product of two bytes is at most 127 * 127, so it always fits an int. The only difference from intProduct is the declared type of the operands."
+    },
+    {
+      "id": "param-index",
+      "kind": "tp",
+      "file": "ParamTwoRoles.java",
+      "line": 14,
+      "rule_ids": [
+        "dfa-boundary-array-out-of-bounds",
+        "dfa-taint-unchecked-array-index"
+      ],
+      "note": "taintedIndex: the index is a parameter -- it may come from the user."
+    },
+    {
+      "id": "constant-index",
+      "kind": "tn",
+      "file": "ParamTwoRoles.java",
+      "line": 20,
+      "rule_ids": [
+        "dfa-boundary-array-out-of-bounds",
+        "dfa-taint-unchecked-array-index"
+      ],
+      "note": "constantIndex: the same access with a constant index that is in range."
+    }
+  ]
+}

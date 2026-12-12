@@ -40,12 +40,19 @@
  */
 package org.plumb.dfa.checkers.taint;
 
+import java.util.List;
 import org.plumb.dfa.config.SinkFamily;
+import org.plumb.dfa.engine.AnalysisContext;
+import org.plumb.dfa.taint.GuardTracker;
 import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
 import org.plumb.reporter.Finding;
+import org.plumb.reporter.FlowStep;
+import org.plumb.tac.ir.BinaryOperator;
+import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
+import org.plumb.tac.ir.TacOperand;
 
 public final class UncontrolledMemAllocChecker extends TaintedCheckerBase {
   private static final String PROMPT =
@@ -86,6 +93,100 @@ public final class UncontrolledMemAllocChecker extends TaintedCheckerBase {
             "CWE-789",
             "HIGH",
             TaintDomain.NumericTaint.INSTANCE));
+  }
+
+  /**
+   * The array-allocation site.
+   *
+   * <p><b>The gap this closes.</b> The sink family this rule uses names the CONSTRUCTOR calls that
+   * take a size ({@code new ArrayList<>(n)}), and a family entry is matched against a call's callee
+   * signature. An array allocation is not a call: the TAC states it as a {@code NEWARRAY}
+   * instruction whose size lives in {@code lhs1}. So the family cannot match it, and {@code new
+   * byte[size]} -- the most common unbounded allocation in Java -- was invisible to this rule, even
+   * though the rule's own contract names it.
+   *
+   * <p><b>Why the size has to be bounded to be safe.</b> A size the program bounds is not an
+   * unbounded allocation: {@code if (size <= 1024) { new byte[size]; }} allocates at most a
+   * kilobyte, and reporting it would be the wrong finding. The engine's guard snapshot is what says
+   * so, and {@link #sizeIsCapped} reads it.
+   *
+   * <p><b>Why this is the same defect the constructor site reports.</b> A byte array of
+   * attacker-chosen length and an ArrayList of attacker-chosen length are the same defect -- the
+   * client decides how much memory the server takes -- and CWE-789 is the class that names it. The
+   * rule already reported one of them.
+   */
+  @Override
+  public void checkInstruction(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
+    super.checkInstruction(ins, fn, ctx);
+    if (ins.kind != TacInstruction.Kind.NEWARRAY) return;
+    if (!(ins.lhs1 instanceof TacOperand.TacVar size)) return;
+    if (!this.taintedVars.containsKey(size)) return;
+    if (sizeIsCapped(size, ctx)) {
+      return;
+    }
+    String src = this.labelOf(size);
+    String flow = "taint: " + src + " -> " + this.rule.cwe();
+    String msg = "Uncontrolled memory allocation: array of tainted size new T[" + size.name() + "]";
+    FlowStep step =
+        new FlowStep(
+            "violation",
+            "",
+            ins.line,
+            ins.column,
+            fn == null ? "" : (fn.signature() == null ? "" : fn.signature()),
+            flow);
+    ctx.reporter()
+        .report(
+            Finding.dfa(
+                this.rule.ruleId(),
+                this.rule.ruleId(),
+                msg,
+                this.rule.severity(),
+                this.rule.cwe(),
+                "",
+                ins.line,
+                ins.column,
+                flow,
+                java.util.Collections.singletonList(step)));
+  }
+
+  /**
+   * Is the size capped by a constant that is in force HERE?
+   *
+   * <p>A size the program has already bounded is not an unbounded allocation: {@code if (size <=
+   * 1024) { new byte[size]; }} allocates at most a kilobyte, and reporting it would be the wrong
+   * finding.
+   *
+   * <p>The bound that matters is the UPPER one. {@code size <= 1024} caps the allocation; {@code
+   * size >= 0} says only that the size is not negative, and an allocation whose size is merely
+   * known to be non-negative is exactly the allocation this rule is about.
+   *
+   * <p>The guards come from the ENGINE's snapshot, not from a tracker of this checker's own: the
+   * engine collects them once per function, in linear instruction order, and records what was in
+   * force at every instruction index. A tracker owned by the checker would be an instance field
+   * shared by the parallel workers, so the answer would depend on the schedule -- and the snapshot
+   * is position-aware, so a guard on a sibling branch cannot silence a sink outside it.
+   *
+   * <p>Only a NUMERIC guard answers this. {@code size <= array.length} is a bound against a dynamic
+   * value, and it says nothing about how large the allocation can be.
+   */
+  private static boolean sizeIsCapped(TacOperand.TacVar size, AnalysisContext ctx) {
+    if (ctx == null || size == null) return false;
+    GuardTracker tracker = ctx.functionGuards();
+    if (tracker == null) return false;
+    int index = ctx.currentInstructionIndex();
+    List<GuardTracker.Guard> guards =
+        (tracker.hasRecordedPositions() && index >= 0)
+            ? tracker.guardsAt(index)
+            : tracker.activeGuards();
+    if (guards == null || guards.isEmpty()) return false;
+    for (GuardTracker.Guard g : guards) {
+      if (g == null || !g.isNumeric()) continue;
+      TacOperand.TacVar subject = g.boundedVar();
+      if (subject == null || !subject.name().equals(size.name())) continue;
+      if (g.op() == BinaryOperator.LE || g.op() == BinaryOperator.LT) return true;
+    }
+    return false;
   }
 
   @Override

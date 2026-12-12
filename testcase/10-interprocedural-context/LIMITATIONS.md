@@ -1,0 +1,2 @@
+- **A callee whose behaviour depends on a flag the CALLER set is analysed once.** The analysis is context-insensitive: the same summary answers every call site, so the call site that turns a mitigation off is missed and the call site that turns it on is safe only by accident.
+- **The caller's state is not part of the callee's summary.** What the caller knows about the callee's ARGUMENTS is carried; what the caller has DONE to the callee is not.

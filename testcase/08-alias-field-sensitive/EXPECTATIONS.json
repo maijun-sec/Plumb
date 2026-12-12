@@ -1,0 +1,69 @@
+{
+  "category": "08-alias-field-sensitive",
+  "notes": [
+    "Aliases: a value that reaches the sink through a field. The clean variant of every pair must stay silent; the tainted one must fire.",
+    "A finding's `line` is the SINK CALL site, so every case is pinned to the executeQuery call."
+  ],
+  "cases": [
+    {
+      "id": "slots-clean-slot",
+      "kind": "tn",
+      "file": "FieldSlots.java",
+      "line": 30,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "cleanSlotReachesSink: the tainted slot is assigned but only the clean slot reaches the sink. A field-insensitive analysis would report it."
+    },
+    {
+      "id": "slots-tainted-slot",
+      "kind": "tp",
+      "file": "FieldSlots.java",
+      "line": 39,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "taintedSlotReachesSink: the tainted slot reaches the sink in the same method."
+    },
+    {
+      "id": "across-methods-clean-slot",
+      "kind": "tn",
+      "file": "FieldAcrossMethods.java",
+      "line": 34,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "cleanSlotReachesSink: the slot was written in another method, but the clean one reaches the sink."
+    },
+    {
+      "id": "across-methods-tainted-slot",
+      "kind": "tp",
+      "file": "FieldAcrossMethods.java",
+      "line": 40,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "taintedSlotReachesSink: the taint has to survive the field and the method boundary to reach the sink."
+    },
+    {
+      "id": "hops-constant",
+      "kind": "tn",
+      "file": "AliasThroughHops.java",
+      "line": 35,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "constantTravels: the same chain of hops, carrying a constant."
+    },
+    {
+      "id": "hops-input",
+      "kind": "tp",
+      "file": "AliasThroughHops.java",
+      "line": 44,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "inputTravels: request -> local -> field -> field -> sink."
+    }
+  ]
+}

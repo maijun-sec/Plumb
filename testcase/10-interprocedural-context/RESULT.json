@@ -1,0 +1,117 @@
+{
+  "category": "10-interprocedural-context",
+  "scan_mode": "directory",
+  "cg_strategy": "global",
+  "rules_enabled": [
+    "dfa-taint-sql-injection"
+  ],
+  "total_findings": 2,
+  "cases": [
+    {
+      "id": "return-value-tainted",
+      "kind": "tp",
+      "file": "ReturnValue.java",
+      "line": 32,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "returnedValueReachesSink: the callee returns what it was given, so the taint crosses the return.",
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        32
+      ]
+    },
+    {
+      "id": "return-value-constant",
+      "kind": "tn",
+      "file": "ReturnValue.java",
+      "line": 39,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "returnedConstantReachesSink: the callee returns a constant, so the same hop carries nothing.",
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "parsed-in-callee",
+      "kind": "tn",
+      "file": "ParsedInCallee.java",
+      "line": 26,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "parsedInCallee: the trust boundary (Integer.parseInt) is crossed INSIDE the callee, so the caller has to learn it from the callee's summary.",
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "parsed-in-caller",
+      "kind": "tn",
+      "file": "ParsedInCallee.java",
+      "line": 33,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "CONTROL for parsed-in-callee: the same trust boundary crossed in the caller. The engine already knows Integer.parseInt is a boundary, so this half must be silent.",
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "raw-reaches-sink",
+      "kind": "tp",
+      "file": "ParsedInCallee.java",
+      "line": 40,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "rawReachesSink: the raw text reaches the sink, so the pair above is not passing vacuously.",
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        40
+      ]
+    },
+    {
+      "id": "caller-sets-flag-on",
+      "kind": "tn",
+      "file": "CallerSetsFlag.java",
+      "line": 38,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "cleaningOn: the caller sets the flag, so the callee cleans the value.",
+      "status": "supported",
+      "hits": 0,
+      "hit_lines": []
+    },
+    {
+      "id": "caller-sets-flag-off",
+      "kind": "tp",
+      "file": "CallerSetsFlag.java",
+      "line": 47,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "cleaningOff: the same callee, the same field, and the caller leaves the flag off -- the value reaches the sink uncleaned.",
+      "status": "false-negative",
+      "hits": 0,
+      "hit_lines": []
+    }
+  ],
+  "summary": {
+    "tp_total": 3,
+    "tp_supported": 2,
+    "tp_false_negative": 1,
+    "tn_total": 4,
+    "tn_supported": 4,
+    "tn_false_positive": 0
+  },
+  "cwe_histogram": {
+    "CWE-89": 2
+  }
+}

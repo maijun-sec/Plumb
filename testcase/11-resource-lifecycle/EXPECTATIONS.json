@@ -1,0 +1,79 @@
+{
+  "category": "11-resource-lifecycle",
+  "notes": [
+    "Resource lifecycle: the fact that decides the report lives in the callee, or in the collection's own aliasing.",
+    "The deferred-release rule is NOT measured here: it fires on a DEFERRED call, which only the Go and Python front ends mark, and a Go file cannot be measured in this corpus at all -- the scanner resolves a Go file's imports from the build's export data and reports the file as not part of an open project. A case that measures nothing is worse than no case."
+  ],
+  "cases": [
+    {
+      "id": "null-deref-from-return",
+      "kind": "tp",
+      "file": "NullDerefFromReturn.java",
+      "line": 21,
+      "rule_ids": [
+        "dfa-taint-null-deref-from-return"
+      ],
+      "note": "unsafeDereference: the callee returns null on one path and the caller dereferences the result."
+    },
+    {
+      "id": "null-checked-before-deref",
+      "kind": "tn",
+      "file": "NullDerefFromReturn.java",
+      "line": 30,
+      "rule_ids": [
+        "dfa-taint-null-deref-from-return"
+      ],
+      "note": "safeDereference: the same callee, but the result is checked before it is dereferenced."
+    },
+    {
+      "id": "collection-self-reference",
+      "kind": "tp",
+      "file": "CollectionSelfReference.java",
+      "line": 18,
+      "rule_ids": [
+        "dfa-controlflow-collection-self-reference"
+      ],
+      "note": "selfReferencing: the collection is added to itself."
+    },
+    {
+      "id": "two-collections",
+      "kind": "tn",
+      "file": "CollectionSelfReference.java",
+      "line": 27,
+      "rule_ids": [
+        "dfa-controlflow-collection-self-reference"
+      ],
+      "note": "CONTROL: one collection added to another is the ordinary thing to do."
+    },
+    {
+      "id": "unbounded-alloc-from-request",
+      "kind": "tp",
+      "file": "UnboundedAlloc.java",
+      "line": 16,
+      "rule_ids": [
+        "dfa-taint-uncontrolled-mem-alloc"
+      ],
+      "note": "fromRequest: the size is parsed out of the request, so a client decides how much memory the server takes. The allocation is not a CALL, so the mem-alloc sink family cannot match it -- the site has to be recognised as an allocation in its own right."
+    },
+    {
+      "id": "unbounded-alloc-from-param",
+      "kind": "tp",
+      "file": "UnboundedAlloc.java",
+      "line": 21,
+      "rule_ids": [
+        "dfa-taint-uncontrolled-mem-alloc"
+      ],
+      "note": "fromParam: the same allocation with the size coming from the caller."
+    },
+    {
+      "id": "fixed-alloc",
+      "kind": "tn",
+      "file": "UnboundedAlloc.java",
+      "line": 26,
+      "rule_ids": [
+        "dfa-taint-uncontrolled-mem-alloc"
+      ],
+      "note": "CONTROL: the same allocation with a fixed size."
+    }
+  ]
+}

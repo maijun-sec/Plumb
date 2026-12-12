@@ -1,0 +1,79 @@
+{
+  "category": "10-interprocedural-context",
+  "notes": [
+    "Cross-procedural context: what the caller can learn about the callee.",
+    "Every case is pinned to the executeQuery call, which is where the finding lands."
+  ],
+  "cases": [
+    {
+      "id": "return-value-tainted",
+      "kind": "tp",
+      "file": "ReturnValue.java",
+      "line": 32,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "returnedValueReachesSink: the callee returns what it was given, so the taint crosses the return."
+    },
+    {
+      "id": "return-value-constant",
+      "kind": "tn",
+      "file": "ReturnValue.java",
+      "line": 39,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "returnedConstantReachesSink: the callee returns a constant, so the same hop carries nothing."
+    },
+    {
+      "id": "parsed-in-callee",
+      "kind": "tn",
+      "file": "ParsedInCallee.java",
+      "line": 26,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "parsedInCallee: the trust boundary (Integer.parseInt) is crossed INSIDE the callee, so the caller has to learn it from the callee's summary."
+    },
+    {
+      "id": "parsed-in-caller",
+      "kind": "tn",
+      "file": "ParsedInCallee.java",
+      "line": 33,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "CONTROL for parsed-in-callee: the same trust boundary crossed in the caller. The engine already knows Integer.parseInt is a boundary, so this half must be silent."
+    },
+    {
+      "id": "raw-reaches-sink",
+      "kind": "tp",
+      "file": "ParsedInCallee.java",
+      "line": 40,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "rawReachesSink: the raw text reaches the sink, so the pair above is not passing vacuously."
+    },
+    {
+      "id": "caller-sets-flag-on",
+      "kind": "tn",
+      "file": "CallerSetsFlag.java",
+      "line": 38,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "cleaningOn: the caller sets the flag, so the callee cleans the value."
+    },
+    {
+      "id": "caller-sets-flag-off",
+      "kind": "tp",
+      "file": "CallerSetsFlag.java",
+      "line": 47,
+      "rule_ids": [
+        "dfa-taint-sql-injection"
+      ],
+      "note": "cleaningOff: the same callee, the same field, and the caller leaves the flag off -- the value reaches the sink uncleaned."
+    }
+  ]
+}

@@ -556,6 +556,12 @@
                              of: the comparison is against the result of the call, and the
                              arithmetic downstream uses the value under the root. -->
                         <include>org/plumb/dfa/checkers/boundary/AbsBoundNarrowingTest.java</include>
+                        <!-- The CWE-789 rule's sink family names the constructor calls that take a
+                             size, so an ARRAY allocation (which the TAC states as a NEWARRAY
+                             instruction, not a call) was invisible to it. The test pins both
+                             directions: the unbounded size must be reported, and the bounded one
+                             must stay quiet. -->
+                        <include>org/plumb/dfa/checkers/taint/MemAllocArraySiteTest.java</include>
                         <!-- R1100: sink arg index comes from
                              sink-families.yaml; the legacy
                              sinkArgumentIndex overrides are unreachable. -->

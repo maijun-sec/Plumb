@@ -1,0 +1,3 @@
+- **A field's constant initializer is not visible outside the function that reads it.** The TAC states the write in `<init>`, and the range table is per function, so `private int count = 2;` does not bound the reads of `count` in another method.
+- **A byte, short or char arithmetic is judged against the NARROW type's range.** Java promotes those operands to int, so the product of two bytes always fits an int, but the rule uses the operand's type as the bound. This is deliberate -- the truncations a narrow destination suffers are only visible that way -- and it costs precision on every narrow arithmetic.
+- **A range is one interval per variable, not one per use.** Two roles of the same field cannot both be answered by a single interval.
