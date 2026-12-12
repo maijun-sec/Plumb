@@ -26,25 +26,34 @@ The modulo is still a division. The divisor comes from the environment, so it ca
 the rule that says so still says so. That is the half that decides whether the fix silenced a
 rule or taught it the difference.
 
-The third case is the one that is still open, and it is not about the `%`: the divisor is
-`int(os.environ.get('N'))`, and the taint of the environment value does not survive the call.
-The range rule finds the division anyway -- the divisor is a number the program cannot bound
--- but the taint rule, whose claim is "the divisor is untrusted AND it may be zero", does not
-fire, because the value that reaches the divisor is no longer known to be the environment's.
+The third case was open, and it was not about the `%`: the divisor is
+`int(os.environ.get('N'))`, and the taint of the environment value did not survive the call.
+The range rule found the division anyway -- the divisor is a number the program cannot bound
+-- but the taint rule, whose claim is "the divisor is untrusted AND it may be zero", did not
+fire, because the value that reaches the divisor was no longer known to be the environment's.
+
+Three tables closed that at once, and the fix had to open all three. The passthrough table
+leaves the numeric conversions out on purpose -- a number is not a string, and a rule about
+strings must not fire on one. The language semantics table records `builtins.int` as a
+function that DISSOCIATES its argument, which is what a sanitizer does and what a parser does
+not. And the input-source patterns know `parseInt` but not `int`. A value that was parsed into
+a number is still the value that was parsed, so the taint has to cross the parser -- and it has
+to cross it as a NUMBER, because the rule that asks the question is the numeric one. The
+parser is the only place where the domain changes, and a domain change is not a loss of the
+fact.
 
 ## Measured
 
-- True positives: **TP 2/3**
+- True positives: **TP 3/3**
 - True negatives: **TN 2/2**
 - Scan mode: directory, callgraph strategy: `global`.
 
 ## Outstanding cases
 
-`TP-13-04`
+none
 
 ## Known limitations
 
 - **A format string held in a variable is still lowered as a modulo.** The operator asks the left operand what it is, and a name the scope never saw bound to a string is a name it knows nothing about. The operator stays a modulo then, because a number is the reading that is safe to report. A format string read out of a module constant is the shape this covers.
-- **The taint does not cross the return value of a call.** `int(os.environ.get('N'))` is a number the program cannot bound, and the range rule reports the division. The taint rule does not, because the taint of the environment value does not reach the result of the call that consumed it.
 
 Full per-case detail: `RESULT.json`. Expectations: `EXPECTATIONS.json`.

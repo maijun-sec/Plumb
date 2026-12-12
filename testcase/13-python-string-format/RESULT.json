@@ -7,7 +7,7 @@
     "dfa-boundary-divide-by-zero",
     "dfa-taint-log-injection"
   ],
-  "total_findings": 2,
+  "total_findings": 3,
   "cases": [
     {
       "id": "TN-13-01",
@@ -65,9 +65,11 @@
       ],
       "note": "a real modulo: the divisor comes from the environment and can be zero, so the division can fail",
       "line": 6,
-      "status": "false-negative",
-      "hits": 0,
-      "hit_lines": []
+      "status": "supported",
+      "hits": 1,
+      "hit_lines": [
+        6
+      ]
     },
     {
       "id": "TP-13-05",
@@ -90,14 +92,14 @@
   ],
   "summary": {
     "tp_total": 3,
-    "tp_supported": 2,
-    "tp_false_negative": 1,
+    "tp_supported": 3,
+    "tp_false_negative": 0,
     "tn_total": 2,
     "tn_supported": 2,
     "tn_false_positive": 0
   },
   "cwe_histogram": {
-    "CWE-369": 1,
+    "CWE-369": 2,
     "CWE-117": 1
   }
 }

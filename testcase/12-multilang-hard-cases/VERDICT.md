@@ -53,13 +53,30 @@ it.
 
 ## What the measurement says
 
-Ten of the ten true positives are found, in all four languages, and seven of the eight true
-negatives stay silent.
+Ten of the ten true positives are found, in all four languages, and all eight of the eight
+true negatives stay silent.
 
-The one that does not is the Python two-roles case. The program says the index is between 0
-and 2, and the list has three elements, so the read is in range -- and the boundary rule
-reports an out-of-bounds risk on the lower side of the index. The TypeScript program with the
-same shape is silent, and the two lower to the same instruction stream, so the difference is
-in how the engine keeps a range across two comparisons in one condition. The Python form
-chains them (`0 <= n <= 2`); the TypeScript form spells them out (`n >= 0 && n <= 2`), and
-only the second one keeps the lower bound.
+The one that used not to stay silent was the Python two-roles case. The program says the index
+is between 0 and 2, and the list has three elements, so the read is in range -- and the
+boundary rule reported an out-of-bounds risk on the lower side of the index. The TypeScript
+program with the same shape was silent, and the two lower to the same instruction stream, so
+the difference could not be in how the engine keeps a range across two comparisons in one
+condition. It was in two other places, and neither of them was the chain.
+
+**The range itself.** The live range of a variable is the ENVELOPE of every narrowing it has
+seen, so `n >= 0` and `n <= 2` left `n` in the whole integer range: the lower bound was gone.
+The bounds were not lost -- the guards held them, and the query-time meet put them back for the
+variable they were proved on -- but a COPY of that variable did not get them, because the copy
+took the envelope. `idx = n` therefore left a variable with no bounds at all, and the copy now
+takes the source's effective range. A destination that may also hold a value from another path
+keeps that value too, so the copy cannot hide a finding the other path's value causes.
+
+**The language.** The TypeScript program was silent for a reason that had nothing to do with
+the guard. The boundary rule's type gate accepted only integer types, and TypeScript's `number`
+is a double, so the rule never ran on it. The comparisons it would have read produce nothing
+either: the script languages have no integer type, so every numeric literal in them is a
+floating-point constant -- and the narrowing asked whether the literal was an INTEGER type,
+which a double is not. No comparison in a script language produced a range, and no comparison
+in a script language produced a guard. Both are fixed: the rule runs on a floating-point index,
+and a comparison against a literal that denotes an integer exactly narrows the range and
+states the guard.

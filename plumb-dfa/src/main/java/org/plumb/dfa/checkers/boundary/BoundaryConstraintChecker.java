@@ -824,7 +824,29 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   private void propagateMove(TacInstruction ins) {
     if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
     if (ins.lhs1 instanceof TacOperand.TacVar src) {
-      Range srcRange = ranges.getOrDefault(src, Range.BOTTOM);
+      Range rawSrc = ranges.getOrDefault(src, Range.BOTTOM);
+      // A copy carries the source's VALUE, so it carries the bounds the source proved
+      // too. The live range is the source's ENVELOPE -- the join of every narrowing --
+      // so a source that two comparisons bounded from both sides has an envelope that
+      // lost one of the bounds. The guard-derived meet is what puts them back, and
+      // without it the copy looks unbounded.
+      Range effSrc = effectiveRangeOf(src);
+      Range prev = ranges.get(dest);
+      Range srcRange;
+      if (effSrc.equals(rawSrc)) {
+        // The source proved nothing beyond its envelope: keep the previous behaviour.
+        srcRange = rawSrc;
+      } else if (prev == null) {
+        // The destination held nothing before: it holds the copy and nothing else.
+        srcRange = effSrc;
+      } else if (prev.isBottom) {
+        // The destination held an unknown value on another path: unknown stays unknown.
+        srcRange = prev;
+      } else {
+        // The destination may also hold a value from another path, so the union is the
+        // sound combination. Dropping that value would hide a finding it causes.
+        srcRange = prev.join(effSrc);
+      }
       ranges.put(dest, srcRange);
       // Record direct lineage so a later
       // narrowing of `src`'s range can
@@ -866,6 +888,59 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * {@code y} whose lineage ultimately points back at {@code source} (chains {@code z = y; y = x; x
    * = a}).
    */
+  /**
+   * The range a variable has, narrowed by the guards that are in force where it stands.
+   *
+   * <p>The live map holds the ENVELOPE of every narrowing the variable has seen, because a
+   * path-insensitive map cannot know which narrowing happened on the path that reaches the sink.
+   * Two comparisons that bound the variable from both sides therefore leave an envelope that lost
+   * one of the bounds. The guards hold the bounds themselves, and their meet is what puts them back
+   * together.
+   *
+   * <p>This is the same meet {@link #withGuardsMetRanges} performs at query time, applied to one
+   * variable: a copy of the variable has to carry it too.
+   */
+  private Range effectiveRangeOf(TacOperand.TacVar v) {
+    Range r = ranges.getOrDefault(v, Range.BOTTOM);
+    java.util.List<GuardFact> facts = guards.get(v);
+    if (facts == null) return r;
+    Range narrowed = r;
+    for (GuardFact gf : facts) {
+      if (!isInForce(gf)) continue;
+      Range bound = guardInterval(gf.desc);
+      if (bound == null) continue;
+      Range met = narrowed.meet(bound);
+      // A disjoint intersection cannot happen on a sound path, and keeping the wider range
+      // is the conservative direction.
+      if (!met.isBottom) narrowed = met;
+    }
+    return narrowed;
+  }
+
+  /**
+   * The interval a guard's description puts on its variable, or {@code null} when the description
+   * is not a comparison against a literal.
+   */
+  private static Range guardInterval(String desc) {
+    if (desc == null) return null;
+    java.util.regex.Matcher m = GUARD_BOUND_PATTERN.matcher(desc);
+    if (!m.find()) return null;
+    String sym = m.group(2);
+    long lit;
+    try {
+      lit = Long.parseLong(m.group(3));
+    } catch (NumberFormatException nfe) {
+      return null;
+    }
+    return switch (sym) {
+      case "<" -> Range.of(Long.MIN_VALUE / 2, lit - 1);
+      case "<=" -> Range.of(Long.MIN_VALUE / 2, lit);
+      case ">" -> Range.of(lit + 1, Long.MAX_VALUE / 2);
+      case ">=" -> Range.of(lit, Long.MAX_VALUE / 2);
+      default -> null;
+    };
+  }
+
   private void propagate(TacOperand.TacVar source) {
     Deque<TacOperand.TacVar> queue = new ArrayDeque<>();
     Set<TacOperand.TacVar> visited = new LinkedHashSet<>();
@@ -963,7 +1038,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       // why the safe-guard case in the
       // user brief still fired.
       if (ins.lhs2 instanceof TacOperand.Const c && ins.lhs1 instanceof TacOperand.TacVar lv) {
-        Long cv = asLong(c);
+        Long cv = constantValue(c);
         if (cv != null) {
           Long exact = exactValue(lv.name());
           if (exact != null) {
@@ -976,31 +1051,31 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
             // Emitting it would put a contradiction into the path condition of every sink that
             // comes after it, and a contradiction refutes findings that are real.
             if (holdsExactly(exact, ins.binop, cv)) {
-              emitGuard(lv, ins.binop, c.toString());
+              emitGuard(lv, ins.binop, String.valueOf(cv));
             }
             propagate(lv);
           } else {
             Range narrowed = narrowFromCompare(lv, ins.binop, cv).narrowToType(lv.type());
             ranges.merge(lv, narrowed, Range::join);
-            emitGuard(lv, ins.binop, c.toString());
+            emitGuard(lv, ins.binop, String.valueOf(cv));
             propagate(lv);
           }
         }
       }
       if (ins.lhs1 instanceof TacOperand.Const c && ins.lhs2 instanceof TacOperand.TacVar rv) {
-        Long cv = asLong(c);
+        Long cv = constantValue(c);
         if (cv != null) {
           Long exact = exactValue(rv.name());
           if (exact != null) {
             ranges.put(rv, Range.ofConst(exact));
             if (holdsExactly(exact, flipOp(ins.binop), cv)) {
-              emitGuard(rv, flipOp(ins.binop), c.toString());
+              emitGuard(rv, flipOp(ins.binop), String.valueOf(cv));
             }
             propagate(rv);
           } else {
             Range narrowed = narrowFromCompare(rv, flipOp(ins.binop), cv).narrowToType(rv.type());
             ranges.merge(rv, narrowed, Range::join);
-            emitGuard(rv, flipOp(ins.binop), c.toString());
+            emitGuard(rv, flipOp(ins.binop), String.valueOf(cv));
             propagate(rv);
           }
         }
@@ -1642,7 +1717,6 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   private Map<TacOperand.TacVar, Range> withGuardsMetRanges(Map<TacOperand.TacVar, Range> base) {
     Map<TacOperand.TacVar, Range> withFalseEdges = withFalseEdgeBoundsMet(base);
     if (guards.isEmpty() && boundGuards.isEmpty()) return withFalseEdges;
-    java.util.regex.Matcher symMatcher = GUARD_BOUND_PATTERN.matcher("");
     Map<TacOperand.TacVar, Range> effective = new LinkedHashMap<>(withFalseEdges);
     for (var entry : boundGuards.entrySet()) {
       TacOperand.TacVar v = entry.getKey();
@@ -1666,33 +1740,8 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       Range narrowed = r;
       for (GuardFact gf : guardList) {
         if (!isInForce(gf)) continue;
-        java.util.regex.Matcher m = symMatcher.reset(gf.desc);
-        if (!m.find()) continue;
-        String sym = m.group(2);
-        long lit = Long.parseLong(m.group(3));
-        long newLo, newHi;
-        switch (sym) {
-          case "<" -> {
-            newLo = Long.MIN_VALUE / 2;
-            newHi = lit - 1;
-          }
-          case "<=" -> {
-            newLo = Long.MIN_VALUE / 2;
-            newHi = lit;
-          }
-          case ">" -> {
-            newLo = lit + 1;
-            newHi = Long.MAX_VALUE / 2;
-          }
-          case ">=" -> {
-            newLo = lit;
-            newHi = Long.MAX_VALUE / 2;
-          }
-          default -> {
-            continue;
-          }
-        }
-        Range guardR = Range.of(newLo, newHi);
+        Range guardR = guardInterval(gf.desc);
+        if (guardR == null) continue;
         narrowed = narrowed.meet(guardR);
       }
       if (!narrowed.equals(r)) {

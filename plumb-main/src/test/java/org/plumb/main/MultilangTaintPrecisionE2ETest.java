@@ -27,7 +27,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.plumb.tac.frontend.python.PythonSidecarClient;
@@ -59,6 +61,62 @@ import org.plumb.tac.frontend.python.PythonSidecarClient;
  */
 @DisplayName("The script languages: the same shapes, measured through a real scan")
 class MultilangTaintPrecisionE2ETest {
+
+  /**
+   * A TypeScript class whose field holds an environment value and whose other method logs it.
+   *
+   * <p>The class name is {@code Report}, and so is the Python one below: two classes of the same
+   * name in two languages of one project.
+   *
+   * <p><b>Why the file has an ENTRY POINT.</b> The call graph is what says which function is
+   * analysed first, and a file whose functions nobody calls has no root: the engine then picks an
+   * order of its own, and the order that puts the reader before the writer may or may not come up.
+   * The entry point gives the graph a root, so the order is the one a real program has -- which is
+   * the order this case is about.
+   */
+  private static final String TS_MIXED =
+      """
+      export class Report {
+        private payload: string = '';
+
+        setPayload(): void {
+          this.payload = process.env.NAME as string;
+        }
+
+        render(): void {
+          console.log(this.payload);
+        }
+      }
+
+      export function handle(): void {
+        const r = new Report();
+        r.setPayload();
+        r.render();
+      }
+      """;
+
+  /** The same shape in Python, in a class of the same name, with the same entry point. */
+  private static final String PY_MIXED =
+      """
+      import os
+
+
+      class Report:
+          def __init__(self):
+              self.payload = ''
+
+          def set_payload(self):
+              self.payload = os.environ.get('NAME')
+
+          def render(self):
+              print(self.payload)
+
+
+      def handle():
+          r = Report()
+          r.set_payload()
+          r.render()
+      """;
 
   /** A TypeScript class: the field holds an environment value, another method logs it. */
   private static final String TS_FIELD =
@@ -256,6 +314,72 @@ class MultilangTaintPrecisionE2ETest {
             "the same shape in Python: two classes, one attribute name, and the class that prints"
                 + " holds a constant")
         .doesNotContain("CWE-117");
+  }
+
+  @Test
+  @DisplayName("a mixed project keeps the true finding of every language")
+  void mixedProjectKeepsEveryLanguagesFinding() throws Exception {
+    assumeTrue(nodeAvailable(), "the TypeScript front end needs Node on the PATH");
+    assumeTrue(pythonAvailable(), "the Python front end needs a Python 3 interpreter");
+    Map<String, String> sources = new LinkedHashMap<>();
+    sources.put("Report.ts", TS_MIXED);
+    sources.put("report.py", PY_MIXED);
+    String ndjson = scanDirectory(sources);
+
+    assertThat(countFindings(ndjson))
+        .as(
+            "the two classes have the same name and each language reads the field the other"
+                + " language's class writes: the taint has to reach each language's own sink, and"
+                + " neither language's finding may be lost because the other language is in the"
+                + " same project")
+        .isEqualTo(2);
+  }
+
+  /**
+   * Runs a scan over a directory of source files, with everything but the taint and the division
+   * checkers on.
+   *
+   * @param sources the files to write, keyed by name
+   * @return the NDJSON the scan produced
+   */
+  private static String scanDirectory(Map<String, String> sources) throws Exception {
+    Path dir = Files.createTempDirectory("plumb-multilang-mixed");
+    for (Map.Entry<String, String> source : sources.entrySet()) {
+      Files.writeString(dir.resolve(source.getKey()), source.getValue());
+    }
+    Path outFile = dir.resolve("out.ndjson");
+    try {
+      ScanConfig cfg = new ScanConfig();
+      cfg.inputs.add(dir);
+      cfg.outputPath = outFile;
+      cfg.outputFormat = ScanConfig.OutputFormat.NDJSON;
+      for (var field : cfg.getClass().getFields()) {
+        if (field.getType() == boolean.class && field.getName().startsWith("run")) {
+          field.setBoolean(cfg, false);
+        }
+      }
+      cfg.runTaint = true;
+      cfg.runDivByZero = true;
+      int rc = new ScanRunner(cfg).run();
+      assertThat(rc).as("the scan must succeed").isEqualTo(0);
+      return Files.exists(outFile) ? Files.readString(outFile) : "";
+    } finally {
+      deleteRecursively(dir);
+    }
+  }
+
+  /**
+   * The number of findings in an NDJSON.
+   *
+   * @param ndjson the scan output
+   * @return the number of lines that carry a rule id
+   */
+  private static int countFindings(String ndjson) {
+    int count = 0;
+    for (String line : ndjson.split("\n")) {
+      if (line.contains("\"rule_id\"")) count++;
+    }
+    return count;
   }
 
   /**

@@ -1678,6 +1678,33 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       new java.util.concurrent.ConcurrentHashMap<>();
 
   /**
+   * The functions that have READ a keyed entry and found NOTHING there, keyed by the LOCATION they
+   * read.
+   *
+   * <p><b>Why a keyed entry needs this and the class-field path above already has it.</b> The
+   * keyed-container path keeps its taint in one program-wide store, so a write in one function and
+   * a read in another meet in the same place -- but only when the write happens FIRST. The engine
+   * analyses functions in call-graph order, and that order does not put the writer before the
+   * reader: a program with two classes that declare a method of the same name is analysed in an
+   * order that puts one class's reader before its own writer. The taint is then written after the
+   * read has already been decided, and the read never learns about it -- the finding is lost, and
+   * it is lost for a reason that has nothing to do with the program.
+   *
+   * <p>The class-field map above answers the same problem the same way: a reader registers itself,
+   * and a later write to the same location asks for the reader to be re-analysed, so the second
+   * walk sees the taint the first one missed.
+   *
+   * <p><b>Why only a reader that found nothing is registered.</b> A reader that found the taint has
+   * already reported what it found; re-analysing it would report the same thing twice. A reader
+   * that found NOTHING is a reader whose answer may still change.
+   *
+   * <p>The key is the LOCATION, not the name of the entry: a read of {@code this.payload} and a
+   * write of {@code this.payload} are one location however the two functions spell the receiver.
+   */
+  private static final Map<String, java.util.Set<TacFunction>> keyedEntryReaders =
+      new java.util.concurrent.ConcurrentHashMap<>();
+
+  /**
    * queue of {@link TacFunction}s that must be re-analysed after the main worklist finishes. A
    * function is enqueued when a {@code FIELDSTORE} writes a fresh entry to {@link
    * #crossFnClassFieldTaint} for a field the function had previously read (so the read taint was
@@ -2356,6 +2383,18 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         // tainted, returns silently, and the finding never
         // fires. (Lesson 1049.)
         propagateStringPassthroughs(ins, ctx);
+        // A NUMERIC PARSER turns its argument into a number, and a number that
+        // came from the client is still the client's number. `int(userInput)`
+        // is the CWE-789 / CWE-190 / CWE-191 shape: the value is no longer
+        // text, but it is still the attacker's, and a sink that asks about
+        // numbers must see it.
+        //
+        // The domain is lowered to NUMERIC on purpose. A number cannot carry a
+        // payload into a string sink -- `int("1; DROP TABLE users")` is 1 --
+        // so a rule that asks about strings must NOT see this taint. Lowering
+        // the domain is what keeps the finding in the numeric rules and out of
+        // the string ones.
+        propagateNumericParseTaint(ins, ctx);
         // Accumulator objects (StringBuilder, collections, writers) carry
         // taint in their STATE, not along an expression edge. The mutator
         // taints the receiver, the accumulator read hands the state back
@@ -4000,6 +4039,50 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       out.add(i);
     }
     return out;
+  }
+
+  /**
+   * A numeric parser's result carries the NUMERIC kind of its argument's taint.
+   *
+   * <p><b>Why this is a rule and not a passthrough.</b> The argument-passthrough table is the place
+   * for "this call returns its argument's taint", and the numeric conversions are DELIBERATELY not
+   * in it: {@code int(x)} is a number, not x's text, so a rule that asks about strings must not see
+   * it. The number is still the client's number, though, and the rules that ask about NUMBERS are
+   * exactly the ones that must see it -- that is the CWE-789 (uncontrolled allocation size),
+   * CWE-190 (integer overflow) and CWE-191 (integer underflow) shape.
+   *
+   * <p>So the taint crosses the call in the NUMERIC domain: it reaches the numeric rules and not
+   * the string ones. The distinction is the whole point of the domain, and it is why this is not a
+   * table entry.
+   *
+   * <p><b>Why a SANITIZER still wins.</b> A sanitizer is a documented trust boundary: the project's
+   * own validator, or a standard-library call that provably returns a clean value. A call that is
+   * declared a sanitizer is left alone, whatever it is called.
+   *
+   * <p><b>Why the argument has to be tainted already.</b> {@code int("42")} parses a constant, and
+   * the result is a constant. Only a tainted argument gives the result something to carry.
+   *
+   * @param ins the CALL instruction
+   * @param ctx the analysis context
+   */
+  private void propagateNumericParseTaint(TacInstruction ins, AnalysisContext ctx) {
+    String calleeSig = ins == null ? null : ins.calleeSig;
+    if (calleeSig == null) return;
+    if (ins.dest == null || !(ins.dest instanceof TacOperand.TacVar dv)) return;
+    if (!NumericParsers.isNumericParser(calleeSig)) return;
+    // A sanitizer is a trust boundary the project declared: leave it alone.
+    if (isSanitizer(calleeSig, ctx)) return;
+    for (int argIdx : passthroughArgIndices(ins)) {
+      if (argIdx < 0 || argIdx >= ins.args.size()) continue;
+      TacOperand arg = ins.args.get(argIdx);
+      if (!(arg instanceof TacOperand.TacVar av)) continue;
+      if (!taintedVars.containsKey(av)) continue;
+      String label = labelOf(av);
+      if (label == null) continue;
+      taintedVars.put(dv, TaintFact.of(label, TaintDomain.NumericTaint.INSTANCE));
+      taintPaths.put(dv, taintPaths.get(av));
+      return;
+    }
   }
 
   private void propagateStringPassthroughs(TacInstruction ins, AnalysisContext ctx) {
@@ -6443,9 +6526,27 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     TacAccessPath.Selector selector = keyedWriteSelector(ins);
     for (TacAccessPath path : keyedPrecisePaths(fn, recv, ctx, selector)) {
       accessPathTaintStore.record(path, valueLabel, valuePath, fn == null ? null : fn.signature());
+      requestRerunOfKeyedEntryReaders(path, fn);
     }
     for (TacAccessPath path : keyedVariablePaths(fn, ctx, recv, selector)) {
       accessPathTaintStore.record(path, valueLabel, valuePath, fn == null ? null : fn.signature());
+      requestRerunOfKeyedEntryReaders(path, fn);
+    }
+  }
+
+  /**
+   * Ask every function that has read a keyed location to be analysed again.
+   *
+   * <p>The write may have landed after the reader's own analysis, in which case the reader saw a
+   * clean location and moved on. Re-analysing it after the write gives it the taint it missed.
+   *
+   * @param path the location that was written
+   * @param fn the function that made the write -- it is up to date already
+   */
+  private static void requestRerunOfKeyedEntryReaders(TacAccessPath path, TacFunction fn) {
+    for (TacFunction reader : keyedEntryReadersOf(path)) {
+      if (reader.equals(fn)) continue; // the writer is already up to date
+      requestRerun(reader);
     }
   }
 
@@ -6471,16 +6572,54 @@ public abstract class TaintedCheckerBase implements DfaChecker {
           return entry;
         }
       }
-      // The object is known and the entry is clean.
+      // The object is known and the entry is clean. The write may still come, so the reader is
+      // registered for a re-analysis.
+      for (TacAccessPath path : precise) {
+        recordKeyedEntryReader(path, fn);
+      }
       return null;
     }
-    for (TacAccessPath path : keyedVariablePaths(fn, ctx, recv, selector)) {
+    List<TacAccessPath> variable = keyedVariablePaths(fn, ctx, recv, selector);
+    for (TacAccessPath path : variable) {
       AccessPathTaintStore.Entry entry = accessPathTaintStore.read(path);
       if (entry != null && mayConsumeFieldTaintFrom(entry.writerFunction(), fn)) {
         return entry;
       }
     }
+    // Nothing there yet. A write that lands later must reach this reader, so it is registered.
+    for (TacAccessPath path : variable) {
+      recordKeyedEntryReader(path, fn);
+    }
     return null;
+  }
+
+  /**
+   * Register a function as a reader of a keyed location.
+   *
+   * <p>The registration is what lets a LATER write ask for this function to be analysed again.
+   * Without it the write lands in the store after the read has already been decided, and the taint
+   * is lost.
+   *
+   * @param path the location the function read
+   * @param fn the function that read it
+   */
+  private static void recordKeyedEntryReader(TacAccessPath path, TacFunction fn) {
+    if (path == null || fn == null) return;
+    keyedEntryReaders
+        .computeIfAbsent(path.root(), k -> java.util.concurrent.ConcurrentHashMap.newKeySet())
+        .add(fn);
+  }
+
+  /**
+   * The functions that have read a keyed location and found nothing there.
+   *
+   * @param path the location that was written
+   * @return the readers of that location, never null
+   */
+  private static Set<TacFunction> keyedEntryReadersOf(TacAccessPath path) {
+    if (path == null) return java.util.Set.of();
+    Set<TacFunction> readers = keyedEntryReaders.get(path.root());
+    return readers == null ? java.util.Set.of() : readers;
   }
 
   /**

@@ -1573,6 +1573,24 @@
                              resolves, and the value that turns the switch off is the safe
                              one. -->
                         <include>org/plumb/dfa/taint/XmlParserOptionsTest.java</include>
+                        <!-- A bound that one comparison established has to survive a COPY
+                             of the value it was established on. The copy takes the
+                             ENVELOPE of every narrowing the source has seen, so two
+                             comparisons that bound it from both sides leave the copy
+                             with neither of them, and a read that is in range is
+                             reported as out of bounds. The test pins the three real
+                             shapes (Python's chained comparison, TypeScript's MOVE
+                             accumulation, Java's LAND) and the direction in which the
+                             fix must NOT suppress: a copy the guard does not bound, and
+                             a copy that may also hold a value from another path. -->
+                        <include>org/plumb/dfa/taint/ChainedComparisonGuardTest.java</include>
+                        <!-- A value that was PARSED into a number is still the value that
+                             was parsed. The taint of an environment value has to cross
+                             the numeric parser, and it has to cross it as a NUMBER,
+                             because the rule that asks the question is the numeric one.
+                             The test pins both directions: the division has to be
+                             reported, and a parsed constant must not report anything. -->
+                        <include>org/plumb/dfa/taint/PythonNumericParseTaintTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

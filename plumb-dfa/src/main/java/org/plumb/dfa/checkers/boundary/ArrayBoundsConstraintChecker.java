@@ -110,6 +110,12 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
     if (t == null) return false;
     return switch (t.kind()) {
       case BYTE, SHORT, INT, LONG, UNKNOWN -> true;
+      // A floating-point index is a number too. The script languages have no integer type:
+      // TypeScript's `number` and JavaScript's numbers are doubles, so an index in those
+      // languages is a double -- and a gate that only accepts integer types left the rule
+      // switched off for every script language, which is not a safe reading of "the index
+      // might be outside the array". A negative index is out of bounds whatever its type is.
+      case FLOAT, DOUBLE -> true;
       default -> false;
     };
   }
