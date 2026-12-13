@@ -28,6 +28,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -347,10 +349,11 @@ public final class GlobalCallGraphBuilder {
     }
     String bare = CallGraphBuilder.bareNameAndArity(calleeSig);
     if (bare == null) return resolved;
-    int slash = bare.lastIndexOf('/');
-    if (slash > 0) {
-      int dot = bare.lastIndexOf('.', slash);
-      if (dot > 0) bare = bare.substring(dot + 1);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(bare);
+    // The owner is stripped only when the signature carries an arity AND names an
+    // owner: a signature that names none is already a bare name.
+    if (parts != null && parts.hasArity() && !parts.owner().isEmpty()) {
+      bare = parts.methodAndArity();
     }
     // Compare each candidate's bare-name form (signature may be
     // "name():int" while bare is "name/0"; startsWith would never match).

@@ -22,6 +22,8 @@
 package org.plumb.dfa.taint;
 
 import java.util.Locale;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 
 /**
  * The catalogue of mutating calls whose receiver accumulates the taint of their arguments, and of
@@ -115,11 +117,12 @@ public final class AccumulatorCatalog {
    * @return the lower-cased owner, or an empty string when the signature has no owner
    */
   private static String ownerOf(String calleeSig) {
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash >= 0) calleeSig = calleeSig.substring(0, slash);
-    int dot = calleeSig.lastIndexOf('.');
-    if (dot < 0) return calleeSig.toLowerCase(Locale.ROOT);
-    return calleeSig.substring(0, dot).toLowerCase(Locale.ROOT);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null) return "";
+    // A qualified name that holds no dot names no owner, and the catalogue's owner test
+    // then asks about the name the signature spells -- which is what it always did.
+    if (!parts.hasOwner()) return parts.qualified().toLowerCase(Locale.ROOT);
+    return parts.owner().toLowerCase(Locale.ROOT);
   }
 
   /**
@@ -129,11 +132,9 @@ public final class AccumulatorCatalog {
    * @return the lower-cased method name, or an empty string when the signature has no method
    */
   private static String methodOf(String calleeSig) {
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash >= 0) calleeSig = calleeSig.substring(0, slash);
-    int dot = calleeSig.lastIndexOf('.');
-    if (dot < 0) return "";
-    return calleeSig.substring(dot + 1).toLowerCase(Locale.ROOT);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasOwner()) return "";
+    return parts.method().toLowerCase(Locale.ROOT);
   }
 
   /**

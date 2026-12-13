@@ -28,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.plumb.tac.ir.BinaryOperator;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacBasicBlock;
 import org.plumb.tac.ir.TacCfg;
 import org.plumb.tac.ir.TacCfgBuilder;
@@ -448,7 +450,9 @@ public final class RegexGuardTracker {
   public static boolean isStringRendering(String calleeSig) {
     if (calleeSig == null) return false;
     if (!calleeSig.endsWith("/1")) return false;
-    String qualified = calleeSig.substring(0, calleeSig.lastIndexOf('/'));
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null) return false;
+    String qualified = parts.qualified();
     return "str".equals(qualified)
         || "builtins.str".equals(qualified)
         || "String.String".equals(qualified);

@@ -26,6 +26,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
 
@@ -128,9 +130,9 @@ public final class ReceiverTypeTracker {
       case CALL, UNINTERPRETED -> {
         String sig = ins.calleeSig;
         if (sig == null) return null;
-        int slash = sig.lastIndexOf('/');
-        String qualified = slash >= 0 ? sig.substring(0, slash) : sig;
-        return FACTORIES.get(qualified);
+        CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(sig);
+        if (parts == null) return null;
+        return FACTORIES.get(parts.qualified());
       }
       case MOVE -> {
         // A copy is the value it copies.

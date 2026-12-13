@@ -18,12 +18,12 @@
 
 | 方法 | 用途 |
 | --- | --- |
-| `run(TacProgram)` (`:481`) | 单程序 |
-| `runSequential(TacProgram)` (`:1966`) | 单线程 |
-| `runParallel(TacProgram, int)` (`:1930`) | 顶层 worklist 并行 |
-| `runWithGlobalStore(List<TacProgram>, int)` (`:509`) | 跨文件全局 store（CLI 默认策略 `global`） |
+| `run(TacProgram)` (`:525`) | 单程序 |
+| `runSequential(TacProgram)` (`:2628`) | 单线程 |
+| `runParallel(TacProgram, int)` (`:2588`) | 顶层 worklist 并行 |
+| `runWithGlobalStore(List<TacProgram>, int)` (`:553`) | 跨文件全局 store（CLI 默认策略 `global`） |
 
-所有模式最终都走同一个骨架。真正的调度在 `runWorklist`（`:2030`）：
+所有模式最终都走同一个骨架。真正的调度在 `runWorklist`（`:2693`）：
 
 ```
 initEngine(ctx)              // 所有 checker 一次
@@ -44,16 +44,16 @@ finish(ctx)
 
 | 说法 | 代码里的对应物 | 是否准确 |
 | --- | --- | --- |
-| 逆向、非流敏感的前置分析 | `warmUpMethodSummaries` (`:1088`) → `MethodSummaryBuilder.build` | **部分准确**。它是一次线性 IR 扫描，分类 return 形态、收集副作用，**没有数据流求解**。它是路径无关的语法摘要，不是反向流分析。 |
-| 正向、流敏感的指令遍历 | `analyseOneFunction` (`:2182`)，按 `bbRpoOrder(fn)` 遍历 | **准确**。每个 checker 维护自己的正向格（taint / nullable / interval），在指令上传播。 |
-| 指向性是独立前置求解 | `solvePointsTo` (`:1149`) | **准确**。全程序一次求解，结果挂在 `AnalysisContext` 上，所有 checker 共享同一个不动点。 |
+| 逆向、非流敏感的前置分析 | `warmUpMethodSummaries` (`:1146`) → `MethodSummaryBuilder.build` | **部分准确**。它是一次线性 IR 扫描，分类 return 形态、收集副作用，**没有数据流求解**。它是路径无关的语法摘要，不是反向流分析。 |
+| 正向、流敏感的指令遍历 | `analyseOneFunction` (`:2846`)，按 `bbRpoOrder(fn)` 遍历 | **准确**。每个 checker 维护自己的正向格（taint / nullable / interval），在指令上传播。 |
+| 指向性是独立前置求解 | `solvePointsTo` (`:1207`) | **准确**。全程序一次求解，结果挂在 `AnalysisContext` 上，所有 checker 共享同一个不动点。 |
 
 **关键事实：引擎没有「先跑一遍逆向、再跑一遍正向」的两个独立数据流 pass。** 只有一次
 正向遍历；summary 是这次遍历的产物，而不是另一遍分析的输入。
 
 ### 1.3 指令顺序：BB-RPO，块内正向
 
-`bbRpoOrder(TacFunction)`（`:2560`）：
+`bbRpoOrder(TacFunction)`（`:3280`）：
 
 - 基本块按 **reverse post-order** 排列（DFS 后序再反转，`:1347-1350`）
 - 块内指令保持**原始正向顺序**（`:1358-1363`）
@@ -146,7 +146,7 @@ checker** 自己实现 —— 污点传播在 `taint/TaintedCheckerBase.propagat
 `checkInstruction`（全仓库共 48 个 `extends TaintedCheckerBase`，
 另外两个是 `BoundaryConstraintChecker` 和基类自身）。
 
-- 状态：`taintedVars: Map<TacVar, String>`（`:278`）与 `taintPaths`（`:919`）
+- 状态：`taintedVars: Map<TacVar, String>`（`:281`）与 `taintPaths`（`:922`）
 - 传播：`propagateMOVE`（`:3366`）等按指令种类分派
 - sink 判定：按 `sinkFamilyKey` 查 `SinkFamilyRegistry`（`config/SinkFamilyRegistry.java:22`，在
   `org.plumb.dfa.config` 包），**不是** IFDS 框架
@@ -470,7 +470,7 @@ sink 目录是 `ssrf.sinks` 和 `open-redirect.sinks`。
   **传参**进来的，这个交接引擎还建模不了；那里若还绑接收者，初始化函数的形参——引擎把它当成
   信任边界——就成了「凡读到该字段写下的成员」的源头，于是持有常量的成员也会被报出来
 - **不使用 Z3**：`points/` 下没有任何 solver 引用；Z3 只出现在 `solver/` 的路径条件里
-- 求解一次（`DfaEngine.solvePointsTo`，`:1149`），失败降级为「无 alias 信息」而非崩溃
+- 求解一次（`DfaEngine.solvePointsTo`，`:1207`），失败降级为「无 alias 信息」而非崩溃
 
 ### 3.4 控制流检查（controlflow）
 
@@ -707,7 +707,7 @@ Z3 由 `tools.aqua:z3-turnkey` 提供，自动下载对应平台 native lib。
 
 **规矩。** 凡是读 callee 签名的解析，一律在**最后一个**斜杠处切。决定一次调用能不能解析的是
 `DfaEngine.nameArityOfCall` 和 `DfaEngine.qualifierOf` 这两个；其余的解析是从同一套写法里读出
-owner 和方法名。
+owner 和方法名。这条规矩在仓库里被写了十五遍，所以现在只写一遍 —— 见 §6.4。
 
 ### 6.3 目录布局不改变分析的结果
 
@@ -732,6 +732,44 @@ owner 和方法名。
 **为什么是性质而不是形状清单。** 这个缺陷从来不是「一条规则把一种形状搞错了」。凡是读 callee
 签名的契约，都在各自的文件里读它，而修好其中一处，其余的照样答得不一样。关于某一种形状的说法
 看不见这一点；关于目录布局的说法能看见。
+
+### 6.4 callee 签名只在一处解析
+
+上面那条规矩在仓库里被写了**十五遍**，每遍就写在刚好需要它的那个契约里，于是每一遍都是一处
+「签名可能切错位置」的地方。十五遍都切错了：参数个数的分隔符是最后一个斜杠，而这十五遍都在
+第一个斜杠处切。
+
+现在这份解析只有**一处**。`CalleeKeyNormalizer.splitCalleeKey` 负责切，返回一个
+`CalleeKeyParts`；凡是读 callee 签名的契约，读的都是这个值。引擎里这样的读法有 26 处，分布在
+14 个文件里。
+
+**切出来的这几项是什么。** 签名在**最后一个**斜杠处切开 —— 一边是限定名，一边是参数个数；限定名
+再在**最后一个**点处切开 —— 一边是 owner，一边是方法名。限定名本身按签名的写法原样留着，因为切开
+会丢东西：限定名以点开头时 owner 是空的、方法名是剩下那一段，两项合起来并不是那个名字。
+
+**这几项回答什么。** 三个问题，而它们是三个不同的问题：
+
+| 问题 | 答案 |
+| --- | --- |
+| 这个签名带参数个数吗？ | `CalleeKeyParts.hasArity` |
+| 这个限定名里一个点都没有吗？ | `CalleeKeyParts.hasOwner` |
+| owner 是谁 —— 它可以是空的吗？ | `CalleeKeyParts.owner` |
+
+`hasOwner` 与 `owner` 刻意是两个问题。限定名里一个点都没有，是根本没有 owner；限定名的点**在最
+前面**，是有 owner 的，只是这个 owner 是空的。问前一个问题的契约，不能拿后一个问题的答案来打发。
+
+**钉在哪里。** `CalleeKeyPartsTest`（在 `plumb-tac` 里）用几种没有别的证人的形状说这次切分：带
+斜杠的 owner、JVM 内部写法（`java/lang/String`）、不带 owner 的名字、不带参数个数的签名、点开头的
+名字，以及不是数字的参数个数。契约层的证人（`CalleeAritySeparatorTest`、
+`CalleeSignatureSlashTest`、`SummaryKeySlashTest`、`CalleeResolutionSlashTest`）和端到端的那个
+（`LayoutEquivalenceE2ETest`）从外面钉住同一次切分。
+
+**哪些不在里面。** 不是这份解析的副本的那些读法，留在原地：PHP 的反斜杠分隔符、C++ 的作用域分
+隔符、下标形式的属性访问、以及构造器后缀。它们是另一条规矩，不是这条规矩的第二份副本 —— 把它们
+并进来，等于让共享解析去回答一个它并不负责的问题。
+
+**为什么回退矩阵塌成了一条腿。** 上一轮的矩阵有四条腿，因为那次切分住在四个地方。现在只有一条：
+把决定分隔符的那一行改回去，所有钉住这次切分的证人**同时变红**；改回来，它们又同时变绿。
 
 ---
 
@@ -763,7 +801,7 @@ owner 和方法名。
 | 解析（JavaParser） | 是 | 文件级，门槛 800 文件 |
 | 翻译（AST → TAC） | 是 | 与解析同一轮 |
 | 风格检查 | 是 | AST visitor，无跨文件状态 |
-| **DFA（`runParallel`）** | **是** | 顶层 worklist：依赖计数归零的函数入 `readyQ`（`:1298-1305`） |
+| **DFA（`runParallel`）** | **是** | 顶层 worklist：依赖计数归零的函数入 `readyQ`（`:950-955`） |
 | 报告输出 | 否 | 单文件写 |
 
 并发上限由 `--max-parallelism` 控制（默认 `nCPU - 1`，下限 1）。

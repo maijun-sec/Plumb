@@ -22,6 +22,8 @@
 package org.plumb.dfa.taint;
 
 import java.util.Set;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 
 /**
  * The calls that turn a value into a NUMBER.
@@ -89,14 +91,10 @@ public final class NumericParsers {
    */
   public static boolean isNumericParser(String calleeSig) {
     if (calleeSig == null || calleeSig.isEmpty()) return false;
-    String sig = calleeSig;
-    // The arity is not part of the name.
-    int slash = sig.lastIndexOf('/');
-    if (slash >= 0) sig = sig.substring(0, slash);
-    int dot = sig.lastIndexOf('.');
-    if (dot < 0) return false;
-    String owner = sig.substring(0, dot);
-    String method = sig.substring(dot + 1);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasOwner()) return false;
+    String owner = parts.owner();
+    String method = parts.method();
     if (PARSER_METHODS.contains(method)) return true;
     return "builtins".equals(owner) && PYTHON_BUILTIN_PARSERS.contains(method);
   }

@@ -56,6 +56,8 @@ import org.plumb.reporter.trace.Trace;
 import org.plumb.reporter.trace.TraceBuilder;
 import org.plumb.reporter.trace.TraceNode;
 import org.plumb.tac.ir.BinaryOperator;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.SourceLanguage;
 import org.plumb.tac.ir.TacAccessPath;
 import org.plumb.tac.ir.TacBasicBlock;
@@ -2949,12 +2951,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   static boolean isThrowableMessageMethod(String calleeSig) {
     if (calleeSig == null || calleeSig.isEmpty()) return false;
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash < 0) return false;
-    String qualified = calleeSig.substring(0, slash);
-    int dot = qualified.lastIndexOf('.');
-    String method = dot < 0 ? qualified : qualified.substring(dot + 1);
-    return switch (method) {
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasArity()) return false;
+    return switch (parts.method()) {
       case "getMessage", "getLocalizedMessage", "toString", "getCause" -> true;
       default -> false;
     };
@@ -3867,8 +3866,12 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   private void checkCopyStoreSink(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
     if (fn == null || ctx == null) return;
     if (ins.calleeSig == null) return;
-    int slash = ins.calleeSig.lastIndexOf('/');
-    String qualified = slash > 0 ? ins.calleeSig.substring(0, slash) : ins.calleeSig;
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(ins.calleeSig);
+    if (parts == null) return;
+    // The qualified name is the signature without its arity; a signature that carries no
+    // arity -- or whose arity stands at the very front -- is taken as it is spelled.
+    String qualified =
+        parts.hasArity() && !parts.qualified().isEmpty() ? parts.qualified() : ins.calleeSig;
     if (!COPY_INTO_TARGET_CALLS.contains(qualified)) return;
     // The target is the first user argument and the source the second: the TAC keeps a slot at
     // args[0] for the receiver, which is the Object constructor itself.
@@ -5144,12 +5147,16 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   static String extractMethodName(String calleeSig) {
     if (calleeSig == null || calleeSig.isEmpty()) return null;
-    int slash = calleeSig.lastIndexOf('/');
-    String head = slash < 0 ? calleeSig : calleeSig.substring(0, slash);
-    int dot = head.lastIndexOf('.');
-    int hash = head.lastIndexOf('#');
-    int sep = Math.max(dot, hash);
-    return sep < 0 ? head : head.substring(sep + 1);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null) return null;
+    // The Jimple form spells the owner with a '#' ("G#use", "demo.G#use"), and there the
+    // method is the text after the '#' rather than after the last dot.
+    String qualified = parts.qualified();
+    int hash = qualified.lastIndexOf('#');
+    if (hash > qualified.lastIndexOf('.')) {
+      return qualified.substring(hash + 1);
+    }
+    return parts.method();
   }
 
   /**
@@ -7269,16 +7276,14 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   private static boolean isHostAccessor(String calleeSig) {
     if (calleeSig == null) return false;
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash <= 0) return false;
-    String qualified = calleeSig.substring(0, slash);
-    int dot = qualified.lastIndexOf('.');
-    if (dot < 0) return false;
-    String owner = qualified.substring(0, dot);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return false;
+    if (!parts.hasOwner()) return false;
+    String owner = parts.owner();
     int ownerDot = owner.lastIndexOf('.');
     String simpleOwner = ownerDot >= 0 ? owner.substring(ownerDot + 1) : owner;
     if (!HOST_ACCESSOR_OWNERS.contains(simpleOwner)) return false;
-    return HOST_ACCESSOR_NAMES.contains(qualified.substring(dot + 1));
+    return HOST_ACCESSOR_NAMES.contains(parts.method());
   }
 
   /**
@@ -7414,9 +7419,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   private static boolean isPhpUrlParser(String calleeSig) {
     if (calleeSig == null) return false;
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash <= 0) return false;
-    return PHP_URL_PARSER_NAMES.contains(calleeSig.substring(0, slash));
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return false;
+    return PHP_URL_PARSER_NAMES.contains(parts.qualified());
   }
 
   /**
@@ -7448,10 +7453,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   private static boolean isUrlParser(String calleeSig) {
     if (calleeSig == null) return false;
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash <= 0) return false;
-    String qualified = calleeSig.substring(0, slash);
-    return URL_PARSER_NAMES.contains(qualified);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return false;
+    return URL_PARSER_NAMES.contains(parts.qualified());
   }
 
   /**
@@ -7462,16 +7466,14 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   private static boolean isUrlConstructor(String calleeSig) {
     if (calleeSig == null) return false;
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash <= 0) return false;
-    String qualified = calleeSig.substring(0, slash);
-    int dot = qualified.lastIndexOf('.');
-    if (dot < 0) return false;
-    String owner = qualified.substring(0, dot);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return false;
+    if (!parts.hasOwner()) return false;
+    String owner = parts.owner();
     int ownerDot = owner.lastIndexOf('.');
     String simpleOwner = ownerDot >= 0 ? owner.substring(ownerDot + 1) : owner;
     if (!URL_CONSTRUCTOR_OWNERS.contains(simpleOwner)) return false;
-    return URL_CONSTRUCTOR_NAMES.contains(qualified.substring(dot + 1));
+    return URL_CONSTRUCTOR_NAMES.contains(parts.method());
   }
 
   /**

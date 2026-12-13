@@ -26,6 +26,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
 
@@ -286,12 +288,9 @@ public final class LiteralContextTracker {
   private static Set<Character> escapedQuotesOf(TacInstruction call) {
     String sig = call.calleeSig;
     if (sig == null) return Set.of();
-    String bare = sig;
-    int slash = bare.lastIndexOf('/');
-    if (slash >= 0) bare = bare.substring(0, slash);
-    int dot = bare.lastIndexOf('.');
-    String name = dot >= 0 ? bare.substring(dot + 1) : bare;
-    if (!"replace".equals(name)) return Set.of();
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(sig);
+    if (parts == null) return Set.of();
+    if (!"replace".equals(parts.method())) return Set.of();
     List<TacOperand> args = call.args;
     if (args == null || args.size() < 3) return Set.of();
     String from = stringValue(args.get(1));

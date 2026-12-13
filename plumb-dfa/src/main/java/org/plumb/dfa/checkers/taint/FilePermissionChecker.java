@@ -26,6 +26,8 @@ import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.engine.DfaChecker;
 import org.plumb.reporter.Finding;
 import org.plumb.rules.RuleDef;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -160,11 +162,9 @@ public final class FilePermissionChecker implements DfaChecker {
    * name is the segment after the last dot, up to the arity slash.
    */
   private static String simpleMethodName(String calleeSig) {
-    int slash = calleeSig.lastIndexOf('/');
-    String withoutArity = slash < 0 ? calleeSig : calleeSig.substring(0, slash);
-    int dot = withoutArity.lastIndexOf('.');
-    if (dot < 0) return null;
-    return withoutArity.substring(dot + 1);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasOwner()) return null;
+    return parts.method();
   }
 
   /** Whether an operand is the boolean constant {@code true}. */

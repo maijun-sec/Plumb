@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.plumb.tac.ir.BinaryOperator;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -329,10 +331,9 @@ public final class EqualityAllowlistTracker {
   private static String equalityAgainstLiteral(TacInstruction ins) {
     String sig = ins.calleeSig;
     if (sig == null || !sig.endsWith("/1")) return null;
-    String name = sig.substring(0, sig.lastIndexOf('/'));
-    int dot = name.lastIndexOf('.');
-    if (dot >= 0) name = name.substring(dot + 1);
-    if (!"equals".equals(name)) return null;
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(sig);
+    if (parts == null) return null;
+    if (!"equals".equals(parts.method())) return null;
     if (ins.args == null || ins.args.size() < 2) return null;
 
     TacOperand a0 = ins.args.get(0);

@@ -31,6 +31,8 @@ import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.fact.BuiltinFactKinds;
 import org.plumb.dfa.fact.Fact;
 import org.plumb.dfa.fact.FactBag;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
 
@@ -157,25 +159,23 @@ public final class SummaryApplier {
    */
   static FunctionSignature fallbackParse(String calleeSig, String callerClass) {
     if (calleeSig == null || calleeSig.isEmpty()) return null;
-    int slash = calleeSig.lastIndexOf('/');
-    String head = slash < 0 ? calleeSig : calleeSig.substring(0, slash);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null) return null;
     // Validate the arity if present — it is not part of the key, but a non-numeric slash
     // means the signature is not a shape this parser understands.
-    if (slash >= 0) {
-      for (int i = slash + 1; i < calleeSig.length(); i++) {
-        if (!Character.isDigit(calleeSig.charAt(i))) return null;
+    if (parts.hasArity()) {
+      String arity = parts.arity();
+      for (int i = 0; i < arity.length(); i++) {
+        if (!Character.isDigit(arity.charAt(i))) return null;
       }
     }
-    int dot = head.lastIndexOf('.');
-    String method;
+    String method = parts.method();
     String cls;
-    if (dot < 0) {
+    if (!parts.hasOwner()) {
       // The call names no class, so the callee is a method of the caller's own class.
-      method = head;
       cls = simpleClassName(callerClass);
     } else {
-      method = head.substring(dot + 1);
-      cls = simpleClassName(head.substring(0, dot));
+      cls = simpleClassName(parts.owner());
     }
     if (method.isEmpty()) return null;
     return new FunctionSignature(

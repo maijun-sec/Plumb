@@ -29,6 +29,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.plumb.tac.ir.BinaryOperator;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacBasicBlock;
 import org.plumb.tac.ir.TacCfg;
 import org.plumb.tac.ir.TacCfgBuilder;
@@ -418,9 +420,9 @@ public final class ValidationGuards {
    */
   private static boolean isSetConstructor(String calleeSig) {
     if (calleeSig == null) return false;
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash <= 0) return false;
-    String qualified = calleeSig.substring(0, slash);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return false;
+    String qualified = parts.qualified();
     String owner =
         qualified.endsWith(CONSTRUCTOR_SUFFIX)
             ? qualified.substring(0, qualified.length() - CONSTRUCTOR_SUFFIX.length())
@@ -438,13 +440,11 @@ public final class ValidationGuards {
    */
   private static boolean isSetMembershipCall(String calleeSig) {
     if (calleeSig == null) return false;
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash <= 0) return false;
-    String qualified = calleeSig.substring(0, slash);
-    int dot = qualified.lastIndexOf('.');
-    if (dot <= 0) return false;
-    String owner = qualified.substring(0, dot);
-    String name = qualified.substring(dot + 1);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return false;
+    if (parts.owner().isEmpty()) return false;
+    String owner = parts.owner();
+    String name = parts.method();
     int ownerDot = owner.lastIndexOf('.');
     String ownerSimple = ownerDot >= 0 ? owner.substring(ownerDot + 1) : owner;
     return SET_OWNER.equals(ownerSimple) && SET_MEMBERSHIP_METHOD.equals(name);
@@ -1018,12 +1018,11 @@ public final class ValidationGuards {
    */
   private static String modelNameOf(String calleeSig) {
     if (calleeSig == null) return null;
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash <= 0) return null;
-    String qualified = calleeSig.substring(0, slash);
-    int dot = qualified.lastIndexOf('.');
-    if (dot < 0 || dot + 1 >= qualified.length()) return null;
-    return qualified.substring(dot + 1);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return null;
+    if (!parts.hasOwner()) return null;
+    if (parts.method().isEmpty()) return null;
+    return parts.method();
   }
 
   /**

@@ -53,6 +53,8 @@ import org.plumb.dfa.summary.FunctionSummary;
 import org.plumb.dfa.summary.SummaryApplier;
 import org.plumb.dfa.taint.FrameworkEntryPoints;
 import org.plumb.dfa.taint.TaintedCheckerBase;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.SourceOrigin;
 import org.plumb.tac.ir.TacBasicBlock;
 import org.plumb.tac.ir.TacCfg;
@@ -2072,11 +2074,9 @@ public final class DfaEngine {
    */
   private static String simpleMethodName(String calleeSig) {
     if (calleeSig == null) return "";
-    int slash = calleeSig.lastIndexOf('/');
-    String head = slash >= 0 ? calleeSig.substring(0, slash) : calleeSig;
-    int dot = head.lastIndexOf('.');
-    String name = dot >= 0 ? head.substring(dot + 1) : head;
-    return name.toLowerCase(java.util.Locale.ROOT);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null) return "";
+    return parts.method().toLowerCase(java.util.Locale.ROOT);
   }
 
   /**
@@ -2495,12 +2495,12 @@ public final class DfaEngine {
     String s = calleeSig;
     int sep = s.indexOf(" :: ");
     if (sep >= 0) s = s.substring(sep + 4);
-    int slash = s.lastIndexOf('/');
-    if (slash < 0) return s;
-    String head = s.substring(0, slash);
-    int dot = head.lastIndexOf('.');
-    if (dot > 0) head = head.substring(dot + 1);
-    return head + s.substring(slash);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(s);
+    if (parts == null || !parts.hasArity()) return s;
+    // The owner is stripped only when the qualified name names one; a name that starts
+    // with a dot is kept as the signature spells it.
+    if (parts.owner().isEmpty()) return parts.qualified() + "/" + parts.arity();
+    return parts.methodAndArity();
   }
 
   /**
@@ -2518,11 +2518,10 @@ public final class DfaEngine {
     String s = calleeSig;
     int sep = s.indexOf(" :: ");
     if (sep >= 0) s = s.substring(sep + 4);
-    int slash = s.lastIndexOf('/');
-    String head = slash < 0 ? s : s.substring(0, slash);
-    int dot = head.lastIndexOf('.');
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(s);
+    if (parts == null) return null;
     // Everything BEFORE the last dot is the owner; the last segment is the method.
-    return dot > 0 ? head.substring(0, dot) : null;
+    return parts.owner().isEmpty() ? null : parts.owner();
   }
 
   /**

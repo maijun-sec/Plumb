@@ -25,6 +25,8 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -321,9 +323,9 @@ public final class DeserializationFilterTracker {
     if (callee == null || method == null) {
       return false;
     }
-    int slash = callee.lastIndexOf('/');
-    String withoutArity = slash < 0 ? callee : callee.substring(0, slash);
-    return withoutArity.endsWith(method);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(callee);
+    if (parts == null) return false;
+    return parts.qualified().endsWith(method);
   }
 
   /**
@@ -408,8 +410,9 @@ public final class DeserializationFilterTracker {
    * owner here would hand the caller a name that several bodies answer to.
    */
   private static String lambdaQualifiedName(String callee) {
-    int slash = callee.lastIndexOf('/');
-    String withoutArity = slash < 0 ? callee : callee.substring(0, slash);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(callee);
+    if (parts == null) return null;
+    String withoutArity = parts.qualified();
     if (withoutArity.isEmpty()) {
       return null;
     }

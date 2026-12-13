@@ -18,12 +18,12 @@ The entry point is `DfaEngine` (`engine/DfaEngine.java`), with three run modes e
 
 | Method | Purpose |
 | --- | --- |
-| `run(TacProgram)` (`:481`) | Single program |
-| `runSequential(TacProgram)` (`:1966`) | Single-threaded |
-| `runParallel(TacProgram, int)` (`:1930`) | Top-level worklist parallelism |
-| `runWithGlobalStore(List<TacProgram>, int)` (`:509`) | Cross-file global store (the CLI default strategy `global`) |
+| `run(TacProgram)` (`:525`) | Single program |
+| `runSequential(TacProgram)` (`:2628`) | Single-threaded |
+| `runParallel(TacProgram, int)` (`:2588`) | Top-level worklist parallelism |
+| `runWithGlobalStore(List<TacProgram>, int)` (`:553`) | Cross-file global store (the CLI default strategy `global`) |
 
-All modes eventually go through the same skeleton. The real scheduling happens in `runWorklist` (`:2030`):
+All modes eventually go through the same skeleton. The real scheduling happens in `runWorklist` (`:2693`):
 
 ```
 initEngine(ctx)              // once for all checkers
@@ -44,16 +44,16 @@ This is the place where documentation most easily goes wrong, so it is checked a
 
 | Claim | Corresponding code | Accurate? |
 | --- | --- | --- |
-| Backward, flow-insensitive pre-analysis | `warmUpMethodSummaries` (`:1088`) → `MethodSummaryBuilder.build` | **Partially accurate**. It is a single linear IR scan that classifies the return shape and collects side effects, with **no dataflow solving**. It is a path-insensitive syntactic summary, not a backward flow analysis. |
-| Forward, flow-sensitive instruction traversal | `analyseOneFunction` (`:2182`), traversing in `bbRpoOrder(fn)` order | **Accurate**. Every checker maintains its own forward lattice (taint / nullable / interval) and propagates it over the instructions. |
-| Points-to is an independent pre-solve | `solvePointsTo` (`:1149`) | **Accurate**. One whole-program solve; the result hangs off `AnalysisContext`, and all checkers share the same fixpoint. |
+| Backward, flow-insensitive pre-analysis | `warmUpMethodSummaries` (`:1146`) → `MethodSummaryBuilder.build` | **Partially accurate**. It is a single linear IR scan that classifies the return shape and collects side effects, with **no dataflow solving**. It is a path-insensitive syntactic summary, not a backward flow analysis. |
+| Forward, flow-sensitive instruction traversal | `analyseOneFunction` (`:2846`), traversing in `bbRpoOrder(fn)` order | **Accurate**. Every checker maintains its own forward lattice (taint / nullable / interval) and propagates it over the instructions. |
+| Points-to is an independent pre-solve | `solvePointsTo` (`:1207`) | **Accurate**. One whole-program solve; the result hangs off `AnalysisContext`, and all checkers share the same fixpoint. |
 
 **Key fact: the engine does not have "a backward pass followed by a separate forward pass".** There is only one
 forward traversal; the summaries are a product of that traversal, not the input of another analysis pass.
 
 ### 1.3 Instruction order: BB-RPO, forward within a block
 
-`bbRpoOrder(TacFunction)` (`:2560`):
+`bbRpoOrder(TacFunction)` (`:3280`):
 
 - Basic blocks are ordered in **reverse post-order** (reverse the DFS post-order, `:1347-1350`)
 - The instructions inside a block keep their **original forward order** (`:1358-1363`)
@@ -145,7 +145,7 @@ their own independent mechanisms (see below).
 `checkers/taint/` override `checkInstruction` in bulk (there are 75 `extends TaintedCheckerBase` in the whole
 repository, the other two being `BoundaryConstraintChecker` and the base class itself).
 
-- State: `taintedVars: Map<TacVar, String>` (`:278`) and `taintPaths` (`:919`)
+- State: `taintedVars: Map<TacVar, String>` (`:281`) and `taintPaths` (`:922`)
 - Propagation: `propagateMOVE` (`:3366`) and friends, dispatched by instruction kind
 - Sink decision: looks up `SinkFamilyRegistry` by `sinkFamilyKey` (`config/SinkFamilyRegistry.java:22`, in the
   `org.plumb.dfa.config` package), **not** an IFDS framework
@@ -502,7 +502,7 @@ and the `Range` with a method length threshold is defined at `:56`.
   boundary -- the origin of every read of a member the field wrote, so a member holding a constant would be
   reported
 - **No use of Z3**: there is no solver reference anywhere under `points/`; Z3 only appears in the path conditions of `solver/`
-- Solved once (`DfaEngine.solvePointsTo`, `:1149`); on failure it degrades to "no alias information" rather than crashing
+- Solved once (`DfaEngine.solvePointsTo`, `:1207`); on failure it degrades to "no alias information" rather than crashing
 
 ### 3.4 Control-flow checks (controlflow)
 
@@ -760,7 +760,8 @@ finding is a false positive produced by a missing edge, in a program that logs a
 
 **The rule.** Every parser that reads a callee signature splits it at the **last** slash.
 `DfaEngine.nameArityOfCall` and `DfaEngine.qualifierOf` are the two that decide whether a call
-resolves at all; the rest read the owner and the method name out of the same spelling.
+resolves at all; the rest read the owner and the method name out of the same spelling. The rule
+was implemented fifteen times, so it is now implemented once — see §6.4.
 
 ### 6.3 The directory layout does not change what the analysis finds
 
@@ -793,6 +794,50 @@ wrong. Every contract that reads a callee signature reads it in its own file, an
 them leaves the others answering differently. A claim about one shape cannot see that; a claim about
 the layout can.
 
+### 6.4 A callee signature is parsed in one place
+
+The rule above was implemented **fifteen** times, each time in the contract that happened to need
+it, and each of those copies was a place where the signature could be cut at the wrong slash. All
+fifteen were: the arity separator is the last slash, and every one of those copies cut at the first.
+
+The parse now lives in **one** place. `CalleeKeyNormalizer.splitCalleeKey` cuts the signature and
+returns a `CalleeKeyParts`, and every contract that reads a callee signature reads that value.
+There are 26 such reads in the engine, spread over 14 files.
+
+**What the parts are.** The signature is cut at its **last** slash — the qualified name and the
+arity — and the qualified name is then cut at its **last** dot — the owner and the method name. The
+qualified name itself is carried as the signature spells it, because a cut can lose text: for a
+qualified name that starts with a dot the owner is empty and the method is the rest, so the two
+together are not the name.
+
+**What the parts answer.** Three questions, and they are three questions:
+
+| Question | Answer |
+| --- | --- |
+| does the signature carry an arity? | `CalleeKeyParts.hasArity` |
+| does the qualified name hold a dot at all? | `CalleeKeyParts.hasOwner` |
+| what is the owner — and may it be empty? | `CalleeKeyParts.owner` |
+
+`hasOwner` and `owner` are different questions on purpose. A qualified name that holds no dot names
+no owner at all; a name whose dot comes **first** has an owner, and that owner is empty. A contract
+that guards on the first question must not be answered with the second.
+
+**Where it is pinned.** `CalleeKeyPartsTest` (in `plumb-tac`) states the cut over the shapes that
+have no other witness: an owner that holds a slash, a JVM internal owner, a name that names no
+owner, a signature that carries no arity, a name whose dot comes first, and an arity that is not a
+number. The contract-level witnesses (`CalleeAritySeparatorTest`, `CalleeSignatureSlashTest`,
+`SummaryKeySlashTest`, `CalleeResolutionSlashTest`) and the end-to-end one (`LayoutEquivalenceE2ETest`)
+pin the same cut from the outside.
+
+**What is not in it.** The reads that are not copies of this parse stay where they are: PHP's
+backslash separator, the scope separator of C++, the computed-property bracket form, and the
+constructor suffix. They are a different rule, not a second copy of this one, and folding them in
+would have made the shared parse answer a question it does not have.
+
+**Why the rollback matrix collapsed.** The matrix for the previous round had four legs, because the
+cut lived in four places. It has one now: reverting the single line that picks the separator turns
+every witness that pins the cut **red** at once, and restoring it turns them green again.
+
 ---
 
 ## 7. Number of rules
@@ -823,7 +868,7 @@ that registry is clearly stale and **must not** be used to infer the total numbe
 | Parsing (JavaParser) | Yes | At file level, threshold 800 files |
 | Translation (AST → TAC) | Yes | In the same round as parsing |
 | Style checks | Yes | AST visitor, no cross-file state |
-| **DFA (`runParallel`)** | **Yes** | Top-level worklist: functions whose dependency count reaches zero enter `readyQ` (`:1298-1305`) |
+| **DFA (`runParallel`)** | **Yes** | Top-level worklist: functions whose dependency count reaches zero enter `readyQ` (`:950-955`) |
 | Report output | No | Single-file write |
 
 The concurrency ceiling is controlled by `--max-parallelism` (default `nCPU - 1`, lower bound 1).

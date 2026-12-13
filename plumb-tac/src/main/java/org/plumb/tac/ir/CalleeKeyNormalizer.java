@@ -143,6 +143,38 @@ public final class CalleeKeyNormalizer {
   }
 
   /**
+   * The parts of a CALLEE SIGNATURE: the owner, the method name and the arity.
+   *
+   * <p><b>Why this exists next to {@link #canonicalCalleeKey}.</b> The canonical key is a STRING,
+   * and a string has to be cut again by every contract that wants one of its parts. Each of those
+   * cuts is a place where the signature can be cut at the wrong slash -- and one of them was: the
+   * arity separator is the LAST slash, and the script front ends' module names hold slashes of
+   * their own, so a first-slash cut reads the module name as the method name. The parts are cut
+   * ONCE here, so there is one place to get wrong and one test to pin it.
+   *
+   * <p><b>What it reads.</b> The signature is cut at its LAST slash: everything before it is the
+   * qualified name, everything after it is the arity. The qualified name is then cut at its LAST
+   * dot: everything before it is the owner, everything after it is the method.
+   *
+   * <p><b>What it does NOT read.</b> The PAREN form ({@code "run(String):void"}) is a DECLARATION's
+   * own signature rather than a call's, and {@link #canonicalCalleeKey} is the reader for that
+   * shape. A caller that is handed one has to say so.
+   *
+   * @param sig the signature, in the {@code owner.method/arity} form
+   * @return the parts, or {@code null} when the signature is null or empty
+   */
+  public static CalleeKeyParts splitCalleeKey(String sig) {
+    if (sig == null || sig.isEmpty()) return null;
+    int slash = sig.lastIndexOf('/');
+    String qualified = slash < 0 ? sig : sig.substring(0, slash);
+    String arity = slash < 0 ? null : sig.substring(slash + 1);
+    int dot = qualified.lastIndexOf('.');
+    String owner = dot < 0 ? "" : qualified.substring(0, dot);
+    String method = dot < 0 ? qualified : qualified.substring(dot + 1);
+    return new CalleeKeyParts(qualified, owner, method, arity);
+  }
+
+  /**
    * The BARE key: the canonical key with the owner dropped.
    *
    * <p>This is the key the call graph matches on when one side knows the owner and the other does
