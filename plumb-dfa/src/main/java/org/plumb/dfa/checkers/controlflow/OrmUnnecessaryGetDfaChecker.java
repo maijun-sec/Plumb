@@ -25,7 +25,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.plumb.dfa.checkers.OrmCalls;
 import org.plumb.dfa.checkers.OrmEvidence;
+import org.plumb.dfa.checkers.OrmVocabulary;
 import org.plumb.dfa.config.CheckerConfig;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.engine.DfaChecker;
@@ -79,9 +81,6 @@ import org.plumb.tac.ir.TacOperand;
  */
 public final class OrmUnnecessaryGetDfaChecker implements DfaChecker {
 
-  private static final Set<String> GET_METHODS =
-      Set.of("get", "find", "findById", "getById", "read");
-
   /** Per-function: var name → "from-get" flag (always true). */
   private Map<String, Boolean> fromGetVars;
 
@@ -134,7 +133,7 @@ public final class OrmUnnecessaryGetDfaChecker implements DfaChecker {
   public void checkInstruction(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
     // Track a "from-get" marker on the dest of a
     // get/find call.
-    if (ins.kind == TacInstruction.Kind.CALL
+    if (OrmCalls.isCall(ins)
         && ins.calleeSig != null
         && isGetCall(ctx, ins.calleeSig)
         && ins.dest != null
@@ -307,6 +306,12 @@ public final class OrmUnnecessaryGetDfaChecker implements DfaChecker {
    * List.get} carry the same name as a repository's {@code find}, and a rule that fires on every
    * unused {@code Map.get} result is not a finding. The owner is what separates them, so the rule
    * reads the owner and asks the shared evidence whether it is an ORM accessor.
+   *
+   * <p><b>Why the name table is per language.</b> The names an ORM uses are the names of the ORM,
+   * and the ORM is the one the language ships with: Spring Data says {@code findById}, Doctrine
+   * says {@code findOneBy}, TypeORM says {@code findOne}. The shared vocabulary holds each
+   * language's own names, so the same rule speaks about the repository of whichever language it is
+   * looking at.
    */
   private boolean isGetCall(AnalysisContext ctx, String calleeSig) {
     // The method name of the callee. The shared reader cuts the qualified name at
@@ -316,7 +321,7 @@ public final class OrmUnnecessaryGetDfaChecker implements DfaChecker {
     // cannot be mistaken for one.
     CalleeOwnerMethod split = CalleeKeyNormalizer.splitOwnerMethodAll(calleeSig);
     if (split == null) return false;
-    if (!GET_METHODS.contains(split.method())) return false;
+    if (!OrmVocabulary.isGetMethod(ctx.language(), split.method())) return false;
     return evidence(ctx).isOrmAccessor(split.owner());
   }
 

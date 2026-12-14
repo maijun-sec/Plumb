@@ -24,8 +24,9 @@ package org.plumb.dfa.checkers.controlflow;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import org.plumb.dfa.checkers.OrmCalls;
 import org.plumb.dfa.checkers.OrmEvidence;
+import org.plumb.dfa.checkers.OrmVocabulary;
 import org.plumb.dfa.config.CheckerConfig;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.engine.DfaChecker;
@@ -71,9 +72,6 @@ import org.plumb.tac.ir.TacOperand;
  * </ol>
  */
 public final class OrmLoadNullCheckDfaChecker implements DfaChecker {
-
-  private static final Set<String> LOAD_METHODS =
-      Set.of("load", "getReference", "loadById", "getOne");
 
   /** Per-function: var name → "from-load" flag. */
   private Map<String, Boolean> fromLoadVars;
@@ -126,7 +124,7 @@ public final class OrmLoadNullCheckDfaChecker implements DfaChecker {
 
   @Override
   public void checkInstruction(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
-    if (ins.kind == TacInstruction.Kind.CALL
+    if (OrmCalls.isCall(ins)
         && ins.calleeSig != null
         && isLoadCall(ctx, ins.calleeSig)
         && ins.dest != null
@@ -193,26 +191,22 @@ public final class OrmLoadNullCheckDfaChecker implements DfaChecker {
       if (ins.binop == null) continue;
       if (ins.binop != org.plumb.tac.ir.BinaryOperator.EQ
           && ins.binop != org.plumb.tac.ir.BinaryOperator.NE) continue;
-      String l = ins.lhs1.toString();
-      String r = ins.lhs2.toString();
       // var == null  /  null == var
-      // Match the variable side against fromLoadVars
-      // and the other side is a null literal.
-      // (We use the AST text because the operand
-      // is a NameExpr and our "from-load" key is
-      // the var name.)
-      String lBare = bareName(l);
-      String rBare = bareName(r);
+      // The variable side is matched against fromLoadVars and the other side
+      // must be the null LITERAL -- read off the operand itself, not off
+      // its printed form: a variable's printed form carries its type
+      // ("u:User"), and a literal's carries its value, so the two are told
+      // apart by what they ARE rather than by how they spell themselves.
       String varSide = null;
-      String otherBare = null;
-      if (fromLoadVars.containsKey(lBare)) {
-        varSide = lBare;
-        otherBare = rBare;
-      } else if (fromLoadVars.containsKey(rBare)) {
-        varSide = rBare;
-        otherBare = lBare;
+      boolean otherIsNull = false;
+      if (isVariable(ins.lhs1) && fromLoadVars.containsKey(variableName(ins.lhs1))) {
+        varSide = variableName(ins.lhs1);
+        otherIsNull = isNullLiteral(ins.lhs2);
+      } else if (isVariable(ins.lhs2) && fromLoadVars.containsKey(variableName(ins.lhs2))) {
+        varSide = variableName(ins.lhs2);
+        otherIsNull = isNullLiteral(ins.lhs1);
       }
-      boolean isNullCompare = varSide != null && "null".equals(otherBare);
+      boolean isNullCompare = varSide != null && otherIsNull;
       if (!isNullCompare) continue;
       TacInstruction origin = loadCallSite.get(varSide);
       if (origin == null) continue;
@@ -281,7 +275,7 @@ public final class OrmLoadNullCheckDfaChecker implements DfaChecker {
     // cannot be mistaken for one.
     CalleeOwnerMethod split = CalleeKeyNormalizer.splitOwnerMethodAll(calleeSig);
     if (split == null) return false;
-    if (!LOAD_METHODS.contains(split.method())) return false;
+    if (!OrmVocabulary.isLoadMethod(ctx.language(), split.method())) return false;
     return evidence(ctx).isOrmAccessor(split.owner());
   }
 
@@ -298,13 +292,38 @@ public final class OrmLoadNullCheckDfaChecker implements DfaChecker {
     return evidence;
   }
 
-  /** Strip "name:type" or "type#name" to bare variable name. */
-  private static String bareName(String operandText) {
-    if (operandText == null) return "";
-    int colon = operandText.indexOf(':');
-    if (colon >= 0) return operandText.substring(0, colon);
-    int hash = operandText.indexOf('#');
-    if (hash >= 0) return operandText.substring(0, hash);
-    return operandText;
+  /**
+   * Is this operand a variable?
+   *
+   * @param operand the operand to read
+   * @return whether the operand names a storage location
+   */
+  private static boolean isVariable(TacOperand operand) {
+    return operand instanceof TacOperand.TacVar;
+  }
+
+  /**
+   * The name of a variable operand.
+   *
+   * @param operand the operand to read
+   * @return the variable's name, or an empty string when the operand is not a variable
+   */
+  private static String variableName(TacOperand operand) {
+    return operand instanceof TacOperand.TacVar var ? var.name() : "";
+  }
+
+  /**
+   * Is this operand the null literal?
+   *
+   * <p><b>Why the operand and not its text.</b> A null literal and a variable both print in ways
+   * that have to be told apart by hand: the literal prints as {@code null} and a variable prints as
+   * its name and its type. The IR knows which is which, so the rule asks the IR.
+   *
+   * @param operand the operand to read
+   * @return whether the operand is the null literal
+   */
+  private static boolean isNullLiteral(TacOperand operand) {
+    return operand instanceof TacOperand.Const constant
+        && constant.kind() == TacOperand.Const.Kind.NULL;
   }
 }

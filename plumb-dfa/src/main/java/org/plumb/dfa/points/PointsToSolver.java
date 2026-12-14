@@ -1449,8 +1449,15 @@ public final class PointsToSolver {
    * The name a call site addresses a function by: its signature without the parameter list.
    *
    * <p>The signature is {@code Owner.method(Type):Return}, so the name is everything before the
-   * opening parenthesis. A signature that spells the declaring class with a hash ({@code
-   * pkg.Class#run(int):void}) is cut at the hash instead.
+   * opening parenthesis.
+   *
+   * <p><b>Why the hash comes second.</b> A signature that spells the declaring class with a hash
+   * ({@code pkg.Class#run(int):void}) also has a parameter list, and the parameter list is cut
+   * first: the name is then {@code pkg.Class#run}, with the hash still on it. The hash cut is for a
+   * signature that has NO parameter list to cut at -- {@code pkg.Class#run} -- and it applies only
+   * when the parenthesis is absent. Reading the hash first would cut {@code pkg.Class#run} down to
+   * {@code pkg.Class} and lose the method name, which is the part a call site addresses the
+   * function by.
    */
   private static String qualifiedNameOf(TacFunction fn) {
     if (fn == null) return null;

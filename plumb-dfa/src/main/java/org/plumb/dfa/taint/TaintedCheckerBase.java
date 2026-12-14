@@ -4722,13 +4722,21 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * has no business being read as a plain name, so it is left alone and the computed form is
    * unpacked here, where the protocol is the only thing that cares.
    *
+   * <p><b>Why the shared reader finds the qualified name.</b> The name is cut off the arity with
+   * the same rule every other reader uses -- the LAST slash -- and the reader that owns that rule
+   * owns it for a reason: a module path that holds slashes of its own must not be mistaken for the
+   * arity. A reader that cut the slash here would have to repeat that rule, and a second copy of a
+   * rule is a rule that can drift.
+   *
    * @param calleeSig the callee key
    * @return the method name inside the brackets, or an empty string when the name is not computed
    */
   private static String computedPropertyMethodName(String calleeSig) {
     if (calleeSig == null || calleeSig.isEmpty()) return "";
-    int slash = calleeSig.lastIndexOf('/');
-    String qualified = slash < 0 ? calleeSig : calleeSig.substring(0, slash);
+    org.plumb.tac.ir.CalleeKeyParts parts =
+        org.plumb.tac.ir.CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null) return "";
+    String qualified = parts.qualified();
     if (!qualified.endsWith("]")) return "";
     int open = qualified.lastIndexOf('[');
     if (open < 0) return "";

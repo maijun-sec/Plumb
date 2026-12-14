@@ -1634,6 +1634,11 @@
                              as owner::member, so the rules need the reader that
                              knows every front end's separator. -->
                         <include>org/plumb/dfa/checkers/controlflow/OrmDfaCheckerPhpTest.java</include>
+                        <!-- The ORM rules speak about the ORM of the language they
+                             are looking at, so the vocabulary of each language
+                             and the cross-language reads both need witnesses. -->
+                        <include>org/plumb/dfa/checkers/OrmVocabularyTest.java</include>
+                        <include>org/plumb/dfa/checkers/controlflow/OrmDfaCheckerCrossLanguageTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

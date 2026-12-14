@@ -25,7 +25,9 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import org.plumb.dfa.checkers.OrmCalls;
 import org.plumb.dfa.checkers.OrmEvidence;
+import org.plumb.dfa.checkers.OrmVocabulary;
 import org.plumb.dfa.config.CheckerConfig;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.engine.DfaChecker;
@@ -100,10 +102,6 @@ import org.plumb.tac.ir.TacOperand;
  * the DFA version catching the cross-method case.
  */
 public final class OrmLostUpdateDfaChecker implements DfaChecker {
-
-  /** JPA / Hibernate methods that mark an entity as persisted. */
-  private static final Set<String> PERSIST_METHODS =
-      Set.of("persist", "save", "merge", "update", "saveOrUpdate", "saveOrUpdateCopy", "store");
 
   /**
    * JDK / primitive-constructor types that are emphatically not JPA entities. Matches by callee
@@ -280,7 +278,7 @@ public final class OrmLostUpdateDfaChecker implements DfaChecker {
       }
       return;
     }
-    if (ins.kind == TacInstruction.Kind.CALL) {
+    if (OrmCalls.isCall(ins)) {
       handleCall(ins, fn, ctx);
       // At "high" aggressiveness, treat any
       // CALL with a transient entity as an
@@ -403,7 +401,7 @@ public final class OrmLostUpdateDfaChecker implements DfaChecker {
 
     // 2. Direct persist call: mark every
     //    TacVar argument as persisted.
-    if (PERSIST_METHODS.contains(methodName)) {
+    if (OrmVocabulary.isPersistMethod(ctx.language(), methodName)) {
       for (TacOperand arg : ins.args) {
         if (arg instanceof TacOperand.TacVar) {
           persistedVars.put(((TacOperand.TacVar) arg).name(), true);

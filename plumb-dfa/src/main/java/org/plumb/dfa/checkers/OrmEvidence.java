@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.SourceLanguage;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -72,6 +73,12 @@ public final class OrmEvidence {
    *
    * <p>The qualified form is the strong one: a type named {@code Session} is common enough that the
    * simple name alone is not evidence.
+   *
+   * <p>The list spans the ORM ecosystems of the languages the rules speak to, because the owner of
+   * a framework call is the framework's own type: Doctrine's {@code EntityManager}, TypeORM's
+   * {@code EntityManager}, SQLAlchemy's {@code Session}, EF Core's {@code DbContext}. Without them
+   * the rules would speak about an application's OWN repository classes and stay silent about the
+   * ORM that application actually queries.
    */
   private static final Set<String> ORM_ACCESSOR_TYPES =
       Set.of(
@@ -84,31 +91,95 @@ public final class OrmEvidence {
           "org.springframework.data.repository.ListPagingAndSortingRepository",
           "org.springframework.data.repository.MongoRepository",
           "org.springframework.data.repository.PagingAndSortingRepository",
-          "org.springframework.data.repository.SimpleJpaRepository");
+          "org.springframework.data.repository.SimpleJpaRepository",
+          "Doctrine\\ORM\\EntityManager",
+          "Doctrine\\ORM\\EntityManagerInterface",
+          "Doctrine\\ORM\\EntityRepository",
+          "Illuminate\\Database\\Eloquent\\Model",
+          "typeorm.EntityManager",
+          "typeorm.Repository",
+          "typeorm.DataSource",
+          "typeorm.EntityRepository",
+          "sqlalchemy.orm.Session",
+          "sqlalchemy.orm.session.Session",
+          "sqlalchemy.ext.asyncio.AsyncSession",
+          "Microsoft.EntityFrameworkCore.DbContext",
+          "Microsoft.EntityFrameworkCore.DbSet",
+          "gorm.io/gorm.DB");
 
   /**
    * The simple names that mark an ORM accessor.
    *
    * <p>{@code Session} is deliberately NOT here: too many programs have a class of that name that
-   * has nothing to do with Hibernate. It is recognised by its qualified name only.
+   * has nothing to do with an ORM. It is recognised by its qualified name only -- and, in the
+   * language whose ORM spells it that way, by the language's own list.
    */
   private static final Set<String> ORM_ACCESSOR_SIMPLE_NAMES =
       Set.of(
           "EntityManager",
+          "EntityManagerInterface",
           "CrudRepository",
           "JpaRepository",
           "ListCrudRepository",
           "ListPagingAndSortingRepository",
           "MongoRepository",
           "PagingAndSortingRepository",
-          "SimpleJpaRepository");
+          "SimpleJpaRepository",
+          "EntityRepository",
+          "DbContext",
+          "DbSet");
+
+  /**
+   * The simple names that mark an ORM accessor in ONE language only.
+   *
+   * <p><b>Why a name can belong to one language and not to another.</b> {@code Session} is
+   * SQLAlchemy's session in Python, and in Python it is almost always that: the ORM of the
+   * language. In PHP it is Laravel's and Symfony's HTTP session, and in Java it is a web session as
+   * often as it is Hibernate's -- and neither of those is an ORM accessor. A name that means "the
+   * ORM" in one language and "the HTTP session" in another cannot sit in one shared list.
+   *
+   * <p><b>Why Python needs it at all.</b> The Python front end records the owner of a call as the
+   * bare class name: a session imported from {@code sqlalchemy.orm} is written {@code Session},
+   * with no module in front of it. The qualified name is therefore never available, and the
+   * language's own list is the only way the ORM's session can be recognised.
+   */
+  private static final Map<SourceLanguage, Set<String>> LANGUAGE_ACCESSOR_SIMPLE_NAMES =
+      Map.of(SourceLanguage.PYTHON3, Set.of("Session"));
 
   /** The owner name endings that mark a repository by convention. */
   private static final List<String> REPOSITORY_SUFFIXES = List.of("Repository", "Dao", "DAO");
 
-  /** The package prefixes whose types are never an ORM accessor. */
+  /**
+   * The package prefixes whose types are never an ORM accessor.
+   *
+   * <p>The list spans the standard libraries of the languages the rules speak to, because the
+   * collection types are the ones whose method names collide with the ORM's: a {@code Map.get}, a
+   * {@code dict.get}, a {@code list.find}. A platform type is never an ORM accessor, whatever its
+   * name.
+   */
   private static final List<String> PLATFORM_PREFIXES =
-      List.of("java.", "javax.", "jdk.", "sun.", "com.sun.");
+      List.of(
+          "java.",
+          "javax.",
+          "jdk.",
+          "sun.",
+          "com.sun.",
+          "kotlin.",
+          "scala.",
+          "System.",
+          "Microsoft.",
+          "mscorlib.",
+          "collections.",
+          "typing.",
+          "builtins.",
+          "abc.",
+          "datetime.",
+          "json.",
+          "re.",
+          "os.",
+          "sys.",
+          "itertools.",
+          "functools.");
 
   /**
    * The field annotations that mark a class as a mapped entity.
@@ -141,9 +212,17 @@ public final class OrmEvidence {
           "Basic",
           "Table");
 
-  /** The methods that persist an entity. */
-  private static final Set<String> PERSIST_METHODS =
-      Set.of("persist", "save", "merge", "update", "saveOrUpdate", "saveOrUpdateCopy", "store");
+  /**
+   * The methods that persist an entity.
+   *
+   * <p>The names are the ones the LANGUAGE's ORM uses, and the shared vocabulary holds them per
+   * language: {@code persist} is JPA's and Doctrine's, {@code save} is Spring Data's and TypeORM's,
+   * {@code add} is SQLAlchemy's. The evidence is about the language being analysed, so it reads
+   * that language's names.
+   */
+  private Set<String> persistMethods() {
+    return OrmVocabulary.persistMethods(ctx.language());
+  }
 
   /** The analysis context this evidence was computed against. */
   private final AnalysisContext ctx;
@@ -171,6 +250,10 @@ public final class OrmEvidence {
     if (ORM_ACCESSOR_TYPES.contains(owner)) return true;
     String simple = simpleName(owner);
     if (ORM_ACCESSOR_SIMPLE_NAMES.contains(simple)) return true;
+    // A name that means "the ORM" in this language and something else in
+    // another one.
+    Set<String> languageNames = LANGUAGE_ACCESSOR_SIMPLE_NAMES.get(ctx.language());
+    if (languageNames != null && languageNames.contains(simple)) return true;
     for (String prefix : PLATFORM_PREFIXES) {
       if (owner.startsWith(prefix)) return false;
     }
@@ -206,13 +289,18 @@ public final class OrmEvidence {
     Set<String> cached = persistedTypes;
     if (cached != null) return cached;
     Set<String> computed = new HashSet<>();
+    Set<String> persistNames = persistMethods();
     TacProgram program = ctx.program();
     if (program != null) {
       for (TacFunction fn : program.functions()) {
         for (TacInstruction ins : fn.instructions()) {
-          if (ins.kind != TacInstruction.Kind.CALL || ins.calleeSig == null) continue;
+          // A framework accessor is a BLACK BOX: its implementation is in a
+          // library, so the front end cannot resolve it and lowers it as an
+          // UNINTERPRETED call. The name and the owner are still there, and
+          // they are what this evidence reads.
+          if (!OrmCalls.isCall(ins) || ins.calleeSig == null) continue;
           String method = CalleeKeyNormalizer.methodNameOfAll(ins.calleeSig);
-          if (method == null || !PERSIST_METHODS.contains(method)) continue;
+          if (method == null || !persistNames.contains(method)) continue;
           for (TacOperand arg : ins.args) {
             String type = typeNameOf(arg);
             if (type != null && !type.isEmpty()) {

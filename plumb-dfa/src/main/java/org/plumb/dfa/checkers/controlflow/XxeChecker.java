@@ -23,6 +23,7 @@ package org.plumb.dfa.checkers.controlflow;
 
 import java.util.HashSet;
 import java.util.Set;
+import org.plumb.dfa.checkers.OrmEvidence;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.engine.DfaChecker;
 import org.plumb.dfa.summary.FunctionSummary;
@@ -189,9 +190,17 @@ public final class XxeChecker implements DfaChecker {
     return "parse".equals(method) || "unmarshal".equals(method);
   }
 
+  /**
+   * The last segment of a type name.
+   *
+   * <p><b>Why the shared reader.</b> A type name is written differently by different front ends: a
+   * Java nested class carries a dollar sign ({@code a.b.Outer$Inner}), a PHP namespace carries a
+   * backslash ({@code App\Xml\Parser}), and a JVM type carries dots. The shared reader cuts all
+   * three, so the rule recognises the same class whichever spelling it is handed -- and the rule
+   * does not carry a second copy of the rule that decides where a name ends.
+   */
   private static String shortName(String fqn) {
-    int dot = fqn.lastIndexOf('.');
-    return dot < 0 ? fqn : fqn.substring(dot + 1);
+    return OrmEvidence.simpleName(fqn);
   }
 
   /**

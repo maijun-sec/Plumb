@@ -631,7 +631,7 @@ Two further restrictions keep the check from suppressing a real finding:
   signature. The call completes normally when ANY of the variants does, so the disjunction is the
   sound reading and a vacuous one is refused.
 
-- `pathConditionForSink` (`:8000`) has a base-class implementation: the conflicting pair as a
+- `pathConditionForSink` (`:8008`) has a base-class implementation: the conflicting pair as a
   predicate, so the reader of a finding can see why it was suppressed. A subclass may override it
   with a predicate the solver can evaluate.
 - The semantics are unambiguous: the check is **only used to suppress false positives, never to
@@ -1090,7 +1090,9 @@ separate when nothing follows it, so Scala's `owner.::` still answers with a met
 
 **What firing revealed.** The corpus never asked for these rules — the runner passes `--rule` for
 the rules its cases are about — so the corpus reading says nothing about them either way. Scanning
-the corpus's own Java sources with only these four rules switched on says this:
+the corpus's own Java sources with only these four rules switched on says this — and this is the
+reading **before** the ORM evidence gate that the rest of this section describes, because the
+point of the table is what the rules said as soon as they could read a shape at all:
 
 | Rule | Findings | What they are |
 | --- | --- | --- |
@@ -1098,6 +1100,9 @@ the corpus's own Java sources with only these four rules switched on says this:
 | `orm-lost-update-dfa` | 17 | every one of them a plain object the program allocates and writes a field of |
 | `orm-load-null-check-dfa` | 0 | the corpus has no load call |
 | `servlet-atomicity-dfa` | 0 | the rule is off by default |
+
+With the gate in place the same scan says **0, 0, 0, 0**: every one of those 38 was a collection
+or a plain object, and the gate is what tells the two apart.
 
 So the shape was the first defect and not the last one: **a method name is not an ORM.** A `Map`
 has a `get`, a `List` has a `get`, a `Reader` has a `read`, and a program that never persists
@@ -1169,6 +1174,105 @@ they read, the IR shapes they expect, and the ORM evidence they filter on. Each 
 witnesses red.
 
 ---
+
+### 6.9 The ORM rules speak about each language's ORM
+
+Section 6.8 gave the ORM rules a shape to read. The **names** they match were still a Java and
+Spring convention, and the **calls** they could see were still only the ones the program resolves.
+
+**What the measurement said.** A cross-language corpus -- one project root per language, each with
+a repository-shaped accessor, a framework accessor, and a transient entity -- scanned with only
+the three ORM rules on:
+
+| Language | Before | After |
+| --- | --- | --- |
+| PHP | 0 | 4 |
+| Python | 1 | 2 |
+| TypeScript | 0 | 3 |
+| ArkTS | 0 | 3 |
+| Go | 0 | 1 |
+| C# | 0 | 1 |
+| **total** | **1** | **14** |
+
+The Java corpus answers **0 before and 0 after**: with the ORM evidence gate in place there is
+nothing in it for these rules to say, and the change did not make one up.
+
+Two separate defects were behind the numbers that did not move.
+
+**The first: the names are the names of an ORM.** Spring Data says `findById`, Doctrine says
+`findOneBy`, TypeORM says `findOne`, SQLAlchemy's session says `get`. The rules knew only the
+first, so on every other language they said nothing while the code they were written for was right
+there. The names now live in `OrmVocabulary`, one table per language.
+
+**Why the table is per language and not one big table.** A name like `find` is not an ORM name on
+its own: a `List` has a `find`, a `Map` has a `get`. What makes a call an ORM call is the PAIR --
+the name AND the owner -- and the owner is read separately by the evidence. Splitting the names
+per language keeps each table to the spellings that language's ORMs actually use, which is what
+makes the pair meaningful: on a PHP program `find` means Doctrine, and on a Java program it means
+Spring Data.
+
+**The second: the framework's accessor is a black box.** A framework accessor -- Doctrine's
+`EntityManager`, SQLAlchemy's `Session`, TypeORM's `EntityManager` -- has its implementation in a
+LIBRARY, not in the program being analysed. The front end cannot resolve it and lowers it as an
+`UNINTERPRETED` rather than a `CALL`: the call's effect is unknown, but its NAME and its OWNER are
+known. Those two are exactly what the ORM rules read, so a rule that only looked at `CALL` spoke
+about the application's OWN repository classes and stayed silent about the ORM the application
+actually queries -- which is the half that matters.
+
+Reading a black box widens the set of calls the rules consider; it does not widen the set of calls
+they fire on. The owner still has to be an ORM accessor by the shared evidence, and the method
+name still has to be one the language's ORM uses. A `Map.get` on an unresolved map is a black-box
+call with the name `get` and the owner `java.util.Map`, and the evidence says the owner is a
+platform type -- so the rule stays quiet.
+
+**The owner has to be recognisable in each language.** The evidence knows the ORM types by
+qualified name (`Doctrine\ORM\EntityManager`, `sqlalchemy.orm.Session`,
+`typeorm.EntityManager`, EF Core's persistence context) and by the repository
+convention (`*Repository`, `*Dao`, `*DAO`). Two shapes needed a language of their own:
+
+| Shape | Why it is per language |
+| --- | --- |
+| `Session` | SQLAlchemy's session in Python, and in Python it is almost always that; in PHP it is Laravel's and Symfony's HTTP session, and in Java it is a web session as often as it is Hibernate's |
+| the platform prefixes | a collection type is never an ORM accessor, whatever its name -- and the collection types differ per language (`java.util.Map`, `builtins.dict`, `collections.OrderedDict`) |
+
+The Python front end records the owner of a call as the bare class name -- a session imported
+from `sqlalchemy.orm` is written `Session`, with no module in front of it -- so the qualified name
+is never available there, and the language's own list is the only way the ORM's session can be
+recognised.
+
+**What the reading costs.** The null check on a load result is now read off the OPERAND rather
+than off its printed form: a variable prints as its name and its type, a literal prints as its
+value, and the IR knows which is which. The rule asks the IR.
+
+**Where it is pinned.** `OrmVocabularyTest` (in `plumb-dfa`) pins the table itself, because the
+table is the only place those names live: a table that lost a language's spellings would not fail
+a rule test -- the rule test would keep passing on the language it happened to use. It says two
+things about every name: it is a read in the language whose ORM spells it that way, and it is not
+a read in a language whose ORM does not.
+
+`OrmDfaCheckerCrossLanguageTest` (in `plumb-dfa`) runs a SQLAlchemy `session.get` and a TypeORM
+`findOne` through the REAL front ends, with the negative half that matters -- a result whose
+attribute IS read has to stay quiet.
+
+**Why the matrix has two more legs.** The vocabulary and the black-box reading are separate
+changes, and each has to be able to fail on its own: the vocabulary leg turns the per-language
+witnesses red, and the black-box leg turns the framework-accessor witnesses red.
+
+**The matrix found a hole in the witnesses, not in the change.** The first run of the black-box leg
+came back GREEN -- turning the whole black-box reading off broke nothing. The reason: the first
+three cross-language witnesses all used the program's OWN classes (`Session`, `UserRepository`),
+which lower as resolved calls, so they never reached the black-box path at all. A witness that
+cannot reach the code it is meant to pin is not a witness.
+
+Two witnesses were added:
+
+| Witness | The shape it reaches |
+| --- | --- |
+| a framework accessor the program cannot resolve | the owner's type is one the program does not declare, so the front end lowers the call as a black box |
+| a session named in full | the annotation is a string, so the front end keeps the qualified name and the owner is the ORM's session rather than a bare name |
+
+The first is the one the black-box leg turns red; the second shows the evidence recognises the
+ORM's session by its qualified name and not only by its bare name.
 
 ## 7. Number of rules
 
