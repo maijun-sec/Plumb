@@ -4554,6 +4554,14 @@ export class Translator {
       if (ts.isIdentifier(base) && GLOBAL_OWNERS.has(base.text)) {
         return base.text;
       }
+      // The compiler cannot name the receiver's type, but the SOURCE writes
+      // it down. The declaration's own annotation is the name a catalogue
+      // matches -- and without it the call carries no owner at all, so the
+      // catalogue cannot claim it and the program scans clean.
+      const declared = this.declaredTypeNameOfNode(base);
+      if (declared) {
+        return this.qualifiedClassName(declared, node);
+      }
       return null;
     }
     if (expression && ts.isIdentifier(expression)) {
@@ -4685,6 +4693,58 @@ export class Translator {
         return undefined;
       }
       return classNameOf(type);
+    } catch (e) {
+      return undefined;
+    }
+  }
+
+  /**
+   * The name the receiver's DECLARATION writes, for a receiver the compiler cannot name.
+   *
+   * <p><b>Why this is needed.</b> The owner's name comes from the compiler's own type of the
+   * receiver. When the receiver's class is not in the program -- a framework's class, from a
+   * package that is not installed, or a class the project does not resolve -- the compiler's
+   * type is `any`, and `any` has no name to give. The call then carries NO owner, and a call
+   * key without an owner addresses every method of that name in every class: the catalogue
+   * cannot claim the call, and the program scans clean.
+   *
+   * <p><b>Why the source still knows.</b> The program says what the receiver is: the field is
+   * written `private em!: EntityManager`, and that annotation names the class. The
+   * declaration's own node carries the annotation, and the annotation is what a catalogue
+   * matches.
+   *
+   * <p><b>Why it is the last resort.</b> The compiler's answer is the better one: it knows the
+   * class as the program sees it, with the module the class lives in. This is the answer for
+   * the case where the compiler has none.
+   *
+   * @param {object} node the receiver
+   * @return the declared type's name, or undefined when there is none
+   */
+  declaredTypeNameOfNode(node) {
+    if (!node || !this.checker) {
+      return undefined;
+    }
+    // The receiver's own name: `this.em` names the property `em`, and a
+    // bare `em` names itself.
+    const nameNode = ts.isPropertyAccessExpression(node)
+      ? node.name
+      : ts.isIdentifier(node)
+        ? node
+        : null;
+    if (!nameNode) {
+      return undefined;
+    }
+    try {
+      const symbol = this.checker.getSymbolAtLocation(nameNode);
+      const declaration = symbol?.declarations?.[0] ?? symbol?.valueDeclaration;
+      if (!declaration) {
+        return undefined;
+      }
+      // Some compilers hand out a stub for the declaration; resolving it
+      // gives the node that carries the annotation.
+      const resolved =
+        typeof declaration.resolve === "function" ? declaration.resolve() : declaration;
+      return typeNameOf(resolved?.type);
     } catch (e) {
       return undefined;
     }
@@ -5236,6 +5296,35 @@ function classNameOf(type) {
   } catch (e) {
     return undefined;
   }
+}
+
+/**
+ * The name a type annotation writes.
+ *
+ * <p>`EntityManager` is a reference to a class, `EntityManager[]` is an array of one, and
+ * `ns.EntityManager` is a qualified name. What the SOURCE calls the type is what a catalogue
+ * matches -- and a primitive annotation names no class at all, so it answers nothing.
+ *
+ * @param {object} typeNode the type annotation
+ * @return the name, or undefined when the annotation names no class
+ */
+function typeNameOf(typeNode) {
+  if (!typeNode) {
+    return undefined;
+  }
+  if (typeNode.typeName) {
+    const name = typeNode.typeName;
+    if (name.kind === ts.SyntaxKind.QualifiedName) {
+      const left = typeNameOf({ typeName: name.left });
+      const right = name.right?.text;
+      return left && right ? `${left}.${right}` : right ?? left;
+    }
+    return name.text ?? undefined;
+  }
+  if (typeNode.elementType) {
+    return typeNameOf(typeNode.elementType);
+  }
+  return undefined;
 }
 
 /** The text form of a TAC type, for a signature string. */

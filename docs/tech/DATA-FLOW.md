@@ -661,6 +661,54 @@ The only point where the two meet is one-directional: the checker reads the stru
 
 Z3 is provided by `tools.aqua:z3-turnkey`, which automatically downloads the native library for the platform.
 
+### 5.3 The native library's temporary directory does not accumulate
+
+`tools.aqua:z3-turnkey` does not download anything at run time: it **vendors** the platform's shared
+libraries, and its loader unpacks them into a fresh temporary directory -- about 18 MB -- and loads
+them from there. The loader registers the directory and its files with `File.deleteOnExit()`.
+
+**Why the directories are not removed.** A loaded shared library cannot be deleted on Windows: the
+process holds the file open, so the exit-time deletion fails, and the loader's exit hook does not
+report the failure. So every process that touches Z3 leaves one directory behind, and the count
+follows the number of PROCESSES, not the number of solver calls -- measured: six solver calls
+produce one directory, and a corpus run forks one JVM per driver, so a run leaves one directory per
+driver (13 to 14 per run, about 250 MB; 134 directories and 2.3 GB had accumulated on one machine).
+
+**Why there is no switch to turn.** The loader's `getTemporaryLibraryDir` calls
+`Files.createTempDirectory("turnkey", ...)` with no property to redirect it, and the native class's
+static initializer calls `TurnKey.load` unconditionally -- there is no "try the system library
+first" branch to fall into. The only place the directories can be cleaned up is the scanner's own.
+
+**What the cleanup does.** `Z3NativeLibraryCleaner.clean()` runs before the library is loaded, once
+per process. Two rules decide which directories are leftovers:
+
+| Rule | What it decides |
+| --- | --- |
+| the shape | the directory is the loader's only if it holds the library the loader unpacked -- the name alone is a convention any program may follow |
+| the age | the directory was on disk before this process started, with a margin wide enough to cover the loader's unpack-to-load window |
+
+The removal stops at the first file it cannot delete: a file in use means the directory belongs to a
+live process, and taking the rest of that directory away would take files that process may still
+need.
+
+**Why it runs before the library is loaded.** The loader creates the directory it unpacks into when
+the library is first used. Running the cleanup before that moment means the directory this process
+is about to create cannot be one of the candidates -- not by a rule about ages, but by there being
+nothing there yet.
+
+**Why it runs once per process.** Listing the temporary directory costs about 20 ms on a machine
+with a few thousand entries in it, and the solver asks its questions one at a time, so a cleanup
+per question would be a cleanup per question for nothing: the leftovers it removes are the ones a
+PREVIOUS process left, and they are all gone after the first pass.
+
+**What it does not fix.** The process's own directory stays until a later run removes it: the
+loaded library is locked, so no process can remove the one it is using.
+
+**Where it is pinned.** `Z3NativeLibraryCleanerTest` (in `plumb-dfa`) looks at the directories
+themselves -- a witness that only checked the solver's ANSWERS would pass on a machine with
+nothing to clean, because the answers are the same whether the directories are there or not. The
+witness plants directories of the loader's shape and says what happens to each of them.
+
 ---
 
 ## 6. Call graph
@@ -1273,6 +1321,41 @@ Two witnesses were added:
 
 The first is the one the black-box leg turns red; the second shows the evidence recognises the
 ORM's session by its qualified name and not only by its bare name.
+
+### 6.10 A receiver the compiler cannot name is named by the annotation
+
+The owner of a call is the receiver's type, and the TypeScript and ArkTS sidecars ask the compiler
+for it: the receiver's type names the declaration, and the declaration's symbol knows the
+namespaces it is written in.
+
+**When the compiler has no name to give.** The receiver's class is often a FRAMEWORK's class --
+from a package the project does not install, or does not resolve. Then the compiler's type of the
+receiver is `any`, `any` has no name, and the call carries NO owner. A call key without an owner
+addresses every method of that name in every class, so the catalogue cannot claim it and the
+program scans clean. Measured: `this.em.find("User", id)` with `private em!: EntityManager`
+produced the key `find/2` -- the method's name and nothing else -- and the ORM rules, which match
+on the owner, never saw the call.
+
+**What the source knows.** The program says what the receiver is: the field is written
+`private em!: EntityManager`, and that annotation names the class. The declaration's own node
+carries the annotation, so the sidecar falls back to it when the compiler has no name of its own
+(`Translator.declaredTypeNameOfNode`).
+
+**Why the fallback is the last resort.** The compiler's answer is the better one: it knows the
+class as the program sees it, with the module the class lives in. And the primitive receiver's
+answer comes first of all -- a `number` receiver belongs to `Number`, not to `number`.
+
+**What it does not answer.** A field whose type says nothing -- `private em: any` -- still has no
+owner: `any` names no class. The key stays `find/2`, and that is the honest answer.
+
+**The decorator is not the cause.** The symptom was first seen on a class carrying a decorator,
+and the decorator was the wrong suspect: measured, the owner is lost the same way with and
+without one. The trigger is the receiver's type being unnameable, which a decorated class merely
+made more likely -- a framework's class is usually imported by a decorated service.
+
+**Where it is pinned.** `TsUnresolvedTypeOwnerTest` and `ArktsUnresolvedTypeOwnerTest` (in
+`plumb-frontend`) drive the REAL sidecars: one says the annotation's name reaches the key, and the
+other says a receiver nothing names still has no owner.
 
 ## 7. Number of rules
 

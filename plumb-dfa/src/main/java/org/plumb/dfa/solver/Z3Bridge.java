@@ -109,6 +109,13 @@ public final class Z3Bridge implements SolverZ3Bridge {
    */
   private Result nativeCheck(
       String predicate, Map<String, Object> bindings, boolean satisfiability) {
+    // The native library's loader unpacks about 18 MB into a temporary
+    // directory and cannot delete it -- the loaded library is locked -- so
+    // every process that touches Z3 leaves one behind. The cleanup removes
+    // the ones earlier processes left. It runs BEFORE the library is loaded,
+    // so the directory this process is about to create cannot be one of the
+    // candidates.
+    Z3NativeLibraryCleaner.clean();
     try (Context ctx = new Context()) {
       Solver solver = ctx.mkSolver();
       Z3AstBuilder builder = new Z3AstBuilder(ctx, bindings);

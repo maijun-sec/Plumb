@@ -867,6 +867,13 @@
                         <include>org/plumb/dfa/solver/R235Z3BridgeAutoWireTest.java</include>
                         <include>org/plumb/dfa/solver/R240CachedZ3BridgeTest.java</include>
                         <include>org/plumb/dfa/solver/R242PathConditionTest.java</include>
+                        <!-- The native Z3 library's loader unpacks about 18 MB into
+                             a temporary directory and cannot delete it, so every
+                             process that touches Z3 leaves one behind. The
+                             cleanup has to be witnessed on the directories
+                             themselves, because the solver's answers look the
+                             same whether the directories are there or not. -->
+                        <include>org/plumb/dfa/solver/Z3NativeLibraryCleanerTest.java</include>
                         <include>org/plumb/dfa/summary/FunctionSummaryTest.java</include>
                         <include>org/plumb/dfa/summary/R32FunctionSummaryEnhancementTest.java</include>
                         <!-- The two ends of a summary lookup have to spell the class the
