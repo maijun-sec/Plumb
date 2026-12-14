@@ -1200,13 +1200,19 @@ TypeORM 的 `findOne` 送过**真实前端**，连同要紧的那半边负例 �
 **它答不了什么。** 类型什么也没说的字段 —— `private em: any` —— 仍然没有 owner：`any` 不叫任何
 类。键还是 `find/2`，而这是诚实的答案。
 
+**Python 把这件事写在类体里。** Python 侧车本来就读局部变量和形参的类型，所以「`session` 形参
+带注解」的函数里那句 `session.get(User, 1)` 本来就有 owner。缺的是**属性**：方法的接收者常常
+是类自己的一个 —— `self.session.get(User, 1)` —— 而属性的类型写在类体里，
+`def __init__(self, session: Session)` 说的就是 `self.session` 是什么。侧车在降低这个类的方法
+**之前**先读类体，并把属性的类型记在拥有它的那个类名下，于是同名的两个类不共用各自的属性。
+
 **装饰器不是原因。** 这个症状最早是在带装饰器的类上看见的，装饰器是错的怀疑对象：实测，带与不
 带装饰器，owner 丢的方式一样。真正的触发条件是接收者的类型叫不出名字，而带装饰器的类只是让这件
 事更容易发生 —— 框架的类通常由一个带装饰器的 service 导入。
 
-**它被钉在哪里。** `TsUnresolvedTypeOwnerTest` 与 `ArktsUnresolvedTypeOwnerTest`（在
-`plumb-frontend`）驱动**真实侧车**：一条说注解里的名字进了调用键，另一条说没人能叫出名字的接收
-者仍然没有 owner。
+**它被钉在哪里。** `TsUnresolvedTypeOwnerTest`、`ArktsUnresolvedTypeOwnerTest` 与
+`PythonUnresolvedTypeOwnerTest`（在 `plumb-frontend`）驱动**真实侧车**：一条说注解里的名字进了
+调用键，另一条说没人能叫出名字的接收者仍然没有 owner。
 
 ## 7. 规则数量
 

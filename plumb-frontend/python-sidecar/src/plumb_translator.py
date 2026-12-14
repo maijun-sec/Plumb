@@ -461,6 +461,12 @@ class Translator:
         # classes may declare a method of the same name and return different
         # types, and the class that asked is the one that decides.
         self.class_methods = {}
+        # The types the classes' own attributes carry, by the class that owns
+        # the attribute and the attribute's name. A method's receiver is often
+        # an ATTRIBUTE of the class -- ``self.session`` -- and the receiver's
+        # type is what a call's owner is named after. The class body says
+        # what the attribute is.
+        self.attribute_types = {}
         # The function nodes that are methods, so that the receiver is not
         # counted twice in a method's arity.
         self.method_nodes = set()
@@ -1711,6 +1717,9 @@ class Translator:
         state.shadowed_names = self.scope_shadowed_names(node.body)
         state.super_type = self.super_type_of(node)
         self.annotate(state, node, "class")
+        # The class's own attributes are read before its methods are lowered:
+        # a method's receiver is often one of them.
+        self.collect_attribute_types(node, identity)
         # The body of a class is a scope of its own, and a name written in
         # it is an attribute of the class. So the body says which class it
         # belongs to, and a name written in it goes to that class.
@@ -4680,7 +4689,82 @@ class Translator:
         """The type of a receiver, when the source says so."""
         if isinstance(node, ast.Name):
             return self.state.types.get(node.id)
+        if isinstance(node, ast.Attribute):
+            return self.type_of_attribute(node)
         return None
+
+    def type_of_attribute(self, node):
+        """The type of an attribute, when the class body says so.
+
+        <p>An attribute's type is written in the class that owns it: the
+        constructor's parameter annotation, or the attribute's own annotation.
+        The owner of the class is what the attribute is looked up under, so the
+        two classes of the same name do not share their attributes.
+
+        <p><b>Why this is the last resort of the owner.</b> The receiver's type
+        is what a call's owner is named after, and a framework's class -- a
+        ``Session``, an ``EntityManager`` -- is usually not in the program at
+        all. Without the attribute's type the call carries no owner, and a call
+        key without an owner addresses every method of that name in every
+        class: the catalogue cannot claim it.
+        """
+        base_type = self.type_of_receiver(node.value)
+        if base_type is None:
+            return None
+        return self.attribute_types.get((base_type, node.attr))
+
+    def collect_attribute_types(self, node, identity):
+        """The types the class's own attributes carry, when the source says so.
+
+        <p>The class body is read BEFORE its methods are lowered, because a
+        method's receiver is often one of the class's attributes, and the
+        method is lowered before the constructor that fills the attribute in
+        would have run.
+        """
+        for statement in node.body:
+            if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if statement.name == "__init__":
+                    self.collect_constructor_attribute_types(statement, identity)
+            elif isinstance(statement, ast.AnnAssign):
+                target = statement.target
+                if isinstance(target, ast.Attribute) and self.is_self(target.value):
+                    annotation = self.annotation_name(statement.annotation)
+                    if annotation:
+                        self.attribute_types[(identity, target.attr)] = annotation
+
+    def collect_constructor_attribute_types(self, node, identity):
+        """The attribute types the constructor's parameters carry.
+
+        <p>``self.session = session`` in a constructor whose ``session``
+        parameter is annotated says what the attribute is. The annotation is
+        the source's own statement about the type; the assignment alone says
+        nothing.
+        """
+        parameters = {}
+        for argument in node.args.args:
+            annotation = self.annotation_name(argument.annotation)
+            if annotation:
+                parameters[argument.arg] = annotation
+        if not parameters:
+            return
+        for statement in ast.walk(node):
+            if not isinstance(statement, ast.Assign):
+                continue
+            for target in statement.targets:
+                if not (
+                    isinstance(target, ast.Attribute) and self.is_self(target.value)
+                ):
+                    continue
+                value = statement.value
+                if not isinstance(value, ast.Name):
+                    continue
+                declared = parameters.get(value.id)
+                if declared:
+                    self.attribute_types[(identity, target.attr)] = declared
+
+    def is_self(self, node):
+        """Is this expression the ``self`` of the method it is written in?"""
+        return isinstance(node, ast.Name) and node.id == "self"
 
     def class_of_receiver(self, node):
         """The class a receiver names, when it names one.

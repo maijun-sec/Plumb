@@ -1348,14 +1348,22 @@ answer comes first of all -- a `number` receiver belongs to `Number`, not to `nu
 **What it does not answer.** A field whose type says nothing -- `private em: any` -- still has no
 owner: `any` names no class. The key stays `find/2`, and that is the honest answer.
 
+**Python says it in the class body.** The Python sidecar already reads the type of a local variable
+and of a parameter, so `session.get(User, 1)` in a function whose `session` parameter is annotated
+had its owner. What was missing was the ATTRIBUTE: a method's receiver is often one of the class's
+own -- `self.session.get(User, 1)` -- and an attribute's type is written in the class body, where
+`def __init__(self, session: Session)` says what `self.session` is. The sidecar reads the class
+body before it lowers the class's methods, and keeps the attribute's type under the class that owns
+it, so two classes of the same name do not share their attributes.
+
 **The decorator is not the cause.** The symptom was first seen on a class carrying a decorator,
 and the decorator was the wrong suspect: measured, the owner is lost the same way with and
 without one. The trigger is the receiver's type being unnameable, which a decorated class merely
 made more likely -- a framework's class is usually imported by a decorated service.
 
-**Where it is pinned.** `TsUnresolvedTypeOwnerTest` and `ArktsUnresolvedTypeOwnerTest` (in
-`plumb-frontend`) drive the REAL sidecars: one says the annotation's name reaches the key, and the
-other says a receiver nothing names still has no owner.
+**Where it is pinned.** `TsUnresolvedTypeOwnerTest`, `ArktsUnresolvedTypeOwnerTest` and
+`PythonUnresolvedTypeOwnerTest` (in `plumb-frontend`) drive the REAL sidecars: one says the
+annotation's name reaches the key, and the other says a receiver nothing names still has no owner.
 
 ## 7. Number of rules
 
