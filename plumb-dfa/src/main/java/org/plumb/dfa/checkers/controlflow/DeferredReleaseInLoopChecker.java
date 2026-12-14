@@ -30,6 +30,8 @@ import org.plumb.dfa.summary.FunctionSummary;
 import org.plumb.dfa.trace.PatternTrace;
 import org.plumb.reporter.trace.TraceNode;
 import org.plumb.rules.RuleDef;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 
@@ -172,11 +174,9 @@ public final class DeferredReleaseInLoopChecker implements DfaChecker {
    */
   private static boolean isRelease(String calleeSig) {
     if (calleeSig == null) return false;
-    int slash = calleeSig.lastIndexOf('/');
-    String withArity = slash >= 0 ? calleeSig.substring(0, slash) : calleeSig;
-    int dot = withArity.lastIndexOf('.');
-    String method = dot >= 0 ? withArity.substring(dot + 1) : withArity;
-    return RELEASE_METHODS.contains(method);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null) return false;
+    return RELEASE_METHODS.contains(parts.method());
   }
 
   @Override

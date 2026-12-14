@@ -54,6 +54,8 @@ import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
 import org.plumb.reporter.Finding;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -130,12 +132,13 @@ public final class UncontrolledRecursionChecker extends TaintedCheckerBase {
 
     // Split "pkg.Cls.method/arity" (or "method/arity") into the method
     // name, the arity, and the declaring class prefix (may be absent).
-    int slash = callee.lastIndexOf('/');
-    String head = slash >= 0 ? callee.substring(0, slash) : callee;
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(callee);
+    if (parts == null) return false; // an empty callee names no method
+    String head = parts.qualified();
     int calleeArity = -1;
-    if (slash >= 0) {
+    if (parts.hasArity()) {
       try {
-        calleeArity = Integer.parseInt(callee.substring(slash + 1));
+        calleeArity = Integer.parseInt(parts.arity());
       } catch (NumberFormatException ignore) {
         // Leave calleeArity at -1: an unknown arity cannot disprove a match.
       }

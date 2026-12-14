@@ -22,6 +22,8 @@
 package org.plumb.dfa.points;
 
 import java.util.Map;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 
 /**
  * The calls whose RESULT IS one of their arguments.
@@ -72,10 +74,12 @@ public final class ReturnsItsArgument {
    */
   public static Integer argumentIndex(String calleeSig) {
     if (calleeSig == null || calleeSig.isEmpty()) return null;
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null) return null;
+    // The arity is dropped only when the slash is a separator and the arity is a number.
     String qualified = calleeSig;
-    int slash = calleeSig.lastIndexOf('/');
-    if (slash > 0 && isArity(calleeSig.substring(slash + 1))) {
-      qualified = calleeSig.substring(0, slash);
+    if (parts.hasArity() && !parts.qualified().isEmpty() && isArity(parts.arity())) {
+      qualified = parts.qualified();
     }
     return CALLS.get(qualified);
   }

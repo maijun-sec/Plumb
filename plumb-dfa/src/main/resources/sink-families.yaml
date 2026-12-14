@@ -7736,8 +7736,13 @@ families:
         # car does not resolve the awaited response's type), so BOTH spellings
         # are listed. The zero-argument shape is what keeps them apart from
         # the framework's own outgoing `json(payload)`.
-        - pattern: '^(?:[\w.]+\.)?Response\.(json|text|arrayBuffer|blob|buffer)\b/0'
-        - pattern: '^(json|text|arrayBuffer|blob|buffer)\b/0'
+        #
+        # The zero-argument shape is stated as "not a positive count" rather
+        # than as a pinned "/0": a pattern that NAMES the arity drops the
+        # other shapes of the same callee, and the arity is not part of the
+        # name the catalogue matches on.
+        - pattern: '^(?:[\w.]+\.)?Response\.(json|text|arrayBuffer|blob|buffer)\b(?!/\d*[1-9])'
+        - pattern: '^(json|text|arrayBuffer|blob|buffer)\b(?!/\d*[1-9])'
         # A MESSAGE that arrived over a queue. The broker wrote it and the
         # program did not choose its contents, so it is as untrusted as a row
         # read back from the database.

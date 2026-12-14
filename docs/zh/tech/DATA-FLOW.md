@@ -455,8 +455,8 @@ sink 目录是 `ssrf.sinks` 和 `open-redirect.sinks`。
 `points/PointsToSolver.java`。源码明确声明这是**约束传播求解器，不是 tabulation 求解器**
 （`:38-40`），结构参考 Qilin（`:36`）。
 
-- **堆抽象**：field-sensitive `(receiver, name)`（`:80`）、数组单元（`:83`）、以及独立的
-  Map/List `containerCells`（`:115`）
+- **堆抽象**：field-sensitive `(receiver, name)`（`:173`）、数组单元（`:176`）、以及独立的
+  Map/List `containerCells`（`:141`）
 - **上下文敏感**：`AbstractObject.Policy` 三档，默认 **`CALL_SITE`（1-CFA）**
   （`points/AbstractObject.java:309`），可经 `TuningConfig.effectivePointsToPolicy()`
   覆盖
@@ -491,11 +491,11 @@ sink 目录是 `ssrf.sinks` 和 `open-redirect.sinks`。
 `AnalysisContext.mayBeNull(...)`（`engine/AnalysisContext.java:689`）是**对指向性
 求解器的转发**，本身不存事实。五个通道是 `PointsToSolver` 的私有字段：
 
-- `nullFields` `:147`
-- `nullArrayCells` `:150`
-- `nullContainerCells` `:153`
-- `nullReturns` `:156`
-- `nullVars` `:159`
+- `nullFields` `:173`
+- `nullArrayCells` `:176`
+- `nullContainerCells` `:179`
+- `nullReturns` `:182`
+- `nullVars` `:185`
 
 **三值语义**（`PointsToSolver.java:115-132` 解释了为什么 null 不能做成 `Obj` 哨兵：那样所有
 null 会互相 alias，污染 `mayAlias`）：
@@ -740,8 +740,8 @@ owner 和方法名。这条规矩在仓库里被写了十五遍，所以现在�
 第一个斜杠处切。
 
 现在这份解析只有**一处**。`CalleeKeyNormalizer.splitCalleeKey` 负责切，返回一个
-`CalleeKeyParts`；凡是读 callee 签名的契约，读的都是这个值。引擎里这样的读法有 26 处，分布在
-14 个文件里。
+`CalleeKeyParts`；凡是读 callee 签名的契约，读的都是这个值。引擎里这样的读法有 36 处，分布在
+20 个文件里。
 
 **切出来的这几项是什么。** 签名在**最后一个**斜杠处切开 —— 一边是限定名，一边是参数个数；限定名
 再在**最后一个**点处切开 —— 一边是 owner，一边是方法名。限定名本身按签名的写法原样留着，因为切开

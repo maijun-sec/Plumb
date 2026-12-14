@@ -27,6 +27,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.SourceLanguage;
 
 /**
@@ -242,8 +244,9 @@ public final class LanguageSemantics {
    */
   static String methodNameOf(String calleeSig) {
     if (calleeSig == null || calleeSig.isEmpty()) return "";
-    int slash = calleeSig.lastIndexOf('/');
-    String head = slash < 0 ? calleeSig : calleeSig.substring(0, slash);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
+    if (parts == null) return "";
+    String head = parts.qualified();
     int dot = head.lastIndexOf('.');
     int backslash = head.lastIndexOf('\\');
     int cut = Math.max(dot, backslash);

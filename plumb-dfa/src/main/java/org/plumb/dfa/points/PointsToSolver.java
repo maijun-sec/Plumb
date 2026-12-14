@@ -35,6 +35,8 @@ import org.plumb.dfa.points.AbstractObject.AbstractField;
 import org.plumb.dfa.points.AbstractObject.Context;
 import org.plumb.dfa.points.AbstractObject.Obj;
 import org.plumb.dfa.points.AbstractObject.Policy;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -722,16 +724,14 @@ public final class PointsToSolver {
 
   /** The bare method name of a callee signature, or {@code null} when it has none. */
   private static String bareName(String sig) {
-    int slash = sig.lastIndexOf('/');
-    if (slash <= 0) return null;
-    String head = sig.substring(0, slash);
-    int dot = head.lastIndexOf('.');
-    String name = dot >= 0 ? head.substring(dot + 1) : head;
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(sig);
+    if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return null;
+    String name = parts.method();
     // A resolved signature such as `java.util.Map.put/2` carries a package qualifier; a bare
     // `put/2` from the translator does not. Both are accepted, but a package-qualified name must
     // actually be a JDK container so a user-defined `put` cannot hijack the rule.
-    if (dot >= 0) {
-      String qualifier = head.substring(0, dot);
+    if (parts.hasOwner()) {
+      String qualifier = parts.owner();
       if (!isJdkContainer(qualifier)) return null;
     }
     return name.isEmpty() ? null : name;
@@ -1596,10 +1596,10 @@ public final class PointsToSolver {
     String sig = ins.calleeSig;
     if (sig == null || sig.isEmpty()) return null;
     if (functions.containsKey(sig)) return sig;
-    int slash = sig.lastIndexOf('/');
-    if (slash <= 0) return null;
-    String name = sig.substring(0, slash);
-    int arity = parseArity(sig.substring(slash + 1));
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(sig);
+    if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return null;
+    String name = parts.qualified();
+    int arity = parseArity(parts.arity());
     if (arity < 0) return null;
     String key = name + "/" + arity;
     String resolved = byQualifiedArity.get(key);
@@ -1641,12 +1641,11 @@ public final class PointsToSolver {
     }
     String sig = ins.calleeSig;
     if (sig == null || sig.isEmpty()) return null;
-    int slash = sig.lastIndexOf('/');
-    String head = slash > 0 ? sig.substring(0, slash) : sig;
-    int dot = head.lastIndexOf('.');
-    String name = dot < 0 ? head : head.substring(dot + 1);
-    if ("<init>".equals(name) && dot > 0) {
-      String owner = head.substring(0, dot);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(sig);
+    if (parts == null) return null;
+    String name = parts.method();
+    if ("<init>".equals(name) && !parts.owner().isEmpty()) {
+      String owner = parts.owner();
       int inner = owner.lastIndexOf('.');
       return inner < 0 ? owner : owner.substring(inner + 1);
     }

@@ -485,8 +485,8 @@ and the `Range` with a method length threshold is defined at `:56`.
 `points/PointsToSolver.java`. The source explicitly declares this to be a **constraint propagation solver, not a tabulation solver**
 (`:38-40`), with the structure referencing Qilin (`:36`).
 
-- **Heap abstraction**: field-sensitive `(receiver, name)` (`:80`), array cells (`:83`), and separate
-  Map/List `containerCells` (`:115`)
+- **Heap abstraction**: field-sensitive `(receiver, name)` (`:173`), array cells (`:176`), and separate
+  Map/List `containerCells` (`:141`)
 - **Context-sensitive**: `AbstractObject.Policy` has three levels, the default being **`CALL_SITE` (1-CFA)**
   (`points/AbstractObject.java:309`), overridable through `TuningConfig.effectivePointsToPolicy()`
 - **Call binding**: a call's receiver is bound to the callee's receiver variable -- `this`, a LOCAL in
@@ -523,11 +523,11 @@ They are 17 independent TAC pattern checkers that merely share a package name; t
 `AnalysisContext.mayBeNull(...)` (`engine/AnalysisContext.java:689`) is a **forward to the points-to
 solver** and stores no facts itself. The five channels are private fields of `PointsToSolver`:
 
-- `nullFields` `:147`
-- `nullArrayCells` `:150`
-- `nullContainerCells` `:153`
-- `nullReturns` `:156`
-- `nullVars` `:159`
+- `nullFields` `:173`
+- `nullArrayCells` `:176`
+- `nullContainerCells` `:179`
+- `nullReturns` `:182`
+- `nullVars` `:185`
 
 **Three-valued semantics** (`PointsToSolver.java:115-132` explains why null cannot be modelled as an `Obj` sentinel: all
 nulls would alias each other and pollute `mayAlias`):
@@ -802,7 +802,7 @@ fifteen were: the arity separator is the last slash, and every one of those copi
 
 The parse now lives in **one** place. `CalleeKeyNormalizer.splitCalleeKey` cuts the signature and
 returns a `CalleeKeyParts`, and every contract that reads a callee signature reads that value.
-There are 26 such reads in the engine, spread over 14 files.
+There are 36 such reads in the engine, spread over 20 files.
 
 **What the parts are.** The signature is cut at its **last** slash — the qualified name and the
 arity — and the qualified name is then cut at its **last** dot — the owner and the method name. The

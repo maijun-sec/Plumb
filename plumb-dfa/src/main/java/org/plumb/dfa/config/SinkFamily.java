@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.SourceLanguage;
 
 /**
@@ -443,11 +445,9 @@ public final class SinkFamily {
      * the trailing method name and the arity.
      */
     private static String receiverTypeOf(String calleeSignature) {
-      int slash = calleeSignature.lastIndexOf('/');
-      String typeAndMethod = slash < 0 ? calleeSignature : calleeSignature.substring(0, slash);
-      int dot = typeAndMethod.lastIndexOf('.');
-      if (dot < 0) return null;
-      return typeAndMethod.substring(0, dot);
+      CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSignature);
+      if (parts == null || !parts.hasOwner()) return null;
+      return parts.owner();
     }
 
     public String pattern() {
@@ -1081,12 +1081,10 @@ public final class SinkFamily {
    */
   private static String moduleStripped(String calleeSignature) {
     if (calleeSignature == null) return null;
-    int aritySlash = calleeSignature.lastIndexOf('/');
-    if (aritySlash < 0) return null;
-    String nameAndMethod = calleeSignature.substring(0, aritySlash);
-    int dot = nameAndMethod.lastIndexOf('.');
-    if (dot < 0) return null; // no receiver type at all
-    String receiver = nameAndMethod.substring(0, dot);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSignature);
+    if (parts == null || !parts.hasArity()) return null;
+    if (!parts.hasOwner()) return null; // no receiver type at all
+    String receiver = parts.owner();
     int moduleSlash = receiver.lastIndexOf('/');
     if (moduleSlash < 0) return null; // the receiver carries no module
     String className = receiver.substring(moduleSlash + 1);
@@ -1094,16 +1092,14 @@ public final class SinkFamily {
     if (classDot < 0) return null; // the receiver is a package path, not a class
     className = className.substring(classDot + 1);
     if (className.isEmpty()) return null;
-    return className + nameAndMethod.substring(dot) + calleeSignature.substring(aritySlash);
+    return className + parts.method() + "/" + parts.arity();
   }
 
   private static boolean hasSimpleNameReceiver(String calleeSignature) {
     if (calleeSignature == null) return false;
-    int slash = calleeSignature.lastIndexOf('/');
-    String typeAndMethod = slash < 0 ? calleeSignature : calleeSignature.substring(0, slash);
-    int dot = typeAndMethod.lastIndexOf('.');
-    if (dot < 0) return false; // no receiver type at all (e.g. "hasNext/0")
-    String receiverType = typeAndMethod.substring(0, dot);
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSignature);
+    if (parts == null || !parts.hasOwner()) return false; // no receiver type at all
+    String receiverType = parts.owner();
     return receiverType.indexOf('.') < 0;
   }
 
