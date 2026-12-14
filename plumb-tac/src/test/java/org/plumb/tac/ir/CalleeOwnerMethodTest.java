@@ -46,6 +46,8 @@ class CalleeOwnerMethodTest {
 
   private static final String DOT = ".";
   private static final String HASH = "#";
+  private static final String BACKSLASH = "\\";
+  private static final String SCOPE = "::";
 
   @Test
   @DisplayName("a dot owner is cut at the dot")
@@ -137,5 +139,37 @@ class CalleeOwnerMethodTest {
   void aSignatureThatNamesNothingNamesNoMethod() {
     assertThat(CalleeKeyNormalizer.methodNameOf("", DOT, HASH)).isEmpty();
     assertThat(CalleeKeyNormalizer.methodNameOf(null, DOT, HASH)).isNull();
+  }
+
+  @Test
+  @DisplayName("a double colon that ends the qualified name is the name")
+  void aDoubleColonThatEndsTheQualifiedNameIsTheName() {
+    // Scala spells its collection operators `owner.::`, and there the double colon IS
+    // the method's name -- there is no name behind it.
+    CalleeOwnerMethod split =
+        CalleeKeyNormalizer.splitOwnerMethod("owner.::", DOT, BACKSLASH, SCOPE);
+
+    assertThat(split.owner()).isEqualTo("owner");
+    assertThat(split.method()).isEqualTo("::");
+  }
+
+  @Test
+  @DisplayName("a PHP method is cut at the double colon")
+  void aPhpMethodIsCutAtTheDoubleColon() {
+    CalleeOwnerMethod split =
+        CalleeKeyNormalizer.splitOwnerMethod("\\PDO::query/1", DOT, BACKSLASH, SCOPE);
+
+    assertThat(split.owner()).isEqualTo("\\PDO");
+    assertThat(split.method()).isEqualTo("query");
+  }
+
+  @Test
+  @DisplayName("a PHP namespace is cut at the backslash")
+  void aPhpNamespaceIsCutAtTheBackslash() {
+    CalleeOwnerMethod split =
+        CalleeKeyNormalizer.splitOwnerMethod("App\\Support\\sanitize/1", DOT, BACKSLASH, SCOPE);
+
+    assertThat(split.owner()).isEqualTo("App\\Support");
+    assertThat(split.method()).isEqualTo("sanitize");
   }
 }

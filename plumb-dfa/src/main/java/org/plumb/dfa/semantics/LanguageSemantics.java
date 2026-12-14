@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.plumb.tac.ir.CalleeKeyNormalizer;
-import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.SourceLanguage;
 
 /**
@@ -239,18 +238,17 @@ public final class LanguageSemantics {
    * TaintBehaviour#UNKNOWN} here while the taint engine calls it {@code trim}. The conservative
    * default still applies to it: an unmodelled call preserves the taint.
    *
+   * <p><b>Why the cut is shared and not copied.</b> The taint engine and the guard tracker cut the
+   * same way; only the SEPARATORS differ, and the separators are a parameter of the shared reader.
+   *
    * @param calleeSig the callee key
    * @return the method name; empty when the key names none
    */
   static String methodNameOf(String calleeSig) {
     if (calleeSig == null || calleeSig.isEmpty()) return "";
-    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
-    if (parts == null) return "";
-    String head = parts.qualified();
-    int dot = head.lastIndexOf('.');
-    int backslash = head.lastIndexOf('\\');
-    int cut = Math.max(dot, backslash);
-    return cut < 0 ? head : head.substring(cut + 1);
+    // The two separators this reader cuts at: the dot and PHP's backslash. NOT the double
+    // colon -- see above.
+    return CalleeKeyNormalizer.methodNameOf(calleeSig, ".", "\\");
   }
 
   /**

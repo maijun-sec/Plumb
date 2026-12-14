@@ -1627,6 +1627,8 @@
                         <include>org/plumb/dfa/points/PointsToSolverCalleeKeySlashTest.java</include>
                         <include>org/plumb/dfa/checkers/controlflow/DeferredReleaseInLoopSlashTest.java</include>
                         <include>org/plumb/dfa/checkers/controlflow/OwnerSeparatorMethodNameTest.java</include>
+                        <include>org/plumb/dfa/taint/OwnerSeparatorFamilyTest.java</include>
+                        <include>org/plumb/dfa/semantics/LanguageSemanticsOwnerSeparatorTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

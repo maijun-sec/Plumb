@@ -191,6 +191,16 @@ public final class CalleeKeyNormalizer {
    * -- the same separator {@link #splitCalleeKey} uses. The arity is cut FIRST, before the owner is
    * looked for, so a module path that holds slashes of its own cannot be mistaken for one.
    *
+   * <p><b>Why a separator of MORE THAN ONE CHARACTER is treated differently.</b> A separator that
+   * is longer than one character is a NAME in some languages, not only a separator: Scala spells
+   * its collection operators {@code owner.::}, and there the double colon IS the method's name --
+   * there is no name behind it. A reader that cut at the double colon anyway would answer with an
+   * empty name and then ask about a method the program never wrote. So a separator longer than one
+   * character does not separate when nothing follows it, and the separator before it does.
+   *
+   * <p>A separator of ONE character still separates when it ends the qualified name, so a qualified
+   * name that ends in a dot answers with an empty method name -- the same answer it gave before.
+   *
    * @param sig the callee signature, in the {@code owner.method/arity} form
    * @param ownerSeparators the owner separators this language uses, e.g. "." and "#"
    * @return the owner and the method name; {@code null} only when the signature is null
@@ -204,6 +214,13 @@ public final class CalleeKeyNormalizer {
     for (String separator : ownerSeparators) {
       if (separator == null || separator.isEmpty()) continue;
       int found = qualified.lastIndexOf(separator);
+      // A separator longer than one character that ends the qualified name is the NAME
+      // (Scala's `owner.::`), not a separator: look for the one before it instead.
+      if (separator.length() > 1
+          && found >= 0
+          && found + separator.length() >= qualified.length()) {
+        found = qualified.lastIndexOf(separator, found - 1);
+      }
       if (found > at) {
         at = found;
         width = separator.length();

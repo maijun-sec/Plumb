@@ -30,6 +30,7 @@ import java.util.Set;
 import org.plumb.tac.ir.BinaryOperator;
 import org.plumb.tac.ir.CalleeKeyNormalizer;
 import org.plumb.tac.ir.CalleeKeyParts;
+import org.plumb.tac.ir.CalleeOwnerMethod;
 import org.plumb.tac.ir.TacBasicBlock;
 import org.plumb.tac.ir.TacCfg;
 import org.plumb.tac.ir.TacCfgBuilder;
@@ -367,12 +368,12 @@ public final class RegexGuardTracker {
     if (ins == null || ins.calleeSig == null) return null;
     int slash = ins.calleeSig.lastIndexOf('/');
     if (slash <= 0) return null;
-    String qualified = ins.calleeSig.substring(0, slash);
     // The qualified name is cut at the last separator, and PHP's separator is a backslash as well
-    // as a dot: the call arrives as "\preg_match/2".
-    int separator = Math.max(qualified.lastIndexOf('.'), qualified.lastIndexOf('\\'));
-    String owner = separator >= 0 ? qualified.substring(0, separator) : "";
-    String name = separator >= 0 ? qualified.substring(separator + 1) : qualified;
+    // as a dot: the call arrives as "\preg_match/2". The shared reader does the cut, so the
+    // question has one place to be answered.
+    CalleeOwnerMethod split = CalleeKeyNormalizer.splitOwnerMethod(ins.calleeSig, ".", "\\");
+    String owner = split.owner();
+    String name = split.method();
     // The script languages put the pattern in the RECEIVER of the test, so the pattern is the
     // first argument and the value the second -- there is no receiver slot to skip, and the
     // signature's arity is the test's own (one argument) rather than the call's.

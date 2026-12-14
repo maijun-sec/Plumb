@@ -631,7 +631,7 @@ Two further restrictions keep the check from suppressing a real finding:
   signature. The call completes normally when ANY of the variants does, so the disjunction is the
   sound reading and a vacuous one is refused.
 
-- `pathConditionForSink` (`:8009`) has a base-class implementation: the conflicting pair as a
+- `pathConditionForSink` (`:8000`) has a base-class implementation: the conflicting pair as a
   predicate, so the reader of a finding can see why it was suppressed. A subclass may override it
   with a predicate the solver can evaluate.
 - The semantics are unambiguous: the check is **only used to suppress false positives, never to
@@ -966,10 +966,9 @@ both measured:
 | a null signature | an NPE in one of the five | `null` in all five | the other two already answered `null` |
 
 **What is still separate.** The Jimple **paren** form (`pkg.Class#run(int):void`) is read by four ORM
-and servlet checkers, and the PHP backslash and C++ scope readers have not moved onto the new one yet.
-The paren form is a *declaration's* signature rather than a call's, and `canonicalCalleeKey` owns that
-shape; the backslash and the scope are a language's own owner separator, and the reader takes it as a
-parameter — so they are the next ones to move.
+and servlet checkers. The paren form is a *declaration's* signature rather than a call's, and
+`canonicalCalleeKey` owns that shape. The PHP backslash and the C++ scope are a language's own owner
+separator and the reader takes them as parameters, so they moved onto the reader in section 6.7.
 
 **Where it is pinned.** `CalleeOwnerMethodTest` (in `plumb-tac`) states the cut over the shapes that
 have no other witness: a dot owner, a hash owner, a name that owns nothing, a module path, a Go package
@@ -979,7 +978,66 @@ pins the five checkers against the one reader.
 
 **Why the matrix has two legs.** The reader can be broken two ways, and the witnesses have to catch
 both: the arity cut at the **first** slash — the defect section 6.2 is about — and the owner separator
-cut at the **first** occurrence. Each leg turns its own witnesses red.
+cut at the **first** occurrence. Each leg turns its own witnesses red. A third leg — the
+multi-character rule dropped — belongs to section 6.7, which is where that rule comes from.
+
+---
+
+### 6.7 The owner separator has a rule about separators that are names
+
+Section 6.6 gave the owner separator a reader of its own. Three contracts still cut the qualified
+name by hand — the taint engine's method-name read, the semantics table's read, and the guard
+tracker's owner read. They ask three different questions, and they cut the same way.
+
+**Why the reader needed one more rule.** Scala spells its collection operators `owner.::`, and there
+the double colon IS the method's name — there is no name behind it. A reader that cuts at the double
+colon anyway answers with an empty name, and then the contract it feeds asks about a method the
+program never wrote. So the shared reader now says it plainly: a separator of **more than one
+character** does not separate when nothing follows it, and the separator before it does. A separator
+of **one character** still separates when it ends the qualified name, so a qualified name that ends
+in a dot answers with an empty method name — the same answer it gave before.
+
+**What the three readers ask, and why they disagree on purpose.** The separators are a parameter, and
+each reader passes the ones its own question needs:
+
+| Reader | Separators | The question it asks |
+| --- | --- | --- |
+| `TaintedCheckerBase.methodNameOf` | `.`, `\`, `::` | "is this a **method** named trim?" — the answer is the last segment of the key whatever qualified it |
+| `LanguageSemantics.methodNameOf` | `.`, `\` | "is this the **global function** trim?" — the answer is about the whole qualified name |
+| `RegexGuardTracker.guardMatchOf` | `.`, `\` | "is this one of the standard library's own matchers?" — the owner has to be the module's own |
+
+The semantics table leaves the double colon alone on purpose: `\PDO::trim/1` is a PHP **method** that
+happens to be called trim, and a method must not inherit the semantics of the global function with
+the same name.
+
+**What did not change.** The three readers were compared with the shared reader over twenty-three
+shapes — the ordinary ones, a PHP method, a namespaced global function, a Python module, a Java
+class, a Scala operator, and the shapes where a separator ends the qualified name. The answers are
+the same on every one of them.
+
+The one place the shared reader and the copies disagree is a null signature: the reader answers
+`null`, and the taint engine's read used to answer an empty string. The two copies keep their own
+null guard, so their answers do not change — the disagreement stays inside the reader.
+
+**What the measurement decided.** Two candidate rules were measured against the copies they would
+replace, and the difference between them is not a matter of taste:
+
+| Candidate | Rule | Verdict |
+| --- | --- | --- |
+| plain | the owner ends at the last separator | wrong on `owner.::` — answers with an empty name |
+| named | a separator separates only when a name follows it | wrong on `owner.` — answers with the whole qualified name |
+| **multi** | a separator of more than one character does not separate when nothing follows it | **the answers match the copies on every shape** |
+
+**Where it is pinned.** `CalleeOwnerMethodTest` (in `plumb-tac`) states the rule over the shapes that
+have no other witness: a double colon that ends the qualified name, a PHP method, a PHP namespace.
+`OwnerSeparatorFamilyTest` (in `plumb-dfa`) pins the taint engine's read and the guard tracker's
+read, and `LanguageSemanticsOwnerSeparatorTest` (in `plumb-dfa`) pins the semantics table's read —
+including the double colon it deliberately does not cut at.
+
+**Why the matrix has a third leg.** The reader can now be broken three ways: the arity cut at the
+first slash, the owner separator cut at the first occurrence, and the multi-character rule dropped
+— which is what makes `owner.::` answer with an empty name again. Each leg turns its own witnesses
+red.
 
 ---
 

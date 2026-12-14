@@ -4905,7 +4905,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * <p><b>Why a double colon only separates when a name follows it.</b> Scala spells its collection
    * operators {@code owner.::}, and there the double colon IS the method's name -- with nothing
    * behind it. A key that ends in a double colon therefore has no member behind the separator, and
-   * the dot before it is the one that separates.
+   * the dot before it is the one that separates. The shared reader says exactly that, so this
+   * method hands it the three separators and takes the answer.
    *
    * <p><b>Why this reader and the semantics table's reader DELIBERATELY disagree.</b> They ask
    * DIFFERENT questions, and on PHP the answers have to differ. This one asks "is this a method
@@ -4918,22 +4919,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    */
   static String methodNameOf(String calleeSig) {
     if (calleeSig == null || calleeSig.isEmpty()) return "";
-    int slash = calleeSig.lastIndexOf('/');
-    String qualified = slash < 0 ? calleeSig : calleeSig.substring(0, slash);
-    int dot = qualified.lastIndexOf('.');
-    int backslash = qualified.lastIndexOf('\\');
-    int scope = qualified.lastIndexOf("::");
-    // A double colon separates an owner from a member only when a name FOLLOWS it:
-    // Scala's collection operators are spelled `owner.::`, and there the double
-    // colon IS the method's name.
-    if (scope >= 0 && scope + 2 >= qualified.length()) scope = -1;
-    // The name starts AFTER the rightmost separator, and the separators are
-    // one character wide except `::`, which is two.
-    int start = -1;
-    if (dot >= 0) start = dot + 1;
-    if (backslash >= 0) start = Math.max(start, backslash + 1);
-    if (scope >= 0) start = Math.max(start, scope + 2);
-    return start < 0 ? qualified : qualified.substring(start);
+    // The three separators this reader cuts at: the dot, PHP's backslash and PHP's double
+    // colon. The shared reader answers the same question for the readers that ask it, so
+    // the cut lives in one place.
+    return CalleeKeyNormalizer.methodNameOf(calleeSig, ".", "\\", "::");
   }
 
   /**
