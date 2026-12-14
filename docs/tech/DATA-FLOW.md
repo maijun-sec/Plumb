@@ -1386,6 +1386,21 @@ Measured: with the base class in a second file, Python still produced `<unknown>
 still produced the class the code was written in. The chain reaches a base class in the same file,
 and no further.
 
+**And a call produces the value the callee declares.** A session is very often made by a factory --
+`session = make_session()` -- and the factory says what it returns: `def make_session() -> Session`.
+The variable holds exactly that, so its type is known, and the call on the variable has an owner.
+Before, the variable had no type at all: Python's key was `<unknown>.get/2`, and PHP's was the class
+the code was written in -- which is worse than a missing owner.
+
+So both sidecars read the declaration: the function's own `->` annotation, or a method's; in PHP the
+method's declared return type. The declaration is the source's own statement about the result, and
+a factory from another file or another module declares nothing this sidecar can see -- so the
+variable stays untyped, and that is the honest answer.
+
+**The receiver has to be known too.** A factory held in an attribute -- `self.factory.create()` --
+is only reached when the attribute's type is known. In Python an assignment that BUILDS a class
+says what the attribute is: `self.factory = Factory()` names the class, so no annotation is needed.
+
 **The decorator is not the cause.** The symptom was first seen on a class carrying a decorator,
 and the decorator was the wrong suspect: measured, the owner is lost the same way with and
 without one. The trigger is the receiver's type being unnameable, which a decorated class merely
@@ -1395,7 +1410,10 @@ made more likely -- a framework's class is usually imported by a decorated servi
 `PythonUnresolvedTypeOwnerTest` and `PhpUnresolvedTypeOwnerTest` (in `plumb-frontend`) drive the
 REAL sidecars: one says the annotation's name reaches the key, another says a receiver nothing
 names still has no owner, and two more say the base class's own declaration reaches the key -- the
-class that extends it and the class that extends nothing.
+class that extends it and the class that extends nothing. `PythonCallResultTypeTest` and
+`PhpCallResultTypeTest` drive the same sidecars for the call's RESULT: one says a variable bound
+to a call holds the type the callee declares, and one says a call that declares nothing leaves the
+variable untyped.
 
 ## 7. Number of rules
 

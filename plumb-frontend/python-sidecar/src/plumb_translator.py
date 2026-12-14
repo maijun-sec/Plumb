@@ -472,7 +472,11 @@ class Translator:
         # from the class it extends -- ``class UserService(BaseService)`` reads
         # ``self.session`` although ``BaseService`` is what declares it -- so
         # the lookup walks this chain.
-        self.class_bases = {}
+        #
+        # The table is keyed by the class's IDENTITY, not by its name: the
+        # table above (``class_bases``) is keyed by the name and holds the
+        # names of the bases, and the two answer different questions.
+        self.class_base_identities = {}
         # The identity of each class, by the path of names that leads to it.
         # A base class is written by the name the source gives it, and this
         # table is what turns that name into the identity the attribute table
@@ -1720,7 +1724,7 @@ class Translator:
         # its attributes are already in the table the chain walk reads.
         base_identity = self.base_identity_of(node, outer_class)
         if base_identity:
-            self.class_bases[identity] = base_identity
+            self.class_base_identities[identity] = base_identity
         outer = self.state
         # The bases are evaluated where the class statement is written, and
         # before the class body runs.
@@ -2557,6 +2561,11 @@ class Translator:
                 self.state.types[name] = function.id
             elif isinstance(function, ast.Attribute) and function.attr in self.defined_classes:
                 self.state.types[name] = function.attr
+            else:
+                # A call's RESULT: the type the callee declares it returns.
+                returned = self.return_type_of_call(value)
+                if returned:
+                    self.state.types[name] = returned
         elif isinstance(value, ast.Name):
             source = self.state.types.get(value.id)
             if source:
@@ -4325,6 +4334,47 @@ class Translator:
             return self.annotation_name(node.returns)
         return None
 
+    def return_type_of_call(self, node):
+        """The type a call returns, when the callee declares one.
+
+        <p>The callee DECLARES what it returns: a module function's ``->``
+        annotation, or a method's. The declaration is the source's own
+        statement about the result, and the result is what a variable bound to
+        the call holds.
+
+        <p><b>Why this is asked at all.</b> A session is very often made by a
+        factory -- ``session = make_session()`` -- and the ORM's rules match
+        on the owner's name. Without the declared return type the variable has
+        no type, the call on it has no owner, and the rules never see it.
+
+        <p><b>Why it does not resolve the callee.</b> The resolution lowers the
+        receiver and reports what it could not make sense of, so it cannot be
+        asked twice. This asks the same question and only the part of it this
+        needs: which function or method is called.
+
+        @param node the call
+        @return the type's name, or None when nothing declares one
+        """
+        function = node.func
+        if isinstance(function, ast.Name):
+            definition = self.defined_functions.get(function.id)
+            if definition is None:
+                return None
+            return self.annotation_name(definition.returns)
+        if isinstance(function, ast.Attribute):
+            owner = self.type_of_receiver(function.value)
+            if owner is None:
+                return None
+            method = self.class_methods.get((owner, function.attr))
+            if method is None:
+                # The receiver may name its class by its identity, and the
+                # methods are keyed by the class's name.
+                method = self.class_methods.get((owner.split(".")[-1], function.attr))
+            if method is None:
+                return None
+            return self.annotation_name(method.returns)
+        return None
+
     def resolve_construction(self, node):
         """The class a call CONSTRUCTS, when the call constructs one.
 
@@ -4756,7 +4806,7 @@ class Translator:
             found = self.attribute_types.get((current, attribute))
             if found:
                 return found
-            current = self.class_bases.get(current)
+            current = self.class_base_identities.get(current)
         return None
 
     def base_identity_of(self, node, outer_class):
@@ -4793,6 +4843,9 @@ class Translator:
         method is lowered before the constructor that fills the attribute in
         would have run.
         """
+        # A construction names the class it builds, so it is read FIRST: an
+        # annotation is more specific and overwrites it.
+        self.collect_constructed_attribute_types(node, identity)
         for statement in node.body:
             if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if statement.name == "__init__":
@@ -4803,6 +4856,47 @@ class Translator:
                     annotation = self.annotation_name(statement.annotation)
                     if annotation:
                         self.attribute_types[(identity, target.attr)] = annotation
+
+    def collect_constructed_attribute_types(self, node, identity):
+        """The types the class's own attributes carry, when a construction names them.
+
+        <p>``self.factory = Factory()`` builds an instance of a class the
+        module declares, and that IS the attribute's type. The construction
+        names the class, so the source says it -- without an annotation.
+
+        <p>The assignment is read out of the METHODS, because that is where an
+        attribute is filled in: the class body only holds the declarations.
+        """
+        for statement in node.body:
+            if not isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for inner in ast.walk(statement):
+                if not isinstance(inner, ast.Assign):
+                    continue
+                for target in inner.targets:
+                    if not (
+                        isinstance(target, ast.Attribute) and self.is_self(target.value)
+                    ):
+                        continue
+                    name = self.constructed_class_name(inner.value)
+                    if name:
+                        self.attribute_types[(identity, target.attr)] = name
+
+    def constructed_class_name(self, value):
+        """The class a construction builds, when the module declares it.
+
+        <p>A class from another module names nothing this sidecar knows, so it
+        is not a type: the attribute stays untyped, and the call on it stays
+        without an owner.
+        """
+        if not isinstance(value, ast.Call):
+            return None
+        function = value.func
+        if isinstance(function, ast.Name) and function.id in self.defined_classes:
+            return function.id
+        if isinstance(function, ast.Attribute) and function.attr in self.defined_classes:
+            return function.attr
+        return None
 
     def collect_constructor_attribute_types(self, node, identity):
         """The attribute types the constructor's parameters carry.
@@ -5293,9 +5387,10 @@ class Translator:
         """The type of an expression, when the source says so."""
         if isinstance(node, ast.Name):
             return self.state.types.get(node.id)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            if node.func.id in self.defined_classes:
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id in self.defined_classes:
                 return node.func.id
+            return self.return_type_of_call(node)
         return None
 
     def tac_type_of_expression(self, node):

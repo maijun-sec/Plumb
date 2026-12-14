@@ -762,6 +762,11 @@ export class Translator {
     // The declared parameter NAMES, by the same key. A named argument binds
     // by name, so the call site has to know what the callee calls them.
     this.declaredParameterNames = new Map();
+    // The types the file's functions and methods DECLARE they return, by the
+    // same key the arities use. A call's result is what the callee says it
+    // returns, and a variable bound to the call holds that result -- so the
+    // declaration is what names the variable's type.
+    this.declaredReturnTypes = new Map();
     // The types the classes' own properties carry, by the class that owns
     // the property and the property's name. A method's receiver is often a
     // PROPERTY of the class -- `$this->em` -- and the receiver's type is
@@ -826,6 +831,22 @@ export class Translator {
    * @param {string} namespace the namespace they are in
    */
   collectBindings(children, namespace) {
+    const outer = this.namespace;
+    this.namespace = namespace;
+    try {
+      this.collectBindingsIn(children, namespace);
+    } finally {
+      this.namespace = outer;
+    }
+  }
+
+  /**
+   * The declarations of one namespace block.
+   *
+   * @param {object[]} children the statements of the block
+   * @param {string} namespace the namespace they are in
+   */
+  collectBindingsIn(children, namespace) {
     for (const child of children) {
       if (!child || typeof child !== "object") continue;
       if (child.kind === "namespace") {
@@ -846,6 +867,10 @@ export class Translator {
         const qualified = this.qualifyFunction(name, namespace);
         this.declaredArities.set(qualified, this.declaredArityOf(child));
         this.declaredParameterNames.set(qualified, this.parameterNamesOf(child));
+        const returnType = this.declaredReturnTypeName(child);
+        if (returnType) {
+          this.declaredReturnTypes.set(qualified, returnType);
+        }
         continue;
       }
       if (child.kind === "class" || child.kind === "trait") {
@@ -871,6 +896,10 @@ export class Translator {
           `${qualified}::${methodName}`,
           this.parameterNamesOf(member),
         );
+        const returnType = this.declaredReturnTypeName(member);
+        if (returnType) {
+          this.declaredReturnTypes.set(`${qualified}::${methodName}`, returnType);
+        }
         if (methodName === "__construct") {
           // The CONSTRUCTOR is lowered as `<init>`, and a `new` names the
           // constructor as `<fqcn>.<init>/n`. The arity has to be
@@ -4671,6 +4700,16 @@ export class Translator {
       }
       return;
     }
+    if (value.kind === "call") {
+      // `$em = SessionFactory::create();` -- the callee DECLARES what it
+      // returns, and the variable holds the result of the call. The
+      // declaration is the source's own statement about the result.
+      const type = this.declaredReturnTypeOfCall(value);
+      if (type) {
+        this.state.types.set(name, type);
+      }
+      return;
+    }
     if (value.kind !== "new") return;
     const what = value.what;
     if (!what) return;
@@ -4788,6 +4827,64 @@ export class Translator {
       const found = this.propertyTypes.get(`${current}\u0000${name}`);
       if (found) return found;
       current = this.classParents.get(current) ?? null;
+    }
+    return null;
+  }
+
+  /**
+   * The type a function or a method DECLARES it returns, or null.
+   *
+   * <p>A function that returns nothing declares `void`, and `void` names no
+   * class -- so there is no type a caller of it can hold. `never` says the
+   * function does not return at all, which is no type either.
+   *
+   * @param {object} node the function or method declaration
+   * @return {string|null} the declared type, or null when there is none
+   */
+  declaredReturnTypeName(node) {
+    const type = this.typeNameOf(node?.type);
+    if (!type || type === "void" || type === "never") return null;
+    return type;
+  }
+
+  /**
+   * The type the callee of a call DECLARES it returns.
+   *
+   * <p>A function or a method of this file declares its return type, and the
+   * result of the call is a value of that type. The declaration is the
+   * source's own statement about it.
+   *
+   * <p><b>Why this is asked at all.</b> An entity manager is very often made
+   * by a factory -- `$em = EntityManager::create($conn);` -- and the ORM's
+   * rules match on the owner's name. Without the declared return type the
+   * variable has no type, the call on it has no owner, and the rules never
+   * see it.
+   *
+   * <p><b>Why it does not resolve the callee.</b> The callee's resolution
+   * lowers the receiver and reports what it could not make sense of, so it
+   * cannot be asked twice. This asks the same question the resolution does,
+   * and only the part of it this needs: which function or method is called.
+   *
+   * @param {object} node the call node
+   * @return {string|null} the declared type, or null when nothing declares one
+   */
+  declaredReturnTypeOfCall(node) {
+    const what = node?.what;
+    if (!what) return null;
+    if (what.kind === "name" || what.kind === "identifier") {
+      const qualified = this.qualifiedFunctionNameOf(what);
+      return this.declaredReturnTypes.get(qualified) ?? null;
+    }
+    if (what.kind === "staticlookup") {
+      const owner = this.resolveStaticOwner(what);
+      const member = this.nameText(what.offset) ?? "";
+      return this.declaredReturnTypes.get(`${owner}::${member}`) ?? null;
+    }
+    if (what.kind === "propertylookup" || what.kind === "nullsafepropertylookup") {
+      const receiverType = this.typeOfReceiver(what.what);
+      if (!receiverType) return null;
+      const member = this.nameText(what.offset) ?? "";
+      return this.declaredReturnTypes.get(`${receiverType}::${member}`) ?? null;
     }
     return null;
   }
