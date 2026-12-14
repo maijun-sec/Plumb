@@ -723,7 +723,7 @@ public final class PointsToSolver {
   }
 
   /** The bare method name of a callee signature, or {@code null} when it has none. */
-  private static String bareName(String sig) {
+  static String bareName(String sig) {
     CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(sig);
     if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return null;
     String name = parts.method();
@@ -1592,7 +1592,7 @@ public final class PointsToSolver {
    * names no class names a method of the CALLER's own class, and the caller knows that class --
    * which is why the table holds the class-qualified names as well as the bare one.
    */
-  private String resolveCallee(TacInstruction ins) {
+  String resolveCallee(TacInstruction ins) {
     String sig = ins.calleeSig;
     if (sig == null || sig.isEmpty()) return null;
     if (functions.containsKey(sig)) return sig;
@@ -1630,7 +1630,7 @@ public final class PointsToSolver {
    * @param ins the NEW instruction
    * @return the class's simple name, or null when the instruction names no class
    */
-  private static String constructedClassName(TacInstruction ins) {
+  static String constructedClassName(TacInstruction ins) {
     if (ins == null) return null;
     if (ins.ctorType != null && ins.ctorType.kind() == TacType.Kind.CLASS) {
       String name = ins.ctorType.className();

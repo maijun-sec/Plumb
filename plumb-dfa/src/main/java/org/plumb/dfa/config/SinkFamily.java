@@ -444,7 +444,7 @@ public final class SinkFamily {
      * <p>The signature shape is {@code Type.method/arity}: the type is what remains after dropping
      * the trailing method name and the arity.
      */
-    private static String receiverTypeOf(String calleeSignature) {
+    static String receiverTypeOf(String calleeSignature) {
       CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSignature);
       if (parts == null || !parts.hasOwner()) return null;
       return parts.owner();
@@ -1092,10 +1092,12 @@ public final class SinkFamily {
     if (classDot < 0) return null; // the receiver is a package path, not a class
     className = className.substring(classDot + 1);
     if (className.isEmpty()) return null;
-    return className + parts.method() + "/" + parts.arity();
+    // The class name, then the method name, then the arity: the dot between the class and the
+    // method is part of the spelling, and a signature without it names nothing.
+    return className + "." + parts.method() + "/" + parts.arity();
   }
 
-  private static boolean hasSimpleNameReceiver(String calleeSignature) {
+  static boolean hasSimpleNameReceiver(String calleeSignature) {
     if (calleeSignature == null) return false;
     CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSignature);
     if (parts == null || !parts.hasOwner()) return false; // no receiver type at all

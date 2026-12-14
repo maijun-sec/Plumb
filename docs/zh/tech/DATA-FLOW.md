@@ -773,6 +773,86 @@ owner 和方法名。这条规矩在仓库里被写了十五遍，所以现在�
 
 ---
 
+### 6.5 每处读 callee 签名的地方都有自己的证人
+
+§6.4 说的是这份解析只有一处。它没有说的是：被折进来的那些读法能不能**被改坏** —— 也就是说，
+后来改动其中一处时，会不会被发现。回退矩阵回答了这个问题，答案是不能：上一轮折进来的十处读法，
+一处自己的证人也没有，它们只被语料钉住。
+
+没有单元测试够得着的读法，就是一次改动可以在没有任何测试察觉的情况下改坏的读法。所以这十处要
+补证人 —— 但先要**量**清楚其中哪些**能**被证人，因为一个不可能失败的证人不是证人。
+
+**这个问题是怎么量的。** 对每一处读法都问两遍同一个问题：一遍用现在的共享解析，一遍把它切回
+**第一个**斜杠 —— 也就是这一整轮工作要对付的那个缺陷。两份答案做差集。答案在缺陷下不变的读法，
+就不可能被这个缺陷证人，而这是关于那处读法的事实，不是测量的疏漏。
+
+**量出来的结果。** 十处里有九处的答案会变，一处不会。
+
+| 读法 | 答案会变吗 | 它回答什么 |
+| --- | --- | --- |
+| `SinkFamily.moduleStripped` | 会 | 去掉模块之后剩下什么类名 |
+| `SinkFamily.SinkPattern.receiverTypeOf` | 会 | 这个签名的 receiver 类型 |
+| `SinkFamily.hasSimpleNameReceiver` | 会 | receiver 是不是简单名 |
+| `PointsToSolver.bareName` | 会 | 容器调用的方法名 |
+| `PointsToSolver.resolveCallee` | 会 | 一个调用落到哪个声明 |
+| `PointsToSolver.constructedClassName` | 会 | 构造器构造的是哪个类 |
+| `UncontrolledRecursionChecker.isSelfRecursion` | 会 | 这个调用是不是又进了自己 |
+| `DeferredReleaseInLoopChecker.isRelease` | 会 | 这个调用是不是释放了什么 |
+| `LanguageSemantics.methodNameOf` | 会 | callee 的方法名 |
+| `ReturnsItsArgument.argumentIndex` | **不会** | 哪个参数被原样交还 |
+
+**那一处无法被证人的。** `ReturnsItsArgument` 的表里放的是引擎自己的 callee 名（不带参数个数），
+比如 `Object.freeze`、`Object.seal`，没有一个带斜杠。这处读法把末尾的参数个数剥掉，再拿剩下的
+去查表，所以限定名里带斜杠的签名，只能查出一个表里没有的键。每一组试过的签名，两种切法给出的
+答案都一样 ⇒ 这处读法**不可观测**，写不出一个诚实的证人。这里把它记成一条已知的边界，而不是
+把它打扮成一个已覆盖的用例。
+
+**哪些形状带斜杠。** 有两个前端把斜杠放进了类名前面：
+
+- **脚本**前端把类名写成它所在目录的名字，所以模块里的一个调用读作 `modA/store.UserStore.run/1`；
+- **Go** 的类型名是 `import/path.Name`，所以嵌套包里的包级函数读作 `database/sql.Open/1`，
+  `*sql.DB` 的方法读作 `database/sql.DB.Close/0`。
+
+两种形状都带**两个**斜杠，而参数个数的分隔符是最后那个。这不是边角情况：sink 目录里有
+`^database/sql\.Open(/\d+)?`、`^os/exec\.Command(/\d+)?`、`^net/http\.SetCookie(/\d+)?` 这些条目 ——
+它们的 owner 本身就是一个带斜杠的路径。
+
+**第一个证人抓到的缺陷。** 新的证人里第一个**首跑即红**。`SinkFamily.moduleStripped` 在上一轮被
+改成从共享解析里读类名和方法名，而这次改写把两者之间的点弄丢了：它产出的是 `UserStorerun/1`，
+一个什么都没指到的签名。上一轮的语料看不见它 —— 这个形状要求 receiver 带模块，**并且**目录里的
+模式按简单类名写，而语料里没有这种用例 —— 上一轮的证人也看不见它，因为它们没覆盖这处读法。
+这就是一处没有证人的读法从外面看到的样子：引入缺陷的那次改动是绿的。
+
+**每个新证人钉住什么。**
+
+| 证人 | 它钉住的读法 |
+| --- | --- |
+| `SinkFamilyModuleReceiverTest` | 带模块的 receiver 仍能匹配到按类名写的那一族 |
+| `SinkFamilyReceiverTypeTest` | receiver 类型是整个读下来的 |
+| `PointsToSolverCalleeKeySlashTest` | 调用能被解析、构造器能说出自己的类、容器仍保有它的裸名 |
+| `DeferredReleaseInLoopSlashTest` | 释放是按方法名被认出来的 |
+| `UncontrolledRecursionSlashTest` | owner 带斜杠时自调用仍被认出来 |
+| `LanguageSemanticsSlashTest` | 方法名是从限定名里读出来的 |
+
+为此有六个辅助方法改成了包级可见：`SinkFamily.SinkPattern.receiverTypeOf`、
+`SinkFamily.hasSimpleNameReceiver`、`PointsToSolver.bareName`、`PointsToSolver.resolveCallee`、
+`PointsToSolver.constructedClassName`，以及 `DeferredReleaseInLoopChecker.isRelease`。这个仓库本来
+就这么干：`UncontrolledRecursionChecker.isSelfRecursion` 和 `LanguageSemantics.methodNameOf` 当初
+就是包级可见的，理由一样。
+
+**答案会变、但行为不会变的三处。** 九处里有三处属于这种：`receiverTypeOf`、`hasSimpleNameReceiver`
+和 `bareName`。它们的答案在缺陷下会变，而它们的消费者把差异盖住了。按简单类名写的模式拿 receiver
+类型去比，而 `null` 和带模块的 owner 都不是简单名。宽松（relaxed）变体这道闸门只在前端解析不出
+receiver 类型时才有意义，而会改变它答案的那些带斜杠 owner，本来就被严格形式匹配上了。裸名是用来
+做分支的，而错值是 owner 的第一段路径，它跟这条规则认识的容器操作名一个都对不上。所以这三处的
+证人钉的是**读法**，不是端到端的行为 —— 把这一点说清楚才是重点。
+
+**本机量不了的部分。** 发出延迟调用的正是 Go 侧车，它确实会发：`defer` 语句被降级成带
+`Effect: "DEFERRED"` 的调用。本机跑不了它，所以 Go 语料与 Go 前端在这里仍然是没有测过的。Go 的
+**形状**是量过的 —— 它们就在上面的证人里 —— 而一个真正的 Go 程序没有被扫过。
+
+---
+
 ## 7. 规则数量
 
 「多少条规则」有两个不同的口径，文档早期混用了：

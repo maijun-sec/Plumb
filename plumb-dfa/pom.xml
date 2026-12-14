@@ -1620,6 +1620,12 @@
                              arity. The same rule, on the resolution that decides
                              whether the edge is built at all. -->
                         <include>org/plumb/dfa/cg/CalleeResolutionSlashTest.java</include>
+                        <include>org/plumb/dfa/checkers/taint/UncontrolledRecursionSlashTest.java</include>
+                        <include>org/plumb/dfa/semantics/LanguageSemanticsSlashTest.java</include>
+                        <include>org/plumb/dfa/config/SinkFamilyModuleReceiverTest.java</include>
+                        <include>org/plumb/dfa/config/SinkFamilyReceiverTypeTest.java</include>
+                        <include>org/plumb/dfa/points/PointsToSolverCalleeKeySlashTest.java</include>
+                        <include>org/plumb/dfa/checkers/controlflow/DeferredReleaseInLoopSlashTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

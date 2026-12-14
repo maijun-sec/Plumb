@@ -840,6 +840,99 @@ every witness that pins the cut **red** at once, and restoring it turns them gre
 
 ---
 
+### 6.5 Every read of a callee signature has a witness of its own
+
+Section 6.4 says the parse lives in one place. It does not say that a read which was folded into it
+can be **broken** — that a later edit to one of them would be noticed. The rollback matrix answered
+that question, and the answer was no: of the ten reads the previous round folded in, none had a
+witness of its own. They were held in place by the corpus and by nothing else.
+
+A read no unit test reaches is a read a later edit can break without any test noticing. So the ten
+were given witnesses — but only after measuring which of them *can* be witnessed, because a witness
+that cannot fail is not a witness.
+
+**How the question was measured.** The same question was asked twice of every read: once with the
+shared parse as it is, and once with it cut at the **first** slash — the defect this whole line of
+work is about. The two answers were diffed. A read whose answer does not change under the defect
+cannot be witnessed by that defect, and that is a fact about the read rather than a gap in the
+measurement.
+
+**What the measurement says.** Nine of the ten answers change. One does not.
+
+| The read | The answer changes? | What it answers |
+| --- | --- | --- |
+| `SinkFamily.moduleStripped` | yes | the class name left once the module is dropped |
+| `SinkFamily.SinkPattern.receiverTypeOf` | yes | the receiver type of the signature |
+| `SinkFamily.hasSimpleNameReceiver` | yes | whether the receiver is a simple name |
+| `PointsToSolver.bareName` | yes | the method name of a container call |
+| `PointsToSolver.resolveCallee` | yes | the declaration a call reaches |
+| `PointsToSolver.constructedClassName` | yes | the class a constructor builds |
+| `UncontrolledRecursionChecker.isSelfRecursion` | yes | whether a call re-enters its own method |
+| `DeferredReleaseInLoopChecker.isRelease` | yes | whether a call releases something |
+| `LanguageSemantics.methodNameOf` | yes | the method name of a callee |
+| `ReturnsItsArgument.argumentIndex` | **no** | which argument a call hands back |
+
+**The one that cannot be witnessed.** `ReturnsItsArgument`'s table holds the engine's own callee
+names without an arity — `Object.freeze`, `Object.seal` — and none of them holds a slash. The read
+strips an arity off the end and looks the rest up, so a signature whose qualified name holds a slash
+can only produce a key the table does not have. The answer is the same under both cuts for every
+signature tried, which makes this read **not observable**: no honest witness can be written for it.
+It is recorded here as a known limit rather than dressed up as a covered case.
+
+**The shapes that hold a slash.** Two front ends put a slash of their own in front of the class name:
+
+- a **script** front end names the class behind the directory the file lives in, so a call inside a
+  module reads `modA/store.UserStore.run/1`;
+- a **Go** type is named `import/path.Name`, so a package-level function in a nested package reads
+  `database/sql.Open/1` and a method of `*sql.DB` reads `database/sql.DB.Close/0`.
+
+Both hold **two** slashes, and the arity separator is the last one. This is not a corner case: the
+sink catalogue has a row for `^database/sql\.Open(/\d+)?`, for `^os/exec\.Command(/\d+)?` and for
+`^net/http\.SetCookie(/\d+)?` among others — patterns whose owner *is* a slash-bearing path.
+
+**The defect the first witness found.** The first of the new witnesses failed on its first run.
+`SinkFamily.moduleStripped` had been rewritten in the previous round to read the class and the method
+off the shared parse, and the rewrite dropped the dot between them: it produced `UserStorerun/1`, a
+signature that names nothing. The previous round's corpus could not see it — the shape needs a
+module-qualified receiver *and* a pattern that names the class by its simple name, and the corpus has
+no such case — and neither could its witnesses, because they did not cover that read. That is what a
+read without a witness looks like from the outside: the round that introduced the defect was green.
+
+**What each new witness pins.**
+
+| The witness | The read it pins |
+| --- | --- |
+| `SinkFamilyModuleReceiverTest` | a module-qualified receiver still matches the family that names the class |
+| `SinkFamilyReceiverTypeTest` | the receiver type is read whole |
+| `PointsToSolverCalleeKeySlashTest` | a call resolves, a constructor names its class, a container keeps its bare name |
+| `DeferredReleaseInLoopSlashTest` | a release is found by its method name |
+| `UncontrolledRecursionSlashTest` | a self-call is recognised under an owner that holds a slash |
+| `LanguageSemanticsSlashTest` | the method name is read from the qualified name |
+
+Six helpers became package-private for this: `SinkFamily.SinkPattern.receiverTypeOf`,
+`SinkFamily.hasSimpleNameReceiver`, `PointsToSolver.bareName`, `PointsToSolver.resolveCallee`,
+`PointsToSolver.constructedClassName` and `DeferredReleaseInLoopChecker.isRelease`. The codebase
+already reads helpers this way when a test needs them — `UncontrolledRecursionChecker.isSelfRecursion`
+and `LanguageSemantics.methodNameOf` are package-private for exactly this reason.
+
+**Where the answer changes but the behaviour does not.** Three of the nine: `receiverTypeOf`,
+`hasSimpleNameReceiver` and `bareName`. Their answers change under the defect, and their consumers
+mask the difference. The bare-class pattern compares the receiver type with a *simple* name, and
+neither `null` nor a module-qualified owner is one. The relaxed-variant gate matters only where a
+front end could not resolve the receiver, and the slash-bearing owners that would change its answer
+are matched by the strict form anyway. The bare name is switched on, and the wrong value is the
+owner's first path segment, which matches none of the container operation names the rule knows.
+Their witnesses therefore pin the **reading**, not an end-to-end behaviour — and saying so is the
+point.
+
+**What this machine cannot measure.** The Go sidecar is what emits the deferred call that
+`DeferredReleaseInLoopChecker` reads, and it does emit it: the `defer` statement is lowered with
+`Effect: "DEFERRED"`. What this machine cannot do is run it, so the Go corpus and the Go front end
+remain unmeasured here. The Go *shapes* are measured — they are in the witnesses above — but a Go
+program has not been scanned in this round.
+
+---
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:

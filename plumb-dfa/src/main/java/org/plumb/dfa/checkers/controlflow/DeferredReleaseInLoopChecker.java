@@ -172,7 +172,7 @@ public final class DeferredReleaseInLoopChecker implements DfaChecker {
    * <p>The method name is the last segment of the signature: {@code os.File.Close/0} ends in {@code
    * Close/0}, so the name is matched without the arity.
    */
-  private static boolean isRelease(String calleeSig) {
+  static boolean isRelease(String calleeSig) {
     if (calleeSig == null) return false;
     CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(calleeSig);
     if (parts == null) return false;
