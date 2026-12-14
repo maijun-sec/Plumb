@@ -1366,6 +1366,26 @@ worse than a missing one: the key named a method of the application's own class.
 reads the class body's property types before it lowers the class's members, and a property read
 carries its type into the local variable it is copied to.
 
+**And a class inherits its attributes and properties.** The table is keyed by the class that
+DECLARES the attribute, so a subclass that reads an attribute its base class declares found
+nothing: the attribute is not in the subclass's own body. That is a common shape -- an abstract
+service that keeps the session, the entity manager or the repository in one place, and the concrete
+services that extend it -- and it lost the owner in both languages. Measured: in Python the call
+key was `<unknown>.get/2` where the base class said `Session`, and in PHP it was the class the code
+was written in, where the base class said `EntityManager`.
+
+So both sidecars now walk the base classes when they look an attribute up: the class itself first,
+then the class it extends, and so on. That is the order the language resolves the name in, so a
+subclass that redeclares the attribute shadows the base's. The walk is bounded by the classes the
+module declares: a base class the program does not declare -- a framework's base class -- names no
+identity, and the chain stops there.
+
+**What the walk does not reach.** A base class in ANOTHER file is not visible: a sidecar translates
+one file at a time, and the class it extends is a name in that file rather than a class it has read.
+Measured: with the base class in a second file, Python still produced `<unknown>.get/2` and PHP
+still produced the class the code was written in. The chain reaches a base class in the same file,
+and no further.
+
 **The decorator is not the cause.** The symptom was first seen on a class carrying a decorator,
 and the decorator was the wrong suspect: measured, the owner is lost the same way with and
 without one. The trigger is the receiver's type being unnameable, which a decorated class merely
@@ -1373,8 +1393,9 @@ made more likely -- a framework's class is usually imported by a decorated servi
 
 **Where it is pinned.** `TsUnresolvedTypeOwnerTest`, `ArktsUnresolvedTypeOwnerTest`,
 `PythonUnresolvedTypeOwnerTest` and `PhpUnresolvedTypeOwnerTest` (in `plumb-frontend`) drive the
-REAL sidecars: one says the annotation's name reaches the key, and the other says a receiver
-nothing names still has no owner.
+REAL sidecars: one says the annotation's name reaches the key, another says a receiver nothing
+names still has no owner, and two more say the base class's own declaration reaches the key -- the
+class that extends it and the class that extends nothing.
 
 ## 7. Number of rules
 

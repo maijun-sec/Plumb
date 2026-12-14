@@ -767,6 +767,12 @@ export class Translator {
     // PROPERTY of the class -- `$this->em` -- and the receiver's type is
     // what a call's owner is named after.
     this.propertyTypes = new Map();
+    // The class each class extends, by the extending class's qualified name. A
+    // class that keeps its receiver in a property INHERITS that property from
+    // the class it extends -- `class UserService extends BaseService` reads
+    // `$this->em` although `BaseService` is what declares it -- so the lookup
+    // walks this chain.
+    this.classParents = new Map();
     // The type declarations the file's classes, interfaces, enums and traits
     // make. They are the file's type surface; the response's `types` key
     // carries them.
@@ -1736,6 +1742,15 @@ export class Translator {
    */
   lowerClassBody(node, functions, qualified) {
     const owner = qualified ?? this.qualifyClass(this.nameText(node.name));
+    // The class this one extends. PHP resolves a parent class when the class
+    // declaration is compiled, so the parent is always already lowered -- and
+    // its properties are already in the table the chain walk reads.
+    if (node.kind === "class") {
+      const parent = this.superTypeOf(node);
+      if (parent) {
+        this.classParents.set(owner, parent);
+      }
+    }
     // The class's own properties are read BEFORE its members are lowered: a
     // method's receiver is often one of them.
     this.collectPropertyTypes(node, owner);
@@ -4751,7 +4766,30 @@ export class Translator {
     if (!base || base.kind !== "variable" || base.name !== "this") return null;
     const name = this.nameText(node.offset) ?? "";
     if (!name) return null;
-    return this.propertyTypes.get(`${this.enclosingClassName()}\u0000${name}`) ?? null;
+    return this.propertyTypeInChain(this.enclosingClassName(), name);
+  }
+
+  /**
+   * The type of a property, in the class or in a class it extends.
+   *
+   * <p>The chain is walked in the order PHP resolves it: the class itself
+   * first, then the class it extends, and so on. A class that redeclares a
+   * property of its parent shadows the parent's.
+   *
+   * @param {string} owner the class the property is read on
+   * @param {string} name the property's name
+   * @return {string|null} the type, or null when nothing says what it is
+   */
+  propertyTypeInChain(owner, name) {
+    const seen = new Set();
+    let current = owner;
+    while (current && !seen.has(current)) {
+      seen.add(current);
+      const found = this.propertyTypes.get(`${current}\u0000${name}`);
+      if (found) return found;
+      current = this.classParents.get(current) ?? null;
+    }
+    return null;
   }
 
   /**

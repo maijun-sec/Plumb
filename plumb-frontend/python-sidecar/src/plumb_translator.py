@@ -467,6 +467,17 @@ class Translator:
         # type is what a call's owner is named after. The class body says
         # what the attribute is.
         self.attribute_types = {}
+        # The class each class extends, by the extending class's identity. A
+        # class that keeps its receiver in an attribute INHERITS that attribute
+        # from the class it extends -- ``class UserService(BaseService)`` reads
+        # ``self.session`` although ``BaseService`` is what declares it -- so
+        # the lookup walks this chain.
+        self.class_bases = {}
+        # The identity of each class, by the path of names that leads to it.
+        # A base class is written by the name the source gives it, and this
+        # table is what turns that name into the identity the attribute table
+        # is keyed by.
+        self.class_identities = {}
         # The function nodes that are methods, so that the receiver is not
         # counted twice in a method's arity.
         self.method_nodes = set()
@@ -1703,6 +1714,13 @@ class Translator:
         class_name = node.name
         class_path = "%s.%s" % (outer_class, class_name) if outer_class else class_name
         identity = self.class_identity(class_path)
+        self.class_identities[class_path] = identity
+        # The class this one extends. Python resolves a base class when the
+        # class statement runs, so the base is always already lowered -- and
+        # its attributes are already in the table the chain walk reads.
+        base_identity = self.base_identity_of(node, outer_class)
+        if base_identity:
+            self.class_bases[identity] = base_identity
         outer = self.state
         # The bases are evaluated where the class statement is written, and
         # before the class body runs.
@@ -4701,6 +4719,13 @@ class Translator:
         The owner of the class is what the attribute is looked up under, so the
         two classes of the same name do not share their attributes.
 
+        <p><b>Why the lookup walks the base classes.</b> A class that extends
+        another INHERITS its attributes: ``class UserService(BaseService)``
+        reads ``self.session``, and ``BaseService`` is what declares it. The
+        attribute is not in the subclass's own body, so a lookup that stopped
+        at the class would find nothing -- and a receiver with no type is a
+        call with no owner.
+
         <p><b>Why this is the last resort of the owner.</b> The receiver's type
         is what a call's owner is named after, and a framework's class -- a
         ``Session``, an ``EntityManager`` -- is usually not in the program at
@@ -4711,7 +4736,54 @@ class Translator:
         base_type = self.type_of_receiver(node.value)
         if base_type is None:
             return None
-        return self.attribute_types.get((base_type, node.attr))
+        return self.attribute_type_in_chain(base_type, node.attr)
+
+    def attribute_type_in_chain(self, identity, attribute):
+        """The type of an attribute, in the class or in a class it extends.
+
+        <p>The chain is walked in the order Python resolves it: the class
+        itself first, then the class it extends, and so on. A class that
+        redeclares an attribute of its base shadows the base's.
+
+        @param identity the class the attribute is read on
+        @param attribute the attribute's name
+        @return the type, or None when nothing says what it is
+        """
+        seen = set()
+        current = identity
+        while current and current not in seen:
+            seen.add(current)
+            found = self.attribute_types.get((current, attribute))
+            if found:
+                return found
+            current = self.class_bases.get(current)
+        return None
+
+    def base_identity_of(self, node, outer_class):
+        """The identity of the class this one extends, when the source names one.
+
+        <p>The base is written by the name the source gives it -- a name, or a
+        dotted path -- and this table of the module's classes is what turns
+        that name into the identity the attribute table is keyed by. A base
+        the module does not declare -- a framework's base class -- names no
+        identity, and the chain simply stops there.
+
+        @param node the class declaration
+        @param outer_class the path of the class this one is written inside
+        @return the base class's identity, or None
+        """
+        for base in node.bases or ():
+            path = self.dotted_name(base)
+            if not path:
+                continue
+            if outer_class:
+                nested = self.class_identities.get("%s.%s" % (outer_class, path))
+                if nested:
+                    return nested
+            found = self.class_identities.get(path)
+            if found:
+                return found
+        return None
 
     def collect_attribute_types(self, node, identity):
         """The types the class's own attributes carry, when the source says so.

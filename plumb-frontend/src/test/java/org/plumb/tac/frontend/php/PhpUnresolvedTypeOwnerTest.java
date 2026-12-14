@@ -57,6 +57,12 @@ import org.plumb.tac.ir.TacInstruction;
  * is annotated already had its owner. What was missing was the PROPERTY: the receiver of a method
  * is often one of the class's own.
  *
+ * <p><b>And a class inherits its properties.</b> A base class is a common shape -- an abstract
+ * service that keeps the entity manager in one -- and the subclass that reads {@code $this->em}
+ * does not declare it. The lookup therefore walks the base classes: the class itself first, then
+ * the class it extends. A subclass that redeclares the property shadows the parent's, which is the
+ * order PHP resolves the name in.
+ *
  * <p><b>Why this drives the real sidecar.</b> The annotation is a fact the SOURCE carries and the
  * sidecar reads: the class body is read before the class's members are lowered, because a method's
  * receiver is often one of the properties the constructor fills in.
@@ -110,6 +116,48 @@ class PhpUnresolvedTypeOwnerTest {
       }
       """;
 
+  /** A service that extends a base class which declares the property. */
+  private static final String INHERITED_PROPERTY =
+      """
+      <?php
+      namespace App\\Service;
+
+      use Doctrine\\ORM\\EntityManager;
+
+      abstract class BaseService
+      {
+          protected EntityManager $em;
+      }
+
+      class UserService extends BaseService
+      {
+          public function read(): void
+          {
+              $this->em->find('User', 1);
+          }
+      }
+      """;
+
+  /** The same shape, with a base class that types nothing. */
+  private static final String INHERITED_UNTYPED_PROPERTY =
+      """
+      <?php
+      namespace App\\Service;
+
+      abstract class BaseService
+      {
+          protected $em;
+      }
+
+      class UserService extends BaseService
+      {
+          public function read(): void
+          {
+              $this->em->find('User', 1);
+          }
+      }
+      """;
+
   @Test
   @DisplayName("a call on a typed property names the type the class body gives it")
   void aCallOnATypedPropertyNamesTheTypeTheClassBodyGivesIt(@TempDir Path directory)
@@ -135,6 +183,37 @@ class PhpUnresolvedTypeOwnerTest {
             "nothing in the source says what the property is, so the owner stays the class the code"
                 + " is written in -- which is what the sidecar reports when it cannot resolve the"
                 + " receiver")
+        .contains("App\\Service\\UserService::find/2")
+        .noneMatch(key -> key.contains("EntityManager"));
+  }
+
+  @Test
+  @DisplayName("a call on a property the BASE class declares names the type it gives")
+  void aCallOnAPropertyTheBaseClassDeclaresNamesTheTypeItGives(@TempDir Path directory)
+      throws IOException {
+    List<String> keys = callKeysOf(translate(INHERITED_PROPERTY, directory), "read");
+
+    assertThat(keys)
+        .as(
+            "a class INHERITS the properties of the class it extends, and the base class is what"
+                + " declares the property: the subclass's own body says nothing about it, so a"
+                + " lookup that stopped at the subclass would fall back to the class the code is"
+                + " written in -- an owner that is wrong rather than missing")
+        .contains("Doctrine\\ORM\\EntityManager::find/2")
+        .noneMatch(key -> key.contains("UserService"));
+  }
+
+  @Test
+  @DisplayName("a call on a property the base class does not type keeps the class it is written in")
+  void aCallOnAPropertyTheBaseClassDoesNotTypeKeepsTheClassItIsWrittenIn(@TempDir Path directory)
+      throws IOException {
+    List<String> keys = callKeysOf(translate(INHERITED_UNTYPED_PROPERTY, directory), "read");
+
+    assertThat(keys)
+        .as(
+            "the base class is walked, but it types nothing either: there is still no owner to"
+                + " name, and the sidecar says the class the code is written in -- which is what"
+                + " it reports when it cannot resolve the receiver")
         .contains("App\\Service\\UserService::find/2")
         .noneMatch(key -> key.contains("EntityManager"));
   }

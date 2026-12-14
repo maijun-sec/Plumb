@@ -53,6 +53,12 @@ import org.plumb.tac.ir.TacInstruction;
  * parameter is annotated already had its owner. What was missing was the ATTRIBUTE: the receiver of
  * a method is often one of the class's own, and an attribute's type is written in the class body.
  *
+ * <p><b>And a class inherits its attributes.</b> A base class is a common shape -- a service that
+ * keeps its session in one -- and the subclass that reads {@code self.session} does not declare it.
+ * The lookup therefore walks the base classes: the class itself first, then the class it extends. A
+ * subclass that redeclares the attribute shadows the base's, which is the order Python resolves the
+ * name in.
+ *
  * <p><b>Why this drives the real sidecar.</b> The annotation is a fact the SOURCE carries and the
  * sidecar reads: the class body is read before the methods are lowered, because a method's receiver
  * is often one of the attributes the constructor fills in.
@@ -85,6 +91,35 @@ class PythonUnresolvedTypeOwnerTest {
               self.session.get(User, 1)
       """;
 
+  /** A service that extends a base class which declares the attribute. */
+  private static final String INHERITED =
+      """
+      from sqlalchemy.orm import Session
+
+
+      class BaseService:
+          def __init__(self, session: Session):
+              self.session = session
+
+
+      class UserService(BaseService):
+          def read(self):
+              self.session.get(User, 1)
+      """;
+
+  /** The same shape, with a base class that says nothing about the attribute. */
+  private static final String INHERITED_UNANNOTATED =
+      """
+      class BaseService:
+          def __init__(self, session):
+              self.session = session
+
+
+      class UserService(BaseService):
+          def read(self):
+              self.session.get(User, 1)
+      """;
+
   @Test
   @DisplayName("a call on an attribute names the type the class body gives it")
   void aCallOnAnAttributeNamesTheTypeTheClassBodyGivesIt(@TempDir Path directory)
@@ -108,6 +143,34 @@ class PythonUnresolvedTypeOwnerTest {
         .as(
             "nothing in the source says what the attribute is, so there is no owner to name: the"
                 + " key says the method and a placeholder, which is the honest answer")
+        .isNotEmpty()
+        .noneMatch(key -> key.contains("Session."));
+  }
+
+  @Test
+  @DisplayName("a call on an attribute the BASE class declares names the type it gives")
+  void aCallOnAnAttributeTheBaseClassDeclaresNamesTheTypeItGives(@TempDir Path directory)
+      throws IOException {
+    List<String> keys = callKeysOf(translate(directory, INHERITED), "read");
+
+    assertThat(keys)
+        .as(
+            "a class INHERITS the attributes of the class it extends, and the base class is what"
+                + " declares the attribute: the subclass's own body says nothing about it, so a"
+                + " lookup that stopped at the subclass would find no type at all")
+        .contains("Session.get/2");
+  }
+
+  @Test
+  @DisplayName("a call on an attribute the base class does not type has no owner")
+  void aCallOnAnAttributeTheBaseClassDoesNotTypeHasNoOwner(@TempDir Path directory)
+      throws IOException {
+    List<String> keys = callKeysOf(translate(directory, INHERITED_UNANNOTATED), "read");
+
+    assertThat(keys)
+        .as(
+            "the base class is walked, but it says nothing about the attribute either: there is"
+                + " still no owner to name, and saying so is the honest answer")
         .isNotEmpty()
         .noneMatch(key -> key.contains("Session."));
   }
