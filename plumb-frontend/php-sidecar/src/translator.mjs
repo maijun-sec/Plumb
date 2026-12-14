@@ -778,6 +778,10 @@ export class Translator {
     // `$this->em` although `BaseService` is what declares it -- so the lookup
     // walks this chain.
     this.classParents = new Map();
+    // The traits each class uses, by the using class's qualified name. A
+    // trait's members ARE the using class's members -- PHP copies them in --
+    // so a declaration a trait makes answers for the class that uses it.
+    this.classTraits = new Map();
     // The type declarations the file's classes, interfaces, enums and traits
     // make. They are the file's type surface; the response's `types` key
     // carries them.
@@ -913,6 +917,20 @@ export class Translator {
         }
       } else if (member.kind === "class" || member.kind === "trait") {
         this.collectClassBindings(member, namespace);
+      } else if (member.kind === "traituse") {
+        // The traits this class uses. A trait's members are the using class's
+        // members -- PHP copies them in -- so the class has to know which
+        // traits it borrows from.
+        const traits = [];
+        for (const trait of member.traits ?? []) {
+          const owner = this.qualifiedClassNameOf(trait);
+          if (owner) {
+            traits.push(owner);
+          }
+        }
+        if (traits.length > 0) {
+          this.classTraits.set(qualified, traits);
+        }
       }
     }
   }
@@ -4821,12 +4839,20 @@ export class Translator {
    */
   propertyTypeInChain(owner, name) {
     const seen = new Set();
-    let current = owner;
-    while (current && !seen.has(current)) {
+    const queue = [owner];
+    while (queue.length > 0) {
+      const current = queue.shift();
+      if (!current || seen.has(current)) continue;
       seen.add(current);
       const found = this.propertyTypes.get(`${current}\u0000${name}`);
       if (found) return found;
-      current = this.classParents.get(current) ?? null;
+      // A trait's properties are the using class's properties, and a parent's
+      // are the child's: the chain walks both.
+      for (const trait of this.classTraits.get(current) ?? []) {
+        queue.push(trait);
+      }
+      const parent = this.classParents.get(current);
+      if (parent) queue.push(parent);
     }
     return null;
   }
@@ -4878,15 +4904,57 @@ export class Translator {
     if (what.kind === "staticlookup") {
       const owner = this.resolveStaticOwner(what);
       const member = this.nameText(what.offset) ?? "";
-      return this.declaredReturnTypes.get(`${owner}::${member}`) ?? null;
+      return this.declaredReturnTypeInChain(owner, member);
     }
     if (what.kind === "propertylookup" || what.kind === "nullsafepropertylookup") {
+      const member = this.nameText(what.offset) ?? "";
+      // `$this->em()` -- the method is a member of the class the code is
+      // written in, of a trait it uses, or of a class it extends.
+      if (this.isThisVariable(what.what)) {
+        return this.declaredReturnTypeInChain(this.enclosingClassName(), member);
+      }
       const receiverType = this.typeOfReceiver(what.what);
       if (!receiverType) return null;
-      const member = this.nameText(what.offset) ?? "";
-      return this.declaredReturnTypes.get(`${receiverType}::${member}`) ?? null;
+      return this.declaredReturnTypeInChain(receiverType, member);
     }
     return null;
+  }
+
+  /**
+   * The type a method of this class DECLARES it returns, found in the class
+   * that declares it.
+   *
+   * <p>A class's members are its own, plus the ones it borrows: a trait's
+   * members are copied into the class that uses it, and a parent's members
+   * are the child's. So the walk goes through the traits and the parent.
+   *
+   * @param {string} owner the class the call is made on
+   * @param {string} member the method's name
+   * @return {string|null} the declared type, or null when nothing declares one
+   */
+  declaredReturnTypeInChain(owner, member) {
+    const seen = new Set();
+    const queue = [owner];
+    while (queue.length > 0) {
+      const current = queue.shift();
+      if (!current || seen.has(current)) continue;
+      seen.add(current);
+      const found = this.declaredReturnTypes.get(`${current}::${member}`);
+      if (found) return found;
+      for (const trait of this.classTraits.get(current) ?? []) {
+        queue.push(trait);
+      }
+      const parent = this.classParents.get(current);
+      if (parent) queue.push(parent);
+    }
+    return null;
+  }
+
+  /**
+   * Is this expression the `$this` of the method it is written in?
+   */
+  isThisVariable(node) {
+    return Boolean(node) && node.kind === "variable" && node.name === "this";
   }
 
   /**

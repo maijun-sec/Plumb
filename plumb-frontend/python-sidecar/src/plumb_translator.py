@@ -4365,14 +4365,35 @@ class Translator:
             owner = self.type_of_receiver(function.value)
             if owner is None:
                 return None
-            method = self.class_methods.get((owner, function.attr))
-            if method is None:
-                # The receiver may name its class by its identity, and the
-                # methods are keyed by the class's name.
-                method = self.class_methods.get((owner.split(".")[-1], function.attr))
+            method = self.method_in_chain(owner, function.attr)
             if method is None:
                 return None
             return self.annotation_name(method.returns)
+        return None
+
+    def method_in_chain(self, owner, method):
+        """The method a class declares, or one a class it extends declares.
+
+        <p>A class INHERITS its methods: ``class UserService(BaseService)``
+        calls ``self.make_session()``, and ``BaseService`` is what declares
+        it. The declaration is under the class that declares it, so a lookup
+        that stopped at the subclass would find nothing -- and a call with no
+        declared return type leaves its result untyped.
+
+        @param owner the class the method is called on
+        @param method the method's name
+        @return the method's node, or None when nothing declares it
+        """
+        seen = set()
+        current = owner
+        while current and current not in seen:
+            seen.add(current)
+            node = self.class_methods.get((current.split(".")[-1], method))
+            if node is None:
+                node = self.class_methods.get((current, method))
+            if node is not None:
+                return node
+            current = self.class_base_identities.get(current)
         return None
 
     def resolve_construction(self, node):

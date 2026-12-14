@@ -1404,6 +1404,24 @@ method's declared return type. The declaration is the source's own statement abo
 a factory from another file or another module declares nothing this sidecar can see -- so the
 variable stays untyped, and that is the honest answer.
 
+**And the class that DECLARES the method may not be the class the code is written in.** A
+service very often calls a method it does not declare itself: `self.make_session()` where the
+base class declares it, or `$this->em()` where a TRAIT declares it -- PHP copies a trait's members
+into the class that uses it, so a trait's members ARE the class's members. The declaration sits
+under the class that declares it, so a lookup that stopped at the class the code is written in
+found nothing -- and a call with no declared return type leaves its result untyped. Measured: in
+Python the key was `<unknown>.get/2` where the base class said `Session`, and in PHP it was the
+class the code is written in, where the trait said `EntityManager`.
+
+So both sidecars walk what the file itself declares: the class first, then the traits it uses,
+then the class it extends. The walk is a queue, so a class that uses two traits sees both. A
+member the class declares itself wins over a trait's, and a trait's wins over the base class's --
+the order PHP resolves the name in.
+
+**The trait has the same limit as the base class.** A trait in another file is a name in that
+file rather than a trait the sidecar has read, so the walk reaches what the file declares, and no
+further.
+
 **The receiver has to be known too.** A factory held in an attribute -- `self.factory.create()` --
 is only reached when the attribute's type is known. In Python an assignment that BUILDS a class
 says what the attribute is: `self.factory = Factory()` names the class, so no annotation is needed.
@@ -1420,7 +1438,10 @@ names still has no owner, and two more say the base class's own declaration reac
 class that extends it and the class that extends nothing. `PythonCallResultTypeTest` and
 `PhpCallResultTypeTest` drive the same sidecars for the call's RESULT: one says a variable bound
 to a call holds the type the callee declares, and one says a call that declares nothing leaves the
-variable untyped.
+variable untyped. `PhpInheritedTypeTest` and `PythonInheritedTypeTest` drive the same sidecars for
+the class that DECLARES the member: one says a member a trait declares is the using class's
+member, one says a member a base class declares is the subclass's member, and one says a member
+nothing declares leaves the receiver untyped.
 
 ## 7. Number of rules
 
