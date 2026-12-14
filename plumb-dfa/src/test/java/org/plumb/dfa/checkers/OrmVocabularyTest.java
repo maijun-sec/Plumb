@@ -91,6 +91,32 @@ class OrmVocabularyTest {
   }
 
   @Test
+  @DisplayName("EF Core's Find is a read on C#")
+  void efCoresFindIsAReadOnCsharp() {
+    // EF Core's `DbSet.Find(id)` is the read a C# program makes most, and it
+    // spells it with a capital F.
+    assertThat(OrmVocabulary.isGetMethod(SourceLanguage.CSHARP, "Find")).isTrue();
+    // A language whose ORM does not spell it that way at all says nothing.
+    assertThat(OrmVocabulary.isGetMethod(SourceLanguage.PYTHON3, "Find")).isFalse();
+    assertThat(OrmVocabulary.isGetMethod(SourceLanguage.PHP, "Find")).isFalse();
+    assertThat(OrmVocabulary.isGetMethod(SourceLanguage.JAVA, "Find")).isFalse();
+  }
+
+  @Test
+  @DisplayName("GORM's Find is a read on Go")
+  void gormsFindIsAReadOnGo() {
+    // GORM's `db.Find(&users)` is the read a Go program makes most, and it
+    // spells it with a capital F.
+    assertThat(OrmVocabulary.isGetMethod(SourceLanguage.GO, "Find")).isTrue();
+    // The lower-case spelling of the same word is the JVM's and the scripts'
+    // -- it is NOT what GORM calls it.
+    assertThat(OrmVocabulary.isGetMethod(SourceLanguage.GO, "find")).isTrue();
+    assertThat(OrmVocabulary.isGetMethod(SourceLanguage.PYTHON3, "Find")).isFalse();
+    assertThat(OrmVocabulary.isGetMethod(SourceLanguage.PHP, "Find")).isFalse();
+    assertThat(OrmVocabulary.isGetMethod(SourceLanguage.JAVA, "Find")).isFalse();
+  }
+
+  @Test
   @DisplayName("a load is a load in the language whose ORM has that spelling")
   void aLoadIsALoadInTheLanguageThatHasIt() {
     assertThat(OrmVocabulary.isLoadMethod(SourceLanguage.JAVA, "getReference")).isTrue();

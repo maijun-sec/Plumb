@@ -1123,6 +1123,12 @@ TypeORM 说 `findOne`，SQLAlchemy 的 session 说 `get`。规则只认第一个
 句话都不说 —— 而它们为之写的那段代码就摆在眼前。这些名字现在住在 `OrmVocabulary` 里，每种语言
 一张表。
 
+**拼写也是语言的拼写，连大写都是。** EF Core 把它的读取叫 `Find`，GORM 也把自己的叫 `Find`，
+都是大写 F，而 JVM 上那些 ORM 用的是小写。一张只装了小写写法的表，在用大写那两个生态上是沉默
+的 —— 而 EF Core 的 `DbSet.Find(id)` 与 GORM 的 `db.Find(&users)` 正是那两个生态里最常做的读取。
+实测：一个访问器是 `Microsoft.EntityFrameworkCore.DbSet` 的 C# 程序里，那次调用的 owner 是对的，
+却仍然一句话不说 —— 因为那个名字不在表里。
+
 **为什么表是按语言分的，而不是一张大表。** `find` 这个名字本身不是 ORM 名字：`List` 有 `find`，
 `Map` 有 `get`。让一次调用成为 ORM 调用的是**一对** —— 名字和 owner —— 而 owner 是证据另外读的
 那一半。按语言拆开，让每张表只留那种语言的 ORM 真正用的写法，这一对才有意义：在 PHP 程序上

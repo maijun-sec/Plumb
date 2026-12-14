@@ -1252,6 +1252,13 @@ Two separate defects were behind the numbers that did not move.
 first, so on every other language they said nothing while the code they were written for was right
 there. The names now live in `OrmVocabulary`, one table per language.
 
+**The spelling is the language's too, down to the capital.** EF Core spells its read `Find` and
+GORM spells its own `Find`, with a capital F, while the JVM's ORMs spell it in lower case. A table
+that held only the lower-case spelling was silent on the two ecosystems that use the capital one --
+and EF Core's `DbSet.Find(id)` and GORM's `db.Find(&users)` are the reads those programs make
+most. Measured: on a C# program whose accessor is `Microsoft.EntityFrameworkCore.DbSet`, the call
+carried the right owner and still said nothing, because the name was not in the table.
+
 **Why the table is per language and not one big table.** A name like `find` is not an ORM name on
 its own: a `List` has a `find`, a `Map` has a `get`. What makes a call an ORM call is the PAIR --
 the name AND the owner -- and the owner is read separately by the evidence. Splitting the names

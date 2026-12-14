@@ -218,10 +218,16 @@ public final class OrmVocabulary {
     table.put(
         SourceLanguage.JAVASCRIPT,
         names("get", "find", "findById", "findOne", "findOneBy", "findBy", "findUnique", "first"));
-    // EF Core's DbSet.Find; GORM's First / Take.
+    // EF Core's DbSet.Find / GORM's First / Take.
+    //
+    // <p><b>Why the capital Find is here and not in the JVM's table.</b> EF Core spells its read
+    // `Find` and GORM spells its own `Find`, with a capital F, while the JVM's ORMs spell it in
+    // lower case (`find`, `findById`). The table is per language precisely so that a name means
+    // the ORM of THAT language: on a C# program `Find` is EF Core's read, and on a Java program it
+    // is nothing at all.
     table.put(
         SourceLanguage.CSHARP,
-        names("get", "find", "findById", "findBy", "First", "FirstOrDefault", "Single"));
+        names("get", "find", "findById", "findBy", "First", "FirstOrDefault", "Find", "Single"));
     table.put(
         SourceLanguage.GO,
         names(
@@ -231,6 +237,7 @@ public final class OrmVocabulary {
             "findBy",
             "First",
             "FirstOrDefault",
+            "Find",
             "Take",
             "Last",
             "LastOrDefault"));
