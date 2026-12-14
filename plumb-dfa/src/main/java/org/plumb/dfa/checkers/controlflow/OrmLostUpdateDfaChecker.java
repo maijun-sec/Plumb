@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import org.plumb.dfa.checkers.OrmEvidence;
 import org.plumb.dfa.config.CheckerConfig;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.engine.DfaChecker;
@@ -34,6 +35,8 @@ import org.plumb.dfa.summary.Operation;
 import org.plumb.dfa.trace.PatternTrace;
 import org.plumb.reporter.trace.TraceNode;
 import org.plumb.rules.RuleDef;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeOwnerMethod;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -66,9 +69,9 @@ import org.plumb.tac.ir.TacOperand;
  * <p><b>Detection strategy.</b>
  *
  * <ol>
- *   <li>On a {@code CALL} to {@code X#<init>} where {@code X} is a non-JDK type (heuristic for an
- *       entity), mark the dest {@link TacOperand.TacVar} as a "transient entity" (allocated but not
- *       necessarily persisted).
+ *   <li>On the allocation of a type the program keeps as a record (the {@code NEW} instruction that
+ *       carries the constructor's signature), mark the dest {@link TacOperand.TacVar} as a
+ *       "transient entity" (allocated but not necessarily persisted).
  *   <li>On a {@code CALL} whose {@code calleeSig} name is a JPA persist method
  *       (persist/save/merge/update/saveOrUpdate), mark every {@code TacVar} argument as
  *       "persisted".
@@ -85,12 +88,13 @@ import org.plumb.tac.ir.TacOperand;
  *       checkers) can see the persistence through the summary chain.
  * </ol>
  *
- * <p><b>What the DFA version deliberately does not do.</b> The DFA checker uses a pure-name
- * heuristic for "is this an entity type" -- any {@code new X()} where X is not on the JDK deny-list
- * is a candidate. This is intentionally permissive: the AST checker has the precise {@code @Entity}
- * annotation, the DFA checker would otherwise need cross-class metadata. The false-positive risk is
- * small because a "mutated but not persisted" allocation is almost always a real defect, regardless
- * of whether X is formally annotated.
+ * <p><b>What the DFA version deliberately does not do.</b> The DFA layer cannot read an
+ * {@code @Entity} annotation -- the AST checker has it, and the DFA checker would need cross-class
+ * metadata the IR does not carry. It settles for the evidence it can compute: a type the program
+ * persists somewhere, or a type with a mapping annotation on one of its fields. A type that is
+ * neither is not an entity, so a "mutated but not persisted" allocation of one is not a finding.
+ * That is stricter than the AST version on the shapes the two share, and it is stated here rather
+ * than left to be discovered as a false positive.
  *
  * <p>Registered alongside the AST {@code OrmLostUpdateCheck}; both fire on the same problem, with
  * the DFA version catching the cross-method case.
@@ -198,6 +202,9 @@ public final class OrmLostUpdateDfaChecker implements DfaChecker {
   /** Persist param indices recorded by this function (used in summary). */
   private final Set<Integer> thisFunctionPersistsParam;
 
+  /** The ORM evidence of the run; bound to the analysis context. */
+  private OrmEvidence evidence;
+
   /** Cached aggressiveness level, set in initFunction. */
   private String aggressiveness = "medium";
 
@@ -261,6 +268,18 @@ public final class OrmLostUpdateDfaChecker implements DfaChecker {
 
   @Override
   public void checkInstruction(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
+    if (ins.kind == TacInstruction.Kind.NEW) {
+      // The Java front end lowers `new User()` to a NEW instruction, not to a CALL:
+      // the allocation carries its own callee signature ("User.<init>/0"), but it is
+      // not a call, so a checker that only looks at calls never sees the allocation.
+      if (ins.calleeSig != null) {
+        CalleeOwnerMethod split = CalleeKeyNormalizer.splitOwnerMethodAll(ins.calleeSig);
+        if (split != null) {
+          handleAllocation(ctx, ins, split.method(), split.owner());
+        }
+      }
+      return;
+    }
     if (ins.kind == TacInstruction.Kind.CALL) {
       handleCall(ins, fn, ctx);
       // At "high" aggressiveness, treat any
@@ -287,27 +306,88 @@ public final class OrmLostUpdateDfaChecker implements DfaChecker {
       }
       return;
     }
-    if (ins.kind == TacInstruction.Kind.FIELDSTORE && ins.lhs1 instanceof TacOperand.TacVar) {
+    // A field write on the entity, or a write into it. In PHP a property write is a
+    // CONTAINER ACCESS -- the side car lowers `$u->name = "x"` as an ARRAYSTORE whose
+    // receiver is the entity -- so a rule that only counted field stores would never see
+    // a PHP entity being mutated.
+    if ((ins.kind == TacInstruction.Kind.FIELDSTORE || ins.kind == TacInstruction.Kind.ARRAYSTORE)
+        && ins.lhs1 instanceof TacOperand.TacVar) {
       String base = ((TacOperand.TacVar) ins.lhs1).name();
       if (transientVars.containsKey(base)) {
         mutatedVars.put(base, true);
       }
+      return;
     }
+    // Aliasing: the allocation lands on a TEMPORARY and the program then moves it
+    // into a variable of its own (`User u = new User()` allocates into t_t0 and
+    // moves it into u). Without following the MOVE, the mutation is recorded on the
+    // variable and the allocation on the temporary, and the two never meet.
+    if (ins.kind == TacInstruction.Kind.MOVE
+        && ins.lhs1 instanceof TacOperand.TacVar
+        && ins.dest instanceof TacOperand.TacVar) {
+      String from = ((TacOperand.TacVar) ins.lhs1).name();
+      String to = ((TacOperand.TacVar) ins.dest).name();
+      if (transientVars.containsKey(from)) {
+        transientVars.put(to, true);
+        TacInstruction site = allocationSite.get(from);
+        if (site != null) {
+          allocationSite.put(to, site);
+        }
+      }
+    }
+  }
+
+  /**
+   * The allocation site of a transient entity.
+   *
+   * <p><b>Why a constructor is a JDK type or not.</b> A collection, a string or a number is
+   * emphatically not a JPA entity, so an allocation of one of those is not a candidate. The
+   * comparison is against the SIMPLE name, because the checker's own list holds short names.
+   *
+   * <p><b>Why the type has to be an entity at all.</b> "Allocated, mutated, never persisted" is a
+   * statement about a type the program keeps as a record. Without that, the rule fires on every
+   * object the program builds and writes a field of -- a {@code Row} in a test, a {@code Holder} in
+   * a pipeline -- and those are not defects. The shared evidence answers whether the program
+   * persists this type somewhere, or whether one of its fields carries a mapping annotation.
+   */
+  private void handleAllocation(
+      AnalysisContext ctx, TacInstruction ins, String methodName, String typeName) {
+    if (!"<init>".equals(methodName)) return;
+    if (NON_ENTITY_TYPES.contains(simpleName(typeName))) return;
+    if (!evidence(ctx).isEntityType(typeName)) return;
+    if (ins.dest instanceof TacOperand.TacVar) {
+      String v = ((TacOperand.TacVar) ins.dest).name();
+      transientVars.put(v, true);
+      allocationSite.put(v, ins);
+    }
+  }
+
+  /**
+   * The ORM evidence for this run.
+   *
+   * <p>It is bound to the analysis context, because the program it reads is the one being analysed.
+   * A run that starts with a new context gets a new evidence.
+   */
+  private OrmEvidence evidence(AnalysisContext ctx) {
+    if (evidence == null || evidence.context() != ctx) {
+      evidence = new OrmEvidence(ctx);
+    }
+    return evidence;
   }
 
   private void handleCall(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
     String callee = ins.calleeSig;
     if (callee == null) return;
-    int hash = callee.indexOf('#');
-    if (hash < 0) return;
-    String after = callee.substring(hash + 1);
-    int paren = after.indexOf('(');
-    String methodName = paren < 0 ? after : after.substring(0, paren);
-    String typeName = callee.substring(0, hash);
-    // Strip the FQN package prefix to compare
-    // against NON_ENTITY_TYPES which lists
-    // short names.
-    String shortType = simpleName(typeName);
+    // The owner is the class the method belongs to and the method name is what
+    // stands after it. The shared reader cuts both: the owner ends at the LAST
+    // of the separators a front end uses for "the class and the member" -- the
+    // dot, the hash, the namespace backslash and the double colon -- and the
+    // arity is cut first, so a module path that holds slashes of its own cannot
+    // be mistaken for one.
+    CalleeOwnerMethod split = CalleeKeyNormalizer.splitOwnerMethodAll(callee);
+    if (split == null) return;
+    String methodName = split.method();
+    String typeName = split.owner();
 
     // 1. Allocation site for a non-JDK type:
     //    <init> call is a constructor.
@@ -316,12 +396,8 @@ public final class OrmLostUpdateDfaChecker implements DfaChecker {
     //    lose cross-method coverage completely)
     //    but the fire-time branch in
     //    finishFunction is stricter.
-    if ("<init>".equals(methodName) && !NON_ENTITY_TYPES.contains(shortType)) {
-      if (ins.dest instanceof TacOperand.TacVar) {
-        String v = ((TacOperand.TacVar) ins.dest).name();
-        transientVars.put(v, true);
-        allocationSite.put(v, ins);
-      }
+    handleAllocation(ctx, ins, methodName, typeName);
+    if ("<init>".equals(methodName)) {
       return;
     }
 

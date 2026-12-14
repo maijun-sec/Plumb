@@ -941,6 +941,115 @@ owner、井号 owner、没有 owner 的名字、模块路径、Go 包路径、�
 
 ---
 
+### 6.8 四个 checker 读的是一个没有前端会发出的形状
+
+四个 DFA checker —— `OrmUnnecessaryGetDfaChecker`、`OrmLoadNullCheckDfaChecker`、
+`OrmLostUpdateDfaChecker` 和 `ServletAtomicityDfaChecker` —— 各自手工从调用签名里切出方法名。
+它们找的是井号加参数列表：`pkg.Class#run(int):void`。
+
+**没有前端会发出这个形状。** 通到引擎的各条通道写出来的是：
+
+| 通道 | 它写出的形状 | 写在哪里 |
+| --- | --- | --- |
+| Java 源码 | `pkg.Class.method/1` | `TacTranslator.methodSig` |
+| 字节码调用点 | `pkg.Class.method/1` | `JimpleOperandConverter.calleeSigOf` |
+| 字节码声明 | `pkg.Class.method(int)` | `JimpleToTacConverter` |
+| 脚本侧车 | `owner.method/arity` | `translator.mjs` |
+
+全仓唯一带井号的调用签名，是字节码通道里写死的字面量 `java.lang.reflect.Array#length/0`，它带的
+是斜杠，不是参数列表。没有东西产生的形状，什么都匹配不上，所以这四个 checker 不可能触发。
+
+**实测说了什么。** 四个探针，各自是 checker 同名缺陷的教科书样例，用引擎扫：**四条规则各 0 条**。
+同一批文件上别的规则正常报，所以扫描确实跑了。
+
+**修法要包含的东西。** 方法名现在走共享读法，在点号和井号处切。但方法名不是唯一错的地方：这四个
+checker 里有三个还按前端不产生的形状读 IR。
+
+| 形状 | checker 读的是 | IR 里其实是 |
+| --- | --- | --- |
+| 接收者 | `args[0]` 是接收者，于是 servlet 的属性名是从接收者槽读出来的 | 接收者在 `args[0]`，第一个用户实参在 `args[1]` |
+| 分配 | 构造器是一次调用 | `new User()` 是一条 `NEW` 指令，调用签名是 `User.<init>/0` |
+| 比较 | `u == null` 是一个分支 | `u == null` 是一条 `BINOP` 指令，分支测的是它的结果 |
+| 别名 | 值直接绑到变量上 | 值落在临时量上，再由一条 `MOVE` 搬到变量 |
+| 属性 | 读属性是一次字段读 | 在 PHP 里读属性是一次容器访问 —— 键就是属性名的 `ARRAYLOAD` |
+
+**规则在哪些分隔符处切。** 「类和成员」不止一种写法：JVM 写点号，字节码通道写井号，PHP 写
+`owner::member`，命名空间在反斜杠后面。读法把分隔符当参数，所以一条**任何语言**都要认得出的
+规则，拿到的是认全四种分隔符的那份读法 —— 点号、井号、命名空间反斜杠、双冒号。ORM 规则正是
+这样的规则：它问的是一次调用「是不是 ORM 访问器」，而这次调用可能来自任何前端。在那之前它们只
+拿到点号和井号，于是 PHP 的调用根本读不出来，这些规则在 PHP 上连话都说不上一句。
+
+双冒号仍然遵守它一直遵守的那条规矩：**超过一个字符**的分隔符，后面没有名字时不分开，所以
+Scala 的 `owner.::` 仍然回答出一个名叫 `::` 的方法。
+
+**能触发之后暴露的东西。** 语料从来没点过这四条规则 —— runner 只传它那些用例点名的规则 —— 所以
+语料的读数对它们两个方向都不说明问题。只打开这四条规则、直接扫语料自己的 Java 源文件，读数是：
+
+| 规则 | 发现数 | 是什么 |
+| --- | --- | --- |
+| `orm-unnecessary-get-dfa` | 21 | 全部是结果没被用到的 `java.util.Map.get` 或 `java.util.List.get` |
+| `orm-lost-update-dfa` | 17 | 全部是程序自己 new 出来、写了个字段的普通对象 |
+| `orm-load-null-check-dfa` | 0 | 语料里没有 load 调用 |
+| `servlet-atomicity-dfa` | 0 | 这条规则默认关着 |
+
+于是形状只是第一个缺陷，不是最后一个：**方法名不等于 ORM。** `Map` 有 `get`，`List` 有 `get`，
+`Reader` 有 `read`，而一个从来不持久化任何东西的程序，没有什么可丢的。
+
+**各语言说了什么。** 这几条规则在配置里写的是 `java, kotlin, scala`，但机制本身不绑语言：同一份
+读法能回答 TypeScript 的调用（它的前端写点号）。PHP 是完全答不出来的那种 —— PHP 的方法调用写成
+`owner::member`，而这些规则拿到的是只认点号和井号的那份读法。规则匹配的方法名是 Java 和 Spring
+的写法（`get`、`find`、`findById`、`load`…），所以在 ORM 写法不同的语言上（Doctrine 的
+`findOneBy`、Python 的 `session.get`），这些规则保持沉默。那是名字表的边界，不是读法的边界。
+
+配置里写的是 `java, kotlin, scala`，而只扫某一种语言的扫描照它的话做了：日志里写着「language
+filter: dropped the checker orm-unnecessary-get-dfa ([java, kotlin, scala])」，一个带这个缺陷的
+PHP 程序什么也没报。现在范围是 `all`，因为机制里没有语言专属的部分 —— 规则读的是被调用方的方法
+名，问的是 owner 是不是 ORM 访问器。
+
+**ORM 证据。** DFA 层能看到的只有两样，而且都不是注解：
+
+- 调用的 **owner** —— 一个类型。继承 `JpaRepository` 的仓储是 ORM 访问器，因为程序的类层次这么
+  说；`java.util.Map` 不是，不管它叫什么。
+- 程序**自己那些持久化调用**。程序在某个地方持久化过的类型，是程序当记录保存的类型，而「这一
+  个没被持久化」这句话只对这种类型有意义。
+
+AST 层有真正的答案 —— `@Entity` 注解 —— AST 那几条规则用的就是它。DFA 层的替代品更弱，所以它
+被当成**过滤**用：分不清 ORM 和集合的规则就闭嘴，而不是猜。这是拿召回换精度，且是故意的。
+
+**这份证据的代价。** 这些边界是约定的一部分，不是脚注：
+
+| 形状 | 看得到吗 | 为什么 |
+| --- | --- | --- |
+| 继承已知 ORM 类型的仓储 | 看得见 | 类层次说的 |
+| 名字是 `*Repository`、`*Dao`、`*DAO` 的仓储 | 看得见 | 框架用的约定 |
+| 按名字已知的 ORM 类型（`org.hibernate.Session`、`javax.persistence.EntityManager`、`EntityManager`、`JpaRepository`…） | 看得见 | 名字就是那个类型 —— 但光秃秃一个 `Session` 不算，这个名字太常见 |
+| 字段上有映射注解的实体 | 看得见 | IR 保留了每个声明字段的注解 |
+| 程序在某个地方持久化过的实体 | 看得见 | 程序自己的 persist 调用 |
+| 在别的模块里声明、在这里从没被持久化的实体 | 看不见 | DFA 层没有跨模块的类型表 |
+| 不继承任何东西、名字也不像仓储的类 | 看不见 | IR 里没有任何东西说它是 ORM |
+| 既继承基类又实现 `JpaRepository` 的类 | 看不见 | 类层次表每个类只记一个父类 —— 先记的是基类 |
+
+**钉在哪里。** `OrmDfaCheckerMethodNameTest`（在 `plumb-dfa` 里）把六个教科书样例和四个反例过一遍
+真实 Java 前端，说清每个 checker 会在什么上触发：按约定的仓储、按类层次的仓储、null 检查已成死
+代码的 load、程序在别处持久化过的实体、字段上有映射注解的实体，以及一个方法里读、另一个方法里写
+的 servlet 属性 —— 对照的是不浪费任何数据库访问的 `Map.get`、可能真会返回 null 的 `Loader.load`，
+程序从不持久化的对象，以及**确实被读了**的 find 结果。
+
+`OrmDfaCheckerPhpTest`（在 `plumb-dfa` 里）把同样的主张过一遍**真实 PHP 前端**，因为形状不一样
+的地方就在 PHP：方法调用写成 `owner::member`，读属性是容器访问而不是字段读。它那两个反例是
+PHP 上最要紧的：结果确实被读了的时候必须沉默，而程序在别处持久化过的临时实体必须报出来。
+
+源码特意走前端：手写 TAC 的测试证明的是 checker 对着测试自己写的 TAC 的行为，而缺陷恰恰是引擎
+从来见不到 checker 读的那个形状。
+
+还有一条证人是空的。`R812FollowupV2TraceVerificationTest` 断言自己的发现时用了一个只可能为假的条
+件 —— 断言从来没执行，所以不管引擎做什么，这个用例都过。它现在无条件断言。
+
+**为什么矩阵要单独一条腿。** 这四个 checker 有三种坏法：它们读的形状、它们期待的 IR 形状、以及
+它们据以过滤的 ORM 证据。每条腿各自把自己的证人弄红。
+
+---
+
 ## 7. 规则数量
 
 「多少条规则」有两个不同的口径，文档早期混用了：

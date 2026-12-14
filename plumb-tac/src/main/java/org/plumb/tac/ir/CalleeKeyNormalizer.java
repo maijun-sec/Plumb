@@ -244,6 +244,51 @@ public final class CalleeKeyNormalizer {
   }
 
   /**
+   * The owner separators EVERY front end uses to write "the class and the member".
+   *
+   * <p><b>Why this set exists.</b> The separators are a parameter of {@link
+   * #splitOwnerMethod(String, String...)} because each reader asks its own question and passes the
+   * separators its own question needs. A reader that has to recognise a call in ANY language has no
+   * such luxury: it needs the dot, the hash, the namespace backslash and the double colon -- the
+   * four spellings the front ends use.
+   *
+   * <p><b>Why the four are safe together.</b> The reader cuts at the LAST separator it finds, so a
+   * signature that carries only one of them is unaffected. A signature that carries two is cut at
+   * the later one, which is the one that separates the class from the member: PHP writes {@code
+   * App\Repository\UserRepository::findById/1}, where the namespace backslash comes first and the
+   * double colon is the class-and-member separator.
+   *
+   * <p><b>Why the double colon keeps its multi-character rule.</b> Scala writes its collection
+   * operators {@code owner.::}, and there the double colon IS the method's name. The rule that
+   * follows from {@link #splitOwnerMethod(String, String...)} covers it: a separator longer than
+   * one character does not separate when nothing follows it.
+   */
+  public static final java.util.List<String> ALL_OWNER_SEPARATORS =
+      java.util.List.of(".", "#", "\\", "::");
+
+  /**
+   * The owner and the method name of a callee signature, read the way every front end spells it.
+   *
+   * @param sig the callee signature, in the {@code owner.method/arity} form
+   * @return the owner and the method name; {@code null} only when the signature is null
+   * @see #ALL_OWNER_SEPARATORS
+   */
+  public static CalleeOwnerMethod splitOwnerMethodAll(String sig) {
+    return splitOwnerMethod(sig, ALL_OWNER_SEPARATORS.toArray(new String[0]));
+  }
+
+  /**
+   * The method name of a callee signature, read the way every front end spells it.
+   *
+   * @param sig the callee signature, in the {@code owner.method/arity} form
+   * @return the method name; {@code null} only when the signature is null
+   * @see #ALL_OWNER_SEPARATORS
+   */
+  public static String methodNameOfAll(String sig) {
+    return methodNameOf(sig, ALL_OWNER_SEPARATORS.toArray(new String[0]));
+  }
+
+  /**
    * The BARE key: the canonical key with the owner dropped.
    *
    * <p>This is the key the call graph matches on when one side knows the owner and the other does

@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.plumb.dfa.checkers.OrmEvidence;
 import org.plumb.dfa.config.CheckerConfig;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.engine.DfaChecker;
@@ -35,6 +36,8 @@ import org.plumb.reporter.trace.Trace;
 import org.plumb.reporter.trace.TraceBuilder;
 import org.plumb.reporter.trace.TraceNode;
 import org.plumb.rules.RuleDef;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeOwnerMethod;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -85,6 +88,9 @@ public final class OrmUnnecessaryGetDfaChecker implements DfaChecker {
   /** Per-function: var name → the original CALL instruction that created it. */
   private Map<String, TacInstruction> getCallSite;
 
+  /** The ORM evidence of the run; bound to the analysis context. */
+  private OrmEvidence evidence;
+
   /**
    * v2 trace state. Per-function map from "from-get" var name to its v2 handle -- the {@code
    * CALL_INSTANCE} source node, propagated through alias MOVEs.
@@ -130,7 +136,7 @@ public final class OrmUnnecessaryGetDfaChecker implements DfaChecker {
     // get/find call.
     if (ins.kind == TacInstruction.Kind.CALL
         && ins.calleeSig != null
-        && isGetCall(ins.calleeSig)
+        && isGetCall(ctx, ins.calleeSig)
         && ins.dest != null
         && ins.dest instanceof TacOperand.TacVar) {
       String dest = ((TacOperand.TacVar) ins.dest).name();
@@ -190,7 +196,7 @@ public final class OrmUnnecessaryGetDfaChecker implements DfaChecker {
     // argument, fire.
     for (Map.Entry<String, Boolean> e : fromGetVars.entrySet()) {
       String var = e.getKey();
-      if (usedInContentAccess(fn, var)) continue;
+      if (usedInContentAccess(fn, aliasesOf(fn, var))) continue;
       TacInstruction origin = getCallSite.get(var);
       if (origin == null) continue;
       // emit VIOLATION with the
@@ -242,30 +248,88 @@ public final class OrmUnnecessaryGetDfaChecker implements DfaChecker {
   }
 
   /**
-   * True if the variable is ever used in a way that accesses its contents -- read as a field
-   * receiver (FIELDLOAD), or assigned to a field whose value is later loaded, or used as a call
-   * argument AND the callee's summary has a PassThrough op on the param. For now, the conservative
-   * check is "used as field receiver or call argument". An arg-only use is a "reference only" use;
-   * a field load is a content access.
+   * True if any of these variables is ever used in a way that accesses its contents -- read as a
+   * field receiver (FIELDLOAD), or touched as a container (ARRAYLOAD / ARRAYSTORE).
+   *
+   * <p><b>Why the container accesses count.</b> In PHP an object is a NAMESPACE: the side car
+   * lowers {@code $o->name} as an ARRAYLOAD whose key is the property name, not as a field load. A
+   * rule that only counted field loads would call a used entity an unused one on every PHP program
+   * -- and "the result is never used" is the whole claim this rule makes. In the JVM the container
+   * accesses count too: an array element read out of the result reads the result's contents.
    */
-  private static boolean usedInContentAccess(TacFunction fn, String var) {
+  private static boolean usedInContentAccess(TacFunction fn, Set<String> vars) {
     for (TacInstruction ins : fn.instructions()) {
+      if (ins.lhs1 == null || !(ins.lhs1 instanceof TacOperand.TacVar)) continue;
+      if (!vars.contains(((TacOperand.TacVar) ins.lhs1).name())) continue;
       if (ins.kind == TacInstruction.Kind.FIELDLOAD
-          && ins.lhs1 != null
-          && ins.lhs1 instanceof TacOperand.TacVar
-          && ((TacOperand.TacVar) ins.lhs1).name().equals(var)) {
+          || ins.kind == TacInstruction.Kind.ARRAYLOAD
+          || ins.kind == TacInstruction.Kind.ARRAYSTORE) {
         return true;
       }
     }
     return false;
   }
 
-  private static boolean isGetCall(String calleeSig) {
-    int hash = calleeSig.indexOf('#');
-    if (hash < 0) return false;
-    String after = calleeSig.substring(hash + 1);
-    int paren = after.indexOf('(');
-    String name = paren < 0 ? after : after.substring(0, paren);
-    return GET_METHODS.contains(name);
+  /**
+   * The names a value reaches on its way out of the call.
+   *
+   * <p>The result of a get call lands on a TEMPORARY, and the program moves it into a variable of
+   * its own: {@code User u = repo.findById(1)} is a call into {@code t_t1} and a move into {@code
+   * u}. The contents are then read off {@code u}, so a check that only looked at the temporary
+   * would call a used entity an unused one. The alias set is the temporary plus everything it is
+   * moved into.
+   */
+  private static Set<String> aliasesOf(TacFunction fn, String var) {
+    Set<String> names = new java.util.LinkedHashSet<>();
+    names.add(var);
+    boolean grew = true;
+    while (grew) {
+      grew = false;
+      for (TacInstruction ins : fn.instructions()) {
+        if (ins.kind != TacInstruction.Kind.MOVE) continue;
+        if (ins.lhs1 == null || !(ins.lhs1 instanceof TacOperand.TacVar)) continue;
+        if (ins.dest == null || !(ins.dest instanceof TacOperand.TacVar)) continue;
+        String from = ((TacOperand.TacVar) ins.lhs1).name();
+        String to = ((TacOperand.TacVar) ins.dest).name();
+        if (names.contains(from) && !names.contains(to)) {
+          names.add(to);
+          grew = true;
+        }
+      }
+    }
+    return names;
+  }
+
+  /**
+   * Is this call a JPA get/find?
+   *
+   * <p><b>Why the owner matters.</b> The method name alone does not say: {@code Map.get} and {@code
+   * List.get} carry the same name as a repository's {@code find}, and a rule that fires on every
+   * unused {@code Map.get} result is not a finding. The owner is what separates them, so the rule
+   * reads the owner and asks the shared evidence whether it is an ORM accessor.
+   */
+  private boolean isGetCall(AnalysisContext ctx, String calleeSig) {
+    // The method name of the callee. The shared reader cuts the qualified name at
+    // the LAST of the separators a front end uses for "the class and the member"
+    // -- the dot, the hash, the namespace backslash and the double colon -- and
+    // the arity is cut first, so a module path that holds slashes of its own
+    // cannot be mistaken for one.
+    CalleeOwnerMethod split = CalleeKeyNormalizer.splitOwnerMethodAll(calleeSig);
+    if (split == null) return false;
+    if (!GET_METHODS.contains(split.method())) return false;
+    return evidence(ctx).isOrmAccessor(split.owner());
+  }
+
+  /**
+   * The ORM evidence for this run.
+   *
+   * <p>It is bound to the analysis context, because the program it reads is the one being analysed.
+   * A run that starts with a new context gets a new evidence.
+   */
+  private OrmEvidence evidence(AnalysisContext ctx) {
+    if (evidence == null || evidence.context() != ctx) {
+      evidence = new OrmEvidence(ctx);
+    }
+    return evidence;
   }
 }

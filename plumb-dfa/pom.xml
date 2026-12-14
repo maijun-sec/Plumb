@@ -1629,6 +1629,11 @@
                         <include>org/plumb/dfa/checkers/controlflow/OwnerSeparatorMethodNameTest.java</include>
                         <include>org/plumb/dfa/taint/OwnerSeparatorFamilyTest.java</include>
                         <include>org/plumb/dfa/semantics/LanguageSemanticsOwnerSeparatorTest.java</include>
+                        <include>org/plumb/dfa/checkers/controlflow/OrmDfaCheckerMethodNameTest.java</include>
+                        <!-- The ORM rules read a PHP call, and PHP writes a method
+                             as owner::member, so the rules need the reader that
+                             knows every front end's separator. -->
+                        <include>org/plumb/dfa/checkers/controlflow/OrmDfaCheckerPhpTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

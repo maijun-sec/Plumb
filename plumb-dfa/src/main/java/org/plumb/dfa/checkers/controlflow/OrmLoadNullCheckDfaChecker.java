@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.plumb.dfa.checkers.OrmEvidence;
 import org.plumb.dfa.config.CheckerConfig;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.engine.DfaChecker;
@@ -35,6 +36,8 @@ import org.plumb.reporter.trace.Trace;
 import org.plumb.reporter.trace.TraceBuilder;
 import org.plumb.reporter.trace.TraceNode;
 import org.plumb.rules.RuleDef;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeOwnerMethod;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -77,6 +80,9 @@ public final class OrmLoadNullCheckDfaChecker implements DfaChecker {
 
   /** Per-function: var name → the load call's instruction. */
   private Map<String, TacInstruction> loadCallSite;
+
+  /** The ORM evidence of the run; bound to the analysis context. */
+  private OrmEvidence evidence;
 
   /**
    * v2 trace state. Per-function map from "from-load" var name to its v2 handle -- the load call's
@@ -122,7 +128,7 @@ public final class OrmLoadNullCheckDfaChecker implements DfaChecker {
   public void checkInstruction(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
     if (ins.kind == TacInstruction.Kind.CALL
         && ins.calleeSig != null
-        && isLoadCall(ins.calleeSig)
+        && isLoadCall(ctx, ins.calleeSig)
         && ins.dest != null
         && ins.dest instanceof TacOperand.TacVar) {
       String dest = ((TacOperand.TacVar) ins.dest).name();
@@ -176,10 +182,13 @@ public final class OrmLoadNullCheckDfaChecker implements DfaChecker {
 
   @Override
   public void finishFunction(AnalysisContext ctx, TacFunction fn) {
-    // For each "from-load" var, find every BRANCH
+    // For each "from-load" var, find every comparison
     // instruction that null-compares against it.
     for (TacInstruction ins : fn.instructions()) {
-      if (ins.kind != TacInstruction.Kind.BRANCH) continue;
+      // The comparison is its OWN instruction: the TAC computes `u == null` into a
+      // temporary and the BRANCH only tests that temporary. A checker that looks at
+      // the BRANCH never sees the comparison at all.
+      if (ins.kind != TacInstruction.Kind.BINOP) continue;
       if (ins.lhs1 == null || ins.lhs2 == null) continue;
       if (ins.binop == null) continue;
       if (ins.binop != org.plumb.tac.ir.BinaryOperator.EQ
@@ -256,13 +265,37 @@ public final class OrmLoadNullCheckDfaChecker implements DfaChecker {
     return FunctionSummary.empty();
   }
 
-  private static boolean isLoadCall(String calleeSig) {
-    int hash = calleeSig.indexOf('#');
-    if (hash < 0) return false;
-    String after = calleeSig.substring(hash + 1);
-    int paren = after.indexOf('(');
-    String name = paren < 0 ? after : after.substring(0, paren);
-    return LOAD_METHODS.contains(name);
+  /**
+   * Is this call a JPA load?
+   *
+   * <p><b>Why the owner matters.</b> The method name alone does not say: a {@code Collection} that
+   * happens to have a {@code load} method is not a JPA session, and a rule that fires on every
+   * unused result of every {@code load} is not a finding. The owner is what separates them, so the
+   * rule reads the owner and asks the shared evidence whether it is an ORM accessor.
+   */
+  private boolean isLoadCall(AnalysisContext ctx, String calleeSig) {
+    // The method name of the callee. The shared reader cuts the qualified name at
+    // the LAST of the separators a front end uses for "the class and the member"
+    // -- the dot, the hash, the namespace backslash and the double colon -- and
+    // the arity is cut first, so a module path that holds slashes of its own
+    // cannot be mistaken for one.
+    CalleeOwnerMethod split = CalleeKeyNormalizer.splitOwnerMethodAll(calleeSig);
+    if (split == null) return false;
+    if (!LOAD_METHODS.contains(split.method())) return false;
+    return evidence(ctx).isOrmAccessor(split.owner());
+  }
+
+  /**
+   * The ORM evidence for this run.
+   *
+   * <p>It is bound to the analysis context, because the program it reads is the one being analysed.
+   * A run that starts with a new context gets a new evidence.
+   */
+  private OrmEvidence evidence(AnalysisContext ctx) {
+    if (evidence == null || evidence.context() != ctx) {
+      evidence = new OrmEvidence(ctx);
+    }
+    return evidence;
   }
 
   /** Strip "name:type" or "type#name" to bare variable name. */

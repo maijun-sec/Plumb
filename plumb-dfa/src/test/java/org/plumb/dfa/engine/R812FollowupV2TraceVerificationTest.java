@@ -239,30 +239,38 @@ class R812FollowupV2TraceVerificationTest {
 
   @Test
   void ormLostUpdateDfa_emitsUnusedGetResult() throws Exception {
-    // Wire-up smoke. OrmLostUpdateDfa needs the
-    // TAC translator to produce a CALL with
-    // `Type#<init>/0` calleeSig and a subsequent
-    // FIELDSTORE on a non-this receiver — the
-    // single-fragment tests below show the
-    // checker runs; full coverage is in
-    // R8Cwe259HardCodedPasswordSweep (disabled
-    // in CI per R787f).
+    // The entity is allocated, mutated, and never persisted -- the ORM_LOST_UPDATE
+    // shape. The checker reads the method name of the callee, so this says the whole
+    // path works: the constructor call is recognised, the field store marks the
+    // variable as mutated, and the missing persist call fires.
+    //
+    // The program persists a User somewhere else, so the type is one the program
+    // keeps as a record -- which is what makes "this one was never persisted" a
+    // statement about anything.
     String frag =
         "class T {\n"
             + "  void bad() {\n"
             + "    User u = new User();\n"
             + "    u.name = \"new\";\n"
             + "  }\n"
+            + "  void persistElsewhere(User u) {\n"
+            + "    UserRepository repo = new UserRepository();\n"
+            + "    repo.save(u);\n"
+            + "  }\n"
             + "  static class User {\n"
             + "    String name;\n"
+            + "  }\n"
+            + "  static class UserRepository {\n"
+            + "    void save(User u) {}\n"
             + "  }\n"
             + "}\n";
     FindingReporter r = runSingle(frag, new OrmLostUpdateDfaChecker());
     assertThat(r).isNotNull();
     List<Finding> findings = findingsByCheckerName(r, "orm-lost-update-dfa");
-    if (!findings.isEmpty()) {
-      assertV2TraceShape(findings.get(0), TraceNode.Op.UNUSED_GET_RESULT);
-    }
+    assertThat(findings)
+        .as("a transient entity that is mutated and never persisted is a lost update")
+        .isNotEmpty();
+    assertV2TraceShape(findings.get(0), TraceNode.Op.UNUSED_GET_RESULT);
   }
 
   @Test

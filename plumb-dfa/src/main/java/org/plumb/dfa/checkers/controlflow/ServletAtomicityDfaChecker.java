@@ -35,6 +35,7 @@ import org.plumb.reporter.trace.Trace;
 import org.plumb.reporter.trace.TraceBuilder;
 import org.plumb.reporter.trace.TraceNode;
 import org.plumb.rules.RuleDef;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -114,8 +115,11 @@ public final class ServletAtomicityDfaChecker implements DfaChecker {
     if (ins.args == null || ins.args.isEmpty()) return;
     String method = methodName(ins.calleeSig);
     if (!"getAttribute".equals(method) && !"setAttribute".equals(method)) return;
-    if (!(ins.args.get(0) instanceof TacOperand.Const)) return;
-    TacOperand.Const first = (TacOperand.Const) ins.args.get(0);
+    // The IR's convention is that args[0] is ALWAYS the receiver slot, so the
+    // attribute name is the first USER argument -- args[1].
+    if (ins.args.size() < 2) return;
+    if (!(ins.args.get(1) instanceof TacOperand.Const)) return;
+    TacOperand.Const first = (TacOperand.Const) ins.args.get(1);
     if (!"STRING".equals(first.kind().name())) return;
     String attrName = String.valueOf(first.value());
     if ("getAttribute".equals(method)) {
@@ -198,10 +202,11 @@ public final class ServletAtomicityDfaChecker implements DfaChecker {
   }
 
   private static String methodName(String calleeSig) {
-    int hash = calleeSig.indexOf('#');
-    if (hash < 0) return "";
-    String after = calleeSig.substring(hash + 1);
-    int paren = after.indexOf('(');
-    return paren < 0 ? after : after.substring(0, paren);
+    // The method name of the callee. The shared reader cuts the qualified name at
+    // the LAST of the separators a front end uses for "the class and the member"
+    // -- the dot, the hash, the namespace backslash and the double colon -- and
+    // the arity is cut first, so a module path that holds slashes of its own
+    // cannot be mistaken for one.
+    return CalleeKeyNormalizer.methodNameOfAll(calleeSig);
   }
 }

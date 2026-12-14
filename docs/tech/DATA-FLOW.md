@@ -1041,6 +1041,135 @@ red.
 
 ---
 
+### 6.8 Four checkers read a shape that no front end emits
+
+Four DFA checkers — `OrmUnnecessaryGetDfaChecker`, `OrmLoadNullCheckDfaChecker`,
+`OrmLostUpdateDfaChecker` and `ServletAtomicityDfaChecker` — cut the method name out of a callee
+signature by hand. They looked for a hash and a parameter list: `pkg.Class#run(int):void`.
+
+**No front end emits that shape.** The lanes that reach the engine write:
+
+| Lane | Shape it writes | Where it is written |
+| --- | --- | --- |
+| Java source | `pkg.Class.method/1` | `TacTranslator.methodSig` |
+| Bytecode call site | `pkg.Class.method/1` | `JimpleOperandConverter.calleeSigOf` |
+| Bytecode declaration | `pkg.Class.method(int)` | `JimpleToTacConverter` |
+| Script side cars | `owner.method/arity` | `translator.mjs` |
+
+The one callee signature in the repository that carries a hash is a hard-coded literal in the
+bytecode lane — `java.lang.reflect.Array#length/0` — and it carries a slash, not a parameter
+list. A shape that nothing produces is a shape that matches nothing, so these four checkers could
+never fire.
+
+**What the measurement said.** Four probes, each a textbook example of the defect the checker is
+named after, scanned with the engine: **zero findings, all four**. The same files produced
+findings from other rules, so the scan had run.
+
+**What the fix had to contain.** The method name is read with the shared reader now, which cuts at
+the dot and at the hash. But the method name was not the only thing wrong: three of the four
+checkers also read the IR in a shape the front end does not produce.
+
+| Shape | What the checker read | What the IR holds |
+| --- | --- | --- |
+| the receiver | `args[0]` is the receiver, so the servlet's attribute name was read off the receiver slot | the receiver sits in `args[0]`, the first user argument in `args[1]` |
+| the allocation | a constructor is a call | `new User()` is a `NEW` instruction whose callee signature is `User.<init>/0` |
+| the comparison | `u == null` is a branch | `u == null` is a `BINOP` instruction; the branch tests its result |
+| the alias | the value binds the variable directly | the value lands on a temporary, and a `MOVE` carries it to the variable |
+| the property | a property read is a field load | in PHP a property read is a container access — an `ARRAYLOAD` whose key is the property name |
+
+**The separators the rules cut at.** A front end spells "the class and the member" in more than one
+way: the JVM writes a dot, the bytecode lane writes a hash, and PHP writes `owner::member` with the
+namespace behind a backslash. The reader takes its separators as parameters, so a rule that has to
+recognise a call in **any** language is handed the reader that knows all four — the dot, the hash,
+the namespace backslash and the double colon. The ORM rules are such a rule: they ask "is this an
+ORM accessor" of a call that may come from any front end. Before that they were handed the dot and
+the hash only, so a PHP call was never readable and the rules could not speak about PHP at all.
+
+The double colon keeps the rule it has always had: a separator longer than one character does not
+separate when nothing follows it, so Scala's `owner.::` still answers with a method named `::`.
+
+**What firing revealed.** The corpus never asked for these rules — the runner passes `--rule` for
+the rules its cases are about — so the corpus reading says nothing about them either way. Scanning
+the corpus's own Java sources with only these four rules switched on says this:
+
+| Rule | Findings | What they are |
+| --- | --- | --- |
+| `orm-unnecessary-get-dfa` | 21 | every one of them a `java.util.Map.get` or a `java.util.List.get` whose result is unused |
+| `orm-lost-update-dfa` | 17 | every one of them a plain object the program allocates and writes a field of |
+| `orm-load-null-check-dfa` | 0 | the corpus has no load call |
+| `servlet-atomicity-dfa` | 0 | the rule is off by default |
+
+So the shape was the first defect and not the last one: **a method name is not an ORM.** A `Map`
+has a `get`, a `List` has a `get`, a `Reader` has a `read`, and a program that never persists
+anything has nothing to lose.
+
+**What the languages said.** The rules are configured for `java, kotlin, scala`, but the mechanism
+is not language-bound: the same read answers a TypeScript call, whose front end writes a dot.
+PHP is where it did not answer at all — a PHP method call arrives as `owner::member`, and the
+rules were handed a reader that knew the dot and the hash only. The method names the rules match
+are a Java and Spring convention (`get`, `find`, `findById`, `load`, …), so on a language whose
+ORM spells them differently — Doctrine's `findOneBy`, Python's `session.get` — the rules stay
+silent. That is a limit of the name list, not of the reading.
+
+The configuration said `java, kotlin, scala`, and a scan restricted to one language took it at
+its word: the log reads `language filter: dropped the checker orm-unnecessary-get-dfa ([java,
+kotlin, scala])`, and a PHP program with the defect reported nothing. The scope is `all` now,
+because the mechanism has no language-specific part — the rule reads the callee's method name and
+asks whether the owner is an ORM accessor.
+
+**The ORM evidence.** What the DFA layer can see is two things, and neither is an annotation:
+
+- The **owner** of the call — a type. A repository that extends `JpaRepository` is an ORM
+  accessor because the program's class hierarchy says so; `java.util.Map` is not, whatever its
+  name.
+- The program's **own persistence calls**. A type the program persists somewhere is a type the
+  program keeps as a record, and "this one was never persisted" is a statement about such a type.
+
+The AST layer has the real answer — an `@Entity` annotation — and the AST rules use it. The DFA
+layer's substitute is weaker, so it is used as a **filter**: a rule that cannot tell an ORM from a
+collection stays silent rather than guessing. That trades recall for precision on purpose.
+
+**What the evidence costs.** The limits are part of the contract, not a footnote:
+
+| Shape | Visible? | Why |
+| --- | --- | --- |
+| a repository that extends a known ORM type | yes | the class hierarchy says so |
+| a repository named `*Repository`, `*Dao` or `*DAO` | yes | the convention the frameworks use |
+| a known ORM type by name (`org.hibernate.Session`, `javax.persistence.EntityManager`, `EntityManager`, `JpaRepository`…) | yes | the name is the type — except a bare `Session`, which is too common a name to accept on its own |
+| an entity with a mapping annotation on a field | yes | the IR keeps the annotations of every declared field |
+| an entity the program persists somewhere | yes | the program's own persist calls |
+| an entity declared in another module and never persisted here | no | the DFA layer has no cross-module type table |
+| a repository that extends nothing and is not named like one | no | nothing in the IR says it is an ORM |
+| a class that both extends a base class and implements `JpaRepository` | no | the hierarchy table keeps one parent per class — the superclass is registered before the interfaces |
+
+**Where it is pinned.** `OrmDfaCheckerMethodNameTest` (in `plumb-dfa`) runs six textbook examples
+through the real Java front end and four counter-examples, and says what each checker fires on: a
+repository by convention, a repository by hierarchy, a load whose null check is dead, an entity the
+program persists elsewhere, an entity with a mapping annotation, and a servlet attribute read in
+one method and written in another — against a `Map.get` that wastes no database hit, a
+`Loader.load` that may well return null, an object the program never persists, and a find result
+that IS read through a variable.
+
+`OrmDfaCheckerPhpTest` (in `plumb-dfa`) runs the same claims through the **real PHP front end**,
+because PHP is where the shapes differ: a method call arrives as `owner::member`, and a property
+read is a container access rather than a field load. Its two counter-examples are the ones that
+matter there — a find result whose property IS read has to stay quiet, and a transient entity the
+program persists elsewhere has to be reported.
+
+The source goes through the front end on purpose: a test that writes the TAC by hand proves the
+checker against the TAC the test wrote down, and the defect was exactly that the engine never sees
+the shape the checker read.
+
+One more witness was hollow. `R812FollowupV2TraceVerificationTest` asserted its finding with a
+condition that could only be false — the assertion never ran, so the case passed whatever the
+engine did. It asserts unconditionally now.
+
+**Why the matrix has a leg of its own.** The four checkers can be broken three ways: the shape
+they read, the IR shapes they expect, and the ORM evidence they filter on. Each leg turns its own
+witnesses red.
+
+---
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:

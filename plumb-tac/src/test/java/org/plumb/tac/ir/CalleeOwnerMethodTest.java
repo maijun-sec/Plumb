@@ -172,4 +172,49 @@ class CalleeOwnerMethodTest {
     assertThat(split.owner()).isEqualTo("App\\Support");
     assertThat(split.method()).isEqualTo("sanitize");
   }
+
+  /**
+   * The reader that knows EVERY front end's spelling.
+   *
+   * <p><b>Why this exists.</b> The separators are a parameter because each reader asks its own
+   * question. A reader that has to recognise a call in any language has no such luxury: it needs
+   * the dot, the hash, the namespace backslash and the double colon. The ORM rules are such a
+   * reader -- they ask "is this an ORM accessor" of a call that may come from any front end -- and
+   * before this they passed only the dot and the hash, so a PHP call was never readable.
+   *
+   * <p><b>Why the other languages are in the list.</b> The reader is shared. A change that fixed
+   * PHP and moved a JVM, Go or Scala name would pass a PHP-only test, so every other spelling is
+   * pinned here too -- including Scala's {@code owner.::}, where the double colon IS the method's
+   * name and the multi-character rule has to keep holding.
+   */
+  @Test
+  @DisplayName("every front end's spelling is read by the reader that knows them all")
+  void everyFrontEndsSpellingIsReadByTheReaderThatKnowsThemAll() {
+    CalleeOwnerMethod jvm = CalleeKeyNormalizer.splitOwnerMethodAll("pkg.Class.run/1");
+    assertThat(jvm.owner()).isEqualTo("pkg.Class");
+    assertThat(jvm.method()).isEqualTo("run");
+
+    CalleeOwnerMethod bytecode = CalleeKeyNormalizer.splitOwnerMethodAll("pkg.Class#run/1");
+    assertThat(bytecode.owner()).isEqualTo("pkg.Class");
+    assertThat(bytecode.method()).isEqualTo("run");
+
+    CalleeOwnerMethod phpMethod = CalleeKeyNormalizer.splitOwnerMethodAll("\\PDO::query/1");
+    assertThat(phpMethod.owner()).isEqualTo("\\PDO");
+    assertThat(phpMethod.method()).isEqualTo("query");
+
+    CalleeOwnerMethod phpRepository =
+        CalleeKeyNormalizer.splitOwnerMethodAll("App\\Repository\\UserRepository::findById/1");
+    assertThat(phpRepository.owner()).isEqualTo("App\\Repository\\UserRepository");
+    assertThat(phpRepository.method()).isEqualTo("findById");
+
+    CalleeOwnerMethod go = CalleeKeyNormalizer.splitOwnerMethodAll("database/sql.DB.Close/0");
+    assertThat(go.owner()).isEqualTo("database/sql.DB");
+    assertThat(go.method()).isEqualTo("Close");
+
+    // Scala spells its collection operators `owner.::`, and there the double colon IS
+    // the method's name -- the multi-character rule still holds.
+    CalleeOwnerMethod scala = CalleeKeyNormalizer.splitOwnerMethodAll("scala.collection.List.::/1");
+    assertThat(scala.owner()).isEqualTo("scala.collection.List");
+    assertThat(scala.method()).isEqualTo("::");
+  }
 }

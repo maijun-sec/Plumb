@@ -111,7 +111,12 @@ checkers:
   # happens after aliasing or several statements later.
   OrmLoadNullCheckDfa:
     enabled: true
-    languages: [java, kotlin, scala]
+    # The mechanism has no language-specific part: the rule reads the callee's
+    # method name and asks whether the owner is an ORM accessor. The METHOD
+    # NAMES it matches are a Java and Spring convention, which is a limit of
+    # the name list rather than of the checker -- and the ORM evidence keeps
+    # the rule quiet on the languages whose ORM spells its calls differently.
+    languages: [all]
     severity: LOW
     cwe: CWE-252
     context_depth: 1
@@ -124,7 +129,12 @@ checkers:
   # access" case that the AST version can't track.
   OrmUnnecessaryGetDfa:
     enabled: true
-    languages: [java, kotlin, scala]
+    # The mechanism has no language-specific part: the rule reads the callee's
+    # method name and asks whether the owner is an ORM accessor. The METHOD
+    # NAMES it matches are a Java and Spring convention, which is a limit of
+    # the name list rather than of the checker -- and the ORM evidence keeps
+    # the rule quiet on the languages whose ORM spells its calls differently.
+    languages: [all]
     severity: LOW
     cwe: CWE-252
     context_depth: 1
@@ -138,7 +148,12 @@ checkers:
   # persist/save/merge calls).
   OrmLostUpdateDfa:
     enabled: true
-    languages: [java, kotlin, scala]
+    # The mechanism has no language-specific part: the rule reads the callee's
+    # method name and asks whether the owner is an ORM accessor. The METHOD
+    # NAMES it matches are a Java and Spring convention, which is a limit of
+    # the name list rather than of the checker -- and the ORM evidence keeps
+    # the rule quiet on the languages whose ORM spells its calls differently.
+    languages: [all]
     severity: MEDIUM
     cwe: CWE-459
     context_depth: 1
@@ -150,7 +165,7 @@ checkers:
   # version can't see (it only inspects one method
   # at a time).
   SingletonRaceDfa:
-    # disabled by default 鈥?plumb-style
+    # disabled by default -- plumb-style
     # SingletonRaceCheck (org.plumb.style.concurrency) covers
     # the same CWE-366 with better precision. Set to true
     # to enable the DFA implementation (which inspects more
@@ -167,7 +182,7 @@ checkers:
   # getAttribute/setAttribute on the same key across
   # different methods.
   ServletAtomicityDfa:
-    # disabled by default 鈥?plumb-style
+    # disabled by default -- plumb-style
     # ServletAtomicityCheck (org.plumb.style.concurrency) covers
     # the same CWE-362 with better precision. Set to true
     # to enable the DFA implementation.
@@ -183,7 +198,7 @@ checkers:
   # concrete subclass of BoundaryConstraintChecker
   # (Range lattice + GuardStore + Z3 implication)
   # so the rules fire separately for CWE-190 / -191
-  # / -369 / -129. Always enabled (cheap 鈥?only
+  # / -369 / -129. Always enabled (cheap -- only
   # fires on arithmetic / array ops); per-CWE YAML
   # whitelist decides which actually reports.
   BoundaryOverflow:
