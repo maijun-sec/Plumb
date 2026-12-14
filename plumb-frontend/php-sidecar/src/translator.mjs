@@ -762,6 +762,11 @@ export class Translator {
     // The declared parameter NAMES, by the same key. A named argument binds
     // by name, so the call site has to know what the callee calls them.
     this.declaredParameterNames = new Map();
+    // The types the classes' own properties carry, by the class that owns
+    // the property and the property's name. A method's receiver is often a
+    // PROPERTY of the class -- `$this->em` -- and the receiver's type is
+    // what a call's owner is named after.
+    this.propertyTypes = new Map();
     // The type declarations the file's classes, interfaces, enums and traits
     // make. They are the file's type surface; the response's `types` key
     // carries them.
@@ -1731,6 +1736,9 @@ export class Translator {
    */
   lowerClassBody(node, functions, qualified) {
     const owner = qualified ?? this.qualifyClass(this.nameText(node.name));
+    // The class's own properties are read BEFORE its members are lowered: a
+    // method's receiver is often one of them.
+    this.collectPropertyTypes(node, owner);
     for (const member of node.body ?? []) {
       switch (member.kind) {
         case "method": {
@@ -4639,6 +4647,15 @@ export class Translator {
   inferTypeOf(name, value) {
     if (!name || !value) return;
     this.state.types.delete(name);
+    if (value.kind === "propertylookup" || value.kind === "nullsafepropertylookup") {
+      // `$em = $this->em;` -- the property's type is the variable's type, so
+      // a call on the local names the same owner a call on the property does.
+      const type = this.typeOfProperty(value);
+      if (type) {
+        this.state.types.set(name, type);
+      }
+      return;
+    }
     if (value.kind !== "new") return;
     const what = value.what;
     if (!what) return;
@@ -4654,17 +4671,108 @@ export class Translator {
   }
 
   /**
+   * The types the class's own properties carry, when the source says so.
+   *
+   * <p>PHP has no static types, so this is the narrow set of cases where the
+   * source names a class: a TYPED property (`private EntityManager $em;`) and
+   * a constructor that hands a typed parameter to a property
+   * (`$this->em = $em;`).
+   *
+   * <p><b>Why the class body is read first.</b> A method's receiver is often
+   * a property of the class, and the method can be lowered before the
+   * constructor that fills the property in would have run.
+   *
+   * @param {object} node the class declaration
+   * @param {string} owner the class's qualified name
+   */
+  collectPropertyTypes(node, owner) {
+    for (const member of node.body ?? []) {
+      if (member.kind === "propertystatement") {
+        for (const property of member.properties ?? []) {
+          const name = this.nameText(property.name) ?? "";
+          const type = this.typeNameOf(property.type);
+          if (name && type) {
+            this.propertyTypes.set(`${owner}\u0000${name}`, type);
+          }
+        }
+      } else if (member.kind === "method" && this.nameText(member.name) === "__construct") {
+        this.collectConstructorPropertyTypes(member, owner);
+      }
+    }
+  }
+
+  /**
+   * The property types the constructor's parameters carry.
+   *
+   * <p>`$this->em = $em;` in a constructor whose `em` parameter is typed says
+   * what the property is. The assignment alone says nothing; the parameter's
+   * type is the source's own statement about it.
+   *
+   * @param {object} node the constructor
+   * @param {string} owner the class's qualified name
+   */
+  collectConstructorPropertyTypes(node, owner) {
+    const parameters = new Map();
+    for (const argument of node.arguments ?? []) {
+      const name = this.nameText(argument.name) ?? "";
+      const type = this.typeNameOf(argument.type);
+      if (name && type) {
+        parameters.set(name, type);
+      }
+    }
+    if (parameters.size === 0) return;
+    for (const statement of node.body?.children ?? []) {
+      const expression = statement.expression;
+      if (statement.kind !== "expressionstatement" || expression?.kind !== "assign") continue;
+      const left = expression.left;
+      if (left?.kind !== "propertylookup") continue;
+      if (left.what?.kind !== "variable" || left.what.name !== "this") continue;
+      const right = expression.right;
+      if (right?.kind !== "variable") continue;
+      const declared = parameters.get(right.name);
+      const name = this.nameText(left.offset) ?? "";
+      if (declared && name) {
+        this.propertyTypes.set(`${owner}\u0000${name}`, declared);
+      }
+    }
+  }
+
+  /**
+   * The type of a property of THIS, when the class body says so.
+   *
+   * <p>The property is looked up under the class the code is written in, so
+   * two classes of the same name do not share their properties.
+   *
+   * @param {object} node the property access
+   * @return the type's name, or null when nothing says what it is
+   */
+  typeOfProperty(node) {
+    const base = node.what;
+    if (!base || base.kind !== "variable" || base.name !== "this") return null;
+    const name = this.nameText(node.offset) ?? "";
+    if (!name) return null;
+    return this.propertyTypes.get(`${this.enclosingClassName()}\u0000${name}`) ?? null;
+  }
+
+  /**
    * The type of a receiver, when the function inferred one.
    *
    * <p>A receiver is usually a variable, and the table answers for it. It is
    * sometimes a CONSTRUCTION -- `(new Parser())->parse($data)` names the class
    * on the construction itself -- and the table cannot answer for that, because
    * the table is keyed by variable name.
+   *
+   * <p>It is sometimes a PROPERTY of the object -- `$this->em->find($id)` --
+   * and the class body answers for that: the property's own type, or the type
+   * of the constructor's parameter it was handed.
    */
   typeOfReceiver(node) {
     if (!node) return null;
     if (node.kind === "variable") return this.state.types.get(node.name) ?? null;
     if (node.kind === "new") return this.typeOfConstruction(node);
+    if (node.kind === "propertylookup" || node.kind === "nullsafepropertylookup") {
+      return this.typeOfProperty(node);
+    }
     return null;
   }
 

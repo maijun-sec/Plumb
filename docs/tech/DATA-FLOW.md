@@ -1356,14 +1356,25 @@ own -- `self.session.get(User, 1)` -- and an attribute's type is written in the 
 body before it lowers the class's methods, and keeps the attribute's type under the class that owns
 it, so two classes of the same name do not share their attributes.
 
+**PHP says it in the class body too, and there the owner was wrong rather than missing.** A
+method's receiver is often a property -- `$this->em->find('User', 1)` -- and PHP's sidecar already
+had the right shape for it: it asks the receiver's type, and only falls back when it has none. But
+it could not ask it for a property: a typed property (`private EntityManager $em;`) was not read at
+all, and a property the constructor was handed (`$this->em = $em;`) was only known inside the
+constructor. So the call's owner was **the class the code is written in** -- a wrong owner, which is
+worse than a missing one: the key named a method of the application's own class. The sidecar now
+reads the class body's property types before it lowers the class's members, and a property read
+carries its type into the local variable it is copied to.
+
 **The decorator is not the cause.** The symptom was first seen on a class carrying a decorator,
 and the decorator was the wrong suspect: measured, the owner is lost the same way with and
 without one. The trigger is the receiver's type being unnameable, which a decorated class merely
 made more likely -- a framework's class is usually imported by a decorated service.
 
-**Where it is pinned.** `TsUnresolvedTypeOwnerTest`, `ArktsUnresolvedTypeOwnerTest` and
-`PythonUnresolvedTypeOwnerTest` (in `plumb-frontend`) drive the REAL sidecars: one says the
-annotation's name reaches the key, and the other says a receiver nothing names still has no owner.
+**Where it is pinned.** `TsUnresolvedTypeOwnerTest`, `ArktsUnresolvedTypeOwnerTest`,
+`PythonUnresolvedTypeOwnerTest` and `PhpUnresolvedTypeOwnerTest` (in `plumb-frontend`) drive the
+REAL sidecars: one says the annotation's name reaches the key, and the other says a receiver
+nothing names still has no owner.
 
 ## 7. Number of rules
 

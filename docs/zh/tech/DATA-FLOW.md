@@ -1206,13 +1206,20 @@ TypeORM 的 `findOne` 送过**真实前端**，连同要紧的那半边负例 �
 `def __init__(self, session: Session)` 说的就是 `self.session` 是什么。侧车在降低这个类的方法
 **之前**先读类体，并把属性的类型记在拥有它的那个类名下，于是同名的两个类不共用各自的属性。
 
+**PHP 也把这件事写在类体里，而那里的 owner 是「错」而不是「没有」。** 方法的接收者常常是一个属性
+—— `$this->em->find('User', 1)` —— 而 PHP 侧车**本来就有**正确的形状：它问接收者的类型，问不到
+才回落。但它对属性问不出来：**带类型的属性**（`private EntityManager $em;`）压根没被读，而**构造
+器接手的属性**（`$this->em = $em;`）只在构造器里知道。于是这次调用的 owner 是**代码所在的类**
+—— 一个错的 owner，比没有更糟：那个键指向的是应用程序自己类里的一个方法。侧车现在在降低这个类的
+成员**之前**先读类体里的属性类型，而属性读取会把它的类型带进它被复制到的局部变量里。
+
 **装饰器不是原因。** 这个症状最早是在带装饰器的类上看见的，装饰器是错的怀疑对象：实测，带与不
 带装饰器，owner 丢的方式一样。真正的触发条件是接收者的类型叫不出名字，而带装饰器的类只是让这件
 事更容易发生 —— 框架的类通常由一个带装饰器的 service 导入。
 
-**它被钉在哪里。** `TsUnresolvedTypeOwnerTest`、`ArktsUnresolvedTypeOwnerTest` 与
-`PythonUnresolvedTypeOwnerTest`（在 `plumb-frontend`）驱动**真实侧车**：一条说注解里的名字进了
-调用键，另一条说没人能叫出名字的接收者仍然没有 owner。
+**它被钉在哪里。** `TsUnresolvedTypeOwnerTest`、`ArktsUnresolvedTypeOwnerTest`、
+`PythonUnresolvedTypeOwnerTest` 与 `PhpUnresolvedTypeOwnerTest`（在 `plumb-frontend`）驱动**真实
+侧车**：一条说注解里的名字进了调用键，另一条说没人能叫出名字的接收者仍然没有 owner。
 
 ## 7. 规则数量
 
