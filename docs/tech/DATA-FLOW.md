@@ -832,7 +832,8 @@ pin the same cut from the outside.
 **What is not in it.** The reads that are not copies of this parse stay where they are: PHP's
 backslash separator, the scope separator of C++, the computed-property bracket form, and the
 constructor suffix. They are a different rule, not a second copy of this one, and folding them in
-would have made the shared parse answer a question it does not have.
+would have made the shared parse answer a question it does not have. The owner separator now has a
+reader of its own — see 6.6 — and the backslash and the scope are the next ones to move onto it.
 
 **Why the rollback matrix collapsed.** The matrix for the previous round had four legs, because the
 cut lived in four places. It has one now: reverting the single line that picks the separator turns
@@ -930,6 +931,55 @@ point.
 `Effect: "DEFERRED"`. What this machine cannot do is run it, so the Go corpus and the Go front end
 remain unmeasured here. The Go *shapes* are measured — they are in the witnesses above — but a Go
 program has not been scanned in this round.
+
+---
+
+### 6.6 The owner separator has a reader of its own
+
+Section 6.4 put the **arity** separator in one place. The **owner** separator was still cut wherever
+a contract needed it, and five of the control-flow checkers carried the same copy of that cut —
+byte for byte, with the javadoc pointing at each other.
+
+**Why it is a second reader and not the first one.** `splitCalleeKey` answers "where does the
+qualified name end and the arity begin", and the qualified name it returns is cut at a **dot**. That
+is the shape most front ends emit, but it is not the only one: the bytecode front end spells a class
+and a member with a hash (`pkg.Class#run`), PHP spells a namespace with a backslash, and C++ spells a
+scope with two colons. Those are a **different rule** — the separator is not a dot — and folding them
+into the one reader would have made it answer a question it does not have.
+
+So the separator is a **parameter**: `CalleeKeyNormalizer.splitOwnerMethod(sig, ".", "#")` and
+`CalleeKeyNormalizer.methodNameOf(sig, ".", "#")`. The rule is the same everywhere — the owner ends at
+the **last** separator, the method name is what follows it, and the arity is cut at the **last slash**,
+the same separator `splitCalleeKey` uses.
+
+**What changed.** The five copies of the control-flow cut are gone, and with them the two inline reads
+that did the same thing by hand — `NullDerefChecker`'s name heuristic and
+`UncontrolledRecursionChecker`'s self-call comparison. Seven places now go through one reader.
+
+**What did not change, and the two exceptions.** The copies agreed with each other, so this is a
+consolidation and not a behaviour change — with two exceptions, both in shapes that do not occur, and
+both measured:
+
+| Shape | Before | After | Why |
+| --- | --- | --- | --- |
+| `modA/UserStore/1` — a module path with no method | `modA` | `modA/UserStore` | the old answer read the module path as the method name |
+| a null signature | an NPE in one of the five | `null` in all five | the other two already answered `null` |
+
+**What is still separate.** The Jimple **paren** form (`pkg.Class#run(int):void`) is read by four ORM
+and servlet checkers, and the PHP backslash and C++ scope readers have not moved onto the new one yet.
+The paren form is a *declaration's* signature rather than a call's, and `canonicalCalleeKey` owns that
+shape; the backslash and the scope are a language's own owner separator, and the reader takes it as a
+parameter — so they are the next ones to move.
+
+**Where it is pinned.** `CalleeOwnerMethodTest` (in `plumb-tac`) states the cut over the shapes that
+have no other witness: a dot owner, a hash owner, a name that owns nothing, a module path, a Go package
+path, a nested class, a separator set that does not include the one the signature uses, a signature
+without an arity, and a signature that names nothing. `OwnerSeparatorMethodNameTest` (in `plumb-dfa`)
+pins the five checkers against the one reader.
+
+**Why the matrix has two legs.** The reader can be broken two ways, and the witnesses have to catch
+both: the arity cut at the **first** slash — the defect section 6.2 is about — and the owner separator
+cut at the **first** occurrence. Each leg turns its own witnesses red.
 
 ---
 

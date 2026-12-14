@@ -31,6 +31,7 @@ import org.plumb.dfa.summary.FunctionSummary;
 import org.plumb.dfa.trace.PatternTrace;
 import org.plumb.reporter.trace.TraceNode;
 import org.plumb.rules.RuleDef;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -188,22 +189,14 @@ public final class IteratorConcurrentModificationChecker implements DfaChecker {
   }
 
   /**
-   * Extract the method name from a callee signature. Accepts both {@code
-   * "{receiver}.{method}/{arity}"} (translator default) and {@code "{class}#{method}/{arity}"}
-   * (older) forms. Returns {@code null} if neither delimiter is present.
+   * The method name of a callee signature.
+   *
+   * <p>Both spellings are accepted: {@code "{receiver}.{method}/{arity}"} (the translator's
+   * default) and {@code "{class}#{method}/{arity}"} (the older form).
+   *
+   * @see CalleeKeyNormalizer#methodNameOf(String, String...)
    */
-  private static String methodName(String sig) {
-    int lastDot = sig.lastIndexOf('.');
-    int hash = sig.lastIndexOf('#');
-    int sep = Math.max(lastDot, hash);
-    if (sep < 0) {
-      // Bare "iterator" / "iterator/0" — method name
-      // is the whole prefix.
-      int slash = sig.indexOf('/');
-      return slash < 0 ? sig : sig.substring(0, slash);
-    }
-    String tail = sig.substring(sep + 1);
-    int slash = tail.indexOf('/');
-    return slash < 0 ? tail : tail.substring(0, slash);
+  static String methodName(String sig) {
+    return CalleeKeyNormalizer.methodNameOf(sig, ".", "#");
   }
 }

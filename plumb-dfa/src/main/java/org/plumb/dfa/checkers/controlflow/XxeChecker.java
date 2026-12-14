@@ -29,6 +29,7 @@ import org.plumb.dfa.summary.FunctionSummary;
 import org.plumb.dfa.trace.PatternTrace;
 import org.plumb.reporter.trace.TraceNode;
 import org.plumb.rules.RuleDef;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -193,18 +194,13 @@ public final class XxeChecker implements DfaChecker {
     return dot < 0 ? fqn : fqn.substring(dot + 1);
   }
 
-  private static String methodName(String sig) {
-    if (sig == null) return null;
-    int lastDot = sig.lastIndexOf('.');
-    int hash = sig.lastIndexOf('#');
-    int sep = Math.max(lastDot, hash);
-    if (sep < 0) {
-      int slash = sig.indexOf('/');
-      return slash < 0 ? sig : sig.substring(0, slash);
-    }
-    String tail = sig.substring(sep + 1);
-    int slash = tail.indexOf('/');
-    return slash < 0 ? tail : tail.substring(0, slash);
+  /**
+   * The method name of a callee signature.
+   *
+   * @see CalleeKeyNormalizer#methodNameOf(String, String...)
+   */
+  static String methodName(String sig) {
+    return CalleeKeyNormalizer.methodNameOf(sig, ".", "#");
   }
 
   private static void emit(

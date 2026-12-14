@@ -44,6 +44,7 @@ import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
 import org.plumb.reporter.Finding;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -170,10 +171,7 @@ public final class NullDerefChecker extends TaintedCheckerBase {
         && ins.calleeSig != null
         && ins.dest instanceof TacOperand.TacVar) {
       String sig = ins.calleeSig;
-      int lastDot = Math.max(sig.lastIndexOf('.'), sig.lastIndexOf('#'));
-      String shortName = lastDot < 0 ? sig : sig.substring(lastDot + 1);
-      int slash = shortName.indexOf('/');
-      if (slash > 0) shortName = shortName.substring(0, slash);
+      String shortName = CalleeKeyNormalizer.methodNameOf(sig, ".", "#");
       if (shortName.contains("Bad")
           || shortName.contains("Null")
           || shortName.contains("null")

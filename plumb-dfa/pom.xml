@@ -1626,6 +1626,7 @@
                         <include>org/plumb/dfa/config/SinkFamilyReceiverTypeTest.java</include>
                         <include>org/plumb/dfa/points/PointsToSolverCalleeKeySlashTest.java</include>
                         <include>org/plumb/dfa/checkers/controlflow/DeferredReleaseInLoopSlashTest.java</include>
+                        <include>org/plumb/dfa/checkers/controlflow/OwnerSeparatorMethodNameTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

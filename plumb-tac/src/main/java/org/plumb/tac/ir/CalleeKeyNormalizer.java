@@ -175,6 +175,58 @@ public final class CalleeKeyNormalizer {
   }
 
   /**
+   * The owner and the method name of a callee signature, for a language whose owner separator is
+   * one of these.
+   *
+   * <p><b>Why this is a second reader and not the one above.</b> {@link #splitCalleeKey} answers
+   * "where does the qualified name end and the arity begin", and the qualified name it returns is
+   * cut at a DOT. That is the shape most front ends emit, but it is not the only one: the bytecode
+   * front end spells a class and a member with a hash ({@code pkg.Class#run}), PHP spells a
+   * namespace with a backslash, and C++ spells a scope with two colons. Those are a DIFFERENT rule
+   * -- the separator is not a dot -- and folding them into the one reader would have made it answer
+   * a question it does not have.
+   *
+   * <p>So the separator is a PARAMETER here, and the rule is the same everywhere: the owner ends at
+   * the LAST separator, the method name is what follows it, and the arity is cut at the LAST slash
+   * -- the same separator {@link #splitCalleeKey} uses. The arity is cut FIRST, before the owner is
+   * looked for, so a module path that holds slashes of its own cannot be mistaken for one.
+   *
+   * @param sig the callee signature, in the {@code owner.method/arity} form
+   * @param ownerSeparators the owner separators this language uses, e.g. "." and "#"
+   * @return the owner and the method name; {@code null} only when the signature is null
+   */
+  public static CalleeOwnerMethod splitOwnerMethod(String sig, String... ownerSeparators) {
+    if (sig == null) return null;
+    CalleeKeyParts parts = splitCalleeKey(sig);
+    String qualified = parts == null ? "" : parts.qualified();
+    int at = -1;
+    int width = 0;
+    for (String separator : ownerSeparators) {
+      if (separator == null || separator.isEmpty()) continue;
+      int found = qualified.lastIndexOf(separator);
+      if (found > at) {
+        at = found;
+        width = separator.length();
+      }
+    }
+    if (at < 0) return new CalleeOwnerMethod("", qualified);
+    return new CalleeOwnerMethod(qualified.substring(0, at), qualified.substring(at + width));
+  }
+
+  /**
+   * The method name of a callee signature, for a language whose owner separator is one of these.
+   *
+   * @param sig the callee signature, in the {@code owner.method/arity} form
+   * @param ownerSeparators the owner separators this language uses, e.g. "." and "#"
+   * @return the method name; {@code null} only when the signature is null
+   * @see #splitOwnerMethod(String, String...)
+   */
+  public static String methodNameOf(String sig, String... ownerSeparators) {
+    CalleeOwnerMethod split = splitOwnerMethod(sig, ownerSeparators);
+    return split == null ? null : split.method();
+  }
+
+  /**
    * The BARE key: the canonical key with the owner dropped.
    *
    * <p>This is the key the call graph matches on when one side knows the owner and the other does

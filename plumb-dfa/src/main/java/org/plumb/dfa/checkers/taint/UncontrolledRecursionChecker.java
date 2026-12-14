@@ -56,6 +56,7 @@ import org.plumb.dfa.taint.TaintedCheckerBase;
 import org.plumb.reporter.Finding;
 import org.plumb.tac.ir.CalleeKeyNormalizer;
 import org.plumb.tac.ir.CalleeKeyParts;
+import org.plumb.tac.ir.CalleeOwnerMethod;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -134,7 +135,6 @@ public final class UncontrolledRecursionChecker extends TaintedCheckerBase {
     // name, the arity, and the declaring class prefix (may be absent).
     CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(callee);
     if (parts == null) return false; // an empty callee names no method
-    String head = parts.qualified();
     int calleeArity = -1;
     if (parts.hasArity()) {
       try {
@@ -143,9 +143,9 @@ public final class UncontrolledRecursionChecker extends TaintedCheckerBase {
         // Leave calleeArity at -1: an unknown arity cannot disprove a match.
       }
     }
-    int sep = Math.max(head.lastIndexOf('.'), head.lastIndexOf('#'));
-    String calleeMethod = sep >= 0 ? head.substring(sep + 1) : head;
-    String calleeClass = sep >= 0 ? head.substring(0, sep) : null;
+    CalleeOwnerMethod split = CalleeKeyNormalizer.splitOwnerMethod(callee, ".", "#");
+    String calleeMethod = split.method();
+    String calleeClass = split.owner();
 
     if (!shortName.equals(calleeMethod)) {
       return false;

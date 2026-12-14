@@ -29,6 +29,7 @@ import org.plumb.dfa.summary.FunctionSummary;
 import org.plumb.dfa.trace.PatternTrace;
 import org.plumb.reporter.trace.TraceNode;
 import org.plumb.rules.RuleDef;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -173,14 +174,8 @@ public final class EqualsCalledOnNullChecker implements DfaChecker {
         flow);
   }
 
-  private static boolean isEqualsCall(String sig) {
+  static boolean isEqualsCall(String sig) {
     if (sig == null) return false;
-    int lastDot = sig.lastIndexOf('.');
-    int hash = sig.lastIndexOf('#');
-    int sep = Math.max(lastDot, hash);
-    String tail = sep < 0 ? sig : sig.substring(sep + 1);
-    int slash = tail.indexOf('/');
-    String method = slash < 0 ? tail : tail.substring(0, slash);
-    return "equals".equals(method);
+    return "equals".equals(CalleeKeyNormalizer.methodNameOf(sig, ".", "#"));
   }
 }
