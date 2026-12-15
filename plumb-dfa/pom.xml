@@ -1646,6 +1646,17 @@
                              and the cross-language reads both need witnesses. -->
                         <include>org/plumb/dfa/checkers/OrmVocabularyTest.java</include>
                         <include>org/plumb/dfa/checkers/controlflow/OrmDfaCheckerCrossLanguageTest.java</include>
+                        <!-- The null-dereference rule rests on the premise that a
+                             value which came from a call may be absent, because
+                             the callee is unknown. The ONE call whose result is
+                             present by construction is the iterator factory,
+                             and the engine recognises it by each language's own
+                             spelling of the protocol. The first test pins the
+                             exception (an iterator factory is not a doubt, an
+                             ordinary call still is) and the second pins the
+                             names themselves, one case per language. -->
+                        <include>org/plumb/dfa/checkers/taint/IteratorFactoryNullDerefTest.java</include>
+                        <include>org/plumb/dfa/taint/IteratorFactoryRecognitionTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

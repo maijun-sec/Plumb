@@ -273,7 +273,26 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
       case CALL -> {
         // Any value arriving from a call may be null: the callee is unknown, and a caller cannot
         // assume otherwise. This is the rule's namesake behaviour.
-        markCallResult(asVar(ins.dest), ins.calleeSig);
+        //
+        // The ONE call whose result is not in doubt is the iterator factory. An iterator is
+        // MADE by the call, not looked up: `items.iterator()` hands back an iterator, and a
+        // method that returned nothing would not be an iterator at all. The engine already
+        // knows the protocol's names -- see TaintedCheckerBase.isIteratorFactory, which reads
+        // each language's own spelling -- so the premise comes from the protocol rather than
+        // from a guess.
+        //
+        // Without this, every iteration in every language carried a finding on the ITERATOR
+        // rather than on the program: the iterator was the one value in the loop that could
+        // not be null, and it was the one the rule doubted.
+        if (isIteratorFactory(ins.calleeSig)) {
+          TacOperand.TacVar iterator = asVar(ins.dest);
+          if (iterator != null) {
+            this.nullableVars.remove(iterator);
+            this.falseableVars.remove(iterator);
+          }
+        } else {
+          markCallResult(asVar(ins.dest), ins.calleeSig);
+        }
         // The receiver of a call is dereferenced by the call itself, so check it before falling
         // through to the generic dereference dispatch below.
         checkDereference(ins, fn, ctx);

@@ -1443,6 +1443,38 @@ the class that DECLARES the member: one says a member a trait declares is the us
 member, one says a member a base class declares is the subclass's member, and one says a member
 nothing declares leaves the receiver untyped.
 
+### 6.11 An iterator factory's result is not in doubt
+
+The null-dereference rule rests on one premise: a value that came from a call may be absent, because
+the callee is unknown and a caller cannot assume otherwise. That premise holds for every call but
+one.
+
+**The one call whose result is present by construction.** An iterator is MADE by the call, not looked
+up: `items.iterator()` hands back an iterator, and a method that returned nothing would not be an
+iterator at all. The rule had no way to say so, so it applied its premise to the one value in the
+loop that could not be absent. Measured on a Python corpus: the null-dereference findings landed on
+the ITERATOR of two loops -- the two whose iterable's type the front end could not resolve -- and
+not on the program.
+
+**The names are the language's own.** IR-P requires a protocol's callee name to be a real method
+name, so each front end writes the name its language uses: `iterator` in Java, C# and Go, `__iter__`
+in Python, `GetEnumerator` in C#, `getIterator` in PHP, and the computed `Symbol.iterator` in
+TypeScript and ArkTS. The engine already knows these names -- `TaintedCheckerBase.isIteratorFactory`
+reads them -- so the exception comes from the protocol rather than from a guess.
+
+**What it does not touch.** The CONTAINER is still in doubt. A loop over a value that came from a
+call still reports the container: `items = lookup()` followed by `for item in items:` reports the
+call's result, because the call's result may be absent, and that is the rule's premise. Only the
+iterator the loop made out of the container is out of doubt.
+
+**Where it is pinned.** `IteratorFactoryNullDerefTest` (in `plumb-dfa`) drives the rule over a Java
+program: one case says an ordinary call's result is still reported, and one says an iterator factory
+is not. `IteratorFactoryNullDerefE2ETest` (in `plumb-main`) runs the real scan over a Python file:
+one case says the iterator an iteration protocol produced is not reported while the program's own
+finding survives, and one says a call's result is still reported. `IteratorFactoryRecognitionTest`
+(in `plumb-dfa`) pins the names themselves: one case per language's spelling, and one that says an
+ordinary call is not a factory.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:

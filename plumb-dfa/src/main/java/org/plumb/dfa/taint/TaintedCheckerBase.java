@@ -4698,7 +4698,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * <p>The owner is not checked: the enhanced-for loop is the shape that matters, and the IR may or
    * may not have resolved the collection's declaring type.
    */
-  private static boolean isIteratorFactory(String calleeSig) {
+  protected static boolean isIteratorFactory(String calleeSig) {
     String name = methodNameOf(calleeSig);
     if (name.equals("iterator")
         || name.equals("__iter__")
