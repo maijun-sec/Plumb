@@ -80,8 +80,17 @@ public final class IrSerializer {
   /**
    * Current format version. Bump on incompatible schema changes (also bump every {@code
    * serialVersionUID} on IR classes).
+   *
+   * <p><b>Version 2</b>: a program's functions are keyed by the declaring class AND the signature,
+   * so that two top-level classes in one file that declare a method of the same name keep their own
+   * entry. A file written by version 1 holds a program in which one of them was never translated at
+   * all, and reusing it would keep serving the dropped method.
+   *
+   * <p>This number is the <b>on-disk</b> format's version. It is not the version a sidecar speaks
+   * on the wire -- that one is {@code SidecarProtocol.IR_VERSION}, and the two move for different
+   * reasons.
    */
-  public static final int VERSION = 1;
+  public static final int VERSION = 2;
 
   private IrSerializer() {}
 

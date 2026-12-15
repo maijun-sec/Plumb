@@ -290,9 +290,6 @@ public final class MergedProgram implements java.io.Serializable {
    * at all -- the merged stub is keyed by THIS key.
    */
   public static String mergedKey(final TacFunction fn) {
-    if (fn.enclosingClass() == null || fn.enclosingClass().isEmpty()) {
-      return fn.signature();
-    }
-    return fn.enclosingClass() + " :: " + fn.signature();
+    return TacProgram.mergedKey(fn);
   }
 }

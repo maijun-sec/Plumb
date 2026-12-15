@@ -109,7 +109,31 @@ public final class TacProgram implements java.io.Serializable {
   private transient Path sourcePath;
 
   private final String typeName;
+
+  /**
+   * The functions, keyed by the MERGED key: the declaring class AND the signature.
+   *
+   * <p><b>Why the class is part of the key.</b> A top-level class's method signature does not carry
+   * the class name -- two top-level classes in one file that both declare {@code handle(String)}
+   * produce two functions whose signatures are the same string. Keyed by the signature alone, the
+   * second one replaced the first, and the first one's BODY was never analysed: a sink inside it is
+   * a finding that is never reported, and nothing says so -- the file looks analysed and clean.
+   *
+   * <p>The merged program already keys this way (see {@link MergedProgram}), but the merge happens
+   * AFTER the per-file program has dropped one of the two, so the merge never sees it. Keying here
+   * as well is what makes the per-file and the merged views agree.
+   */
   private final Map<String, TacFunction> functions = new LinkedHashMap<>();
+
+  /**
+   * The reverse index: a function's signature to the key it is stored under.
+   *
+   * <p>The LAST writer wins, so {@link #function(String)} answers exactly as it did when the map
+   * was keyed by the signature alone: a lookup by signature finds the same function it found
+   * before. What changes is that the function it used to REPLACE is no longer dropped.
+   */
+  private Map<String, String> signatureToKey = new LinkedHashMap<>();
+
   private final List<FunctionProblem> programProblems = new ArrayList<>();
 
   /**
@@ -201,7 +225,26 @@ public final class TacProgram implements java.io.Serializable {
   }
 
   public void addFunction(TacFunction fn) {
-    functions.put(fn.signature(), fn);
+    String key = mergedKey(fn);
+    functions.put(key, fn);
+    signatureToKey.put(fn.signature(), key);
+  }
+
+  /**
+   * The key a function is stored under: its declaring class and its signature.
+   *
+   * <p>The same key the merged program uses, so the per-file view and the merged view agree on
+   * which functions are the same method.
+   *
+   * @param fn the function
+   * @return the key
+   */
+  public static String mergedKey(TacFunction fn) {
+    if (fn == null) return "";
+    if (fn.enclosingClass() == null || fn.enclosingClass().isEmpty()) {
+      return fn.signature();
+    }
+    return fn.enclosingClass() + " :: " + fn.signature();
   }
 
   /**
@@ -216,8 +259,28 @@ public final class TacProgram implements java.io.Serializable {
     functions.put(key, fn);
   }
 
+  /**
+   * Look up a function.
+   *
+   * <p><b>Why two spellings answer.</b> The functions are keyed by the merged key (the declaring
+   * class AND the signature), and the engine's worklist addresses a function by the key the call
+   * graph gives it -- which is the merged key. A lookup that only knew the signature would find
+   * nothing there, and the engine would analyse no function at all: the scan would come back with
+   * no findings and no summary, which is indistinguishable from clean code.
+   *
+   * <p>So the key the function is stored under answers first, and the signature answers through the
+   * reverse index, where the LAST writer wins -- the same function the old signature-keyed map
+   * answered with.
+   *
+   * @param signature the function's signature, or the key it is stored under
+   * @return the function, or null when the program does not hold it
+   */
   public TacFunction function(String signature) {
-    return functions.get(signature);
+    TacFunction stored = functions.get(signature);
+    if (stored != null) return stored;
+    if (signatureToKey == null) return null;
+    String key = signatureToKey.get(signature);
+    return key == null ? null : functions.get(key);
   }
 
   public List<TacFunction> functions() {
@@ -496,6 +559,10 @@ public final class TacProgram implements java.io.Serializable {
     if (programDrops == null) {
       programDrops = new ArrayList<>();
     }
+    // The signature index needs no rebuilding: it is an ordinary field, so it
+    // travels with the program. A cache file written by an older version has
+    // no index at all -- and its functions are keyed by their signature, so
+    // the direct lookup finds them and the missing index is never consulted.
     Object raw = in.readObject();
     if (raw == null) {
       this.sourcePath = null;

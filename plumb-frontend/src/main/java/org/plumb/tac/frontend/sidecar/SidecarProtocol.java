@@ -58,12 +58,31 @@ public final class SidecarProtocol {
   public static final int VERSION = 1;
 
   /**
-   * The IR version this build speaks.
+   * The IR version this build speaks on the wire.
    *
-   * <p>It is the serialiser's version, and it travels with the wire so that a sidecar built against
-   * a different IR is refused rather than half-understood.
+   * <p>It travels with the wire so that a sidecar built against a different IR is refused rather
+   * than half-understood.
+   *
+   * <p><b>Why this is not the disk format's version.</b> There are two version axes, and they
+   * answer two different questions:
+   *
+   * <ul>
+   *   <li>this one -- <em>what shape of TAC does a sidecar emit?</em> It changes when the TAC
+   *       schema changes, and every sidecar has to be rebuilt when it does.
+   *   <li>{@code IrSerializer.VERSION} -- <em>what shape of bytes does the on-disk IR cache
+   *       hold?</em> It changes when the Java classes of the IR change, and nothing outside this
+   *       build has to care.
+   * </ul>
+   *
+   * <p>Tying them together was a shortcut, and it was wrong in a way that only shows up later: a
+   * change to the in-memory container -- keying a program's functions by their declaring class, say
+   * -- bumped the disk version and, with it, this number. Every sidecar, which had emitted the very
+   * same TAC as before, was then refused, and a whole scan degraded into "no file could be parsed".
+   * The rule for bumping either number is the one the protocol already states: bump it when a peer
+   * would otherwise <b>misread</b> the other side, and not when the peer would merely see something
+   * new.
    */
-  public static final int IR_VERSION = org.plumb.tac.io.IrSerializer.VERSION;
+  public static final int IR_VERSION = 1;
 
   /**
    * Whether a response is one this build can read.
