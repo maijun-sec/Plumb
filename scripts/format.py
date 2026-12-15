@@ -110,33 +110,70 @@ SOURCE_ROOTS = (
     "plumb-dsl-kotlin/src",
 )
 
+# Source roots the gate deliberately checks no file of, and the reason.
+#
+# A root in this list is not a hole: the Java files it holds are
+# third-party sources carried verbatim, or measurement fixtures with
+# hand-placed line pins, and both are excluded on purpose.
+#
+# A root that is swallowed by an exclusion and is NOT on this list IS a
+# hole: the gate would check nothing there and say nothing about it,
+# which is the same silence the root list above was written to prevent.
+# The list is short on purpose -- adding a name to it is a decision, and
+# a decision that a reader can see.
+UNCOVERED_ROOTS = {
+    "plumb-dsl-kotlin/src": (
+        "the module's Java files are third-party parity fixtures and "
+        "measurement fixtures, both excluded on purpose"
+    ),
+}
 
-def is_excluded(rel_path):
+
+def matching_prefixes(rel_path):
+    """The exclusion prefixes that cover this path, most specific first."""
     norm = rel_path.replace(os.sep, "/")
+    hits = []
     for prefix in EXCLUDED_PREFIXES:
         if norm.startswith(prefix) or ("/" + prefix) in ("/" + norm):
-            return True
-    return False
+            hits.append(prefix)
+    return sorted(hits, key=len, reverse=True)
+
+
+def is_excluded(rel_path):
+    return bool(matching_prefixes(rel_path))
 
 
 def java_sources():
-    """Every Plumb source file, excluding the fixtures."""
+    """Every Plumb source file, excluding the fixtures.
+
+    The second value is the list of source roots that hold Java files but
+    contribute NONE of them to the gate.  Whether such a root is a hole is
+    decided against UNCOVERED_ROOTS: a root that is on the list is skipped
+    on purpose, and a root that is not is a hole the gate has to report.
+    """
     out = []
+    swallowed = []
     for root in SOURCE_ROOTS:
         base = os.path.join(REPO, root)
         if not os.path.isdir(base):
             continue
+        found = 0
+        kept = 0
         for dirpath, dirnames, filenames in os.walk(base):
             dirnames[:] = [d for d in dirnames if d != "target"]
             for name in filenames:
                 if not name.endswith(".java"):
                     continue
+                found += 1
                 full = os.path.join(dirpath, name)
                 rel = os.path.relpath(full, REPO)
                 if is_excluded(rel):
                     continue
+                kept += 1
                 out.append(full)
-    return sorted(out)
+        if found and not kept:
+            swallowed.append(root)
+    return sorted(out), swallowed
 
 
 def ensure_formatter():
@@ -157,10 +194,21 @@ def main():
     if not jar:
         return 2
 
-    files = java_sources()
+    files, swallowed = java_sources()
     if not files:
         print("no source files found")
         return 2
+    if swallowed:
+        print("these source roots hold Java files but contribute none of them:")
+        for root in swallowed:
+            reason = UNCOVERED_ROOTS.get(root)
+            if reason is None:
+                print("    %s -- not on the list of roots the gate skips" % root)
+            else:
+                print("    %s -- skipped on purpose: %s" % (root, reason))
+        if any(root not in UNCOVERED_ROOTS for root in swallowed):
+            print("a source root nobody checks is a hole in the gate's answer")
+            return 2
 
     try:
         if args.check:

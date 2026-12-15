@@ -186,8 +186,22 @@ def format_paths(jar, paths, replace=False):
         else:
             # Exit code 1 with --set-exit-if-changed means "at least
             # one file would change", and stdout lists them.
+            #
+            # Exit code 1 with an EMPTY stdout means something else
+            # entirely: the formatter FAILED.  A file it cannot parse
+            # produces exactly that -- an error on stderr, nothing on
+            # stdout, exit 1 -- and so does a JVM that died on its way
+            # in.  Reading that as "nothing would change" is a FALSE
+            # GREEN: the file nobody could read is precisely the file
+            # that must not pass, and the failure is invisible in the
+            # gate's own output.
             if proc.returncode not in (0, 1):
                 failed.append((chunk, stderr[:2000]))
+            elif proc.returncode == 1 and not stdout.strip():
+                failed.append((
+                    chunk,
+                    stderr[:2000]
+                    or "the formatter reported a change but named no file"))
             for line in stdout.splitlines():
                 candidate = line.strip()
                 if not candidate:
