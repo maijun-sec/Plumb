@@ -547,7 +547,7 @@ They are 17 independent TAC pattern checkers that merely share a package name; t
 
 ## 4. Nullability: a three-valued fact domain
 
-`AnalysisContext.mayBeNull(...)` (`engine/AnalysisContext.java:785`) is a **forward to the points-to
+`AnalysisContext.mayBeNull(...)` (`engine/AnalysisContext.java:802`) is a **forward to the points-to
 solver** and stores no facts itself. The five channels are private fields of `PointsToSolver`:
 
 - `nullFields` `:173`
@@ -565,7 +565,7 @@ nulls would alias each other and pollute `mayAlias`):
 | Empty | Present | Definitely null |
 | Empty | Absent | **Unknown** (never equal to null) |
 
-⚠️ `AnalysisContext.java:785-789` — its javadoc explicitly warns: `mayBeNull == false` is **not** a proof of non-null
+⚠️ `AnalysisContext.java:802-806` — its javadoc explicitly warns: `mayBeNull == false` is **not** a proof of non-null
 (unmodelled writes leave no trace). This is the same invariant as "an empty set does not prove safety".
 
 ---
@@ -1684,14 +1684,14 @@ answer, and that a class which does not inherit is not part of the dispatch.
 
 ### 6.16 A class that implements an interface is BELOW that interface
 
-**The table has two views.** The parent slot holds ONE supertype per class -- the class it extends
--- because the upward walks follow a single chain (§6.14). The children table holds EVERY edge: for
-each class, the supertypes it was declared to have.
+**The table has three views.** The parent slot holds ONE supertype per class -- the class it extends
+-- and it is the one the upward walks asked for first (§6.17). The children table holds every edge
+in the DOWNWARD direction: for each class, the classes below it. The edge set holds every edge in
+the UPWARD direction: for each class, the supertypes it was declared to have.
 
-**Why the interface edge needs the second view.** A class that extends a class AND implements an
-interface has two supertypes and one slot. The slot keeps the superclass, because that is the one
-the upward walks follow and the superclass is the more meaningful of the two. The interface edge
-therefore exists only in the children table.
+**Why the interface edge needs views of its own.** A class that extends a class AND implements an
+interface has two supertypes and one slot. The slot keeps the superclass, because it is the more
+meaningful of the two. The interface edge therefore exists only in the two edge views.
 
 **Why the children table is the one the dispatch walks.** The dispatch asks which classes are BELOW
 the class a call names (§6.14): a call through an interface runs the implementation, and the
@@ -1720,6 +1720,41 @@ that every edge is kept, and that the MERGED program still holds the interface e
 `InterfaceDispatchE2ETest` (in `plumb-main`) runs the whole shape end to end for Python, PHP and
 TypeScript: a call through an interface reaches the implementation's body, and the taint the
 implementation produces reaches the sink.
+
+### 6.17 The hierarchy is a graph, and the upward walk follows the graph
+
+**Two questions are answered by walking UP.** Which class DECLARES the method a call names -- the
+lookup of §6.14 -- and whether the receiver may be an instance of the class the callee names --
+the receiver check of §6.12. Both followed the parent slot, which holds ONE supertype per class,
+so both followed a single chain.
+
+**What a chain cannot reach.** A class that extends a class AND implements an interface has TWO
+supertypes and one slot. The interface was on no chain, so the method the interface declares was
+invisible to the lookup. The lookup then fell through to the bare key -- the key that names no
+class at all, and the one whose owner is decided by which method the engine happened to write
+first -- and the value the interface's method returned never reached the caller's sink.
+
+**The walk follows the edges now.** The program already keeps every edge (§6.16), so the walks are
+given the edge set and walk it: breadth-first, asking under EVERY supertype and following each of
+them. The interface is reached, and so are the interface's own supertypes.
+
+**The nearer supertype still wins.** The walk asks the class the child EXTENDS before the interface
+it IMPLEMENTS, because that is the order the language itself resolves the method in: a class's own
+inheritance beats the interface beside it.
+
+**The calls without an edge set keep their answer.** The forms that take no edge set walk the chain
+they always walked, so a caller that does not know about interfaces keeps its old answer.
+
+**Where it is pinned.** `CalleeSummaryKeysGraphWalkTest` (in `plumb-dfa`) pins the walk: one case
+says a class that extends a base and implements an interface is asked under both, one says a
+caller with no edge set keeps the old chain, one says the interface's summary is the one that
+answers the call, one says the base class's method wins over the interface's, and one says the
+walk follows the interface's own supertypes. `InterfaceGraphDispatchE2ETest` (in `plumb-main`)
+runs the real scan: the Java case says the interface's method is the one that runs when the
+receiver's static type is the class, and the controls say that it also runs when the receiver is
+the interface, that it runs when the class has no base class, that the base class's method wins
+when the base implements the interface, and the Python cases say the same for a class whose second
+base declares the method.
 
 ## 7. Number of rules
 

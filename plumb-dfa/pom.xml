@@ -1670,6 +1670,14 @@
                              unknown runtime type lets every subclass answer it, and a
                              call with no receiver dispatches on nothing. -->
                         <include>org/plumb/dfa/summary/CalleeSummaryKeysVirtualLookupTest.java</include>
+                        <!-- The hierarchy is a GRAPH, not one parent per class. A class
+                             that extends a class AND implements an interface has two
+                             supertypes, and the upward walk has to ask under both. The
+                             test pins the walk: the interface is asked under when the edge
+                             set is given, a caller without one keeps the old chain, the
+                             interface's summary is the one that answers the call, and the
+                             walk follows the interface's own supertypes. -->
+                        <include>org/plumb/dfa/summary/CalleeSummaryKeysGraphWalkTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

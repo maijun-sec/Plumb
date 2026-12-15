@@ -285,7 +285,11 @@ public abstract class PathSensitiveCheckerBase implements DfaChecker {
         && ins.dest instanceof TacOperand.TacVar destVar) {
       FunctionSummary calleeSummary =
           CalleeSummaryKeys.lookup(
-                  ctx.summaryCache(), ins.calleeSig, ctx.currentClass(), ctx.classHierarchy())
+                  ctx.summaryCache(),
+                  ins.calleeSig,
+                  ctx.currentClass(),
+                  ctx.classHierarchy(),
+                  ctx.classEdges())
               .summary();
       boolean retAlloc = calleeSummary.returnOps().stream().anyMatch(op -> isAllocReturnOp(op));
       if (retAlloc) {

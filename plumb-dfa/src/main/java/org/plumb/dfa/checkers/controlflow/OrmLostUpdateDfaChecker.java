@@ -420,7 +420,11 @@ public final class OrmLostUpdateDfaChecker implements DfaChecker {
     if ("low".equals(aggressiveness)) return;
     FunctionSummary calleeSummary =
         CalleeSummaryKeys.lookup(
-                ctx.summaryCache(), callee, ctx.currentClass(), ctx.classHierarchy())
+                ctx.summaryCache(),
+                callee,
+                ctx.currentClass(),
+                ctx.classHierarchy(),
+                ctx.classEdges())
             .summary();
     if (calleeSummary != null) {
       // PersistsParam ops on params

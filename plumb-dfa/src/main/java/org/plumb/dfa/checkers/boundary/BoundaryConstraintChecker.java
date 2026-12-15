@@ -664,7 +664,11 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // key alone would read whichever class of that method name was written first.
     FunctionSummary calleeSummary =
         CalleeSummaryKeys.lookup(
-                ctx.summaryCache(), calleeSig, ctx.currentClass(), ctx.classHierarchy())
+                ctx.summaryCache(),
+                calleeSig,
+                ctx.currentClass(),
+                ctx.classHierarchy(),
+                ctx.classEdges())
             .summary();
     if (calleeSummary == null) return;
     for (var entry : calleeSummary.paramOps().entrySet()) {

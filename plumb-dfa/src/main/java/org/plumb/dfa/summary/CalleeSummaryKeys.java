@@ -179,6 +179,31 @@ public final class CalleeSummaryKeys {
    */
   public static List<String> keysFor(
       String calleeSig, String callerEnclosingClass, java.util.Map<String, String> classToParent) {
+    return keysFor(calleeSig, callerEnclosingClass, classToParent, java.util.Map.of());
+  }
+
+  /**
+   * The candidate keys a call site may find its callee's summary under, most specific first.
+   *
+   * <p>This is the form that knows the hierarchy as a GRAPH. A class that extends a class AND
+   * implements an interface inherits from both, and the method it inherits from the base class and
+   * the method it inherits from the interface are DIFFERENT methods: asking under only one of the
+   * two supertypes misses the other, and the lookup then falls through to the bare key -- the one
+   * key every class of that method name shares, whose owner is decided by which method the engine
+   * happened to write first.
+   *
+   * @param calleeSig the callee signature as the IR spells it
+   * @param callerEnclosingClass the class of the function the call sits in, or null when it has
+   *     none
+   * @param classToParent the class hierarchy, keyed by SHORT class name; may be empty
+   * @param classEdges every supertype of every class, keyed by the child; may be empty
+   * @return the candidate keys, most specific first
+   */
+  public static List<String> keysFor(
+      String calleeSig,
+      String callerEnclosingClass,
+      java.util.Map<String, String> classToParent,
+      java.util.Map<String, java.util.List<String>> classEdges) {
     if (calleeSig == null || calleeSig.isEmpty()) return List.of();
     LinkedHashSet<String> keys = new LinkedHashSet<>();
 
@@ -202,7 +227,7 @@ public final class CalleeSummaryKeys {
       addClassKeys(keys, callerClass, bare);
       addClassKeys(keys, callerSimple, bare);
       // An unqualified call may reach a method the caller's class INHERITS.
-      addAncestorClassKeys(keys, callerSimple, bare, classToParent);
+      addAncestorClassKeys(keys, callerSimple, bare, classToParent, classEdges);
     } else {
       String ownerSimple = simpleName(owner);
       // An owner that carries a package names the class exactly.
@@ -211,12 +236,12 @@ public final class CalleeSummaryKeys {
       }
       addClassKeys(keys, ownerSimple, bare);
       // The method may be declared in a SUPERCLASS of the receiver's class.
-      addAncestorClassKeys(keys, ownerSimple, bare, classToParent);
+      addAncestorClassKeys(keys, ownerSimple, bare, classToParent, classEdges);
       // A call whose receiver is the caller's own class names it by its simple name, so the
       // caller's own class is the one the lookup has to ask under.
       if (callerClass != null && ownerSimple != null && ownerSimple.equals(callerSimple)) {
         addClassKeys(keys, callerClass, bare);
-        addAncestorClassKeys(keys, callerSimple, bare, classToParent);
+        addAncestorClassKeys(keys, callerSimple, bare, classToParent, classEdges);
       }
     }
     // The bare key addresses every method of that name and arity, in every class. It is the last
@@ -228,6 +253,11 @@ public final class CalleeSummaryKeys {
   /**
    * Add the keys of the classes a class INHERITS from, nearest ancestor first.
    *
+   * <p>The hierarchy is a GRAPH, not a chain: a class that extends a class AND implements an
+   * interface has two supertypes, and the method it inherits from the base class and the method it
+   * inherits from the interface are different methods. The walk therefore asks under EVERY
+   * supertype, and follows each of them.
+   *
    * <p>The hierarchy table is keyed by SHORT class name, so the walk starts from the short name and
    * every ancestor is asked under its short name. The walk is bounded: a hierarchy that loops back
    * on itself would otherwise spin forever.
@@ -236,23 +266,74 @@ public final class CalleeSummaryKeys {
    * @param className the class whose ancestors to ask, by short name
    * @param bare the bare method key
    * @param classToParent the class hierarchy, keyed by short class name
+   * @param classEdges every supertype of every class, keyed by the child
    */
   private static void addAncestorClassKeys(
       LinkedHashSet<String> keys,
       String className,
       String bare,
-      java.util.Map<String, String> classToParent) {
+      java.util.Map<String, String> classToParent,
+      java.util.Map<String, java.util.List<String>> classEdges) {
     if (className == null || className.isEmpty()) return;
-    if (classToParent == null || classToParent.isEmpty()) return;
-    String current = className;
-    for (int depth = 0; depth < MAX_HIERARCHY_DEPTH; ++depth) {
-      String parent = classToParent.get(current);
-      if (parent == null || parent.isEmpty()) return;
-      addClassKeys(keys, parent, bare);
-      String next = simpleName(parent);
-      if (next == null || next.equals(current)) return;
-      current = next;
+    if (isHierarchyEmpty(classToParent, classEdges)) return;
+    java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+    java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
+    queue.add(className);
+    seen.add(className);
+    for (int depth = 0; depth < MAX_HIERARCHY_DEPTH && !queue.isEmpty(); ++depth) {
+      String current = queue.poll();
+      for (String parent : supertypesOf(current, classToParent, classEdges)) {
+        addClassKeys(keys, parent, bare);
+        String next = simpleName(parent);
+        if (next == null || next.isEmpty()) continue;
+        if (seen.add(next)) queue.add(next);
+      }
     }
+  }
+
+  /**
+   * The supertypes of a class: the one the parent slot holds, and every edge the edge set holds.
+   *
+   * <p>The parent slot holds the SUPERCLASS -- the one the upward walks used to follow -- and the
+   * edge set holds the interfaces beside it. A class that has both is asked under both.
+   *
+   * @param className the class, by short name
+   * @param classToParent the class hierarchy, keyed by short class name
+   * @param classEdges every supertype of every class, keyed by the child
+   * @return the supertypes, the parent slot first
+   */
+  public static java.util.List<String> supertypesOf(
+      String className,
+      java.util.Map<String, String> classToParent,
+      java.util.Map<String, java.util.List<String>> classEdges) {
+    java.util.List<String> out = new java.util.ArrayList<>();
+    if (className == null || className.isEmpty()) return out;
+    if (classToParent != null) {
+      String slot = classToParent.get(className);
+      if (slot != null && !slot.isEmpty()) out.add(slot);
+    }
+    if (classEdges != null) {
+      for (String edge : classEdges.getOrDefault(className, java.util.List.of())) {
+        if (edge == null || edge.isEmpty()) continue;
+        if (!out.contains(edge)) out.add(edge);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Whether the hierarchy holds no relation at all.
+   *
+   * @param classToParent the class hierarchy, keyed by short class name
+   * @param classEdges every supertype of every class, keyed by the child
+   * @return true when neither table says anything
+   */
+  private static boolean isHierarchyEmpty(
+      java.util.Map<String, String> classToParent,
+      java.util.Map<String, java.util.List<String>> classEdges) {
+    boolean noParents = classToParent == null || classToParent.isEmpty();
+    boolean noEdges = classEdges == null || classEdges.isEmpty();
+    return noParents && noEdges;
   }
 
   /**
@@ -342,7 +423,45 @@ public final class CalleeSummaryKeys {
       java.util.Map<String, String> classToParent,
       java.util.Map<String, java.util.List<String>> classToChildren,
       java.util.Set<String> receiverTypes) {
-    Resolution primary = lookup(cache, calleeSig, callerEnclosingClass, classToParent);
+    return lookupVirtual(
+        cache,
+        calleeSig,
+        callerEnclosingClass,
+        classToParent,
+        classToChildren,
+        receiverTypes,
+        java.util.Map.of());
+  }
+
+  /**
+   * The summary a virtual call resolves to, with the hierarchy known as a graph.
+   *
+   * <p>The edge set is what lets the lookup ask under a class's INTERFACE as well as under the
+   * class it extends: the two are different supertypes, and the method they declare may be
+   * different methods.
+   *
+   * @param cache the summary cache to read
+   * @param calleeSig the callee signature as the IR spells it
+   * @param callerEnclosingClass the class of the function the call sits in, or null when it has
+   *     none
+   * @param classToParent the class hierarchy, keyed by SHORT class name; may be empty
+   * @param classToChildren the reverse hierarchy: for each parent, the classes that extend it; may
+   *     be empty
+   * @param receiverTypes the classes the receiver may be at run time; empty when the runtime type
+   *     is unknown, and then every subclass of the static type may run the call; null when the call
+   *     has no receiver at all, and then nothing is dispatched
+   * @param classEdges every supertype of every class, keyed by the child; may be empty
+   * @return the resolution; never null, and the summary is never null
+   */
+  public static Resolution lookupVirtual(
+      FunctionSummaryCache cache,
+      String calleeSig,
+      String callerEnclosingClass,
+      java.util.Map<String, String> classToParent,
+      java.util.Map<String, java.util.List<String>> classToChildren,
+      java.util.Set<String> receiverTypes,
+      java.util.Map<String, java.util.List<String>> classEdges) {
+    Resolution primary = lookup(cache, calleeSig, callerEnclosingClass, classToParent, classEdges);
     if (cache == null || classToChildren == null || classToChildren.isEmpty()) return primary;
     if (calleeSig == null || calleeSig.isEmpty()) return primary;
     String canonical = CalleeKeyNormalizer.canonicalCalleeKey(calleeSig);
@@ -377,7 +496,7 @@ public final class CalleeSummaryKeys {
       // The candidate is asked under ITS OWN name. A candidate that does not declare the method
       // inherits it, and the lookup finds the declaring ancestor's summary -- which is the one
       // already merged, so the union does not change.
-      FunctionSummary summary = lookupDeclared(cache, candidate, bare, classToParent);
+      FunctionSummary summary = lookupDeclared(cache, candidate, bare, classToParent, classEdges);
       if (summary == null) continue;
       if (summary.isTrivial() && !summary.hasBody() && !summary.claimsBody()) continue;
       FunctionSummary next = merged.merge(summary);
@@ -406,11 +525,12 @@ public final class CalleeSummaryKeys {
       FunctionSummaryCache cache,
       String className,
       String bare,
-      java.util.Map<String, String> classToParent) {
+      java.util.Map<String, String> classToParent,
+      java.util.Map<String, java.util.List<String>> classEdges) {
     if (cache == null || className == null || className.isEmpty()) return null;
     if (bare == null || bare.isEmpty()) return null;
     FunctionSummary first = null;
-    for (String key : keysFor(className + "." + bare, null, classToParent)) {
+    for (String key : keysFor(className + "." + bare, null, classToParent, classEdges)) {
       if (key.equals(bare)) continue;
       FunctionSummary candidate = cache.get(key);
       if (candidate == null) continue;
@@ -522,10 +642,30 @@ public final class CalleeSummaryKeys {
       String calleeSig,
       String callerEnclosingClass,
       java.util.Map<String, String> classToParent) {
+    return lookup(cache, calleeSig, callerEnclosingClass, classToParent, java.util.Map.of());
+  }
+
+  /**
+   * The summary a call site resolves to, with the hierarchy known as a graph.
+   *
+   * @param cache the summary cache to read
+   * @param calleeSig the callee signature as the IR spells it
+   * @param callerEnclosingClass the class of the function the call sits in, or null when it has
+   *     none
+   * @param classToParent the class hierarchy, keyed by SHORT class name; may be empty
+   * @param classEdges every supertype of every class, keyed by the child; may be empty
+   * @return the resolution; never null, and the summary is never null
+   */
+  public static Resolution lookup(
+      FunctionSummaryCache cache,
+      String calleeSig,
+      String callerEnclosingClass,
+      java.util.Map<String, String> classToParent,
+      java.util.Map<String, java.util.List<String>> classEdges) {
     if (cache == null) return new Resolution(null, FunctionSummary.empty());
     FunctionSummary first = null;
     String firstKey = null;
-    for (String key : keysFor(calleeSig, callerEnclosingClass, classToParent)) {
+    for (String key : keysFor(calleeSig, callerEnclosingClass, classToParent, classEdges)) {
       FunctionSummary candidate = cache.get(key);
       if (candidate == null) continue;
       // A candidate is usable when it carries facts, when it knows it has a body,

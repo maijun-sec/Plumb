@@ -8806,7 +8806,11 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (contextDepth <= 0) return false;
     CalleeSummaryKeys.Resolution resolution =
         CalleeSummaryKeys.lookup(
-            ctx.summaryCache(), calleeSig, ctx.currentClass(), ctx.classHierarchy());
+            ctx.summaryCache(),
+            calleeSig,
+            ctx.currentClass(),
+            ctx.classHierarchy(),
+            ctx.classEdges());
     FunctionSummary summary = resolution.summary();
     if (summary == null) return false;
     // A summary that carries no facts and does not even claim a body says nothing about the
@@ -8851,7 +8855,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (owner == null) return null;
     int arity = CalleeSummaryKeys.declaredArityOf(calleeSig);
     if (arity >= 0 && ins.args.size() != arity + 1) return null;
-    if (!receiverHoldsCalleeClass(recv, owner, ctx.classHierarchy())) return null;
+    if (!receiverHoldsCalleeClass(recv, owner, ctx.classHierarchy(), ctx.classEdges())) return null;
     TacFunction fn = ctx.currentFunction();
     if (fn == null) return Set.of();
     org.plumb.dfa.points.PointsToSolver solver = ctx.pointsToSolver();
@@ -8884,10 +8888,14 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * @param recv the receiver operand
    * @param owner the class the callee signature names
    * @param classToParent the class hierarchy, keyed by SHORT class name; may be empty
+   * @param classEdges every supertype of every class, keyed by the child; may be empty
    * @return true when the receiver may be an instance of the callee's class
    */
   private static boolean receiverHoldsCalleeClass(
-      TacOperand.TacVar recv, String owner, Map<String, String> classToParent) {
+      TacOperand.TacVar recv,
+      String owner,
+      Map<String, String> classToParent,
+      Map<String, List<String>> classEdges) {
     if (recv == null || owner == null || owner.isEmpty()) return false;
     TacType type = recv.type();
     if (type == null || type.kind() != TacType.Kind.CLASS) return false;
@@ -8895,16 +8903,20 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     String ownerSimple = CalleeSummaryKeys.simpleName(owner);
     if (recvSimple == null || ownerSimple == null) return false;
     if (recvSimple.equals(ownerSimple)) return true;
-    if (classToParent == null || classToParent.isEmpty()) return false;
-    String current = recvSimple;
-    for (int depth = 0; depth < MAX_HIERARCHY_WALK; ++depth) {
-      String parent = classToParent.get(current);
-      if (parent == null || parent.isEmpty()) return false;
-      String parentSimple = CalleeSummaryKeys.simpleName(parent);
-      if (parentSimple == null) return false;
-      if (parentSimple.equals(ownerSimple)) return true;
-      if (parentSimple.equals(current)) return false;
-      current = parentSimple;
+    // The hierarchy is a GRAPH: a class that extends a class AND implements an interface has two
+    // supertypes, and the interface is one of them. The walk asks under both.
+    Set<String> seen = new LinkedHashSet<>();
+    java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
+    queue.add(recvSimple);
+    seen.add(recvSimple);
+    for (int depth = 0; depth < MAX_HIERARCHY_WALK && !queue.isEmpty(); ++depth) {
+      String current = queue.poll();
+      for (String parent : CalleeSummaryKeys.supertypesOf(current, classToParent, classEdges)) {
+        String parentSimple = CalleeSummaryKeys.simpleName(parent);
+        if (parentSimple == null || parentSimple.isEmpty()) continue;
+        if (parentSimple.equals(ownerSimple)) return true;
+        if (seen.add(parentSimple)) queue.add(parentSimple);
+      }
     }
     return false;
   }
@@ -8956,7 +8968,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
             callerEnc,
             ctx.classHierarchy(),
             ctx.classChildren(),
-            receiverTypes);
+            receiverTypes,
+            ctx.classEdges());
     FunctionSummary calleeSummary = resolution.summary();
     // How far the taint has to travel to reach THIS function.
     //

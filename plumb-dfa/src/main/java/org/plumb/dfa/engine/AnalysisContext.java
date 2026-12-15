@@ -626,6 +626,23 @@ public final class AnalysisContext {
   }
 
   /**
+   * EVERY class-hierarchy edge of the program, keyed by the child: for each class, the supertypes
+   * it was declared to have.
+   *
+   * <p>The parent map holds one supertype per class; this one holds all of them. A class that
+   * extends a class AND implements an interface has two, and the upward walks need both: the method
+   * it inherits from the base class and the method it inherits from the interface are different
+   * methods, and the walk that asks "where is this method declared?" has to be able to reach
+   * either.
+   *
+   * @return the edge set; empty when there is no program
+   */
+  public java.util.Map<String, java.util.List<String>> classEdges() {
+    if (program == null) return java.util.Map.of();
+    return program.classEdges();
+  }
+
+  /**
    * The reverse class hierarchy of the program: for each class, the classes that extend it.
    *
    * <p>A virtual call is dispatched to a SUBCLASS's implementation, so a summary lookup that wants
