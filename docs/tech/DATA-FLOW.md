@@ -1527,6 +1527,46 @@ scan over a Python file: one case says a method's tainted return reaches the sin
 the controls say a method that returns a constant stays silent while a plain function's return still
 reaches the sink.
 
+### 6.13 A construction says what it builds
+
+A call's key names the owner, the method and the arity (§6.2, §6.12). The owner is the receiver's
+type, so a receiver with no type gives a call whose key names no class at all.
+
+**What a key with no owner addresses.** Every method of that name and arity in every class. The
+catalogue cannot claim such a key, and the summary cache cannot resolve it, because the two ends of
+the lookup are spelled differently. The method is there all the time; the call simply does not name
+it.
+
+**The receiver's type is one question, and it has three answers.** The Python front end answers it in
+one place -- `Translator.type_of_receiver` -- and the answers are: a NAME is a variable, so the type
+is the one its binding carries; an ATTRIBUTE is a field, so the type is the one the class body gives
+it; and a CONSTRUCTION is a new object, so the type is the class it was built from. The third was
+missing, and it is the one that shows up most often: `Child().run()` is the same method as
+`child.run()`.
+
+**What it cost.** The method was analysed and its own findings were reported. What it RETURNED never
+reached the caller, because the call that should have carried it had no owner to carry it under.
+
+**The rule.** A receiver that is a construction names the class the module declares for it. A class
+the module does not declare names nothing -- the front end knows no such class, and an owner it
+cannot vouch for would be an owner that points at the wrong method. The result of a FUNCTION is not a
+construction either: the front end cannot know what a function returns.
+
+| Receiver | The owner it names |
+| --- | --- |
+| `child.run()`, where `child = Child()` | `Child` |
+| `Child().run()` | `Child` |
+| `Unknown().run()`, a class the module does not declare | none |
+| `helper().run()`, where `helper` is a function of the module | none |
+
+**Where it is pinned.** `PythonReceiverTypeTest` (in `plumb-frontend`) pins the owner the front end
+writes: one case says a construction names its class, one says a variable keeps naming the class it
+holds, and the boundaries say that a class the module does not declare and the result of a function
+both name no owner. `PythonConstructorReceiverE2ETest` (in `plumb-main`) runs the real scan over a
+Python file: one case says a method called on a construction reaches the sink, and the controls say
+that a method returning a constant stays silent while the same method reached through a variable
+still reaches the sink.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:

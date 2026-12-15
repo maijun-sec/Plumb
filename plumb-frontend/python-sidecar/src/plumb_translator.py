@@ -4795,11 +4795,24 @@ class Translator:
         return None
 
     def type_of_receiver(self, node):
-        """The type of a receiver, when the source says so."""
+        """The type of a receiver, when the source says so.
+
+        <p><b>Why a CONSTRUCTION names a type.</b> A construction says what it
+        builds: ``Child()`` is a ``Child``, so a call on it is a call on that
+        class. The variable case was already answered -- ``child = Child()``
+        gives ``child`` the type ``Child`` -- and the attribute case too. Only
+        the construction was left out, so the receiver of ``Child().run()``
+        had no type, the call had no owner, and the call key addressed every
+        method of that name in every class: a key the catalogue cannot claim
+        and the summary cache cannot resolve. The method was there all the
+        time; the call simply did not name it.
+        """
         if isinstance(node, ast.Name):
             return self.state.types.get(node.id)
         if isinstance(node, ast.Attribute):
             return self.type_of_attribute(node)
+        if isinstance(node, ast.Call):
+            return self.constructed_class_name(node)
         return None
 
     def type_of_attribute(self, node):
