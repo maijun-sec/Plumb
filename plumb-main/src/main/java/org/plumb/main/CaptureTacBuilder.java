@@ -220,6 +220,10 @@ public final class CaptureTacBuilder {
     for (TacFunction fn : parsed.functions()) {
       program.addFunction(fn);
     }
+    // The class hierarchy the front end reported: which class extends which.
+    for (Map.Entry<String, String> parent : parsed.classParents().entrySet()) {
+      program.registerClassParent(parent.getKey(), parent.getValue());
+    }
     for (org.plumb.tac.ir.TacDrop drop : parsed.programDrops()) {
       program.addProgramDrop(drop);
     }

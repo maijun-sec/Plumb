@@ -1617,6 +1617,44 @@ dispatch.
 Java that is the type's own name and the class it extends, and the Java front end records it for the
 nested types as well as the top-level ones.
 
+### 6.15 A side car's class hierarchy reaches the same table
+
+The dispatch of §6.14 walks a table of classes and their superclasses. For Java the front end fills
+that table as it translates; for every other language the front end is a side car, and the table
+stayed empty.
+
+**What the side car already knew.** The wire protocol has a `types` channel: one entry per declared
+type, with the type's own name and the name of the class it extends. The Python and PHP side cars
+sent it; the TypeScript and ArkTS ones declared the channel in their capabilities and sent an empty
+array, because their translators never collected the declarations. Nothing on the Java side read the
+channel, so the declarations were read by nobody.
+
+**The chain.** The mapper reads the channel and reduces both names to short names -- the table is
+keyed by short class name, and a qualified name and a short name have to land on the same key. The
+front end hands the hierarchy on together with the functions, and the program registers it: the same
+table the Java front end fills, filled the same way.
+
+**What it does not change.** The table belongs to one program, and a program is the set of files the
+scan analysed: the merge aggregates each file's table, so a class declared in another file of the same
+program is in it, and a call can dispatch to a subclass that lives in another file. A class the
+program does not have -- a library, a dependency -- is not in the table, and the dispatch cannot reach
+it. And a class that extends nothing contributes nothing: the table maps a subclass to its superclass,
+and a class with no superclass has no entry in it.
+
+| The language | Where the hierarchy comes from |
+| --- | --- |
+| Java | the front end, as it translates the file |
+| Python, PHP | the side car's `types` channel |
+| TypeScript, ArkTS | the side car's `types` channel, which the translators now fill |
+
+**Where it is pinned.** `SidecarTacMapperClassParentsTest` (in `plumb-frontend`) pins the reader:
+one case says a subclass is read as the child of the class it extends, one says a qualified name is
+reduced to its short name, one says a class that extends nothing contributes nothing, and one says
+a response without the channel gives an empty hierarchy. `PythonVirtualDispatchE2ETest` (in
+`plumb-main`) runs the real scan over a Python file: one case says the subclass's method is the one
+that runs, and the controls say that a subclass which inherits the method does not change the
+answer, and that a class which does not inherit is not part of the dispatch.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:

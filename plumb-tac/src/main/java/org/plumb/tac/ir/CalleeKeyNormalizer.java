@@ -137,6 +137,17 @@ public final class CalleeKeyNormalizer {
       if (method.isEmpty()) return null;
     }
 
+    // A "Class::method" form: the double colon is the owner separator. A front end
+    // that spells the separator that way produces a key with no dot in it, and a
+    // key with no dot names no class -- so without this the key could not be asked
+    // which class it belongs to.
+    if (owner.isEmpty() && method.indexOf("::") >= 0) {
+      int separator = method.lastIndexOf("::");
+      owner = method.substring(0, separator);
+      method = method.substring(separator + 2);
+      if (method.isEmpty()) return null;
+    }
+
     return arity < 0
         ? (owner.isEmpty() ? method : owner + "." + method)
         : (owner.isEmpty() ? method + "/" + arity : owner + "." + method + "/" + arity);

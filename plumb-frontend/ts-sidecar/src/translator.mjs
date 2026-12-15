@@ -472,6 +472,10 @@ export class Translator {
     this.declaredNames = new Set();
     this.state = null;
     this.pendingFunctions = [];
+    // The class hierarchy this file declares: which class extends which. The
+    // engine reads it to decide which method a call on a base-class reference
+    // may really run.
+    this.typeDeclarations = [];
     this.inlineCounter = 0;
     this.objectCounter = 0;
     this.sourceFile = null;
@@ -553,7 +557,7 @@ export class Translator {
     if (this.metaProperties.length > 0) {
       functions.push(...this.lowerMetaFunction());
     }
-    return { functions };
+    return { functions, types: this.typeDeclarations };
   }
 
   /**
@@ -607,7 +611,7 @@ export class Translator {
     for (const node of plan.nested) {
       functions.push(...this.lowerClass(node));
     }
-    return { functions };
+    return { functions, types: this.typeDeclarations };
   }
 
   // ---- the modules a file reaches --------------------------------------------------------------
@@ -814,6 +818,14 @@ export class Translator {
       : null;
     const base = this.baseClassNameOf(node);
     const interfaces = this.implementedInterfacesOf(node);
+    // The class's own declaration of what it extends. Recorded so that the
+    // engine can tell a subclass from a class that merely shares a name.
+    this.typeDeclarations.push({
+      fqn: className,
+      simpleName,
+      superType: base ?? null,
+      interfaces,
+    });
     const decorators = this.decoratorNamesOf(node);
     // The class's own decorators, and those of its members. They all run
     // where the CLASS is defined, which is the class's own stream.

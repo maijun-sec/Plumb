@@ -312,7 +312,11 @@ public final class ArktsTacFrontend implements TacFrontend, AutoCloseable {
       // rather than to one function. They arrive BESIDE the functions, not
       // inside one of them, and no function owns them.
       List<TacDrop> programDrops = SidecarTacMapper.toProgramDrops(response);
-      return new ParseResult(functions, problems, precision, programDrops);
+      // The class hierarchy the side car saw: which class extends which. Without it the
+      // engine's hierarchy table stays empty, and a call on a base-class reference can
+      // never run a subclass's method.
+      Map<String, String> classParents = SidecarTacMapper.toClassParents(response);
+      return new ParseResult(functions, problems, precision, programDrops, classParents);
     } catch (IOException | RuntimeException ex) {
       // A frontend must be TOTAL. A broken file reports a problem and yields
       // whatever could be parsed; an exception escaping here would abort the
@@ -345,7 +349,8 @@ public final class ArktsTacFrontend implements TacFrontend, AutoCloseable {
         plain.functions(),
         List.copyOf(structuredProblems.get()),
         plain.precision(),
-        plain.programDrops());
+        plain.programDrops(),
+        plain.classParents());
   }
 
   /**

@@ -2148,6 +2148,12 @@ public final class ScanRunner {
     for (org.plumb.tac.ir.TacFunction fn : parsed.functions()) {
       program.addFunction(fn);
     }
+    // The class hierarchy the front end reported: which class extends which. The summary
+    // lookup's virtual dispatch reads this table, and an empty one is not "no inheritance"
+    // -- it is "the front end could not tell".
+    for (java.util.Map.Entry<String, String> parent : parsed.classParents().entrySet()) {
+      program.registerClassParent(parent.getKey(), parent.getValue());
+    }
     // The losses that belong to the whole program rather than to one function.
     // They lower no function's precision, so nothing else would carry them.
     for (org.plumb.tac.ir.TacDrop drop : parsed.programDrops()) {

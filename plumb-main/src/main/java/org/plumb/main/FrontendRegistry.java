@@ -500,7 +500,8 @@ final class FrontendRegistry implements AutoCloseable {
           result.problems(),
           language,
           result.precision(),
-          result.programDrops());
+          result.programDrops(),
+          result.classParents());
     } catch (RuntimeException | LinkageError ex) {
       // A frontend must be total, but a compiler API can still fail in a way
       // its author did not anticipate. The scan continues; the file is
@@ -559,16 +560,35 @@ final class FrontendRegistry implements AutoCloseable {
    * @param precision the precision of the produced functions
    * @param programDrops the losses that belong to the whole program rather than to one function.
    *     Empty for a front end that has no program-level channel.
+   * @param classParents the class hierarchy the file declares, keyed by the subclass's short class
+   *     name. Empty for a front end that cannot see the declarations.
    */
   record ParsedSourceFile(
       List<TacFunction> functions,
       List<TacProgram.FunctionProblem> problems,
       SourceLanguage language,
       org.plumb.tac.ir.IrPrecision precision,
-      List<org.plumb.tac.ir.TacDrop> programDrops) {
+      List<org.plumb.tac.ir.TacDrop> programDrops,
+      Map<String, String> classParents) {
 
     public ParsedSourceFile {
       programDrops = programDrops == null ? List.of() : programDrops;
+      classParents = classParents == null ? Map.of() : Map.copyOf(classParents);
+    }
+
+    /**
+     * The five-component form: a file with no class hierarchy and no program-level drops.
+     *
+     * <p>Most front ends have neither, and a front end that does not know about those channels
+     * should not have to say so.
+     */
+    public ParsedSourceFile(
+        List<TacFunction> functions,
+        List<TacProgram.FunctionProblem> problems,
+        SourceLanguage language,
+        org.plumb.tac.ir.IrPrecision precision,
+        List<org.plumb.tac.ir.TacDrop> programDrops) {
+      this(functions, problems, language, precision, programDrops, Map.of());
     }
 
     /**

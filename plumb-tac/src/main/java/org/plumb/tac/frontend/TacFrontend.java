@@ -23,6 +23,7 @@ package org.plumb.tac.frontend;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.plumb.tac.ir.IrPrecision;
 import org.plumb.tac.ir.SourceLanguage;
@@ -106,18 +107,37 @@ public interface TacFrontend {
    * @param programDrops the losses that belong to the WHOLE program rather than to one function: a
    *     build fact the frontend knows, and no function owns. Empty for a front end that has no
    *     program-level channel.
+   * @param classParents the class hierarchy the file declares: every class that extends another
+   *     one, keyed by the subclass's SHORT class name, with the superclass's short name as the
+   *     value. Empty for a front end that cannot see the declarations.
    */
   record ParseResult(
       List<TacFunction> functions,
       List<String> problems,
       IrPrecision precision,
-      List<org.plumb.tac.ir.TacDrop> programDrops) {
+      List<org.plumb.tac.ir.TacDrop> programDrops,
+      Map<String, String> classParents) {
 
     public ParseResult {
       functions = functions == null ? List.of() : List.copyOf(functions);
       problems = problems == null ? List.of() : List.copyOf(problems);
       precision = precision == null ? IrPrecision.SOURCE_FULL : precision;
       programDrops = programDrops == null ? List.of() : List.copyOf(programDrops);
+      classParents = classParents == null ? Map.of() : Map.copyOf(classParents);
+    }
+
+    /**
+     * The four-component form: a file with no class hierarchy and no program-level drops.
+     *
+     * <p>Most front ends have neither, and a front end that does not know about those channels
+     * should not have to say so.
+     */
+    public ParseResult(
+        List<TacFunction> functions,
+        List<String> problems,
+        IrPrecision precision,
+        List<org.plumb.tac.ir.TacDrop> programDrops) {
+      this(functions, problems, precision, programDrops, Map.of());
     }
 
     /**
@@ -163,13 +183,29 @@ public interface TacFrontend {
       List<TacFunction> functions,
       List<org.plumb.tac.ir.TacProgram.FunctionProblem> problems,
       IrPrecision precision,
-      List<org.plumb.tac.ir.TacDrop> programDrops) {
+      List<org.plumb.tac.ir.TacDrop> programDrops,
+      Map<String, String> classParents) {
 
     public StructuredParseResult {
       functions = functions == null ? List.of() : List.copyOf(functions);
       problems = problems == null ? List.of() : List.copyOf(problems);
       precision = precision == null ? IrPrecision.SOURCE_FULL : precision;
       programDrops = programDrops == null ? List.of() : List.copyOf(programDrops);
+      classParents = classParents == null ? Map.of() : Map.copyOf(classParents);
+    }
+
+    /**
+     * The four-component form: a file with no class hierarchy and no program-level drops.
+     *
+     * <p>Most front ends have neither, and a front end that does not know about those channels
+     * should not have to say so.
+     */
+    public StructuredParseResult(
+        List<TacFunction> functions,
+        List<org.plumb.tac.ir.TacProgram.FunctionProblem> problems,
+        IrPrecision precision,
+        List<org.plumb.tac.ir.TacDrop> programDrops) {
+      this(functions, problems, precision, programDrops, Map.of());
     }
 
     /**
@@ -218,6 +254,10 @@ public interface TacFrontend {
               path == null ? "<file>" : path.toString(), "UNHANDLED_NODE", problem, null, -1, -1));
     }
     return new StructuredParseResult(
-        plain.functions(), structured, plain.precision(), plain.programDrops());
+        plain.functions(),
+        structured,
+        plain.precision(),
+        plain.programDrops(),
+        plain.classParents());
   }
 }

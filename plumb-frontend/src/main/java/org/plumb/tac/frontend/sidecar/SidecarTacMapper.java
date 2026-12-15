@@ -869,6 +869,68 @@ public final class SidecarTacMapper {
   }
 
   /**
+   * The class hierarchy a side car response carries.
+   *
+   * <p><b>Why the hierarchy travels separately from the functions.</b> A function says what a body
+   * does; a class declaration says which class extends which. The engine needs both: the summary
+   * lookup's virtual dispatch asks the hierarchy which classes may run a call, and an EMPTY
+   * hierarchy is not "no inheritance" -- it is "the front end cannot tell", and the two must not
+   * look the same.
+   *
+   * <p>The wire shape is one entry per declared type, with the type's own name and the name of the
+   * class it extends. Both are reduced to SHORT names, because that is how the engine's table is
+   * keyed: a qualified name and a short name have to land on the same key, or the hierarchy would
+   * answer "no such class" for a class it knows.
+   *
+   * <p>A type that extends nothing contributes nothing: the table maps a subclass to its
+   * superclass, and a class with no superclass has no entry in it.
+   *
+   * @param response the side car's response object
+   * @return the hierarchy, keyed by the subclass's short name; empty when the response carries none
+   */
+  public static Map<String, String> toClassParents(Json.JsonObject response) {
+    if (response == null) {
+      return Map.of();
+    }
+    Json.JsonArray wire = response.getArray("types");
+    if (wire == null) {
+      return Map.of();
+    }
+    Map<String, String> parents = new java.util.LinkedHashMap<>();
+    for (int i = 0; i < wire.size(); i++) {
+      Json.JsonObject type = wire.getObject(i);
+      if (type == null) {
+        continue;
+      }
+      String child = shortTypeName(type.getString("simpleName"));
+      String parent = shortTypeName(type.getString("superType"));
+      if (child == null || parent == null) {
+        continue;
+      }
+      parents.putIfAbsent(child, parent);
+    }
+    return parents;
+  }
+
+  /**
+   * The short name of a type: the last segment of a qualified name.
+   *
+   * <p>The engine's hierarchy table is keyed by short class name, so a type the wire names as
+   * {@code pkg.Base} has to be reduced to {@code Base} before it is looked up.
+   *
+   * @param qualified the name as the wire spells it
+   * @return the short name, or null when there is no name
+   */
+  private static String shortTypeName(String qualified) {
+    if (qualified == null || qualified.isEmpty()) {
+      return null;
+    }
+    int dot = qualified.lastIndexOf('.');
+    String simple = dot < 0 ? qualified : qualified.substring(dot + 1);
+    return simple.isEmpty() ? null : simple;
+  }
+
+  /**
    * The precision a wire function's drops imply.
    *
    * <p>The sidecar's own claim and the drops are COMBINED, and the worse of the two wins. A sidecar

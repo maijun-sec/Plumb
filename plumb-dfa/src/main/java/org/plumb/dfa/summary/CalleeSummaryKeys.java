@@ -417,7 +417,39 @@ public final class CalleeSummaryKeys {
       if (!candidate.isTrivial() || candidate.hasBody() || candidate.claimsBody()) return candidate;
       if (first == null) first = candidate;
     }
+    // The DOUBLE-COLON spellings. A front end that writes "Class::method" publishes
+    // the declaration's summary under that spelling, and the dotted form never finds
+    // it -- so asking the class for its own method would answer "this class declares
+    // no such method", which is wrong.
+    for (String key : doubleColonSpellings(className, bare)) {
+      if (key.equals(bare)) continue;
+      FunctionSummary candidate = cache.get(key);
+      if (candidate == null) continue;
+      if (!candidate.isTrivial() || candidate.hasBody() || candidate.claimsBody()) return candidate;
+      if (first == null) first = candidate;
+    }
     return first;
+  }
+
+  /**
+   * The keys a class's own method is published under when the front end spells the class and the
+   * method with a double colon.
+   *
+   * <p>The three spellings are the ones the engine itself writes: the front end's own key, the
+   * class-qualified key of that key, and the alias key of it. A front end that spells the separator
+   * with a dot writes none of them, so the extra lookups find nothing and cost nothing.
+   *
+   * @param className the class to ask, by the name the front end spells
+   * @param bare the bare method key
+   * @return the keys to ask under
+   */
+  private static java.util.List<String> doubleColonSpellings(String className, String bare) {
+    java.util.List<String> keys = new java.util.ArrayList<>();
+    String method = className + "::" + bare;
+    keys.add(method);
+    keys.add(qualifiedKey(className, method));
+    keys.add(aliasKey(className, method));
+    return keys;
   }
 
   /**
