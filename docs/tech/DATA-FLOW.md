@@ -493,6 +493,18 @@ variable it fills (`new int[4]`), a copy of the array carries the length with it
 off the index's ASSIGNED range -- the join of every value the index was given -- and the rule fires
 when the index's largest possible value reaches the length.
 
+**A place holds the array, and the length travels with it.** A write of an array into a place puts
+the length into the place (`holder.data = new int[4]`), and a read of that place takes it out again
+(`holder.data[index]`). The length is still the FUNCTION's: a place filled by another method has no
+length here, because the array in it was allocated somewhere this function has not seen.
+
+**A place has two spellings, one per front end.** Java's front end writes an attribute as a
+FIELDSTORE and reads it as a FIELDLOAD, so the place is the receiver's name and the field's name.
+The side cars keep an attribute in the receiver's NAMESPACE and address it by name -- an ARRAYSTORE
+and an ARRAYLOAD whose index is the attribute's NAME -- so the place is the receiver's name and that
+name. The same program is therefore a field in one language and a keyed access in another, and a
+tracker that knows only one of them is silent in the other.
+
 The join, and not the live range: the live range is narrowed in place by the guards, so
 `if (data >= 0)` leaves it at `[0, MAX]`, and a rule that read the largest value of that would
 report the very guard the programmer wrote to keep the index in range. The guards are not
@@ -501,11 +513,24 @@ assignments, so they do not narrow the join.
 Two things the rule deliberately does NOT say:
 
 - **An array whose length is not known here gets no upper bound at all.** An array that arrived as a
-  parameter, or that was read out of a field, has no length here, and the rule cannot claim an index
-  is out of bounds when it does not know how long the array is.
+  parameter has no length here, and neither does one in a place that another function filled. The
+  rule cannot claim an index is out of bounds when it does not know how long the array is.
+- **The receiver is part of the key.** Two objects with two different lengths in the same field name
+  do not share one, and a receiver that is reassigned forgets the lengths of the places it used to
+  hold: the same name can name a different object later on, and the length that belonged to the old
+  one is a fact about an array that is no longer there.
 - **An index nobody can bound says nothing about the upper bound.** The rule compares a number with
   the length, and an index with no number cannot be compared. That is the taint rule's business --
   `dfa-taint-unchecked-array-index` is the rule that says "this index came from outside".
+
+**Where it is pinned.** `ArrayBoundsUpperBoundTest` (in `plumb-dfa`) pins the allocation and the
+copy, and `ArrayBoundsFieldLengthTest` pins the Java spelling of a place: one case says the array's
+length reaches the reader through the field, one says the field of `this` does too, and the controls
+say that an index inside the array is silent, that two objects with two lengths do not share one,
+that a receiver which was reassigned forgets its fields, and that a field filled by another method
+has no length here. `AttributeArrayLengthE2ETest` (in `plumb-main`) runs the real scan over the other
+spelling: one program per side car language, each with the array in an attribute and the index
+reaching past the end, and the control beside it with an index that stays inside.
 
 ### 3.3 Points-to analysis (points-to)
 

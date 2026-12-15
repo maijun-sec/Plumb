@@ -45,9 +45,21 @@ import org.plumb.tac.ir.TacType;
  * length with it, and an index that can reach the length is reported.
  *
  * <p>The length is only known where the allocation is in the same function. An array that arrives
- * as a parameter, or that is read out of a field, has no known length here, and the rule says
- * nothing about it. That is the sound answer rather than a missed finding: the rule cannot claim an
- * index is out of bounds when it does not know how long the array is.
+ * as a parameter has no known length here, and the rule says nothing about it. That is the sound
+ * answer rather than a missed finding: the rule cannot claim an index is out of bounds when it does
+ * not know how long the array is.
+ *
+ * <p><b>A place holds the array, and the length travels with it.</b> An array that is put in a
+ * place and read back out of it in the same function keeps its length: the write puts the length
+ * into the place and the read takes it out again. A place written in ANOTHER function still has no
+ * length here -- the tracker is per function, and the array that is in that place was allocated
+ * somewhere this function has not seen.
+ *
+ * <p><b>A place has two spellings, one per front end.</b> Java's front end writes an attribute as a
+ * FIELDSTORE and reads it as a FIELDLOAD. The side cars put an attribute in the receiver's
+ * NAMESPACE and read and write it as an ARRAYSTORE / ARRAYLOAD whose index is the attribute's NAME.
+ * The same program is therefore a field in one language and a keyed access in another, and a
+ * tracker that knows only one of them is silent in the other.
  *
  * <p>The {@link Range} lattice tracks the index's interval; the inherited {@link
  * BoundaryConstraintChecker#sinkPredicate} builds the SMT predicate the {@link
@@ -67,6 +79,19 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
    * array -- the length is what turns the upper bound into a fact rather than a guess.
    */
   private final Map<TacOperand.TacVar, Long> arrayLengths = new LinkedHashMap<>();
+
+  /**
+   * The length of the array every PLACE holds, by the place it is in.
+   *
+   * <p>A place is a Java field or a side car namespace entry, and the key says which: a dot
+   * separates the receiver and the field, a hash separates the receiver and the key. The two
+   * spellings cannot collide, and the receiver's name is part of the key, so two objects with two
+   * different lengths in the same field do not share one.
+   *
+   * <p>An absent entry means "the length is not known here": the place was written in another
+   * function, or it holds something that is not an array, or the array's size was not a constant.
+   */
+  private final Map<String, Long> locationLengths = new LinkedHashMap<>();
 
   public ArrayBoundsConstraintChecker() {
     super(
@@ -133,6 +158,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
   public void initFunction(AnalysisContext ctx, org.plumb.tac.ir.TacFunction fn) {
     super.initFunction(ctx, fn);
     arrayLengths.clear();
+    locationLengths.clear();
   }
 
   @Override
@@ -188,19 +214,167 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           } else {
             arrayLengths.put(dest, length);
           }
+          // The variable names another object now, so the places it used to hold are not
+          // this object's places.
+          clearPlacesOf(dest.name());
         }
       }
-      case BINOP, UNARYOP, CALL, FIELDLOAD, ARRAYLOAD, ARRAYSTORE -> {
+      case FIELDSTORE -> {
+        // The value that went into the field. Its length is the field's length now, and a
+        // value whose length is not known makes the field's length unknown too.
+        recordAtPlace(ins, ins.dest);
+      }
+      case FIELDLOAD -> {
+        // The field's array, when this function is the one that put it there.
+        takeFromPlace(ins, ins.dest);
+      }
+      case ARRAYSTORE -> {
+        if (locationKey(ins) != null) {
+          // A keyed access, not an array access: the side cars' namespace.
+          recordAtPlace(ins, ins.dest);
+          return;
+        }
         if (ins.dest instanceof TacOperand.TacVar dest) {
           // The destination holds something else now, and the old length is a fact about
           // an array that is no longer there.
           arrayLengths.remove(dest);
         }
       }
+      case ARRAYLOAD -> {
+        if (locationKey(ins) != null) {
+          // A keyed access, not an array access: the side cars' namespace.
+          takeFromPlace(ins, ins.dest);
+          return;
+        }
+        if (ins.dest instanceof TacOperand.TacVar dest) {
+          arrayLengths.remove(dest);
+        }
+      }
+      case BINOP, UNARYOP, CALL -> {
+        if (ins.dest instanceof TacOperand.TacVar dest) {
+          // The destination holds something else now, and the old length is a fact about
+          // an array that is no longer there.
+          arrayLengths.remove(dest);
+          // A value that came from a call is a different object, so the places it used to
+          // name are not its places either.
+          if (ins.kind == TacInstruction.Kind.CALL) {
+            clearPlacesOf(dest.name());
+          }
+        }
+      }
       default -> {
         /* only an allocation and a copy change what a variable holds */
       }
     }
+  }
+
+  /**
+   * The key of the PLACE an instruction reads or writes, or null when it reads or writes no place.
+   *
+   * <p><b>The Java spelling.</b> The receiver is the instruction's first operand, the way every
+   * other reader of a field access in the engine reads it, and the place is the receiver's name and
+   * the field's name.
+   *
+   * <p><b>The side car spelling.</b> An ARRAYLOAD or an ARRAYSTORE whose index is a STRING is a
+   * keyed access and not an array access: the side cars keep an attribute in the receiver's
+   * namespace and address it by name. The place is the receiver's name and that name.
+   *
+   * @param ins the instruction
+   * @return the place's key, or null
+   */
+  private static String locationKey(TacInstruction ins) {
+    if (ins == null) {
+      return null;
+    }
+    if (ins.kind == TacInstruction.Kind.FIELDSTORE || ins.kind == TacInstruction.Kind.FIELDLOAD) {
+      String field = ins.fieldName;
+      if (field == null || field.isEmpty()) {
+        return null;
+      }
+      if (!(ins.lhs1 instanceof TacOperand.TacVar receiver)) {
+        return null;
+      }
+      String name = receiver.name();
+      if (name == null || name.isEmpty()) {
+        return null;
+      }
+      return name + "." + field;
+    }
+    if (ins.lhs2 instanceof TacOperand.Const key && key.kind() == TacOperand.Const.Kind.STRING) {
+      if (!(ins.lhs1 instanceof TacOperand.TacVar receiver)) {
+        return null;
+      }
+      String name = receiver.name();
+      if (name == null || name.isEmpty()) {
+        return null;
+      }
+      Object value = key.value();
+      if (!(value instanceof String text) || text.isEmpty()) {
+        return null;
+      }
+      return name + "#" + text;
+    }
+    return null;
+  }
+
+  /**
+   * Remember the length of the array a place now holds.
+   *
+   * @param ins the instruction that writes the place
+   * @param value the value that was written
+   */
+  private void recordAtPlace(TacInstruction ins, TacOperand value) {
+    String key = locationKey(ins);
+    if (key == null) {
+      return;
+    }
+    Long length = value instanceof TacOperand.TacVar v ? arrayLengths.get(v) : null;
+    if (length == null) {
+      // The place holds something whose length is not known here, so the place has no
+      // length here either.
+      locationLengths.remove(key);
+    } else {
+      locationLengths.put(key, length);
+    }
+  }
+
+  /**
+   * Take the length of the array a place holds, when this function is the one that put it there.
+   *
+   * @param ins the instruction that reads the place
+   * @param destination the variable the read fills
+   */
+  private void takeFromPlace(TacInstruction ins, TacOperand destination) {
+    if (!(destination instanceof TacOperand.TacVar dest)) {
+      return;
+    }
+    String key = locationKey(ins);
+    Long length = key == null ? null : locationLengths.get(key);
+    if (length == null) {
+      arrayLengths.remove(dest);
+    } else {
+      arrayLengths.put(dest, length);
+    }
+  }
+
+  /**
+   * Forget the lengths of the places a receiver that now holds a different object used to name.
+   *
+   * <p>The place key names the receiver by its variable name, so a receiver that is reassigned
+   * names a different object -- and the length that belonged to the old one is a fact about an
+   * array that is no longer there.
+   *
+   * @param receiverName the receiver's variable name
+   */
+  private void clearPlacesOf(String receiverName) {
+    if (receiverName == null || receiverName.isEmpty()) {
+      return;
+    }
+    String fieldPrefix = receiverName + ".";
+    String namespacePrefix = receiverName + "#";
+    locationLengths
+        .keySet()
+        .removeIf(key -> key.startsWith(fieldPrefix) || key.startsWith(namespacePrefix));
   }
 
   /**

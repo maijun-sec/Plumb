@@ -698,6 +698,13 @@
                              not negative. The length is kept at the
                              allocation and compared with the index. -->
                         <include>org/plumb/dfa/checkers/boundary/ArrayBoundsUpperBoundTest.java</include>
+                        <!-- The length travels with the array through a field: the
+                             write puts it in the field and the read takes it out
+                             again. The test pins the two directions and the three
+                             ways the answer must stay silent: an index inside
+                             the array, two objects with two lengths, and a
+                             receiver that was reassigned. -->
+                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsFieldLengthTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds
