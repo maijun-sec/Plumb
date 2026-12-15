@@ -705,6 +705,13 @@
                              the array, two objects with two lengths, and a
                              receiver that was reassigned. -->
                         <include>org/plumb/dfa/checkers/boundary/ArrayBoundsFieldLengthTest.java</include>
+                        <!-- The program has already decided and the rule asked
+                             anyway: a compound condition that cannot hold
+                             leaves its arm unreported, and an index that was
+                             overwritten before the access is not reported
+                             either. The test also pins the three shapes that
+                             must stay reported. -->
+                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsDecidedConditionTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds

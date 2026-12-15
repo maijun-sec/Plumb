@@ -418,7 +418,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       deadInstructions.addAll(ConstantBranchReachability.deadInstructions(fn, cfg));
       // The values the program already knows. A comparison against one of them decides itself,
       // and the arm it excludes cannot run.
-      exactFacts = ExactValueBranches.of(fn, cfg);
+      exactFacts = ExactValueBranches.of(fn, cfg, valueQueries(fn));
       deadInstructions.addAll(exactFacts.deadInstructions());
     } else {
       exactFacts = ExactValueBranches.Facts.EMPTY;
@@ -2256,9 +2256,42 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * @param varName the variable
    * @return the value, or {@code null} when it is not known
    */
-  private Long exactValue(String varName) {
+  protected Long exactValue(String varName) {
     if (exactFacts == null || currentInstructionIndex < 0) return null;
     return exactFacts.exactValueAt(currentInstructionIndex, varName);
+  }
+
+  /**
+   * The variable whose exact value this instruction wants to know.
+   *
+   * <p>The engine knows the value of a variable at a point when every write that reaches that point
+   * put the same constant there. A rule that asks about such a value -- the index of an array
+   * access, say -- asks here, and gets the answer the reaching writes agree on. The default is
+   * nothing, so a rule that does not ask gets nothing.
+   *
+   * @param ins the instruction
+   * @return the name of the variable, or {@code null} when this instruction wants no value
+   */
+  protected String valueOfInterest(TacInstruction ins) {
+    return null;
+  }
+
+  /**
+   * The points where this checker wants to know a variable's exact value.
+   *
+   * @param fn the function
+   * @return the instruction index to the variable names
+   */
+  private Map<Integer, Set<String>> valueQueries(TacFunction fn) {
+    Map<Integer, Set<String>> queries = new LinkedHashMap<>();
+    if (fn == null) return queries;
+    List<TacInstruction> instructions = fn.instructions();
+    for (int index = 0; index < instructions.size(); index++) {
+      String name = valueOfInterest(instructions.get(index));
+      if (name == null || name.isEmpty()) continue;
+      queries.computeIfAbsent(index, k -> new LinkedHashSet<>()).add(name);
+    }
+    return queries;
   }
 
   /**

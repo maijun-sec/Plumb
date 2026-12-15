@@ -388,6 +388,10 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
       return constantValue(c);
     }
     if (size instanceof TacOperand.TacVar v) {
+      Long exact = exactValue(v.name());
+      if (exact != null && exact >= 0) {
+        return exact;
+      }
       Range r = assignedRanges().get(v);
       if (r == null || r.isBottom || r.lo != r.hi || r.lo < 0) {
         return null;
@@ -395,6 +399,32 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
       return r.lo;
     }
     return null;
+  }
+
+  @Override
+  protected String valueOfInterest(TacInstruction ins) {
+    if (ins == null) {
+      return null;
+    }
+    switch (ins.kind) {
+      case ARRAYLOAD, ARRAYSTORE -> {
+        // The index is the third operand (per TAC convention).
+        if (ins.lhs2 instanceof TacOperand.TacVar index) {
+          return index.name();
+        }
+        return null;
+      }
+      case NEWARRAY -> {
+        // The size is the second operand.
+        if (ins.lhs1 instanceof TacOperand.TacVar size) {
+          return size.name();
+        }
+        return null;
+      }
+      default -> {
+        return null;
+      }
+    }
   }
 
   /**
@@ -420,6 +450,14 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
       return constantValue(c);
     }
     if (operand instanceof TacOperand.TacVar v) {
+      // The value the program holds AT THIS POINT, when every write that reaches this point put the
+      // same constant there. That is the value the index holds, so it is the value the upper bound
+      // has to compare with the length -- and not the join of every value the index was ever given,
+      // which still carries the values that were overwritten before the program got here.
+      Long exact = exactValue(v.name());
+      if (exact != null) {
+        return exact;
+      }
       Range r = assignedRanges().get(v);
       if (r == null || r.isBottom) {
         return null;

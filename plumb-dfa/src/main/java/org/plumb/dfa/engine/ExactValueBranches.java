@@ -111,6 +111,23 @@ public final class ExactValueBranches {
    * @return the facts; {@link Facts#EMPTY} when there is nothing to say
    */
   public static Facts of(TacFunction fn, TacCfg cfg) {
+    return of(fn, cfg, Map.of());
+  }
+
+  /**
+   * The facts of a function, with the values at the points a caller asks about.
+   *
+   * <p>The values are read at the comparisons of the function, because that is where a branch is
+   * decided. A rule that asks about a value at some OTHER point -- the index of an array access,
+   * say -- asks here, and gets the same answer the branch would get: the value the reaching writes
+   * agree on.
+   *
+   * @param fn the function
+   * @param cfg the function's control-flow graph
+   * @param queries the points where a value is wanted: the instruction index to the variable names
+   * @return the facts; {@link Facts#EMPTY} when there is nothing to say
+   */
+  public static Facts of(TacFunction fn, TacCfg cfg, Map<Integer, Set<String>> queries) {
     if (fn == null || cfg == null || cfg.blocks().isEmpty()) return Facts.EMPTY;
     Map<String, Integer> labelToBlock = ConstantBranchReachability.labelToBlock(fn, cfg);
     Set<Integer> raw = ConstantBranchReachability.reachable(fn, cfg, labelToBlock, false, Map.of());
@@ -120,7 +137,7 @@ public final class ExactValueBranches {
     // values of the final graph, so reading them again when the loop ends would read the same
     // blocks a second time -- and the reaching-writes analysis behind them is the expensive part.
     Graph graph = new Graph(fn, cfg, labelToBlock, live, dropped);
-    Map<Integer, Map<String, Long>> exact = exactValues(fn, graph);
+    Map<Integer, Map<String, Long>> exact = exactValues(fn, graph, queries);
     for (int round = 0; round < MAX_ROUNDS; round++) {
       Map<Integer, Integer> newly = decidedBranches(fn, graph, exact);
       if (newly.isEmpty()) break;
@@ -129,7 +146,7 @@ public final class ExactValueBranches {
       }
       live = ConstantBranchReachability.reachable(fn, cfg, labelToBlock, true, dropped);
       graph = new Graph(fn, cfg, labelToBlock, live, dropped);
-      exact = exactValues(fn, graph);
+      exact = exactValues(fn, graph, queries);
     }
     Set<Integer> dead = new LinkedHashSet<>();
     for (Integer blockId : raw) {
@@ -148,9 +165,11 @@ public final class ExactValueBranches {
    *
    * @param fn the function
    * @param graph the pruned graph the facts are read from
+   * @param queries the points where a value is wanted: the instruction index to the variable names
    * @return the comparison index to the values known there
    */
-  private static Map<Integer, Map<String, Long>> exactValues(TacFunction fn, Graph graph) {
+  private static Map<Integer, Map<String, Long>> exactValues(
+      TacFunction fn, Graph graph, Map<Integer, Set<String>> queries) {
     Map<Integer, Map<String, Long>> out = new LinkedHashMap<>();
     Map<String, Reaching> reaching = new LinkedHashMap<>();
     Map<String, List<Integer>> asked = new LinkedHashMap<>();
@@ -164,6 +183,17 @@ public final class ExactValueBranches {
         String varName = comparedVariable(ins);
         if (varName == null) continue;
         asked.computeIfAbsent(varName, k -> new ArrayList<>()).add(index);
+      }
+    }
+    // The points a caller asked about. The same question is asked there as at a comparison: what
+    // do the writes that reach this point agree on?
+    if (queries != null) {
+      for (Map.Entry<Integer, Set<String>> entry : queries.entrySet()) {
+        if (entry.getKey() == null || entry.getValue() == null) continue;
+        for (String name : entry.getValue()) {
+          if (name == null || name.isEmpty()) continue;
+          asked.computeIfAbsent(name, k -> new ArrayList<>()).add(entry.getKey());
+        }
       }
     }
     for (Map.Entry<String, List<Integer>> entry : asked.entrySet()) {
@@ -322,6 +352,10 @@ public final class ExactValueBranches {
       case CHAR -> value >= 0 && value <= 65535;
       case INT -> value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE;
       case LONG -> true;
+      // A floating point type holds the integer it was given, as long as the type can tell that
+      // integer from its neighbour. A float tells integers apart up to 2^24, a double up to 2^53.
+      case FLOAT -> value >= -16777216L && value <= 16777216L;
+      case DOUBLE -> value >= -9007199254740992L && value <= 9007199254740992L;
       // The type was not resolved, so the narrowest reading is the one that is safe in every type.
       default -> value >= -128 && value <= 127;
     };
@@ -335,7 +369,31 @@ public final class ExactValueBranches {
     if (v instanceof Short sv) return (long) sv;
     if (v instanceof Byte bv) return (long) bv;
     if (v instanceof Character cv) return (long) (int) cv;
+    // A script language has no integer type: TypeScript's `number` and JavaScript's numbers are
+    // doubles, so the constant the program wrote arrives as one. A double that denotes an integer
+    // exactly IS that integer -- 2.0 is 2 -- and one that does not, 2.5, is not a value an index
+    // can have at all.
+    if (v instanceof Float fv) return exactIntegral(fv.doubleValue());
+    if (v instanceof Double dv) return exactIntegral(dv);
     return null;
+  }
+
+  /**
+   * The value of a floating point constant, when that value is an integer exactly.
+   *
+   * <p>A floating point literal counts only when it denotes an integer exactly. {@code 2.0} is the
+   * value 2; {@code 2.5} is not, and neither is {@code 0.1}. The magnitude bound is 2^53: past that
+   * a double cannot represent every integer, so the cast back to long would not be the number that
+   * was written.
+   *
+   * @param d the value
+   * @return the integer, or {@code null} when the value is not an integer
+   */
+  private static Long exactIntegral(double d) {
+    if (Double.isNaN(d) || Double.isInfinite(d)) return null;
+    if (d != Math.rint(d)) return null;
+    if (Math.abs(d) > 9007199254740992.0d) return null;
+    return (long) d;
   }
 
   // ─────────── The writes that reach a point ───────────
@@ -501,10 +559,9 @@ public final class ExactValueBranches {
       TacInstruction branch = fn.instructionAt(branchIndex);
       if (branch == null || branch.kind != TacInstruction.Kind.BRANCH) continue;
       if (!(branch.lhs1 instanceof TacOperand.TacVar condition)) continue;
-      int comparisonIndex = definingComparison(fn, block, branchIndex, condition);
-      if (comparisonIndex < 0) continue;
-      TacInstruction comparison = fn.instructionAt(comparisonIndex);
-      Boolean outcome = comparisonOutcome(comparison, exact, comparisonIndex);
+      int definingIndex = definingWrite(fn, block, branchIndex, condition.name());
+      if (definingIndex < 0) continue;
+      Boolean outcome = conditionOutcome(fn, block, definingIndex, exact);
       if (outcome == null) continue;
       Integer trueBlock =
           branch.trueLabel == null ? null : graph.labelToBlock.get(branch.trueLabel);
@@ -572,34 +629,91 @@ public final class ExactValueBranches {
   }
 
   /**
-   * The comparison that produces a branch's condition.
+   * The write that produces a value at a point.
    *
-   * <p>The condition is a temporary, and the comparison that writes it is the last write to that
-   * temporary before the branch. The comparison has to be in the same block: a comparison in an
-   * earlier block may not be the one the branch reads, because the temporary may have been written
-   * again on a path that does not go through it.
+   * <p>The value is a temporary, and the write that produces it is the last write to that temporary
+   * before the point that reads it. The write has to be in the same block: a write in an earlier
+   * block may not be the one the reader gets, because the temporary may have been written again on
+   * a path that does not go through it.
    *
    * @param fn the function
-   * @param block the block the branch is in
-   * @param branchIndex the index of the branch
-   * @param condition the temporary the branch reads
-   * @return the index of the comparison, or {@code -1} when there is none
+   * @param block the block the reader is in
+   * @param beforeIndex the point the read happens at
+   * @param name the name the value is written to
+   * @return the index of the write, or {@code -1} when there is none
    */
-  private static int definingComparison(
-      TacFunction fn, TacBasicBlock block, int branchIndex, TacOperand.TacVar condition) {
+  private static int definingWrite(
+      TacFunction fn, TacBasicBlock block, int beforeIndex, String name) {
     int found = -1;
     for (int index : block.indices()) {
-      if (index >= branchIndex) break;
+      if (index >= beforeIndex) break;
       TacInstruction ins = fn.instructionAt(index);
       if (ins == null) continue;
       if (!(ins.dest instanceof TacOperand.TacVar dest)) continue;
-      if (!dest.name().equals(condition.name())) continue;
+      if (!dest.name().equals(name)) continue;
       found = index;
     }
-    if (found < 0) return -1;
-    TacInstruction ins = fn.instructionAt(found);
-    if (ins.kind != TacInstruction.Kind.BINOP || !isComparison(ins.binop)) return -1;
     return found;
+  }
+
+  /**
+   * Whether a branch's condition holds, when the answer is known.
+   *
+   * <p>A condition is a comparison, or a conjunction of comparisons. A conjunction is decided by
+   * its parts: {@code a && b} is false when either part is false, and {@code a || b} is true when
+   * either part is true. The condition the program writes is one value, so a rule that only reads
+   * comparisons leaves a compound condition undecided -- and the arm it excludes keeps running in
+   * the analysis, so the code that cannot run is still reported.
+   *
+   * @param fn the function
+   * @param block the block the condition is in
+   * @param definingIndex the write that produces the condition
+   * @param exact the values known at the comparisons of the function
+   * @return whether the condition holds, or {@code null} when it is not known
+   */
+  private static Boolean conditionOutcome(
+      TacFunction fn,
+      TacBasicBlock block,
+      int definingIndex,
+      Map<Integer, Map<String, Long>> exact) {
+    TacInstruction def = fn.instructionAt(definingIndex);
+    if (def == null || def.kind != TacInstruction.Kind.BINOP) return null;
+    if (isComparison(def.binop)) {
+      return comparisonOutcome(def, exact, definingIndex);
+    }
+    if (def.binop != BinaryOperator.LAND && def.binop != BinaryOperator.LOR) return null;
+    Boolean left = operandOutcome(fn, block, definingIndex, def.lhs1, exact);
+    Boolean right = operandOutcome(fn, block, definingIndex, def.lhs2, exact);
+    if (def.binop == BinaryOperator.LAND) {
+      if (Boolean.FALSE.equals(left) || Boolean.FALSE.equals(right)) return Boolean.FALSE;
+      if (Boolean.TRUE.equals(left) && Boolean.TRUE.equals(right)) return Boolean.TRUE;
+      return null;
+    }
+    if (Boolean.TRUE.equals(left) || Boolean.TRUE.equals(right)) return Boolean.TRUE;
+    if (Boolean.FALSE.equals(left) && Boolean.FALSE.equals(right)) return Boolean.FALSE;
+    return null;
+  }
+
+  /**
+   * Whether one operand of a condition holds, when the answer is known.
+   *
+   * @param fn the function
+   * @param block the block the condition is in
+   * @param beforeIndex the point the condition is written at
+   * @param operand the operand
+   * @param exact the values known at the comparisons of the function
+   * @return whether the operand holds, or {@code null} when it is not known
+   */
+  private static Boolean operandOutcome(
+      TacFunction fn,
+      TacBasicBlock block,
+      int beforeIndex,
+      TacOperand operand,
+      Map<Integer, Map<String, Long>> exact) {
+    if (!(operand instanceof TacOperand.TacVar v)) return null;
+    int defIndex = definingWrite(fn, block, beforeIndex, v.name());
+    if (defIndex < 0) return null;
+    return conditionOutcome(fn, block, defIndex, exact);
   }
 
   /**

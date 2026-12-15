@@ -489,9 +489,11 @@ though 4 is perfectly non-negative.
 
 So `ArrayBoundsConstraintChecker` keeps the length itself. The allocation gives the length to the
 variable it fills (`new int[4]`), a copy of the array carries the length with it
-(`int[] alias = data;`), and a variable that is given something else loses it. The bound is then read
-off the index's ASSIGNED range -- the join of every value the index was given -- and the rule fires
-when the index's largest possible value reaches the length.
+(`int[] alias = data;`), and a variable that is given something else loses it. The rule then asks
+whether the index can reach that length, and it asks it of the value the program holds AT THE
+ACCESS -- the value the reaching writes agree on. When the writes disagree, the rule falls back to
+the index's ASSIGNED range -- the join of every value the index was given -- and fires when the
+index's largest possible value reaches the length.
 
 **A place holds the array, and the length travels with it.** A write of an array into a place puts
 the length into the place (`holder.data = new int[4]`), and a read of that place takes it out again
@@ -505,8 +507,25 @@ and an ARRAYLOAD whose index is the attribute's NAME -- so the place is the rece
 name. The same program is therefore a field in one language and a keyed access in another, and a
 tracker that knows only one of them is silent in the other.
 
-The join, and not the live range: the live range is narrowed in place by the guards, so
-`if (data >= 0)` leaves it at `[0, MAX]`, and a rule that read the largest value of that would
+**The value AT THE ACCESS, and not the join of every value the index was given.** The upper bound
+asks one question -- can the index reach past the end? -- and it asks it of the value the program
+holds where the access is. The engine knows that value when every write that reaches the access put
+the same constant there, and the rule asks for it first: `index = 7; index = 2;` leaves the index at
+2 at the access, and the 7 is a value the program no longer has. The join of every value the index
+was given is the FALLBACK, not the answer: it is the join over TIME, and it carries the values that
+were overwritten. When the writes disagree -- two arms that write two different indexes -- the value
+is not known and the join decides, because on the path where the index is the larger one the access
+really is past the end.
+
+**A condition the program has already decided decides its arm.** A branch on a comparison the
+program has decided keeps only the arm that can run, and a branch on a CONJUNCTION of comparisons is
+decided the same way: `index >= 0 && index < 4` is false when either half is false, so with an
+index of 7 the arm cannot run -- and the access inside it is not a finding. The reader used to look
+for a comparison and stop there, so a compound condition left its arm alive in the analysis and the
+code that cannot run was still reported.
+
+The join is the fallback, and not the live range: the live range is narrowed in place by the guards,
+so `if (data >= 0)` leaves it at `[0, MAX]`, and a rule that read the largest value of that would
 report the very guard the programmer wrote to keep the index in range. The guards are not
 assignments, so they do not narrow the join.
 
@@ -531,6 +550,12 @@ that a receiver which was reassigned forgets its fields, and that a field filled
 has no length here. `AttributeArrayLengthE2ETest` (in `plumb-main`) runs the real scan over the other
 spelling: one program per side car language, each with the array in an attribute and the index
 reaching past the end, and the control beside it with an index that stays inside.
+`ArrayBoundsDecidedConditionTest` (in `plumb-dfa`) pins the two shapes the value at the access
+settles: a compound condition that cannot hold leaves its arm unreported, and an index that was
+overwritten before the access is not reported either. Its controls say that the index which really
+is past the end is still reported, that two arms writing different indexes are still reported, and
+that a guard on one side only does not make the other side safe. `DecidedConditionE2ETest` (in
+`plumb-main`) runs the same claim as a real scan, in four languages.
 
 ### 3.3 Points-to analysis (points-to)
 
