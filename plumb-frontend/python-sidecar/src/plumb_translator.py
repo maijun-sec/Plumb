@@ -1666,7 +1666,27 @@ class Translator:
         types = []
         for capture in captures:
             types.append(self.state.types.get(capture) or "any")
-        for parameter in self.parameters_of(node):
+        parameters = self.parameters_of(node)
+        if self.has_receiver(node) and parameters:
+            # The receiver is not an ARGUMENT.
+            #
+            # A call writes the receiver in the receiver slot and counts the
+            # arguments, so the key the call site writes counts one parameter
+            # fewer than the declaration lists. The two ends of a lookup have
+            # to agree on that count: the summary is written under the
+            # DECLARATION's key and read under the CALL SITE's, and a count
+            # that differs by one is a lookup that finds nothing at all.
+            #
+            # That is not a theoretical difference. Python writes the receiver
+            # as the first parameter (``def run(self)``), and every other
+            # front end's declaration leaves it out -- Java's ``this`` is not
+            # a parameter, and neither is TypeScript's. So the Python
+            # declaration was the only one that counted one more parameter
+            # than the call it is called from, and a method's summary was
+            # therefore never found: what a method returned never reached the
+            # caller.
+            parameters = parameters[1:]
+        for parameter in parameters:
             types.append(self.annotation_name(parameter.annotation) or "any")
         return "%s.%s(%s):%s" % (
             owner,

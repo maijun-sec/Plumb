@@ -1475,6 +1475,58 @@ finding survives, and one says a call's result is still reported. `IteratorFacto
 (in `plumb-dfa`) pins the names themselves: one case per language's spelling, and one that says an
 ordinary call is not a factory.
 
+### 6.12 The receiver is not an argument, so it is not in the arity
+
+A callee key names a callee by its owner, its name and the number of parameters it takes (§6.2). The
+engine writes a function's SUMMARY under the key its DECLARATION gives it and reads it under the key the
+CALL gives it, so the two ends of every lookup have to count parameters the same way — and the count that
+decides it is the arity.
+
+**What the receiver is.** A method is called ON something: an instance, or a class. That something is
+written in the receiver slot of the call and it is not passed as an argument, so it is not one of the
+parameters the call counts. Java's `this` is not a parameter, TypeScript's is not, PHP's `$this` is not a
+declared parameter, and neither is Go's or C#'s.
+
+**The one front end that counted it.** Python writes the receiver as the method's first parameter
+(`def run(self)`), and the sidecar's signature listed it like any other parameter. The declaration wrote
+`app.Only.run/1` while the call site wrote `Only.run/0`: the two ends of every method's key were one
+apart. The table below is the whole shape, read off one Python file:
+
+| Shape | The declaration writes | The call writes |
+| --- | --- | --- |
+| an instance method | `app.Holder.run/0` | `Holder.run/0` |
+| an instance method with a parameter of its own | `app.Holder.run_with/1` | `Holder.run_with/1` |
+| a static method | `app.Holder.make/1` | `Holder.make/1` |
+| a class method | `app.Holder.build/1` | `Holder.build/1` |
+| a function of the module | `app.make_value/1` | `app.make_value/1` |
+
+**What that cost.** The lookup found nothing, and a lookup that finds nothing is not a wrong answer — it
+is no answer. The method's own body was still scanned and its own findings still reported; what it
+RETURNED never reached the caller. A method that handed back a value the program did not choose returned
+it into a caller that could not see it, and every finding downstream of that call was missing. Measured
+on a Python corpus: a method's tainted return reaching a command sink was not reported, while the same
+shape written as a plain function was.
+
+**The rule.** The declaration's arity counts the ARGUMENTS and not the receiver. The Python sidecar now
+takes the receiver off the count when the function has one — `Translator.function_signature` asks
+`has_receiver`, which tells an instance method, a class method and a static method apart — so its
+declaration matches the call site's, as every other front end's already did.
+
+**Why the fix is in the front end.** The engine must not guess which end of the key is the right one. A
+key that differs by one is a key that finds nothing, and a rule that guessed would publish a summary
+under a key nobody reads. So the front end that got the count wrong is the front end that has to fix it.
+
+**What it does not change.** The method's own body is still analysed, and a method that returns a
+constant the program wrote stays silent.
+
+**Where it is pinned.** `PythonMethodArityTest` (in `plumb-frontend`) pins the two ends of the key: one
+case says a method's declaration carries the arity its call uses, and the rest pin the boundaries — a
+module function keeps its own count, a static method and a class method have no receiver to take off,
+and a method's own parameter stays. `PythonMethodReturnTaintE2ETest` (in `plumb-main`) runs the real
+scan over a Python file: one case says a method's tainted return reaches the sink at the call site, and
+the controls say a method that returns a constant stays silent while a plain function's return still
+reaches the sink.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:
