@@ -1657,6 +1657,13 @@
                              names themselves, one case per language. -->
                         <include>org/plumb/dfa/checkers/taint/IteratorFactoryNullDerefTest.java</include>
                         <include>org/plumb/dfa/taint/IteratorFactoryRecognitionTest.java</include>
+                        <!-- A call names the receiver's STATIC type, but the body that
+                             runs is the one the object's class declares. The test pins
+                             the dispatch set: a subclass's summary answers a call on a
+                             subclass instance, the base class's summary does not, an
+                             unknown runtime type lets every subclass answer it, and a
+                             call with no receiver dispatches on nothing. -->
+                        <include>org/plumb/dfa/summary/CalleeSummaryKeysVirtualLookupTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

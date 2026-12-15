@@ -146,8 +146,8 @@ checker** 自己实现 —— 污点传播在 `taint/TaintedCheckerBase.propagat
 `checkInstruction`（全仓库共 48 个 `extends TaintedCheckerBase`，
 另外两个是 `BoundaryConstraintChecker` 和基类自身）。
 
-- 状态：`taintedVars: Map<TacVar, String>`（`:281`）与 `taintPaths`（`:922`）
-- 传播：`propagateMOVE`（`:3366`）等按指令种类分派
+- 状态：`taintedVars: Map<TacVar, String>`（`:290`）与 `taintPaths`（`:931`）
+- 传播：`propagateMOVE`（`:3374`）等按指令种类分派
 - sink 判定：按 `sinkFamilyKey` 查 `SinkFamilyRegistry`（`config/SinkFamilyRegistry.java:22`，在
   `org.plumb.dfa.config` 包），**不是** IFDS 框架
 - 跨函数：`FunctionSummary` + `Operation.TaintPropagate`
@@ -488,7 +488,7 @@ sink 目录是 `ssrf.sinks` 和 `open-redirect.sinks`。
 
 ## 4. 可空性：三值事实域
 
-`AnalysisContext.mayBeNull(...)`（`engine/AnalysisContext.java:689`）是**对指向性
+`AnalysisContext.mayBeNull(...)`（`engine/AnalysisContext.java:785`）是**对指向性
 求解器的转发**，本身不存事实。五个通道是 `PointsToSolver` 的私有字段：
 
 - `nullFields` `:173`
@@ -506,7 +506,7 @@ null 会互相 alias，污染 `mayAlias`）：
 | 空 | 有 | 确定为 null |
 | 空 | 无 | **未知**（绝不等于 null） |
 
-⚠️ `AnalysisContext.java:689-693` 的 javadoc 明确警告：`mayBeNull == false` **不是**非 null 的证明
+⚠️ `AnalysisContext.java:785-789` 的 javadoc 明确警告：`mayBeNull == false` **不是**非 null 的证明
 （未被建模的写入不留痕迹）。这与「空集合不能证明安全」是同一条不变量。
 
 ---
@@ -591,7 +591,7 @@ static String check(String s, int lim) {
   而一个代码库里有很多函数共用同一个签名。任意一个变体能正常返回，这次调用就能正常返回，
   所以析取才是可靠的读法；空析取会被拒绝。
 
-- `pathConditionForSink`（`:8008`）在基类里就有实现：把那对冲突的守卫作为谓词返回，
+- `pathConditionForSink`（`:8017`）在基类里就有实现：把那对冲突的守卫作为谓词返回，
   这样读 finding 的人能看出它为什么被抑制。子类可以覆写它，提供求解器能求值的谓词。
 - 语义明确：这个判定**只用于抑制误报，绝不用于发现缺陷**（`:3237`）
 - 调用链：`CachedZ3Bridge`（LRU 4096 项，`solver/CachedZ3Bridge.java:41-66`）→
@@ -1379,6 +1379,41 @@ callee 键用「拥有者 + 名字 + 参数个数」称呼一个被调用方（�
 都不指名任何拥有者。`PythonConstructorReceiverE2ETest`（在 `plumb-main`）在 Python 文件上跑真实的
 扫描：一条说在构造上调用的方法到达 sink，两条对照说返回常量的方法保持沉默，而经由变量到达的同一个
 方法仍然到达 sink。
+
+### 6.14 调用可能跑的是子类的那个方法
+
+调用的 key 写的是接收者的**静态**类型（§6.2、§6.12），可真正跑起来的是**对象**所属那个类声明的方法。
+
+**查找回答的是什么。** 引擎把摘要写在声明方法的那个类名下，按调用给出的 key 去读（§6.2）。调用给的是静态类型，
+于是查找停在基类的摘要上。子类覆写了方法，跑的是它自己的方法体：调用方拿到的是子类的值，基类的摘要对此一无所知。
+子类的方法本身被分析了、它自己的发现也被报了，可它**返回**的东西到不了调用方。
+
+**哪些类可能跑这次调用。** 回答这个问题的是运行期类型。指向分析知道接收者持有哪些对象，而对象的类由造出它的那次分配
+定死，于是接收者的运行期类型指的就是真正跑的那个类。运行期类型不知道时，静态类型的每个子类都可能跑这次调用 ——
+这是 CHA 的答案，也正是调用图自己用的答案（§6.1）。
+
+**是层级说了算，不是名字说了算。** 从接收者的类**继承**下来的类可能跑这次调用；只是声明了同名方法的类不会，因为调用
+够不着它。类层级是唯一能把这两者区分开的东西。
+
+**静态方法不会被覆写。** 没有接收者的调用（静态方法）不参与派发，同名的子类方法对它没有任何贡献。
+
+**规则。** 回答一次调用的摘要 = 静态类型的摘要 ∪ 真正可能跑这次调用的那些类的摘要。并集在调用点一次算完；可能跑的
+那些类，指针分析知道时取接收者的运行期类，不知道时取静态类型的子类。
+
+| 接收者 | 可能跑这次调用的类 |
+| --- | --- |
+| `base.run()`，`base` 持有的是 `Child` | `Child` |
+| `base.run()`，`base` 持有的是 `Middle` | `Middle` |
+| `base.run()`，`base` 的类型不知道 | 静态类型的每个子类 |
+| `Holder.run(x)`，静态方法 | 无 |
+
+**证人。** `CalleeSummaryKeysVirtualLookupTest`（在 `plumb-dfa`）钉住派发集合：一例说子类实例上的调用由子类的摘要回
+答，一例说基类的摘要不回答它，一例说运行期类型不知道时每个子类都可能回答，一例说没有接收者的调用不派发。
+`JavaVirtualDispatchE2ETest`（在 `plumb-main`）跑真实扫描：一例说子类的方法才是跑的那个方法，对照组说中间类的对象不
+会跑孙类的方法、对象**就是**孙类时会跑、以及不继承的类不参与派发。
+
+**它没有改变什么。** 派发走的是前端记下来的层级。Java 这一侧记的是类型自己的名字和它继承的类，Java 前端对嵌套类型
+和顶层类型都记。
 
 ## 7. 规则数量
 

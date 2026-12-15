@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -143,6 +144,13 @@ import org.plumb.tac.ir.UnaryOperator;
  * different source kind. The framework is intentionally general-purpose.
  */
 public abstract class TaintedCheckerBase implements DfaChecker {
+
+  /**
+   * How many ancestors the class-hierarchy walk follows.
+   *
+   * <p>A hierarchy that loops back on itself would otherwise make the walk spin.
+   */
+  private static final int MAX_HIERARCHY_WALK = 16;
 
   private static final org.slf4j.Logger LOG =
       org.slf4j.LoggerFactory.getLogger(TaintedCheckerBase.class);
@@ -8808,6 +8816,99 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     return true;
   }
 
+  /**
+   * The classes the receiver of this call may be at run time.
+   *
+   * <p><b>Why the runtime type decides the dispatch.</b> A call names the receiver's STATIC type,
+   * but the body that runs is the one the OBJECT's class declares. The points-to solver says which
+   * object the receiver holds, and an object's class is fixed by the allocation that made it, so
+   * the solver's answer names the class whose method runs.
+   *
+   * <p><b>Why the receiver is found by its type.</b> An instance call keeps the receiver at {@code
+   * args[0]}; a static call has no receiver and puts the first user argument there. The two are
+   * told apart by the type of that argument: it is the receiver when its declared type is the class
+   * the callee signature names, or a subclass of it. A static call's first argument is a value of
+   * the callee's own parameter type, which is a different class.
+   *
+   * <p>The answer has three shapes: null means "this call has no receiver", an empty set means "the
+   * runtime type is not known", and the caller then has to treat every subclass of the static type
+   * as a possible target. A non-empty set names the classes the receiver may be.
+   *
+   * @param ins the CALL instruction
+   * @param ctx the analysis context
+   * @param calleeSig the callee signature as the IR spells it
+   * @return the runtime classes; null when the call has no receiver, empty when the runtime type is
+   *     unknown
+   */
+  private Set<String> runtimeClassesOfReceiver(
+      TacInstruction ins, AnalysisContext ctx, String calleeSig) {
+    // A null answer means the call has no receiver: a static method is not overridden, so
+    // nothing dispatches on it.
+    if (ins == null || ctx == null) return null;
+    if (ins.args == null || ins.args.isEmpty()) return null;
+    if (!(ins.args.get(0) instanceof TacOperand.TacVar recv)) return null;
+    String owner = CalleeSummaryKeys.ownerClassOf(calleeSig);
+    if (owner == null) return null;
+    int arity = CalleeSummaryKeys.declaredArityOf(calleeSig);
+    if (arity >= 0 && ins.args.size() != arity + 1) return null;
+    if (!receiverHoldsCalleeClass(recv, owner, ctx.classHierarchy())) return null;
+    TacFunction fn = ctx.currentFunction();
+    if (fn == null) return Set.of();
+    org.plumb.dfa.points.PointsToSolver solver = ctx.pointsToSolver();
+    if (solver == null) return Set.of();
+    try {
+      Set<org.plumb.dfa.points.AbstractObject.Obj> objects =
+          solver.pointsToAcrossContexts(fn.signature(), recv);
+      if (objects.isEmpty()) return Set.of();
+      Set<String> out = new LinkedHashSet<>();
+      for (org.plumb.dfa.points.AbstractObject.Obj object : objects) {
+        if (object == null) continue;
+        String type = object.type();
+        if (type == null || type.isEmpty()) continue;
+        out.add(type);
+      }
+      return out;
+    } catch (RuntimeException e) {
+      // A points-to query that fails costs the refinement, not the analysis.
+      return Set.of();
+    }
+  }
+
+  /**
+   * Whether the receiver's declared type is the class the callee names, or a subclass of it.
+   *
+   * <p>The signature may name the class that DECLARES the method while the receiver holds an
+   * instance of a subclass of it, so the hierarchy is walked upwards from the receiver's own class:
+   * the receiver is the receiver when the callee's class is somewhere on that chain.
+   *
+   * @param recv the receiver operand
+   * @param owner the class the callee signature names
+   * @param classToParent the class hierarchy, keyed by SHORT class name; may be empty
+   * @return true when the receiver may be an instance of the callee's class
+   */
+  private static boolean receiverHoldsCalleeClass(
+      TacOperand.TacVar recv, String owner, Map<String, String> classToParent) {
+    if (recv == null || owner == null || owner.isEmpty()) return false;
+    TacType type = recv.type();
+    if (type == null || type.kind() != TacType.Kind.CLASS) return false;
+    String recvSimple = CalleeSummaryKeys.simpleName(type.displayName());
+    String ownerSimple = CalleeSummaryKeys.simpleName(owner);
+    if (recvSimple == null || ownerSimple == null) return false;
+    if (recvSimple.equals(ownerSimple)) return true;
+    if (classToParent == null || classToParent.isEmpty()) return false;
+    String current = recvSimple;
+    for (int depth = 0; depth < MAX_HIERARCHY_WALK; ++depth) {
+      String parent = classToParent.get(current);
+      if (parent == null || parent.isEmpty()) return false;
+      String parentSimple = CalleeSummaryKeys.simpleName(parent);
+      if (parentSimple == null) return false;
+      if (parentSimple.equals(ownerSimple)) return true;
+      if (parentSimple.equals(current)) return false;
+      current = parentSimple;
+    }
+    return false;
+  }
+
   private void propagateTaintFromCalleeSummary(TacInstruction ins, AnalysisContext ctx) {
     String calleeSig = ins.calleeSig;
     if (calleeSig == null) return;
@@ -8839,8 +8940,23 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // taint that reaches the sink is the other method's taint, and the finding is attributed to
     // a file that never contained it.
     String callerEnc = ctx.currentClass();
+    // The lookup is the VIRTUAL one: a call names the receiver's static type, and the object may be
+    // a subclass whose override is the body that actually runs. The summary that answers the call
+    // is therefore the union of the static type's summary and the summaries of the classes that
+    // inherit from it and declare the same method.
+    // WHICH classes may run the call is the points-to solver's answer: a receiver that holds an
+    // object allocated as a Middle runs Middle's implementation, not a grandchild's. When the
+    // runtime type is unknown, every subclass of the static type may run the call, and the lookup
+    // falls back to the hierarchy.
+    Set<String> receiverTypes = runtimeClassesOfReceiver(ins, ctx, calleeSig);
     CalleeSummaryKeys.Resolution resolution =
-        CalleeSummaryKeys.lookup(ctx.summaryCache(), calleeSig, callerEnc, ctx.classHierarchy());
+        CalleeSummaryKeys.lookupVirtual(
+            ctx.summaryCache(),
+            calleeSig,
+            callerEnc,
+            ctx.classHierarchy(),
+            ctx.classChildren(),
+            receiverTypes);
     FunctionSummary calleeSummary = resolution.summary();
     // How far the taint has to travel to reach THIS function.
     //

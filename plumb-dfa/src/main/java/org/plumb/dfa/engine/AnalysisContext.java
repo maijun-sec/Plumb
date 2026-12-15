@@ -626,6 +626,19 @@ public final class AnalysisContext {
   }
 
   /**
+   * The reverse class hierarchy of the program: for each class, the classes that extend it.
+   *
+   * <p>A virtual call is dispatched to a SUBCLASS's implementation, so a summary lookup that wants
+   * to see the overrides has to walk the hierarchy DOWNWARD. This is that walk's table.
+   *
+   * @return the reverse hierarchy; empty when there is no program
+   */
+  public java.util.Map<String, java.util.List<String>> classChildren() {
+    if (program == null) return java.util.Map.of();
+    return program.classToChildren();
+  }
+
+  /**
    * The per-engine cache of {@link org.plumb.dfa.summary.MethodSummary} objects, populated by the
    * engine in RPO order immediately after each function is analysed (in parallel with {@link
    * #summaryCache()}, but using the IR-derived {@link org.plumb.dfa.summary.MethodSummaryBuilder}

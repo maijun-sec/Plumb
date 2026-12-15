@@ -132,11 +132,12 @@ public final class TacProgram implements java.io.Serializable {
    * immediate parent class's short name (also looked up in this map recursively), or {@code null}
    * for the class at the top of the hierarchy (e.g. {@code Object}). Empty map by default.
    *
-   * <p><b>Currently unread by the analysis.</b> The CHA call-graph strategy ({@link
-   * org.plumb.dfa.cg.ChaCallGraphStrategy}) resolves a virtual call by matching the callee's simple
-   * name and arity against the program's functions; it does not walk these edges. The table is
-   * populated because the hierarchy is real information the IR already carries, and a
-   * hierarchy-aware resolver can consume it without changing the translator.
+   * <p><b>Who reads it.</b> The summary lookup resolves a virtual call with it: a call names the
+   * receiver's STATIC type, but the body that runs is the one the object's class declares, so the
+   * lookup asks along this hierarchy for the subclasses that may run the call (see {@link
+   * org.plumb.dfa.summary.CalleeSummaryKeys#lookupVirtual}). The CHA call-graph strategy ({@link
+   * org.plumb.dfa.cg.ChaCallGraphStrategy}) still resolves a virtual call by matching the callee's
+   * simple name and arity against the program's functions; it does not walk these edges.
    */
   private final Map<String, String> classToParent = new java.util.HashMap<>();
 
@@ -147,7 +148,7 @@ public final class TacProgram implements java.io.Serializable {
    * scanning the whole program. Keyed by short class name exactly like {@link #classToParent}.
    * Empty by default.
    *
-   * <p>Like {@link #classToParent}, this table is populated but not read by the current analysis --
+   * <p>Like {@link #classToParent}, this table is read by the summary lookup's virtual dispatch --
    * see that field's note.
    */
   private final Map<String, List<String>> classToChildren = new java.util.HashMap<>();

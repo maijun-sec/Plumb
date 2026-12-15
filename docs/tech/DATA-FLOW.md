@@ -145,8 +145,8 @@ their own independent mechanisms (see below).
 `checkers/taint/` override `checkInstruction` in bulk (there are 75 `extends TaintedCheckerBase` in the whole
 repository, the other two being `BoundaryConstraintChecker` and the base class itself).
 
-- State: `taintedVars: Map<TacVar, String>` (`:281`) and `taintPaths` (`:922`)
-- Propagation: `propagateMOVE` (`:3366`) and friends, dispatched by instruction kind
+- State: `taintedVars: Map<TacVar, String>` (`:290`) and `taintPaths` (`:931`)
+- Propagation: `propagateMOVE` (`:3374`) and friends, dispatched by instruction kind
 - Sink decision: looks up `SinkFamilyRegistry` by `sinkFamilyKey` (`config/SinkFamilyRegistry.java:22`, in the
   `org.plumb.dfa.config` package), **not** an IFDS framework
 - Cross-function: `FunctionSummary` + `Operation.TaintPropagate`
@@ -520,7 +520,7 @@ They are 17 independent TAC pattern checkers that merely share a package name; t
 
 ## 4. Nullability: a three-valued fact domain
 
-`AnalysisContext.mayBeNull(...)` (`engine/AnalysisContext.java:689`) is a **forward to the points-to
+`AnalysisContext.mayBeNull(...)` (`engine/AnalysisContext.java:785`) is a **forward to the points-to
 solver** and stores no facts itself. The five channels are private fields of `PointsToSolver`:
 
 - `nullFields` `:173`
@@ -538,7 +538,7 @@ nulls would alias each other and pollute `mayAlias`):
 | Empty | Present | Definitely null |
 | Empty | Absent | **Unknown** (never equal to null) |
 
-⚠️ `AnalysisContext.java:689-693` — its javadoc explicitly warns: `mayBeNull == false` is **not** a proof of non-null
+⚠️ `AnalysisContext.java:785-789` — its javadoc explicitly warns: `mayBeNull == false` is **not** a proof of non-null
 (unmodelled writes leave no trace). This is the same invariant as "an empty set does not prove safety".
 
 ---
@@ -631,7 +631,7 @@ Two further restrictions keep the check from suppressing a real finding:
   signature. The call completes normally when ANY of the variants does, so the disjunction is the
   sound reading and a vacuous one is refused.
 
-- `pathConditionForSink` (`:8008`) has a base-class implementation: the conflicting pair as a
+- `pathConditionForSink` (`:8017`) has a base-class implementation: the conflicting pair as a
   predicate, so the reader of a finding can see why it was suppressed. A subclass may override it
   with a predicate the solver can evaluate.
 - The semantics are unambiguous: the check is **only used to suppress false positives, never to
@@ -1566,6 +1566,56 @@ both name no owner. `PythonConstructorReceiverE2ETest` (in `plumb-main`) runs th
 Python file: one case says a method called on a construction reaches the sink, and the controls say
 that a method returning a constant stays silent while the same method reached through a variable
 still reaches the sink.
+
+### 6.14 A call may run the subclass's method
+
+A call's key names the receiver's STATIC type (§6.2, §6.12). The body that runs, though, is the one
+the OBJECT's class declares.
+
+**What the lookup answered.** The engine writes a summary under the class that DECLARES the method
+and reads it under the key the CALL gives it (§6.2). The call gives the static type, so the lookup
+found the base class's summary and stopped there. A subclass that overrides the method runs its OWN
+body: the value the caller receives is the subclass's, and the base class's summary says nothing
+about it. The subclass's method was analysed and its own findings were reported; what it RETURNED
+never reached the caller.
+
+**Which classes may run the call.** The runtime type answers that. The points-to solver says which
+object the receiver holds, and an object's class is fixed by the allocation that made it, so the
+receiver's runtime type names the class whose method runs. When the runtime type is not known, every
+subclass of the static type may run the call -- that is the CHA answer, and it is the same one the
+call graph itself uses (§6.1).
+
+**The hierarchy decides, not the name.** A class that INHERITS from the receiver's class may run the
+call; a class that merely declares a method of the same name may not, because the call cannot reach
+it. The class hierarchy is what tells the two apart, and it is the only thing that does.
+
+**A static method is not overridden.** A call with no receiver -- a static method -- dispatches on
+nothing, so a subclass's method of the same name contributes nothing to it.
+
+**The rule.** The summary that answers a call is the union of the static type's summary and the
+summaries of the classes that may run the call. The union is taken once, at the call site, and the
+classes that may run the call are the receiver's runtime classes when the points-to solver knows
+them, and the static type's subclasses when it does not.
+
+| The receiver | The classes that may run the call |
+| --- | --- |
+| `base.run()`, where `base` holds a `Child` | `Child` |
+| `base.run()`, where `base` holds a `Middle` | `Middle` |
+| `base.run()`, where `base`'s type is not known | every subclass of the static type |
+| `Holder.run(x)`, a static method | none |
+
+**Where it is pinned.** `CalleeSummaryKeysVirtualLookupTest` (in `plumb-dfa`) pins the dispatch set:
+one case says a subclass's summary answers a call on a subclass instance, one says the base class's
+summary does not, one says an unknown runtime type lets every subclass answer it, and one says a
+call with no receiver dispatches on nothing. `JavaVirtualDispatchE2ETest` (in `plumb-main`) runs the
+real scan over a Java file: one case says the subclass's method is the one that runs, and the
+controls say that a grandchild's method does not run for a middle-class object, that it does run
+when the object IS the grandchild, and that a class which does not inherit is not part of the
+dispatch.
+
+**What it does not change.** The hierarchy the dispatch walks is the one the front end recorded. For
+Java that is the type's own name and the class it extends, and the Java front end records it for the
+nested types as well as the top-level ones.
 
 ## 7. Number of rules
 

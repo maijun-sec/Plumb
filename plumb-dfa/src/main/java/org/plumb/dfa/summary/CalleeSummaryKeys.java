@@ -256,6 +256,201 @@ public final class CalleeSummaryKeys {
   }
 
   /**
+   * The arity a callee signature declares, or -1 when it carries none.
+   *
+   * <p>The arity is the number after the signature's last slash. It counts the callee's own
+   * parameters, and a receiver is not one of them -- an instance call passes one more argument than
+   * the arity, and a static call passes exactly the arity.
+   *
+   * @param calleeSig the callee signature as the IR spells it
+   * @return the declared arity, or -1
+   */
+  public static int declaredArityOf(String calleeSig) {
+    if (calleeSig == null || calleeSig.isEmpty()) return -1;
+    String canonical = CalleeKeyNormalizer.canonicalCalleeKey(calleeSig);
+    if (canonical == null) return -1;
+    int slash = canonical.lastIndexOf('/');
+    if (slash < 0) return -1;
+    try {
+      return Integer.parseInt(canonical.substring(slash + 1).trim());
+    } catch (NumberFormatException e) {
+      return -1;
+    }
+  }
+
+  /**
+   * The class a callee signature names, or null when the signature names no class.
+   *
+   * <p>A signature that names no class describes a method of the CALLER's own class -- that is what
+   * an unqualified call means -- so there is no class to dispatch on.
+   *
+   * @param calleeSig the callee signature as the IR spells it
+   * @return the owner class, or null
+   */
+  public static String ownerClassOf(String calleeSig) {
+    if (calleeSig == null || calleeSig.isEmpty()) return null;
+    String canonical = CalleeKeyNormalizer.canonicalCalleeKey(calleeSig);
+    if (canonical == null) return null;
+    return ownerOf(canonical);
+  }
+
+  /**
+   * The summary a call site resolves to when the callee may be OVERRIDDEN.
+   *
+   * <p><b>Why a virtual call needs more than the static type's summary.</b> A call names the
+   * receiver's STATIC type, and the static type's implementation is the one the lookup finds: the
+   * key says {@code Base.run/0} and the base class's method is what that names. But the object may
+   * be a subclass, and a subclass that overrides the method runs ITS OWN body. The base's summary
+   * says nothing about that body, so the value the subclass returns never reaches the caller.
+   *
+   * <p><b>What the answer is.</b> The union of the static type's summary and the summaries of the
+   * classes that may actually run the call. The union is what {@link FunctionSummary#merge}
+   * computes.
+   *
+   * <p><b>Which classes may run the call.</b> That is the question the runtime type answers:
+   *
+   * <ul>
+   *   <li>the receiver's runtime type is KNOWN -- the points-to solver says which object the
+   *       receiver holds -- then only that object's class may run the call. A call on an object
+   *       that was allocated as a {@code Middle} runs {@code Middle}'s implementation, not a
+   *       grandchild's;
+   *   <li>the receiver's runtime type is UNKNOWN -- then every subclass of the static type may run
+   *       the call. That is the CHA answer, the same one the call graph itself uses.
+   * </ul>
+   *
+   * <p><b>Why the hierarchy and not every same-named method.</b> Two classes that share a method
+   * name but not an inheritance do not take part in the dispatch: the call cannot reach the one
+   * that is not a subclass. The hierarchy is what tells them apart, and it is the only thing that
+   * does.
+   *
+   * @param cache the summary cache to read
+   * @param calleeSig the callee signature as the IR spells it
+   * @param callerEnclosingClass the class of the function the call sits in, or null when it has
+   *     none
+   * @param classToParent the class hierarchy, keyed by SHORT class name; may be empty
+   * @param classToChildren the reverse hierarchy: for each parent, the classes that extend it; may
+   *     be empty
+   * @param receiverTypes the classes the receiver may be at run time; empty when the runtime type
+   *     is unknown, and then every subclass of the static type may run the call; null when the call
+   *     has no receiver at all, and then nothing is dispatched
+   * @return the resolution; never null, and the summary is never null
+   */
+  public static Resolution lookupVirtual(
+      FunctionSummaryCache cache,
+      String calleeSig,
+      String callerEnclosingClass,
+      java.util.Map<String, String> classToParent,
+      java.util.Map<String, java.util.List<String>> classToChildren,
+      java.util.Set<String> receiverTypes) {
+    Resolution primary = lookup(cache, calleeSig, callerEnclosingClass, classToParent);
+    if (cache == null || classToChildren == null || classToChildren.isEmpty()) return primary;
+    if (calleeSig == null || calleeSig.isEmpty()) return primary;
+    String canonical = CalleeKeyNormalizer.canonicalCalleeKey(calleeSig);
+    if (canonical == null) return primary;
+    String bare = CalleeKeyNormalizer.bareCalleeKey(canonical);
+    String owner = ownerOf(canonical);
+    if (owner == null || bare == null || bare.isEmpty()) return primary;
+    // The hierarchy is keyed by the SHORT class name, so a receiver named by its qualified name is
+    // reduced before the walk starts.
+    String receiver = simpleName(owner);
+    if (receiver == null) return primary;
+
+    // A call with no receiver is not a virtual call: a static method is not overridden, and a
+    // call that names no class is a call to the caller's own method.
+    if (receiverTypes == null) return primary;
+
+    java.util.Set<String> candidates = new java.util.LinkedHashSet<>();
+    if (receiverTypes.isEmpty()) {
+      // The runtime type is unknown: every subclass may run the call.
+      candidates.addAll(descendantsOf(receiver, classToChildren));
+    } else {
+      // The runtime type is known: only the object's own class may run the call.
+      for (String type : receiverTypes) {
+        String simple = simpleName(type);
+        if (simple != null && !simple.isEmpty()) candidates.add(simple);
+      }
+    }
+    if (candidates.isEmpty()) return primary;
+
+    FunctionSummary merged = primary.summary();
+    for (String candidate : candidates) {
+      // The candidate is asked under ITS OWN name. A candidate that does not declare the method
+      // inherits it, and the lookup finds the declaring ancestor's summary -- which is the one
+      // already merged, so the union does not change.
+      FunctionSummary summary = lookupDeclared(cache, candidate, bare, classToParent);
+      if (summary == null) continue;
+      if (summary.isTrivial() && !summary.hasBody() && !summary.claimsBody()) continue;
+      FunctionSummary next = merged.merge(summary);
+      if (next != merged) merged = next;
+    }
+    if (merged == primary.summary()) return primary;
+    return new Resolution(primary.key(), merged);
+  }
+
+  /**
+   * The summary a class DECLARES for a method, without the bare-key fallback.
+   *
+   * <p>The bare key -- {@code run/0} -- addresses EVERY class that declares a method of that name
+   * and arity, and the one it holds is whichever class wrote it first. It is the right last resort
+   * for the call site's own lookup, where any answer beats none; it is the wrong answer here, where
+   * the question is "does THIS class declare the method". A class that does not declare it must
+   * contribute nothing rather than another class's facts.
+   *
+   * @param cache the summary cache to read
+   * @param className the class to ask, by simple name
+   * @param bare the bare method key
+   * @param classToParent the class hierarchy, keyed by SHORT class name; may be empty
+   * @return the summary, or null when this class declares no such method
+   */
+  private static FunctionSummary lookupDeclared(
+      FunctionSummaryCache cache,
+      String className,
+      String bare,
+      java.util.Map<String, String> classToParent) {
+    if (cache == null || className == null || className.isEmpty()) return null;
+    if (bare == null || bare.isEmpty()) return null;
+    FunctionSummary first = null;
+    for (String key : keysFor(className + "." + bare, null, classToParent)) {
+      if (key.equals(bare)) continue;
+      FunctionSummary candidate = cache.get(key);
+      if (candidate == null) continue;
+      if (!candidate.isTrivial() || candidate.hasBody() || candidate.claimsBody()) return candidate;
+      if (first == null) first = candidate;
+    }
+    return first;
+  }
+
+  /**
+   * The classes that inherit from a class, nearest first.
+   *
+   * <p>The walk follows the whole chain, not only the direct children: a call through a base class
+   * may dispatch to a grandchild's override.
+   *
+   * @param className the class whose descendants are wanted, by short name
+   * @param classToChildren the reverse hierarchy: for each parent, the classes that extend it
+   * @return the descendants, nearest first; empty when there are none
+   */
+  private static java.util.List<String> descendantsOf(
+      String className, java.util.Map<String, java.util.List<String>> classToChildren) {
+    java.util.List<String> out = new java.util.ArrayList<>();
+    if (className == null || className.isEmpty()) return out;
+    java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+    seen.add(className);
+    java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
+    queue.add(className);
+    for (int depth = 0; depth < MAX_HIERARCHY_DEPTH && !queue.isEmpty(); ++depth) {
+      String current = queue.poll();
+      for (String child : classToChildren.getOrDefault(current, java.util.List.of())) {
+        if (child == null || child.isEmpty()) continue;
+        if (!seen.add(child)) continue;
+        out.add(child);
+        queue.add(child);
+      }
+    }
+    return out;
+  }
+
+  /**
    * The summary a call site resolves to, and the key it was found under.
    *
    * <p>The candidates are tried in order, and the first one that holds a usable summary wins. A

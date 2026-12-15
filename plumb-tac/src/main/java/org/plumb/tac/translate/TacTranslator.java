@@ -409,10 +409,12 @@ public final class TacTranslator {
     // tolerant: a type with no {@code extends} clause (most
     // Juliet test cases) leaves the map untouched.
     //
-    // The resulting table is not read by the current analysis
-    // (the call-graph strategies resolve a virtual call by
-    // simple name and arity), so it is recorded for a future
-    // hierarchy-aware resolver rather than used today.
+    // The table is keyed by the type's OWN short name, and a
+    // NESTED type is registered under that name too: the
+    // hierarchy is what a virtual dispatch is resolved
+    // against, and a call names the receiver's type by its
+    // simple name. A nested class whose parent was left out
+    // of the table is a class the dispatch cannot see.
     String classShortName = td.getNameAsString();
     // The ENCLOSING CLASS of every callable this type declares.
     //
@@ -454,12 +456,14 @@ public final class TacTranslator {
     // A nested type keeps the JVM-style "$" chain, with the package in front of it
     // ("pkg.Outer$Inner").
     String enclosingClassName = qualifiedClassName(localClassName);
-    if (prefix.isEmpty()
-        && td instanceof com.github.javaparser.ast.body.ClassOrInterfaceDeclaration cid) {
-      // Only register the parent at the top-level class
-      // declaration; inner classes get a synthetic prefix
-      // (e.g. {@code Outer$Inner}) and are not what the
-      // CHA walk matches against.
+    // The parent is registered for EVERY type, nested ones included.
+    //
+    // The table is keyed by the type's own short name, which is the
+    // name the call sites use too: a call on a receiver of the
+    // nested type says "Child", not "Outer$Child". Leaving the
+    // nested type out of the table is what made a virtual call on
+    // it find nothing.
+    if (td instanceof com.github.javaparser.ast.body.ClassOrInterfaceDeclaration cid) {
       for (com.github.javaparser.ast.type.ClassOrInterfaceType ext : cid.getExtendedTypes()) {
         String parentName = ext.getNameAsString();
         if (parentName != null && !parentName.isEmpty()) {
