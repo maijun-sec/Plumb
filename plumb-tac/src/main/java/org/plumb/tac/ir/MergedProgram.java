@@ -260,6 +260,17 @@ public final class MergedProgram implements java.io.Serializable {
         stub.registerClassParent(e.getKey(), e.getValue());
       }
     }
+    // ...and then EVERY edge, not only the ones that won the parent slot. A class that extends a
+    // class and implements an interface has two supertypes and one slot; the interface edge was
+    // dropped here, and the virtual dispatch -- which walks the children table downward -- found
+    // nothing below the interface.
+    for (TacProgram src : sources) {
+      for (var e : src.classEdges().entrySet()) {
+        for (String parent : e.getValue()) {
+          stub.registerClassParent(e.getKey(), parent);
+        }
+      }
+    }
     // Aggregate the per-file FIELD annotation tables the same way, so a
     // request bean declared in one .java file is still visible to an
     // endpoint declared in another. Without this, the container-binding

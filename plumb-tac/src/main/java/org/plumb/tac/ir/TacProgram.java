@@ -178,6 +178,23 @@ public final class TacProgram implements java.io.Serializable {
   private final Map<String, List<String>> classToChildren = new java.util.HashMap<>();
 
   /**
+   * EVERY class-hierarchy edge, keyed by the child: for each class, the supertypes it was declared
+   * to have.
+   *
+   * <p><b>Why the parent slot is not enough.</b> {@link #classToParent} holds ONE parent per class
+   * -- the superclass, when there is one -- because the upward walks follow a single chain. A class
+   * that extends a class AND implements an interface has two supertypes and one slot, so the second
+   * edge lives here and nowhere else.
+   *
+   * <p><b>Why this table has to survive the merge.</b> The merged program is the view the engine
+   * reads, and it used to be built from the parent slot alone. Every edge that did not win that
+   * slot was therefore dropped on the way, and the virtual dispatch -- which walks the children
+   * table DOWNWARD -- found nothing below an interface. The interface edge is exactly the edge that
+   * does not win the slot, so the one relation the dispatch most needs was the one it always lost.
+   */
+  private final Map<String, List<String>> classEdges = new java.util.HashMap<>();
+
+  /**
    * Lambda binding table: maps a user-visible var name to the synthetic {@code lambda$N} function
    * signature that the var holds. Filled by the translator when a lambda is assigned to a local /
    * field. The inter-procedural taint engine uses this to follow {@code f.apply(...)} into the
@@ -440,24 +457,39 @@ public final class TacProgram implements java.io.Serializable {
   }
 
   /**
-   * Register that {@code child} extends (directly) {@code parent}. Both names are short class names
-   * as they appear in {@link TacFunction#enclosingClass()}. Calling this twice for the same {@code
-   * child} keeps the first call (the first parent declared is the "real" parent; Java doesn't
-   * support multiple inheritance of classes).
+   * Register that {@code child} is a subtype of {@code parent}: it extends the parent, or it
+   * implements the parent as an interface. Both names are short class names as they appear in
+   * {@link TacFunction#enclosingClass()}.
    *
-   * <p>Also maintains {@link #classToChildren} in lock-step, so a hierarchy-aware resolver can
-   * answer the reverse question "what classes implement this abstract method?" without scanning the
-   * program.
+   * <p><b>Why the parent slot keeps only the FIRST call.</b> The parent map is one entry per class,
+   * and the first parent declared is the one the upward walks follow: the superclass, when there is
+   * one. A class that extends one class AND implements an interface has two supertypes and only one
+   * slot, and the superclass is the more meaningful of the two.
+   *
+   * <p><b>Why the children table takes EVERY edge.</b> The children table is the one the virtual
+   * dispatch walks: it asks "which classes are below this one?" and takes the answer as the set of
+   * classes whose method may run the call. A class that implements an interface IS below that
+   * interface, so the edge belongs there even when the parent slot was already taken. Losing it is
+   * what made a call through an interface dispatch to nothing.
    */
   public void registerClassParent(String child, String parent) {
     if (child == null || parent == null) return;
     if (child.equals(parent)) return;
-    if (classToParent.putIfAbsent(child, parent) == null) {
-      // First registration of this child — add to
-      // the parent's child list. Using a list
-      // (not a set) preserves registration order
-      // so output is deterministic in tests.
-      classToChildren.computeIfAbsent(parent, k -> new java.util.ArrayList<>()).add(child);
+    classToParent.putIfAbsent(child, parent);
+    // Using a list (not a set) preserves registration order so output is
+    // deterministic in tests. A child is listed under a parent once, however
+    // many times the edge was declared.
+    java.util.List<String> children =
+        classToChildren.computeIfAbsent(parent, k -> new java.util.ArrayList<>());
+    if (!children.contains(child)) {
+      children.add(child);
+    }
+    // The edge itself is kept as well: the parent slot holds one of a class's supertypes, and the
+    // others -- an interface beside a superclass -- would otherwise not exist anywhere.
+    java.util.List<String> parents =
+        classEdges.computeIfAbsent(child, k -> new java.util.ArrayList<>());
+    if (!parents.contains(parent)) {
+      parents.add(parent);
     }
   }
 
@@ -475,6 +507,20 @@ public final class TacProgram implements java.io.Serializable {
    */
   public Map<String, List<String>> classToChildren() {
     return java.util.Collections.unmodifiableMap(classToChildren);
+  }
+
+  /**
+   * Every class-hierarchy edge, keyed by the child: for each class, the supertypes it was declared
+   * to have, in registration order.
+   *
+   * <p>This is the table that survives the merge intact: the parent slot keeps one supertype per
+   * class, and the edges that did not win that slot -- an interface a class implements alongside
+   * its superclass -- are here.
+   *
+   * @return the edges; the map is unmodifiable
+   */
+  public Map<String, List<String>> classEdges() {
+    return java.util.Collections.unmodifiableMap(classEdges);
   }
 
   public void addProgramProblem(FunctionProblem p) {

@@ -2154,6 +2154,15 @@ public final class ScanRunner {
     for (java.util.Map.Entry<String, String> parent : parsed.classParents().entrySet()) {
       program.registerClassParent(parent.getKey(), parent.getValue());
     }
+    // The interfaces each class implements. They are registered AFTER the
+    // superclass, so the superclass keeps the single parent slot, and the
+    // edge still reaches the children table the virtual dispatch walks.
+    for (java.util.Map.Entry<String, java.util.List<String>> entry :
+        parsed.classInterfaces().entrySet()) {
+      for (String implemented : entry.getValue()) {
+        program.registerClassParent(entry.getKey(), implemented);
+      }
+    }
     // The losses that belong to the whole program rather than to one function.
     // They lower no function's precision, so nothing else would carry them.
     for (org.plumb.tac.ir.TacDrop drop : parsed.programDrops()) {

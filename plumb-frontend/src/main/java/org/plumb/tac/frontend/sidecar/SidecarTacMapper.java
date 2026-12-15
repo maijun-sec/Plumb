@@ -882,6 +882,14 @@ public final class SidecarTacMapper {
    * keyed: a qualified name and a short name have to land on the same key, or the hierarchy would
    * answer "no such class" for a class it knows.
    *
+   * <p><b>Which spelling the class itself is reduced from.</b> The qualified name, and not the
+   * simple one. The table's names have to be the names the SUMMARY CACHE is keyed by, because the
+   * virtual dispatch asks the cache about a class the table named -- and the cache is keyed by the
+   * IR's spelling of the class. For most languages the two spellings reduce to the same short name;
+   * PHP's do not. A PHP class is spelled {@code "\Tainted"} in the IR and {@code "Tainted"} in the
+   * wire's simple name, so the table named a class the cache had never heard of, and the dispatch
+   * found nothing below it.
+   *
    * <p>A type that extends nothing contributes nothing: the table maps a subclass to its
    * superclass, and a class with no superclass has no entry in it.
    *
@@ -902,7 +910,7 @@ public final class SidecarTacMapper {
       if (type == null) {
         continue;
       }
-      String child = shortTypeName(type.getString("simpleName"));
+      String child = classNameOf(type);
       String parent = shortTypeName(type.getString("superType"));
       if (child == null || parent == null) {
         continue;
@@ -910,6 +918,65 @@ public final class SidecarTacMapper {
       parents.putIfAbsent(child, parent);
     }
     return parents;
+  }
+
+  /**
+   * The interfaces a side car response carries.
+   *
+   * <p><b>Why the interfaces are read separately from the superclass.</b> The hierarchy table holds
+   * one parent per class -- the class it extends -- and an interface is not a superclass. A class
+   * that extends one class AND implements an interface has two supertypes, and the relation to the
+   * interface is the one the virtual dispatch needs: the dispatch asks which classes are BELOW the
+   * class the call names, and an implementing class is below the interface.
+   *
+   * <p>So the interfaces come back in their own map, and the assembly point registers them after
+   * the superclass -- the superclass keeps the single parent slot, and every edge reaches the
+   * children table.
+   *
+   * <p>The names are reduced to SHORT names, exactly like the superclass's: the engine's table is
+   * keyed by short class name, and a qualified name and a short name have to land on the same key.
+   * The class itself is reduced from its QUALIFIED name, for the same reason the superclass's table
+   * does it: the table's names have to be the names the summary cache is keyed by.
+   *
+   * @param response the side car's response object
+   * @return the interfaces each class implements, keyed by the class's short name; empty when the
+   *     response carries none
+   */
+  public static Map<String, List<String>> toClassInterfaces(Json.JsonObject response) {
+    if (response == null) {
+      return Map.of();
+    }
+    Json.JsonArray wire = response.getArray("types");
+    if (wire == null) {
+      return Map.of();
+    }
+    Map<String, List<String>> interfaces = new java.util.LinkedHashMap<>();
+    for (int i = 0; i < wire.size(); i++) {
+      Json.JsonObject type = wire.getObject(i);
+      if (type == null) {
+        continue;
+      }
+      String child = classNameOf(type);
+      if (child == null) {
+        continue;
+      }
+      Json.JsonArray declared = type.getArray("interfaces");
+      if (declared == null || declared.size() == 0) {
+        continue;
+      }
+      List<String> names = new ArrayList<>();
+      for (int j = 0; j < declared.size(); j++) {
+        String name = shortTypeName(declared.getString(j));
+        if (name == null || name.equals(child) || names.contains(name)) {
+          continue;
+        }
+        names.add(name);
+      }
+      if (!names.isEmpty()) {
+        interfaces.put(child, names);
+      }
+    }
+    return interfaces;
   }
 
   /**
@@ -928,6 +995,33 @@ public final class SidecarTacMapper {
     int dot = qualified.lastIndexOf('.');
     String simple = dot < 0 ? qualified : qualified.substring(dot + 1);
     return simple.isEmpty() ? null : simple;
+  }
+
+  /**
+   * The short name of a declared type, reduced from its QUALIFIED name.
+   *
+   * <p><b>Why the qualified name and not the simple one.</b> The hierarchy table's names are the
+   * names the summary cache is keyed by: the virtual dispatch asks the cache about a class the
+   * table named, and a table entry under a name the cache does not use asks about nothing. The
+   * cache is keyed by the IR's spelling of the class, which is the qualified name reduced to its
+   * last dot-separated segment.
+   *
+   * <p>For most languages the simple name and that reduction are the same string, so the choice
+   * changes nothing. PHP's are not: a PHP class is {@code "\Tainted"} in the IR and {@code
+   * "Tainted"} in the wire's simple name.
+   *
+   * @param type the wire's entry for the type
+   * @return the short name, or null when the entry names no class
+   */
+  private static String classNameOf(Json.JsonObject type) {
+    if (type == null) {
+      return null;
+    }
+    String qualified = shortTypeName(type.getString("fqn"));
+    if (qualified != null) {
+      return qualified;
+    }
+    return shortTypeName(type.getString("simpleName"));
   }
 
   /**

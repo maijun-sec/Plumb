@@ -116,7 +116,8 @@ public interface TacFrontend {
       List<String> problems,
       IrPrecision precision,
       List<org.plumb.tac.ir.TacDrop> programDrops,
-      Map<String, String> classParents) {
+      Map<String, String> classParents,
+      Map<String, List<String>> classInterfaces) {
 
     public ParseResult {
       functions = functions == null ? List.of() : List.copyOf(functions);
@@ -124,6 +125,22 @@ public interface TacFrontend {
       precision = precision == null ? IrPrecision.SOURCE_FULL : precision;
       programDrops = programDrops == null ? List.of() : List.copyOf(programDrops);
       classParents = classParents == null ? Map.of() : Map.copyOf(classParents);
+      classInterfaces = copyInterfaces(classInterfaces);
+    }
+
+    /**
+     * The five-component form: a file that declares no interfaces.
+     *
+     * <p>Most front ends see no interfaces at all, and one that cannot see them should not have to
+     * say so.
+     */
+    public ParseResult(
+        List<TacFunction> functions,
+        List<String> problems,
+        IrPrecision precision,
+        List<org.plumb.tac.ir.TacDrop> programDrops,
+        Map<String, String> classParents) {
+      this(functions, problems, precision, programDrops, classParents, Map.of());
     }
 
     /**
@@ -184,7 +201,8 @@ public interface TacFrontend {
       List<org.plumb.tac.ir.TacProgram.FunctionProblem> problems,
       IrPrecision precision,
       List<org.plumb.tac.ir.TacDrop> programDrops,
-      Map<String, String> classParents) {
+      Map<String, String> classParents,
+      Map<String, List<String>> classInterfaces) {
 
     public StructuredParseResult {
       functions = functions == null ? List.of() : List.copyOf(functions);
@@ -192,6 +210,22 @@ public interface TacFrontend {
       precision = precision == null ? IrPrecision.SOURCE_FULL : precision;
       programDrops = programDrops == null ? List.of() : List.copyOf(programDrops);
       classParents = classParents == null ? Map.of() : Map.copyOf(classParents);
+      classInterfaces = copyInterfaces(classInterfaces);
+    }
+
+    /**
+     * The five-component form: a file that declares no interfaces.
+     *
+     * <p>Most front ends see no interfaces at all, and one that cannot see them should not have to
+     * say so.
+     */
+    public StructuredParseResult(
+        List<TacFunction> functions,
+        List<org.plumb.tac.ir.TacProgram.FunctionProblem> problems,
+        IrPrecision precision,
+        List<org.plumb.tac.ir.TacDrop> programDrops,
+        Map<String, String> classParents) {
+      this(functions, problems, precision, programDrops, classParents, Map.of());
     }
 
     /**
@@ -258,6 +292,31 @@ public interface TacFrontend {
         structured,
         plain.precision(),
         plain.programDrops(),
-        plain.classParents());
+        plain.classParents(),
+        plain.classInterfaces());
+  }
+
+  /**
+   * The interfaces a file declares, defensively copied.
+   *
+   * <p>The order is kept: the interfaces are registered in the order the file declares them, and
+   * the registration order is what the reports and the tests read.
+   *
+   * @param interfaces the map as the front end handed it over, or null
+   * @return an unmodifiable copy
+   */
+  private static Map<String, List<String>> copyInterfaces(Map<String, List<String>> interfaces) {
+    if (interfaces == null || interfaces.isEmpty()) {
+      return Map.of();
+    }
+    Map<String, List<String>> copy = new java.util.LinkedHashMap<>();
+    for (Map.Entry<String, List<String>> entry : interfaces.entrySet()) {
+      if (entry.getKey() == null) {
+        continue;
+      }
+      copy.put(
+          entry.getKey(), entry.getValue() == null ? List.of() : List.copyOf(entry.getValue()));
+    }
+    return java.util.Collections.unmodifiableMap(copy);
   }
 }

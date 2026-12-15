@@ -1655,6 +1655,45 @@ a response without the channel gives an empty hierarchy. `PythonVirtualDispatchE
 that runs, and the controls say that a subclass which inherits the method does not change the
 answer, and that a class which does not inherit is not part of the dispatch.
 
+### 6.16 A class that implements an interface is BELOW that interface
+
+**The table has two views.** The parent slot holds ONE supertype per class -- the class it extends
+-- because the upward walks follow a single chain (§6.14). The children table holds EVERY edge: for
+each class, the supertypes it was declared to have.
+
+**Why the interface edge needs the second view.** A class that extends a class AND implements an
+interface has two supertypes and one slot. The slot keeps the superclass, because that is the one
+the upward walks follow and the superclass is the more meaningful of the two. The interface edge
+therefore exists only in the children table.
+
+**Why the children table is the one the dispatch walks.** The dispatch asks which classes are BELOW
+the class a call names (§6.14): a call through an interface runs the implementation, and the
+implementation is below the interface. An edge that is not in the children table cannot be found by
+that walk.
+
+**The edge has to survive the merge.** The engine reads the MERGED program, and the merge copied
+the parent slot alone. The interface edge is exactly the edge that does not win that slot, so the
+merge dropped it -- and the dispatch, walking the merged view downward, found nothing below the
+interface. The merge now copies every edge, and a program keeps them in `classEdges()`.
+
+**The names have to be the names the summary cache uses.** The dispatch asks the cache about a class
+the table named, and the cache is keyed by the IR's spelling of the class. The wire carries two
+spellings -- the simple name and the qualified one -- and the table takes the qualified one,
+reduced to its last dot-separated segment. For most languages the two reduce to the same string;
+PHP's do not. A PHP class is `\Tainted` in the IR and `Tainted` in the wire's simple name, so the
+table named a class the cache had never heard of, and the dispatch found nothing below it.
+
+**The side cars report the relation already.** PHP sends its `implements` clause, Python its second
+and later bases, TypeScript its `implements` clause -- in the same `types` channel that carries the
+superclass (§6.15). Before this, the mapper read the superclass and ignored the rest.
+
+**Where it is pinned.** `ClassHierarchyInterfaceEdgeTest` (in `plumb-tac`) claims that the
+implementing class is a child of the interface, that the parent slot still names the superclass,
+that every edge is kept, and that the MERGED program still holds the interface edge.
+`InterfaceDispatchE2ETest` (in `plumb-main`) runs the whole shape end to end for Python, PHP and
+TypeScript: a call through an interface reaches the implementation's body, and the taint the
+implementation produces reaches the sink.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:
@@ -1706,3 +1745,19 @@ file ─parse+translate─▶ TacProgram ───[serialisable]───▶ cac
 ```
 
 See [`CACHE.md`](./CACHE.md) for the details.
+
+**Two version axes, not one.** The IR carries two version numbers, and they answer two different
+questions:
+
+| The version | The question it answers | Who has to move |
+| --- | --- | --- |
+| `IrSerializer.VERSION` | what shape of bytes does the on-disk IR cache hold? | nothing outside this build |
+| `SidecarProtocol.IR_VERSION` | what shape of TAC does a side car emit? | every side car |
+
+They used to be one number, and that was wrong in a way that only shows up later. A change to the
+in-memory container -- keying a program's functions by their declaring class as well as their
+signature -- had to bump the on-disk format, because a cache written before it holds a program in
+which one of two same-named methods was never translated at all. Bumping the disk version also
+bumped the wire version, and every side car -- which had emitted the very same TAC as before -- was
+refused at the handshake. The whole scan then reported "no file could be parsed" instead of its
+findings, and the refusal read like a broken side car rather than like a version number.

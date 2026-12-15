@@ -501,7 +501,8 @@ final class FrontendRegistry implements AutoCloseable {
           language,
           result.precision(),
           result.programDrops(),
-          result.classParents());
+          result.classParents(),
+          result.classInterfaces());
     } catch (RuntimeException | LinkageError ex) {
       // A frontend must be total, but a compiler API can still fail in a way
       // its author did not anticipate. The scan continues; the file is
@@ -562,6 +563,8 @@ final class FrontendRegistry implements AutoCloseable {
    *     Empty for a front end that has no program-level channel.
    * @param classParents the class hierarchy the file declares, keyed by the subclass's short class
    *     name. Empty for a front end that cannot see the declarations.
+   * @param classInterfaces the interfaces each class implements, keyed by the class's short class
+   *     name. Empty for a front end that cannot see the declarations.
    */
   record ParsedSourceFile(
       List<TacFunction> functions,
@@ -569,11 +572,39 @@ final class FrontendRegistry implements AutoCloseable {
       SourceLanguage language,
       org.plumb.tac.ir.IrPrecision precision,
       List<org.plumb.tac.ir.TacDrop> programDrops,
-      Map<String, String> classParents) {
+      Map<String, String> classParents,
+      Map<String, List<String>> classInterfaces) {
 
     public ParsedSourceFile {
       programDrops = programDrops == null ? List.of() : programDrops;
       classParents = classParents == null ? Map.of() : Map.copyOf(classParents);
+      Map<String, List<String>> copy = new java.util.LinkedHashMap<>();
+      if (classInterfaces != null) {
+        for (Map.Entry<String, List<String>> entry : classInterfaces.entrySet()) {
+          if (entry.getKey() == null) {
+            continue;
+          }
+          copy.put(
+              entry.getKey(), entry.getValue() == null ? List.of() : List.copyOf(entry.getValue()));
+        }
+      }
+      classInterfaces = java.util.Collections.unmodifiableMap(copy);
+    }
+
+    /**
+     * The six-component form: a file that declares no interfaces.
+     *
+     * <p>Most front ends see no interfaces at all, and one that cannot see them should not have to
+     * say so.
+     */
+    public ParsedSourceFile(
+        List<TacFunction> functions,
+        List<TacProgram.FunctionProblem> problems,
+        SourceLanguage language,
+        org.plumb.tac.ir.IrPrecision precision,
+        List<org.plumb.tac.ir.TacDrop> programDrops,
+        Map<String, String> classParents) {
+      this(functions, problems, language, precision, programDrops, classParents, Map.of());
     }
 
     /**

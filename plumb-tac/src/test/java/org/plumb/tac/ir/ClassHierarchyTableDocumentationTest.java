@@ -32,7 +32,7 @@ import org.plumb.parser.JavaSourceParser;
 import org.plumb.parser.ParsedSource;
 
 /**
- * The class-hierarchy tables are populated but not read -- and the javadoc must say so.
+ * The class-hierarchy tables are read -- and the javadoc must name the reader that exists.
  *
  * <p><b>Why this test exists.</b> The IR carries a class hierarchy ({@link
  * TacProgram#classToParent()} and {@link TacProgram#classToChildren()}), filled by the translator
@@ -40,22 +40,17 @@ import org.plumb.parser.ParsedSource;
  * described a "CHA-style {@code CallResolver}" that would "walk the class hierarchy" to resolve a
  * virtual call -- and that class does not exist anywhere in the project.
  *
- * <p>The javadoc was therefore describing an architecture that was never built, and a reader would
- * conclude that a virtual call through an abstract base is resolved by the hierarchy. It is not:
- * the CHA strategy resolves a call by matching the callee's SIMPLE NAME and arity against the
- * program's functions. A category-04 fixture says so in as many words ("This engine has NO
- * transitive class-hierarchy closure, so the hierarchy itself does no work here").
- *
- * <p>The tables are still worth keeping -- the hierarchy is real information the IR already
- * carries, and a hierarchy-aware resolver can consume it without touching the translator. But the
- * javadoc must describe what the code does, not what it might do.
+ * <p>The javadoc was therefore describing an architecture that was never built. It has been
+ * rewritten twice since: once when the tables were still unread, and once when the summary lookup's
+ * virtual dispatch started reading them. What it must never do is name a consumer that does not
+ * exist -- and what it must always do is name the consumer that DOES.
  *
  * <p>This test pins the two halves of that:
  *
  * <ol>
  *   <li>the translator really does populate the tables (so the information is not lost);
- *   <li>the javadoc next to those tables says the tables are currently unread, and names the
- *       strategy that actually resolves a virtual call.
+ *   <li>the javadoc next to those tables names the reader that reads them, and does not name the
+ *       phantom one.
  * </ol>
  */
 class ClassHierarchyTableDocumentationTest {
@@ -127,8 +122,12 @@ class ClassHierarchyTableDocumentationTest {
    *
    * <p>This is the assertion that would have caught the original defect. The javadoc named {@code
    * org.plumb.dfa.cg.CallResolver} -- a class that does not exist -- and described it as the
-   * consumer of these tables. It now states that no analysis code reads them, and names the
-   * strategy that really resolves a virtual call.
+   * consumer of these tables.
+   *
+   * <p>The second half used to demand that the javadoc say the tables were "not read by the current
+   * analysis". That was true while it was true, and it stopped being true when the summary lookup's
+   * virtual dispatch started walking the children table -- which is what the javadoc says now,
+   * naming the method that does the walking.
    */
   @Test
   void theHierarchyTablesDoNotClaimANonExistentConsumer() throws Exception {
@@ -137,8 +136,8 @@ class ClassHierarchyTableDocumentationTest {
         .as("the javadoc must not name the phantom CallResolver")
         .doesNotContain("org.plumb.dfa.cg.CallResolver");
     assertThat(javadoc)
-        .as("the javadoc must say the tables are not read today")
-        .contains("not read by the current analysis");
+        .as("the javadoc must name the reader that reads the tables today")
+        .contains("CalleeSummaryKeys#lookupVirtual");
     assertThat(javadoc)
         .as("the javadoc must name the strategy that actually resolves a virtual call")
         .contains("ChaCallGraphStrategy");

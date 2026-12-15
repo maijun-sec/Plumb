@@ -107,6 +107,13 @@ public final class ScannedOrigin {
     for (Map.Entry<String, String> parent : program.classToParent().entrySet()) {
       out.registerClassParent(parent.getKey(), parent.getValue());
     }
+    // Every edge, not only the ones that won the parent slot: an interface a class implements
+    // alongside its superclass is an edge too, and the dispatch walks the children table downward.
+    for (Map.Entry<String, java.util.List<String>> edge : program.classEdges().entrySet()) {
+      for (String parent : edge.getValue()) {
+        out.registerClassParent(edge.getKey(), parent);
+      }
+    }
     for (Map.Entry<String, String> binding : program.lambdaBindings().entrySet()) {
       out.bindLambda(binding.getKey(), binding.getValue());
     }
