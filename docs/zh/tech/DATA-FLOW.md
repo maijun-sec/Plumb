@@ -437,18 +437,39 @@ sink 目录是 `ssrf.sinks` 和 `open-redirect.sinks`。
 
 ### 3.2 边界分析（boundary）
 
-`checkers/boundary/`，全部继承 `BoundaryConstraintChecker`（`:91`）。每个子类把算术谓词
+`checkers/boundary/`，全部继承 `BoundaryConstraintChecker`。每个子类把算术谓词
 写成字符串交给 Z3：
 
-| checker | 检测 | 谓词位置 |
+| checker | 检测 | 谓词 |
 | --- | --- | --- |
-| `ArrayBoundsConstraintChecker` | 数组越界 | `idx < 0`（`:85`） |
-| `DivZeroConstraintChecker` | 除零 | `rhs == 0`（`:71`） |
-| `OverflowConstraintChecker` | 溢出 | `:46` |
-| `UnderflowConstraintChecker` | 下溢 | `result < typeR.lo`（`:103`） |
+| `ArrayBoundsConstraintChecker` | 数组越界 | `idx < 0`、`idx >= length` |
+| `DivZeroConstraintChecker` | 除零 | `rhs == 0` |
+| `OverflowConstraintChecker` | 溢出 | `sinkPredicate` |
+| `UnderflowConstraintChecker` | 下溢 | `result < typeR.lo` |
 
 区间抽象的实现类是 `checkers/boundary/Range.java`（**不是** `Interval`——该类不存在），
 带方法长度阈值的 `Range` 定义在 `:56`。
+
+数组越界这条规则问的是**两个**问题，而这两个问题问的是两个不同的值。
+
+第一个——「下标可能为负吗？」——问的是**下标**，区间格能回答它。第二个——「下标可能越过末尾吗？」——
+问的是**数组**，下标自己的区间回答不了：下标 4 写进四个元素的数组里就是越界，哪怕 4 完全不是负数。
+
+所以 `ArrayBoundsConstraintChecker` 自己记着这个长度。分配语句把长度交给它填的那个变量
+（`new int[4]`），数组的副本把长度一起带走（`int[] alias = data;`），而一个被换成别的东西的变量
+就把长度丢掉。上界随后从下标的**赋值区间**里读——也就是下标被赋过的每一个值的合流——当下标的最大
+可能值触到长度时，规则报出来。
+
+读的是合流而不是活区间：活区间会被守卫就地收窄，`if (data >= 0)` 把它收成 `[0, MAX]`，于是读
+「最大值」的规则会把程序员为了把下标留在范围内而写的那道守卫本身报出来。守卫不是赋值，所以它不
+收窄合流。
+
+规则刻意**不说**的两件事：
+
+- **这里不知道长度的数组，根本没有上界。** 作为参数传进来的数组、或者从字段里读出来的数组，在这里
+  都没有长度；规则不能在自己都不知道数组有多长的时候断言下标越界。
+- **谁也框不住的下标，对上界什么也说明不了。** 规则要把一个数和长度比，而没有数的下标比不了。
+  那是污点规则的活——`dfa-taint-unchecked-array-index` 才是说「这个下标来自外面」的那条规则。
 
 ### 3.3 指向分析（points-to）
 

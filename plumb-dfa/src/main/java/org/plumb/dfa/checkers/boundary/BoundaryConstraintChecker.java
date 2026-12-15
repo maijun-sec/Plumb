@@ -264,6 +264,23 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   private final Map<TacOperand.TacVar, java.util.Set<TacOperand.TacVar>> minExcludedFacts =
       new LinkedHashMap<>();
 
+  /**
+   * The join of every value each variable was given in this function.
+   *
+   * <p>The live {@link #ranges} map holds the value the last assignment wrote, and a GUARD narrows
+   * that value in place: {@code if (data >= 0)} leaves the live range at {@code [0, MAX]}. The join
+   * is not narrowed that way -- it is the values the program gave the variable, and nothing else.
+   *
+   * <p>So a question about the values a variable may hold has to be asked of this map, and a
+   * question about the value a variable holds at a given point has to be asked of the live map. The
+   * two answer different questions.
+   *
+   * @return the assignment join; empty when there is no function
+   */
+  protected Map<TacOperand.TacVar, Range> assignedRanges() {
+    return assignedRanges;
+  }
+
   /** The sound effective ranges for the instruction being checked, rebuilt when it changes. */
   private Map<TacOperand.TacVar, Range> soundEffectiveCache;
 
@@ -354,6 +371,22 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    */
   protected boolean isStringConcat(TacInstruction ins) {
     return strings.lastWasConcat();
+  }
+
+  /**
+   * A bound this checker asks about itself.
+   *
+   * <p>The default is nothing: a rule that only asks the question {@link #sinkPredicate} builds has
+   * no second question. A rule that asks about a fact the index's range cannot hold -- the array's
+   * LENGTH, say -- overrides this. The hook runs once per instruction, inside the dead-instruction
+   * guard and after the range propagation, so the subclass sees the same state the sink test sees.
+   *
+   * @param ins the instruction being checked
+   * @param fn the function it sits in
+   * @param ctx the analysis context
+   */
+  protected void checkOwnBound(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
+    /* no bound beyond the sink predicate by default */
   }
 
   // ─────────── Lifecycle ───────────
@@ -777,6 +810,10 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       }
     }
     recordAssignment(ins);
+    // A bound the sink predicate cannot express. The index's range says what the INDEX
+    // can be; it says nothing about how long the ARRAY is, and the two questions are
+    // different halves of the same hazard.
+    checkOwnBound(ins, fn, ctx);
     if (isBoundarySensitive(ins)) {
       String predicate = sinkPredicate(ins, ctx);
       if (predicate == null) return;
@@ -2096,7 +2133,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
 
   // ─────────── Reporting ───────────
 
-  private void reportFinding(
+  protected void reportFinding(
       TacInstruction ins, TacFunction fn, AnalysisContext ctx, String sinkPred) {
     // Dedup key: line + column + hazard. Per-function dedup because
     // initFunction clears `reported`, so collisions across functions
@@ -2162,7 +2199,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * <p>The magnitude bound is 2^53: past that a {@code double} cannot represent every integer, so
    * the cast back to {@code long} would not be the number that was written.
    */
-  private static Long constantValue(TacOperand.Const c) {
+  protected static Long constantValue(TacOperand.Const c) {
     Object v = c.value();
     if (v instanceof Long lv) return lv;
     if (v instanceof Integer iv) return (long) iv;

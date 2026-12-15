@@ -692,6 +692,12 @@
                              every array-length comparison look like an
                              overflow guard and cost 555 true positives. -->
                         <include>org/plumb/dfa/checkers/boundary/R1200ArrayBoundsLowerBoundTest.java</include>
+                        <!-- The array's LENGTH is the other half of the
+                             bound: an index of 4 into a four-element
+                             array is out of bounds even though 4 is
+                             not negative. The length is kept at the
+                             allocation and compared with the index. -->
+                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsUpperBoundTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds

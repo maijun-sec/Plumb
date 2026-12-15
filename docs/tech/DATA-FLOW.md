@@ -467,18 +467,45 @@ a constructor reported findings the engine had already proved were wrong.
 
 ### 3.2 Boundary analysis (boundary)
 
-`checkers/boundary/`, all extending `BoundaryConstraintChecker` (`:91`). Each subclass writes the arithmetic predicate
+`checkers/boundary/`, all extending `BoundaryConstraintChecker`. Each subclass writes the arithmetic predicate
 as a string and hands it to Z3:
 
-| checker | Detects | Predicate location |
+| checker | Detects | Predicate |
 | --- | --- | --- |
-| `ArrayBoundsConstraintChecker` | Array out of bounds | `idx < 0` (`:85`) |
-| `DivZeroConstraintChecker` | Division by zero | `rhs == 0` (`:71`) |
-| `OverflowConstraintChecker` | Overflow | `:46` |
-| `UnderflowConstraintChecker` | Underflow | `result < typeR.lo` (`:103`) |
+| `ArrayBoundsConstraintChecker` | Array out of bounds | `idx < 0`, `idx >= length` |
+| `DivZeroConstraintChecker` | Division by zero | `rhs == 0` |
+| `OverflowConstraintChecker` | Overflow | `sinkPredicate` |
+| `UnderflowConstraintChecker` | Underflow | `result < typeR.lo` |
 
 The implementation class of the interval abstraction is `checkers/boundary/Range.java` (**not** `Interval` — that class does not exist),
 and the `Range` with a method length threshold is defined at `:56`.
+
+The array-bounds rule asks **two** questions, and they are about two different values.
+
+The first -- "can the index be negative?" -- is a question about the INDEX, and the interval lattice
+answers it. The second -- "can the index reach past the end?" -- is a question about the ARRAY, and
+the index's range cannot answer it: an index of 4 into a four-element array is out of bounds even
+though 4 is perfectly non-negative.
+
+So `ArrayBoundsConstraintChecker` keeps the length itself. The allocation gives the length to the
+variable it fills (`new int[4]`), a copy of the array carries the length with it
+(`int[] alias = data;`), and a variable that is given something else loses it. The bound is then read
+off the index's ASSIGNED range -- the join of every value the index was given -- and the rule fires
+when the index's largest possible value reaches the length.
+
+The join, and not the live range: the live range is narrowed in place by the guards, so
+`if (data >= 0)` leaves it at `[0, MAX]`, and a rule that read the largest value of that would
+report the very guard the programmer wrote to keep the index in range. The guards are not
+assignments, so they do not narrow the join.
+
+Two things the rule deliberately does NOT say:
+
+- **An array whose length is not known here gets no upper bound at all.** An array that arrived as a
+  parameter, or that was read out of a field, has no length here, and the rule cannot claim an index
+  is out of bounds when it does not know how long the array is.
+- **An index nobody can bound says nothing about the upper bound.** The rule compares a number with
+  the length, and an index with no number cannot be compared. That is the taint rule's business --
+  `dfa-taint-unchecked-array-index` is the rule that says "this index came from outside".
 
 ### 3.3 Points-to analysis (points-to)
 
