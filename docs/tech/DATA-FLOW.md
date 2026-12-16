@@ -500,6 +500,26 @@ the length into the place (`holder.data = new int[4]`), and a read of that place
 (`holder.data[index]`). The length is still the FUNCTION's: a place filled by another method has no
 length here, because the array in it was allocated somewhere this function has not seen.
 
+**The length crosses the call, and the question is asked at the call.** The two halves of the
+out-of-bounds question live on opposite sides of a call: the CALLEE knows which index it uses, and
+the CALLER knows how long the array it passes is. Neither side knows both, so one side has to tell
+the other. The callee publishes the index it uses on each parameter's array
+(`Operation.ArrayIndexUse`), and the caller compares it with the length of the array it passes:
+
+```java
+static void write(int[] data) { data[4] = 0; }   // publishes "parameter 0 is indexed with 4"
+write(new int[4]);                              // the length is 4 here, and 4 >= 4
+```
+
+The finding is reported at the CALL, because that is where both halves are known. A callee whose
+index nobody can bound publishes nothing -- "the index may be anything" says nothing about how long
+the array has to be -- and a caller whose array has no known length gets no finding.
+
+**The length is a fact about ONE allocation.** A variable that holds two arrays of two lengths
+(`flag ? new int[1] : new int[9]`) has no length at all: the length the walk saw last is a fact
+about one of the two arrays, and the program may hold the other one. The length therefore survives
+only while every assignment to the variable agrees on it.
+
 **A place has two spellings, one per front end.** Java's front end writes an attribute as a
 FIELDSTORE and reads it as a FIELDLOAD, so the place is the receiver's name and the field's name.
 The side cars keep an attribute in the receiver's NAMESPACE and address it by name -- an ARRAYSTORE
@@ -531,9 +551,11 @@ assignments, so they do not narrow the join.
 
 Two things the rule deliberately does NOT say:
 
-- **An array whose length is not known here gets no upper bound at all.** An array that arrived as a
-  parameter has no length here, and neither does one in a place that another function filled. The
-  rule cannot claim an index is out of bounds when it does not know how long the array is.
+- **An array whose length is not known gets no upper bound at all.** An array in a place that
+  another function filled has no length here, and neither has an array of two possible lengths. The
+  rule cannot claim an index is out of bounds when it does not know how long the array is. An array
+  that arrives as a PARAMETER is the one case that has an answer, and the answer is asked at the
+  call: the caller knows the length.
 - **The receiver is part of the key.** Two objects with two different lengths in the same field name
   do not share one, and a receiver that is reassigned forgets the lengths of the places it used to
   hold: the same name can name a different object later on, and the length that belonged to the old
@@ -556,6 +578,12 @@ overwritten before the access is not reported either. Its controls say that the 
 is past the end is still reported, that two arms writing different indexes are still reported, and
 that a guard on one side only does not make the other side safe. `DecidedConditionE2ETest` (in
 `plumb-main`) runs the same claim as a real scan, in four languages.
+`ArrayBoundsCrossFunctionTest` (in `plumb-dfa`) pins the length that crosses a call: the index
+that reaches the length of the array the caller passes is reported AT THE CALL, the index that
+stays inside is not, the receiver slot of an instance method does not shift the argument, a
+callee nobody calls is silent, a caller that does not know the length is silent, a copy of the
+parameter's array is the same array, and a variable that holds two arrays of two lengths has no
+length at all.
 
 ### 3.3 Points-to analysis (points-to)
 

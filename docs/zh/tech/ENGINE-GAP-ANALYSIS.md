@@ -68,7 +68,7 @@
   而且这条链是**两头**都断的，不只断一头：全树统计 `TacAccessPath`（除了它自己的定义），
   只剩这个存储和 IR 自己的测试——**没有任何引擎代码构造过路径**。
   所以它不是一个「在等读者」的存储，而是一个存储加一套词汇在**等一个生产者**。§2.4 两头都补上了。
-- `plumb-dfa/src/main/java/org/plumb/dfa/summary/Operation.java:259` ——
+- `plumb-dfa/src/main/java/org/plumb/dfa/summary/Operation.java:383` ——
   `PointsToPropagate(allocSites)`。**零生产者，零消费者。** 指向分析算出了堆对象，
   而堆模型从未抵达污点格。§2.3 把它接上了。
 

@@ -60,7 +60,8 @@ public sealed interface Operation
         Operation.ReturnGuardFacts,
         Operation.PointsToPropagate,
         Operation.PersistsParam,
-        Operation.RangeSeed {
+        Operation.RangeSeed,
+        Operation.ArrayIndexUse {
 
   /**
    * The parameter just flows through the function unchanged. The most boring of the six: present,
@@ -426,6 +427,36 @@ public sealed interface Operation
   record RangeSeed(int paramIndex, Range range) implements Operation {
     public RangeSeed {
       Objects.requireNonNull(range, "range");
+      if (paramIndex < 0) {
+        throw new IllegalArgumentException("paramIndex must be >= 0, got " + paramIndex);
+      }
+    }
+  }
+
+  /**
+   * The array in parameter {@code paramIndex} is indexed with a value as large as {@code maxIndex}.
+   *
+   * <p><b>Why the callee says this and the caller checks it.</b> The two halves of the
+   * out-of-bounds question live on opposite sides of the call: the CALLEE knows which index it
+   * uses, and the CALLER knows how long the array it passes is. Neither side knows both, so a rule
+   * that needs both has to have one side tell the other.
+   *
+   * <p>The callee publishes the index it uses, and the caller compares it with the length of the
+   * array it passes. The length is a fact about the allocation, and the allocation is in the
+   * caller's own function -- which is why the question is asked there and not in the callee: the
+   * callee cannot know how long the array is, and a rule that claimed an index was out of bounds
+   * without knowing the length would be guessing.
+   *
+   * <p>The value is the LARGEST index the callee uses on that parameter, and the largest is the one
+   * that decides: the callee may reach that index, so the array has to be long enough for it. A
+   * callee whose index nobody can bound publishes nothing, because "the index may be anything" says
+   * nothing about how long the array has to be.
+   *
+   * @param paramIndex the parameter's position, counted from zero
+   * @param maxIndex the largest index the callee uses on the array in that parameter
+   */
+  record ArrayIndexUse(int paramIndex, long maxIndex) implements Operation {
+    public ArrayIndexUse {
       if (paramIndex < 0) {
         throw new IllegalArgumentException("paramIndex must be >= 0, got " + paramIndex);
       }

@@ -698,6 +698,13 @@
                              not negative. The length is kept at the
                              allocation and compared with the index. -->
                         <include>org/plumb/dfa/checkers/boundary/ArrayBoundsUpperBoundTest.java</include>
+                        <!-- The length of an array that arrives from another
+                             function: the callee knows the index it uses and
+                             the caller knows the length of the array it passes,
+                             and the question needs both. The test pins the two
+                             directions of the answer and the shapes that stay
+                             silent. -->
+                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsCrossFunctionTest.java</include>
                         <!-- The length travels with the array through a field: the
                              write puts it in the field and the read takes it out
                              again. The test pins the two directions and the three

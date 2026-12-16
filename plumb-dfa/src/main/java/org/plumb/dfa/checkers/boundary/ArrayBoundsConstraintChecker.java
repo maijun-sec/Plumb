@@ -22,8 +22,12 @@
 package org.plumb.dfa.checkers.boundary;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.plumb.dfa.engine.AnalysisContext;
+import org.plumb.dfa.summary.CalleeSummaryKeys;
+import org.plumb.dfa.summary.FunctionSummary;
+import org.plumb.dfa.summary.Operation;
 import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
 import org.plumb.tac.ir.TacInstruction;
@@ -44,10 +48,15 @@ import org.plumb.tac.ir.TacType;
  * tracks it: {@code new int[4]} gives the variable it fills a length of 4, a copy carries the
  * length with it, and an index that can reach the length is reported.
  *
- * <p>The length is only known where the allocation is in the same function. An array that arrives
- * as a parameter has no known length here, and the rule says nothing about it. That is the sound
- * answer rather than a missed finding: the rule cannot claim an index is out of bounds when it does
- * not know how long the array is.
+ * <p><b>And when the array arrives from another function.</b> The length is only known where the
+ * allocation is, so an array that arrives as a parameter has no known length in the function that
+ * receives it -- and that function cannot say whether an index is out of bounds. The two halves of
+ * the question are on opposite sides of the call: the CALLEE knows which index it uses, and the
+ * CALLER knows how long the array it passes is. So the callee publishes the index it uses on each
+ * parameter's array, and the caller compares it with the length of the array it passes. The finding
+ * is reported at the call, because that is where both halves are known. An array whose length the
+ * caller does not know either still gets no finding: the rule cannot claim an index is out of
+ * bounds when it does not know how long the array is.
  *
  * <p><b>A place holds the array, and the length travels with it.</b> An array that is put in a
  * place and read back out of it in the same function keeps its length: the write puts the length
@@ -92,6 +101,32 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
    * function, or it holds something that is not an array, or the array's size was not a constant.
    */
   private final Map<String, Long> locationLengths = new LinkedHashMap<>();
+
+  /**
+   * The largest index this function uses on the array each PARAMETER holds, by the parameter's
+   * position.
+   *
+   * <p>This is the half of the out-of-bounds question the callee can answer: the callee knows which
+   * index it uses, and it cannot know how long the array is. The caller knows the length, and it
+   * cannot know the index. The two halves meet at the call site, where the caller compares the
+   * index the callee published with the length of the array it passes.
+   *
+   * <p>An absent entry means "this function does not index that parameter's array with an index it
+   * knows": the parameter is not an array, or the index is one nobody can bound. The second case
+   * says nothing about the upper bound -- an index that may be anything may be anything the array
+   * is too short for, and that is the taint rule's business.
+   */
+  private final Map<Integer, Long> paramArrayIndexes = new LinkedHashMap<>();
+
+  /**
+   * The parameter each variable's array came from, by the variable that holds it.
+   *
+   * <p>A copy of a parameter's array is the same array: {@code int[] local = data;} indexes the
+   * array the caller passed, and the caller's length is the length of the array {@code local}
+   * holds. The variable that holds a copy therefore keeps the parameter it came from, and a
+   * variable that is given something else loses it.
+   */
+  private final Map<TacOperand.TacVar, Integer> paramOrigins = new LinkedHashMap<>();
 
   public ArrayBoundsConstraintChecker() {
     super(
@@ -159,18 +194,32 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
     super.initFunction(ctx, fn);
     arrayLengths.clear();
     locationLengths.clear();
+    paramArrayIndexes.clear();
+    paramOrigins.clear();
+    // Every parameter is the origin of its own array: the array the caller passes arrives here.
+    List<TacOperand.TacVar> params = fn == null ? List.of() : fn.params();
+    for (int i = 0; i < params.size(); i++) {
+      paramOrigins.put(params.get(i), i);
+    }
   }
 
   @Override
   protected void checkOwnBound(
       TacInstruction ins, org.plumb.tac.ir.TacFunction fn, AnalysisContext ctx) {
     rememberArrayLength(ins);
+    if (ins.kind == TacInstruction.Kind.CALL) {
+      checkArrayLengthAtCallSite(ins, fn, ctx);
+      return;
+    }
     if (ins.kind != TacInstruction.Kind.ARRAYLOAD && ins.kind != TacInstruction.Kind.ARRAYSTORE) {
       return;
     }
     if (!(ins.lhs1 instanceof TacOperand.TacVar array)) {
       return;
     }
+    // The index this function uses on a PARAMETER's array. The caller is the one that knows
+    // how long that array is, so the index is published for the caller to compare it with.
+    rememberIndexUsedOnParameter(array, ins);
     Long length = arrayLengths.get(array);
     if (length == null || length < 0) {
       // The length is not known here, so the upper bound is not a fact to report on.
@@ -204,6 +253,8 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           } else {
             arrayLengths.put(array, length);
           }
+          // A fresh array is not the one the caller passed.
+          paramOrigins.remove(array);
         }
       }
       case MOVE -> {
@@ -212,7 +263,25 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           if (length == null) {
             arrayLengths.remove(dest);
           } else {
-            arrayLengths.put(dest, length);
+            // THE LENGTH SURVIVES ONLY WHILE EVERY ASSIGNMENT AGREES ON IT. A variable that
+            // holds two arrays of two lengths does not have a length: the length is a fact
+            // about ONE allocation, and the two arms of a conditional may hold either of
+            // them. Keeping the one the walk saw last would claim an index is out of bounds
+            // when the array may well be the long one.
+            Long known = arrayLengths.get(dest);
+            if (known != null && !known.equals(length)) {
+              arrayLengths.remove(dest);
+            } else {
+              arrayLengths.put(dest, length);
+            }
+          }
+          // A copy of a parameter's array IS that array: the caller's length is the length of
+          // the copy too.
+          Integer origin = ins.lhs1 instanceof TacOperand.TacVar src ? paramOrigins.get(src) : null;
+          if (origin == null) {
+            paramOrigins.remove(dest);
+          } else {
+            paramOrigins.put(dest, origin);
           }
           // The variable names another object now, so the places it used to hold are not
           // this object's places.
@@ -238,6 +307,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           // The destination holds something else now, and the old length is a fact about
           // an array that is no longer there.
           arrayLengths.remove(dest);
+          paramOrigins.remove(dest);
         }
       }
       case ARRAYLOAD -> {
@@ -248,6 +318,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
         }
         if (ins.dest instanceof TacOperand.TacVar dest) {
           arrayLengths.remove(dest);
+          paramOrigins.remove(dest);
         }
       }
       case BINOP, UNARYOP, CALL -> {
@@ -255,6 +326,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           // The destination holds something else now, and the old length is a fact about
           // an array that is no longer there.
           arrayLengths.remove(dest);
+          paramOrigins.remove(dest);
           // A value that came from a call is a different object, so the places it used to
           // name are not its places either.
           if (ins.kind == TacInstruction.Kind.CALL) {
@@ -318,6 +390,162 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
   }
 
   /**
+   * Remember the largest index this function uses on a PARAMETER's array.
+   *
+   * <p>The parameter's array is the one the caller passes, and the caller is the one that knows how
+   * long it is. So the index is kept here and published, and the comparison happens at the call
+   * site.
+   *
+   * <p>An index nobody can bound is not kept: "the index may be anything" says nothing about how
+   * long the array has to be, and a rule that claimed an index was out of bounds on that ground
+   * would be guessing.
+   *
+   * @param array the array being indexed
+   * @param ins the instruction that indexes it
+   */
+  private void rememberIndexUsedOnParameter(TacOperand.TacVar array, TacInstruction ins) {
+    Integer origin = paramOrigins.get(array);
+    if (origin == null) {
+      return;
+    }
+    Long max = largestIndex(ins.lhs2);
+    if (max == null) {
+      return;
+    }
+    paramArrayIndexes.merge(origin, max, Math::max);
+  }
+
+  /**
+   * The out-of-bounds question, asked at the call site.
+   *
+   * <p>The callee published the index it uses on the array in each parameter; the caller knows the
+   * length of the array it passes. When the index reaches the length, the array is too short for
+   * the callee's own code, and the caller is where both halves are known.
+   *
+   * <p>An array whose length the caller does not know gets no finding, for the same reason the rule
+   * gives no finding inside the callee: a rule cannot claim an index is out of bounds when it does
+   * not know how long the array is.
+   *
+   * @param ins the call
+   * @param fn the function the call sits in
+   * @param ctx the analysis context
+   */
+  private void checkArrayLengthAtCallSite(
+      TacInstruction ins, org.plumb.tac.ir.TacFunction fn, AnalysisContext ctx) {
+    String calleeSig = ins.calleeSig;
+    if (calleeSig == null || ins.args == null || ins.args.isEmpty()) {
+      return;
+    }
+    FunctionSummary calleeSummary =
+        CalleeSummaryKeys.lookup(
+                ctx.summaryCache(),
+                calleeSig,
+                ctx.currentClass(),
+                ctx.classHierarchy(),
+                ctx.classEdges())
+            .summary();
+    if (calleeSummary == null) {
+      return;
+    }
+    int offset = argumentOffset(ins, calleeSig);
+    if (offset < 0) {
+      return;
+    }
+    for (var entry : calleeSummary.paramOps().entrySet()) {
+      for (Operation op : entry.getValue()) {
+        if (!(op instanceof Operation.ArrayIndexUse use)) {
+          continue;
+        }
+        int argIndex = use.paramIndex() + offset;
+        if (argIndex < 0 || argIndex >= ins.args.size()) {
+          continue;
+        }
+        if (!(ins.args.get(argIndex) instanceof TacOperand.TacVar argument)) {
+          continue;
+        }
+        Long length = arrayLengths.get(argument);
+        if (length == null || length < 0) {
+          continue;
+        }
+        if (use.maxIndex() < length) {
+          continue;
+        }
+        reportFinding(
+            ins,
+            fn,
+            ctx,
+            "(the index the callee uses ("
+                + use.maxIndex()
+                + ") is >= the length of the array passed to "
+                + calleeSig
+                + " ("
+                + length
+                + "))");
+      }
+    }
+  }
+
+  /**
+   * Where the caller's arguments start in the call's argument list.
+   *
+   * <p>The receiver sits in slot 0 when the call has one, so the caller's arguments start one slot
+   * later than the callee's parameters do. The signature's arity is the number of the callee's
+   * parameters, so the difference between it and the number of arguments passed says whether there
+   * is a receiver.
+   *
+   * <p>A difference that is neither zero nor one means the shape is not one this rule understands
+   * -- a variadic call, or a signature that says something else -- and the rule says nothing.
+   *
+   * @param ins the call
+   * @param calleeSig the callee's signature
+   * @return the offset, or -1 when the shape is not understood
+   */
+  private static int argumentOffset(TacInstruction ins, String calleeSig) {
+    int slash = calleeSig.lastIndexOf('/');
+    if (slash < 0 || slash + 1 >= calleeSig.length()) {
+      return -1;
+    }
+    int arity;
+    try {
+      arity = Integer.parseInt(calleeSig.substring(slash + 1));
+    } catch (NumberFormatException e) {
+      return -1;
+    }
+    int offset = ins.args.size() - arity;
+    return (offset == 0 || offset == 1) ? offset : -1;
+  }
+
+  /**
+   * Publish the index this function uses on each parameter's array, so the caller can compare it
+   * with the length of the array it passes.
+   *
+   * @param ctx the analysis context
+   * @param fn the function being summarised
+   * @return the summary, with the published indexes on it
+   */
+  @Override
+  public FunctionSummary summarizeFunction(AnalysisContext ctx, org.plumb.tac.ir.TacFunction fn) {
+    FunctionSummary base = super.summarizeFunction(ctx, fn);
+    if (paramArrayIndexes.isEmpty()) {
+      return base;
+    }
+    FunctionSummary.Builder b = new FunctionSummary.Builder(base.signature());
+    for (var entry : base.paramOps().entrySet()) {
+      for (Operation op : entry.getValue()) {
+        b.recordParamOp(entry.getKey(), op);
+      }
+    }
+    for (Operation op : base.returnOps()) {
+      b.recordReturnOp(op);
+    }
+    for (var entry : paramArrayIndexes.entrySet()) {
+      b.recordParamOp(
+          entry.getKey(), new Operation.ArrayIndexUse(entry.getKey(), entry.getValue()));
+    }
+    return b.build();
+  }
+
+  /**
    * Remember the length of the array a place now holds.
    *
    * @param ins the instruction that writes the place
@@ -334,7 +562,14 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
       // length here either.
       locationLengths.remove(key);
     } else {
-      locationLengths.put(key, length);
+      // The same rule as for a variable: a place that is filled with two arrays of two
+      // lengths does not have a length of its own.
+      Long known = locationLengths.get(key);
+      if (known != null && !known.equals(length)) {
+        locationLengths.remove(key);
+      } else {
+        locationLengths.put(key, length);
+      }
     }
   }
 

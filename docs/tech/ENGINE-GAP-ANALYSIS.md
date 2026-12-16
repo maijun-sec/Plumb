@@ -72,7 +72,7 @@ one.**
   whole-tree count of `TacAccessPath` outside its own definition found only this store and the
   IR's own test — **no engine code constructed a path at all**. So it was not a store waiting for
   a reader; it was a store and a vocabulary waiting for a **producer**. §2.4 adds both.
-- `plumb-dfa/src/main/java/org/plumb/dfa/summary/Operation.java:259` —
+- `plumb-dfa/src/main/java/org/plumb/dfa/summary/Operation.java:383` —
   `PointsToPropagate(allocSites)`. **Zero producers, zero consumers.** The points-to solver
   computes heap objects, and the heap model never reaches the taint lattice. §2.3 connects it.
 

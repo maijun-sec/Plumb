@@ -271,7 +271,7 @@ caller 侧查。
 | `calleesReached : Set<String>` | 函数内调用的所有 callee 签名（用于 cross-reference） |
 | `hasUnmodelledBehavior : boolean` | 是否有 `HasUnmodelledBehavior`（O(1) 查询标志） |
 
-`Operation` 是 **sealed interface**，9 个变体每个表达一个 cross-function 事实：
+`Operation` 是 **sealed interface**，14 个变体每个表达一个 cross-function 事实：
 
 | 变体 | 携带信息 | 触发场景 |
 | --- | --- | --- |
@@ -279,11 +279,20 @@ caller 侧查。
 | `Sink(familyKey, atParamIndex)` | 形参直接或间接流到 sink | 例如 SQL checker 看到 `prepareStatement(arg)` |
 | `WriteToField(fieldName)` | 形参的值被写到 enclosing class 的字段 | `this.field = arg` |
 | `TaintPropagate(sourceId, confidence)` | 形参带着 source 的污点流出 | taint framework 写出 |
+| `ReturnsResource(type)` | 形参是个资源，函数把它交回去 | resource-leak 规则 |
 | `HasUnmodelledBehavior(reason)` | 函数有 native / JNI / reflection 等无法建模的副作用 | `native` 方法 / `Class.forName` 链 |
 | `UnmodelledCall(calleeSig, isLibrary)` | 函数调了一个 body 不可见的 callee | 未解析的虚调用 / 库函数 |
 | `SolverZ3Predicate(predicate, pathVars)` | 把这条调用链上的 guard 条件往 Z3 送 | path-condition bridge |
+| `SolverZ3Precondition(predicate, pathVars, ...)` | 被调方自己的答案在什么条件下成立 | path-condition bridge |
+| `ReturnGuardFacts(ruleId, facts)` | 被调方返回值带污点所需的条件 | taint framework |
 | `PointsToPropagate(allocSites)` | 函数暴露出来的 points-to 集合 | 跨函数 points-to |
 | `PersistsParam(paramIndex)` | 函数把形参对象 persist 进 DB | -DA ORM_LOST_UPDATE |
+| `RangeSeed(paramIndex, range)` | 形参到达时取值所在的区间 | 边界类规则 |
+| `ArrayIndexUse(paramIndex, maxIndex)` | 形参里的数组被索引到的最大值 | 数组越界规则 |
+
+最后两个是同一种形状：问题的两半分居调用的两侧——被调方知道自己用了哪个下标，
+调用方知道自己传进去的数组有多长。`RangeSeed` 把调用方的取值带进被调方对形参的视图，
+`ArrayIndexUse` 把被调方的下标带回调用方对数组的视图。
 
 Sealed interface 的好处：caller 侧的 checker 用 Java 21 pattern matching 做
 exhaustive switch，编译器在新增变体时强制你考虑要不要消费它。

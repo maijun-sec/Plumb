@@ -276,7 +276,7 @@ consists of four parts:
 | `calleesReached : Set<String>` | The signatures of all callees called inside the function (used for cross-referencing) |
 | `hasUnmodelledBehavior : boolean` | Whether there is a `HasUnmodelledBehavior` (an O(1) query flag) |
 
-`Operation` is a **sealed interface**; its 9 variants each express one cross-function fact:
+`Operation` is a **sealed interface**; its 14 variants each express one cross-function fact:
 
 | Variant | Carries | Triggering scenario |
 | --- | --- | --- |
@@ -284,11 +284,21 @@ consists of four parts:
 | `Sink(familyKey, atParamIndex)` | The formal parameter flows to a sink directly or indirectly | For example a SQL checker sees `prepareStatement(arg)` |
 | `WriteToField(fieldName)` | The value of the formal parameter is written to a field of the enclosing class | `this.field = arg` |
 | `TaintPropagate(sourceId, confidence)` | The formal parameter flows out carrying a source's taint | Written by the taint framework |
+| `ReturnsResource(type)` | The formal parameter is a resource, and the function hands it back | The resource-leak rule |
 | `HasUnmodelledBehavior(reason)` | The function has side effects that cannot be modelled, such as native / JNI / reflection | A `native` method / a `Class.forName` chain |
 | `UnmodelledCall(calleeSig, isLibrary)` | The function called a callee whose body is not visible | An unresolved virtual call / a library function |
 | `SolverZ3Predicate(predicate, pathVars)` | Passes the guard condition on this call chain to Z3 | The path-condition bridge |
+| `SolverZ3Precondition(predicate, pathVars, ...)` | The condition under which the callee's own answer holds | The path-condition bridge |
+| `ReturnGuardFacts(ruleId, facts)` | The guards under which the callee's return value is tainted | The taint framework |
 | `PointsToPropagate(allocSites)` | The points-to set the function exposes | Cross-function points-to |
 | `PersistsParam(paramIndex)` | The function persists the parameter object into the DB | -DA ORM_LOST_UPDATE |
+| `RangeSeed(paramIndex, range)` | The value range a parameter arrives in | The boundary rules |
+| `ArrayIndexUse(paramIndex, maxIndex)` | The array in a parameter is indexed with a value as large as this | The array-bounds rule |
+
+The last two are the shape that answers a question whose two halves live on opposite sides of
+a call: the callee knows which index it uses, and the caller knows how long the array it passes
+is. `RangeSeed` carries the caller's value into the callee's view of a parameter; `ArrayIndexUse`
+carries the callee's index out to the caller's view of the array.
 
 The benefit of a sealed interface: the checkers on the caller side use Java 21 pattern matching to write an
 exhaustive switch, and the compiler forces you to consider whether to consume a newly added variant.
