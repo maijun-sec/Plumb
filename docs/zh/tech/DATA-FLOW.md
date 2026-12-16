@@ -1560,14 +1560,23 @@ Python 两例说同一个形状换成「第二个基类声明该方法」也一�
 
 | 口径 | 数量 | 出处 |
 | --- | --- | --- |
-| **引擎实际配置的 checker** | **16** | `plumb-dfa/src/main/resources/checkers.yaml:19-179` |
+| **引擎实际配置的 checker** | **44 项，其中 42 项启用** | `plumb-dfa/src/main/resources/checkers.yaml` |
 | `plumb-rules` 的 `RuleRegistry` | 85 | `plumb-rules/.../RuleRegistry.java` |
 
-`checkers.yaml` 的 16 项：`DivideByZero`、`IntegerOverflow`、`NullDereference`、
+**[实测]** `checkers.yaml` 的 44 项：`DivideByZero`、`IntegerOverflow`、`NullDereference`、
 `ResourceLeak`、`SensitiveDataLeak`、`UncheckedReturn`、`ConstantCondition`、
 `OrmLoadNullCheckDfa`、`OrmUnnecessaryGetDfa`、`OrmLostUpdateDfa`、`SingletonRaceDfa`、
 `ServletAtomicityDfa`、`BoundaryOverflow`、`BoundaryUnderflow`、`BoundaryDivZero`、
-`BoundaryArrayBounds`。
+`BoundaryArrayBounds`、`RegexInjection`、`ServerSideTemplateInjection`、`HttpParameterPollution`、
+`DangerousFileInclusion`、`NoSqlInjection`、`JsonInjection`、`XQueryInjection`、`XsltInjection`、
+`XmlInjection`、`FilePermission`、`CodeInjection`、`CookieInjection`、`CredentialExposure`、
+`DenialOfService`、`FormulaInjection`、`HeaderInjection`、`InsecureCommunication`、
+`InsecureRandomFamily`、`LogInjectionFamily`、`PrivacyViolation`、`ResourceInjection`、
+`SettingManipulation`、`Ssrf`、`Xxe`、`WeakCrypto`、`CleartextCredential`、`Cors`、
+`ImplicitIntent`。
+
+**[实测]** 其中两项在文件里被关掉了：`SingletonRaceDfa` 与 `ServletAtomicityDfa`。
+所以一次运行加载的是 42 个检查器，而早期文档给出的那个 16，是这个文件刚写下来时的条目数。
 
 ⚠️ `RuleRegistry.java` 里登记的许多 `org.plumb.dfa.checker.*` / `org.plumb.dfa.taint.*`
 类名在 `plumb-dfa` 下**不存在**（例如 `:1010` 指向 `org.plumb.dfa.taint.TaintAnalysis`），

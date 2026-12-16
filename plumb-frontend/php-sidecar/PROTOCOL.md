@@ -219,7 +219,7 @@ parse, and all produce the same shape.
 | `branchRegions` | The dispatch regions: a `switch` or a `match`. |
 | `scopeBindings` | The names this function binds in a scope that is not its own. |
 | `classAnnotations` / `methodAnnotations` / `fieldAnnotations` / `paramAnnotations` / `annotationValues` | The five annotation channels the IR has. |
-| `generatorStates` | The labels a generator resumes at. |
+| `resumePoints` | The places a suspended execution of this function may continue from: one per `yield`, each with a `label` and a `kind`. |
 | `byRef` | True when the function returns by reference. |
 | `instructions` | The instruction stream, in source order. |
 | `problems` | What could not be modelled. |

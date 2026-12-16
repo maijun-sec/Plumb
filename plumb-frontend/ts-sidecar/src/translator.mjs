@@ -412,6 +412,15 @@ class FunctionState {
      * <p>Created on the first `yield`; a function that never yields has none.
      */
     this.generatorYielded = null;
+    /**
+     * The generator's ENVELOPE: the object it hands back, whose entries are the values it
+     * produces.
+     *
+     * <p>Created on the first `yield`; a function that never yields has none.
+     */
+    this.generatorEnvelope = null;
+    /** Whether the body ends with a `return` of its own. */
+    this.hasReturn = false;
     this.fieldAnnotations = {};
     this.classAnnotations = [];
     this.methodAnnotations = [];
@@ -782,6 +791,9 @@ export class Translator {
         this.lowerBlock(node.body);
       }
     });
+    // A generator hands back the envelope that carries what it produces: the driver reads
+    // the values out of it through the iteration protocol.
+    this.emitGeneratorEnvelopeReturn(node);
     if (node.type) {
       state.returnType = this.typeOf(node.type);
     }
@@ -1930,6 +1942,9 @@ export class Translator {
       if (value && value.type) {
         this.state.returnType = value.type;
       }
+      // The body says what it hands back on its own, so a generator does not also hand back
+      // its envelope: two answers to one question would leave the caller with neither.
+      this.state.hasReturn = true;
       this.emit({
         kind: KIND.RETURN,
         lhs1: value,
@@ -3476,17 +3491,17 @@ export class Translator {
    * source has no variable to hold it and that the reader that matters is the driver,
    * which is not in the TAC. The state machine answers the first half: the generator's
    * output slot IS a thing the generator has, and putting the value there says what the
-   * generator produces. The second half still holds -- the driver is still not in the TAC
-   * -- and that is what the protocol drop below records.
+   * generator produces. The second half is answered by the ENVELOPE: the generator hands
+   * the envelope back, and the driver reads the values out of it through the iteration
+   * protocol it already uses for everything else it iterates.
    *
    * <p><b>WHAT IS STILL LOST, AND WHERE IT IS RECORDED.</b> Two things, and they are
-   * different in kind. The generator's PROTOCOL is lost: the body is one stream, the
-   * values it produces do not reach a driver, and who resumes it and when is not
-   * expressed -- that is the semantics, so it is recorded as a SEMANTICS drop. The
-   * value the yield EXPRESSION produces is lost too: for a plain yield it is what the
-   * driver sends back into the generator, and for a delegated yield it is the
-   * delegated generator's return value -- that is one value, so it is recorded as a
-   * VALUE drop. Both are recorded, so the gap is visible rather than silent: a
+   * different in kind. The generator's PROTOCOL is lost: the body is one stream, so who
+   * resumes it and when is not expressed -- that is the semantics, so it is recorded as a
+   * SEMANTICS drop. The value the yield EXPRESSION produces is lost too: for a plain
+   * yield it is what the driver sends back into the generator, and for a delegated yield
+   * it is the delegated generator's return value -- that is one value, so it is recorded as
+   * a VALUE drop. Both are recorded, so the gap is visible rather than silent: a
    * generator whose protocol is not modeled says so, instead of claiming to be fully
    * understood.
    *
@@ -3512,6 +3527,27 @@ export class Translator {
     } else {
       this.emit({ kind: KIND.HAVOC, dest: slot, ...this.position(node) });
     }
+    // THE ENVELOPE: the object the generator hands back, and the entry the value goes into.
+    //
+    // WHY AN OBJECT AND NOT THE SLOT. The slot lives in the generator's own frame: nothing
+    // outside the function can name it, so a value put there stays there -- the driver never
+    // receives it, and a value that came from outside the program never reaches the sink the
+    // driver feeds. The envelope is what the generator RETURNS, so the driver's own iteration
+    // protocol reads the values out of it, the same way it reads the elements out of an array.
+    //
+    // WHY THE ENTRY IS NOT NAMED. The envelope holds a SEQUENCE, and the driver cannot know
+    // which of the values it gets first -- so the entry the value goes into is one the
+    // analysis does not name. A read of ANY entry of the envelope then sees it, which is the
+    // conservative direction: the driver may get the tainted value, so it is treated as
+    // carrying it. A clean value later does not take the taint away: the store keeps what it
+    // was told, so "the generator produces this tainted value at some point" survives.
+    const envelope = this.generatorEnvelopeSlot(node);
+    this.emit({
+      kind: KIND.ARRAYSTORE,
+      lhs1: envelope,
+      dest: operand ?? this.emitHavoc(node),
+      ...this.position(node),
+    });
     // THE SUSPEND POINT, and the state the execution resumes in.
     const resumeLabel = this.state.newLabel("RESUME");
     this.emit({
@@ -3542,8 +3578,9 @@ export class Translator {
     } else {
       this.emitDrop(
         "expr.generator_yield",
-        "a generator's protocol is not in the TAC: the body is one stream, the values it"
-          + " produces do not reach a driver, and who resumes it and when is not expressed",
+        "a generator's protocol is not in the TAC: the body is one stream, so who resumes it"
+          + " and when is not expressed -- the values it produces reach the driver through the"
+          + " envelope the generator returns",
         IMPACT.SEMANTICS,
         node,
       );
@@ -3573,6 +3610,58 @@ export class Translator {
       this.declareLocal(this.state.generatorYielded);
     }
     return this.state.generatorYielded;
+  }
+
+  /**
+   * The generator's ENVELOPE: the object that carries the values it produces.
+   *
+   * <p>One per function, created on the first `yield`. The generator RETURNS it, so the
+   * driver's iteration protocol -- the protocol it already uses for an array -- reads the
+   * values out of it.
+   *
+   * <p><b>WHY IT IS AN OBJECT.</b> The envelope is the one thing the generator hands back
+   * that the driver can read. The generator's own output slot cannot serve: it lives in the
+   * generator's frame, and the driver has no way to name it.
+   *
+   * @param node the node the envelope is created at, for the position
+   * @return the operand for the envelope
+   */
+  generatorEnvelopeSlot(node) {
+    if (!this.state.generatorEnvelope) {
+      const temp = this.state.newTemp(TYPE.UNKNOWN);
+      this.emit({
+        kind: KIND.NEW,
+        dest: temp,
+        ctorType: { kind: TYPE.CLASS, name: "Object" },
+        args: [],
+        ...this.position(node),
+      });
+      const slot = varOp("gen.envelope", TYPE.UNKNOWN, true);
+      this.declareLocal(slot);
+      this.emit({ kind: KIND.MOVE, dest: slot, lhs1: temp, ...this.position(node) });
+      this.state.generatorEnvelope = slot;
+    }
+    return this.state.generatorEnvelope;
+  }
+
+  /**
+   * The generator's return: the envelope that carries the values it produces.
+   *
+   * <p>Emitted for a function that produced something -- that is, for a generator -- and
+   * only when the body does not return on its own: a body with a `return` of its own already
+   * says what the function hands back, and two answers to one question would leave the
+   * caller with neither.
+   *
+   * @param node the node the return is emitted for, for the position
+   */
+  emitGeneratorEnvelopeReturn(node) {
+    if (!this.state.generatorEnvelope) return;
+    if (this.state.hasReturn) return;
+    this.emit({
+      kind: KIND.RETURN,
+      lhs1: this.state.generatorEnvelope,
+      ...this.position(node),
+    });
   }
 
   /**

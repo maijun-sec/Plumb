@@ -135,7 +135,52 @@ imported function are not visible here -- and a keyword argument is not a
 positional one. `subprocess.run(cmd, shell=True)` is therefore
 `subprocess.run/1`, which is what the API's own signature says.
 
-### 2.5 What is not modelled, and how it is reported
+### 2.5 A generator suspends, and the value it produces crosses the call
+
+**[MEASURED]** Python had no generator at all. A `yield` was reported as a construct with no
+lowering, and the value it produced became an unknown:
+
+```python
+def gen():
+    yield os.environ["PATH"]
+
+
+def drive():
+    for x in gen():
+        os.system(x)
+```
+
+So the value never left the generator: the data came from outside the program, and the command
+that ran it scanned clean.
+
+**[MEASURED]** A `yield` is a state machine now. The value is evaluated in the generator's own
+stream -- a sink inside it is a sink inside the generator -- the jump out of the function is the
+**suspend point**, and the function names the **resume point** it can continue in.
+
+**[MEASURED]** The value the driver receives cannot stay in the generator's own frame. The
+generator's output slot is a local, and nothing outside the function can name a local. So the
+generator produces an **envelope**: an object it RETURNS, with the values it produces in it. The
+driver's own iteration protocol -- Python's `__iter__` and `__next__` -- reads the values out of
+that object, so the value crosses the call boundary without a new rule:
+
+```
+NEWARRAY t_t3
+MOVE gen_envelope <- t_t3
+ARRAYSTORE t_t2 <- gen_envelope      # the yielded value, into an entry
+JUMP L1 [effect: SUSPEND]
+L1:
+RETURN gen_envelope
+```
+
+**[MEASURED]** The entry the value goes into is one the analysis does not name: the driver cannot
+know which of the values it gets first, so a read of ANY entry of the envelope sees the value.
+That is the conservative direction, and it keeps a clean value later from taking the taint away.
+
+**[MEASURED]** What is still not modelled is the PROTOCOL: who resumes the generator, and when.
+The body is one stream, so the TAC cannot say which of the values the driver gets first. That is
+recorded as a loss of semantics, so a generator whose protocol is not modelled says so.
+
+### 2.6 What is not modelled, and how it is reported
 
 Every one of these is reported as a problem on the function, and the affected
 value becomes an unknown value. Never a silent omission.

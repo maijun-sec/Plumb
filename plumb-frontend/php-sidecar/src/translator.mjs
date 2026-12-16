@@ -661,6 +661,12 @@ class FunctionState {
     // under.
     this.generatorSlot = null;
     this.generatorKeySlot = null;
+    // The generator's ENVELOPE: the object it hands back, whose entries are
+    // the values it produces. The slot cannot serve: it lives in the
+    // generator's own frame, and the driver has no way to name it.
+    this.generatorEnvelope = null;
+    // Whether the body ends with a `return` of its own.
+    this.hasReturn = false;
     // The labels a generator resumes at.
     this.generatorStates = [];
     // The annotations: the five channels the IR has.
@@ -1053,8 +1059,10 @@ export class Translator {
       tryRegions: state.tryRegions,
       // The branch regions: the switch and match dispatches.
       branchRegions: state.branchRegions,
-      // The labels a generator resumes at.
-      generatorStates: state.generatorStates,
+      // The places a suspended execution of this function may continue from:
+      // one per `yield`. The IR reads them as the function's RESUME POINTS,
+      // so the key is the IR's name for them.
+      resumePoints: state.generatorStates,
       // The names this function binds in a scope that is not its own.
       scopeBindings: state.scopeBindings,
       // The annotations: the five channels the IR has.
@@ -1092,6 +1100,9 @@ export class Translator {
       if (node.body) {
         this.lowerBody(node.body.children ?? []);
       }
+      // A generator hands back the envelope that carries what it produces:
+      // the driver reads the values out of it through the iteration.
+      this.emitGeneratorEnvelopeReturn(node);
     } finally {
       this.state = outer;
     }
@@ -1524,6 +1535,10 @@ export class Translator {
    */
   lowerReturn(value, node) {
     const pending = this.state.finallyStack[this.state.finallyStack.length - 1];
+    // The body says what it hands back on its own, so a generator does not
+    // also hand back its envelope: two answers to one question would leave
+    // the caller with neither.
+    this.state.hasReturn = true;
     if (!pending) {
       this.emit({ kind: KIND.RETURN, lhs1: value, ...this.position(node) });
       return;
@@ -3202,6 +3217,30 @@ export class Translator {
       lhs1: value,
       ...this.position(node),
     });
+    // THE ENVELOPE: the object the generator hands back, and the entry the
+    // value goes into.
+    //
+    // WHY AN OBJECT AND NOT THE SLOT. The slot lives in the generator's own
+    // frame: nothing outside the function can name it, so a value put there
+    // stays there -- the driver never receives it, and a value that came
+    // from outside the program never reaches the sink the driver feeds. The
+    // envelope is what the generator RETURNS, so the driver's own iteration
+    // reads the values out of it, the same way it reads the elements out of
+    // an array.
+    //
+    // WHY THE ENTRY IS NOT NAMED. The envelope holds a SEQUENCE, and the
+    // driver cannot know which of the values it gets first -- so the entry
+    // the value goes into is one the analysis does not name. A read of ANY
+    // entry of the envelope then sees it, which is the conservative
+    // direction: the driver may get the tainted value, so it is treated as
+    // carrying it. A clean value later does not take the taint away.
+    const envelope = this.generatorEnvelopeSlot(node);
+    this.emit({
+      kind: KIND.ARRAYSTORE,
+      lhs1: envelope,
+      dest: value ?? this.emitHavoc(node),
+      ...this.position(node),
+    });
     if (node.key) {
       const key = this.lowerExpression(node.key);
       this.emit({
@@ -3221,9 +3260,9 @@ export class Translator {
       );
     }
     const resume = this.state.newLabel("L_RESUME");
-    this.emitJump(resume, node);
+    this.emitJump(resume, node, "SUSPEND");
     this.emitLabel(resume, LABEL_KIND.BLOCK, node);
-    this.state.generatorStates.push(resume);
+    this.state.generatorStates.push({ label: resume, kind: "SUSPEND" });
     this.emitDrop(
       "expr.generator.states",
       "the generator's states are labelled in the generator's own stream, because the TAC's jump "
@@ -3232,6 +3271,52 @@ export class Translator {
       node,
     );
     return slot;
+  }
+
+  /**
+   * The generator's ENVELOPE: the object that carries the values it produces.
+   *
+   * <p>One per function, created on the first `yield`. The generator RETURNS
+   * it, so the driver's iteration reads the values out of it.
+   *
+   * @param {object} node the node the envelope is created at, for the position
+   * @return the operand for the envelope
+   */
+  generatorEnvelopeSlot(node) {
+    if (!this.state.generatorEnvelope) {
+      const temp = this.state.newTemp({ kind: TYPE.ARRAY, component: { kind: TYPE.UNKNOWN } });
+      this.emit({
+        kind: KIND.NEWARRAY,
+        dest: temp,
+        ctorType: { kind: TYPE.ARRAY, component: { kind: TYPE.UNKNOWN } },
+        ...this.position(node),
+      });
+      const slot = varOp("t_gen_envelope", { kind: TYPE.ARRAY, component: { kind: TYPE.UNKNOWN } }, true);
+      this.declareLocal(slot);
+      this.emit({ kind: KIND.MOVE, dest: slot, lhs1: temp, ...this.position(node) });
+      this.state.generatorEnvelope = slot;
+    }
+    return this.state.generatorEnvelope;
+  }
+
+  /**
+   * The generator's return: the envelope that carries the values it produces.
+   *
+   * <p>Emitted for a function that produced something -- that is, for a
+   * generator -- and only when the body does not return on its own: a body
+   * with a `return` of its own already says what the function hands back,
+   * and two answers to one question would leave the caller with neither.
+   *
+   * @param {object} node the node the return is emitted for, for the position
+   */
+  emitGeneratorEnvelopeReturn(node) {
+    if (!this.state.generatorEnvelope) return;
+    if (this.state.hasReturn) return;
+    this.emit({
+      kind: KIND.RETURN,
+      lhs1: this.state.generatorEnvelope,
+      ...this.position(node),
+    });
   }
 
   /**
@@ -5254,13 +5339,21 @@ export class Translator {
    * @param {string} name the label it jumps to
    * @param {object} node the node it belongs to
    */
-  emitJump(name, node) {
-    this.emit({
+  emitJump(name, node, effect = null) {
+    // The EFFECT says what the jump does to the execution: a SUSPEND jump is
+    // where a generator's execution LEAVES the function, and the label it
+    // names is where the execution continues when the driver asks for the
+    // next value.
+    const instruction = {
       kind: KIND.JUMP,
       label: name,
       labelRef: this.labelRefOf(name),
       ...this.position(node),
-    });
+    };
+    if (effect) {
+      instruction.effect = effect;
+    }
+    this.emit(instruction);
   }
 
   /**

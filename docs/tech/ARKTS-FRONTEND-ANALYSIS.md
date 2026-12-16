@@ -128,7 +128,54 @@ A property whose initialiser calls something is not: a call has effects, and
 running it once per method would report the same effect once per method. It
 stays in the struct's initialiser, where it is seen once.
 
-### 2.6 What is not modelled, and how it is reported
+### 2.6 A generator suspends, and the value it produces crosses the call
+
+**[MEASURED]** A generator hands its values to whoever drives it, and the driver is usually another
+function:
+
+```ts
+export function* gen(): Generator<string> {
+  yield process.env.PATH!;
+}
+
+export function drive(): void {
+  for (const x of gen()) {
+    exec(x);
+  }
+}
+```
+
+The execution leaves the generator at the `yield` and comes back when the driver asks for the next
+value, so the TAC says so: the jump out of the function is a **suspend point**, and the function
+names the **resume point** it can continue in.
+
+**[MEASURED]** The value the driver receives cannot stay in the generator's own frame. The
+generator's output slot is a local, and nothing outside the function can name a local: the value
+would stop at the generator, and a program that read the environment in a generator and wrote it
+into a command scanned clean.
+
+So the generator produces an **envelope**: an object it RETURNS, with the values it produces in it.
+The driver's own iteration protocol reads the values out of that object -- the way it reads the
+elements of an array out of one -- so the value crosses the call boundary without a new rule:
+
+```
+NEW t_t3
+MOVE gen.envelope <- t_t3
+ARRAYSTORE t_t2 <- gen.envelope      // the yielded value, into an entry
+JUMP L1 [effect: SUSPEND]
+L1:
+RETURN gen.envelope
+```
+
+**[MEASURED]** The entry the value goes into is one the analysis does not name: the driver cannot
+know which of the values it gets first, so a read of ANY entry of the envelope sees the value.
+That is the conservative direction, and it keeps a clean value later from taking the taint away.
+
+**[MEASURED]** What is still not modelled is the PROTOCOL: who resumes the generator, and when.
+The body is one stream, so the TAC cannot say which of the values the driver gets first. That is
+recorded as a loss of semantics, so a generator whose protocol is not modelled says so.
+
+### 2.7 What is not modelled, and how it is reported
 
 Every one of these is reported as a problem on the function, and the affected
 value becomes an unknown value. Never a silent omission.

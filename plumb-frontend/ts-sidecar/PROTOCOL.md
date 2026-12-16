@@ -190,6 +190,7 @@ a silent "no findings"**.
 | `params` | The parameters, in declaration order. A closure's captured values come **first**: see the callee signature convention. |
 | `locals` | The locals. |
 | `instructions` | The instruction stream, in source order. |
+| `resumePoints` | The places a suspended execution of this function may continue from: one per `yield`, each with a `label` and a `kind`. |
 | `drops` | What was lowered less faithfully than the source says, and how much was lost. |
 | `tryRegions` | The try / catch / finally regions of the function. |
 | `classAnnotations` | The decorators the class carries. |

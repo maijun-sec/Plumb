@@ -148,7 +148,58 @@ string, so that the command is visible as a call.
 The owner is not a real namespace: a sink catalogue written against
 `system/1` must not match `<php>.shell/1` by accident.
 
-### 2.6 What is not modelled, and how it is reported
+### 2.6 A generator suspends, and the value it produces crosses the call
+
+**[MEASURED]** PHP lowers a `yield` as a state machine: the value is evaluated in the generator's own
+stream, the jump out of the function is the **suspend point**, and the function names the **resume
+point** it can continue in.
+
+Two things were still missing, and both of them are about the value rather than about the state.
+
+**[MEASURED]** The first is the WIRE. The side car sent its resume points under the key
+`generatorStates`, and the mapper reads the key the IR calls them by -- `resumePoints` -- so the
+IR's resume points were empty for every PHP function, and the two trees disagreed about what the
+protocol is.
+
+**[MEASURED]** The second is the VALUE. The value the driver receives was put in the generator's
+own slot, and a slot is a local: nothing outside the function can name it. So the value stopped at
+the generator, and a program that read the request in a generator and wrote it into a command
+scanned clean:
+
+```php
+function gen() {
+    yield $_GET['x'];
+}
+
+function drive() {
+    foreach (gen() as $x) {
+        system($x);
+    }
+}
+```
+
+So the generator produces an **envelope**: an object it RETURNS, with the values it produces in it.
+The driver's `foreach` reads the values out of that object, so the value crosses the call boundary
+without a new rule:
+
+```
+NEWARRAY t_t2
+MOVE t_gen_envelope <- t_t2
+ARRAYSTORE t_t1 <- t_gen_envelope     // the yielded value, into an entry
+JUMP L1 [effect: SUSPEND]
+L1:
+RETURN t_gen_envelope
+```
+
+**[MEASURED]** The entry the value goes into is one the analysis does not name: the driver cannot
+know which of the values it gets first, so a read of ANY entry of the envelope sees the value.
+That is the conservative direction, and it keeps a clean value later from taking the taint away.
+
+**[MEASURED]** What is still not modelled is the PROTOCOL: who resumes the generator, and when.
+The body is one stream, so the TAC cannot say which of the values the driver gets first. That is
+recorded as a loss of semantics, so a generator whose protocol is not modelled says so.
+
+### 2.7 What is not modelled, and how it is reported
 
 Every one of these is reported as a problem on the function, and the affected
 value becomes an unknown value. Never a silent omission.

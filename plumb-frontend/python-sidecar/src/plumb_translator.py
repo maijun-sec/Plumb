@@ -396,6 +396,12 @@ class FunctionState:
         self.generator_states = []
         # The generator's slot: the value it yields.
         self.generator_slot = None
+        # The generator's ENVELOPE: the object it hands back, whose entries
+        # are the values it produces. The slot cannot serve: it lives in the
+        # generator's own frame, and the driver has no way to name it.
+        self.generator_envelope = None
+        # Whether the body ends with a ``return`` of its own.
+        self.has_return = False
         # The class body that was being lowered when this function started.
         # A function is a scope of its own, so the class body context stops
         # here and comes back when the function is finished.
@@ -1441,8 +1447,10 @@ class Translator:
             "fieldAnnotations": state.field_annotations,
             "paramAnnotations": state.param_annotations,
             "annotationValues": state.annotation_values,
-            # The labels a generator resumes at.
-            "generatorStates": state.generator_states,
+            # The places a suspended execution of this function may continue
+            # from: one per ``yield``. The IR reads them as the function's
+            # RESUME POINTS, so the key is the IR's name for them.
+            "resumePoints": state.generator_states,
         }
 
     def lower_function(self, node, enclosing_class):
@@ -1488,6 +1496,10 @@ class Translator:
             self.lower_parameters(node, captures)
             self.report_non_constant_defaults(node)
             self.lower_body(node.body)
+            # A generator hands back the envelope that carries what it
+            # produces: the driver reads the values out of it through the
+            # iteration protocol.
+            self.emit_generator_envelope_return(node)
         finally:
             self.state = outer
         return self.finish_function(state)
@@ -2202,6 +2214,10 @@ class Translator:
         afterwards.
         """
         pending = self.state.finally_stack[-1] if self.state.finally_stack else None
+        # The body says what it hands back on its own, so a generator does not
+        # also hand back its envelope: two answers to one question would leave
+        # the caller with neither.
+        self.state.has_return = True
         if pending is None:
             self.emit({"kind": Kind.RETURN, "lhs1": value, **self.position(node)})
             return
@@ -3468,16 +3484,9 @@ class Translator:
         if isinstance(node, (ast.Yield, ast.YieldFrom)):
             # The value a generator yields is evaluated in the generator's
             # own stream, so it is lowered there: a sink inside it is a sink
-            # inside the generator. The value the generator produces is
-            # unknown -- the TAC has no generator.
-            if node.value is not None:
-                self.lower_expression(node.value)
-            self.report(
-                Problem.UNHANDLED_NODE,
-                node,
-                "a generator has no TAC lowering, so the value it produces is unknown",
-            )
-            return self.emit_havoc(node)
+            # inside the generator. The generator's STATE MACHINE carries the
+            # value on to the driver.
+            return self.lower_yield(node)
         if isinstance(node, ast.NamedExpr):
             value = self.lower_expression(node.value)
             self.lower_write(node.target, value, node)
@@ -3495,6 +3504,112 @@ class Translator:
             Problem.UNHANDLED_NODE, node, "this expression has no TAC lowering"
         )
         return self.emit_havoc(node)
+
+    def lower_yield(self, node):
+        """A ``yield``: the generator's state machine.
+
+        The value is evaluated HERE, in the generator's own stream, so a sink
+        inside it is a sink inside the generator. The value is put in the
+        generator's own slot, and the generator resumes at the label that
+        follows: the jump out of the function is the SUSPEND POINT, and the
+        label is where the execution continues when the driver asks for the
+        next value.
+
+        THE ENVELOPE. The slot lives in the generator's own frame, so nothing
+        outside the function can name it: a value put there never reaches the
+        driver, and a value that came from outside the program never reaches
+        the sink the driver feeds. The envelope is the object the generator
+        RETURNS, and the values go into it -- so the driver's own iteration
+        protocol reads them out of it, the way it reads the elements out of a
+        list.
+
+        THE ENTRY IS NOT NAMED. The envelope holds a SEQUENCE, and the driver
+        cannot know which of the values it gets first -- so the entry the
+        value goes into is one the analysis does not name, and a read of ANY
+        entry of the envelope sees it. That is the conservative direction: the
+        driver may get the tainted value, so it is treated as carrying it. A
+        clean value later does not take the taint away.
+        """
+        value = self.lower_expression(node.value) if node.value is not None else None
+        if value is None:
+            value = self.emit_havoc(node)
+        slot = self.generator_yielded_slot()
+        self.emit({"kind": Kind.MOVE, "dest": slot, "lhs1": value, **self.position(node)})
+        envelope = self.generator_envelope_slot(node)
+        self.emit(
+            {
+                "kind": Kind.ARRAYSTORE,
+                "lhs1": envelope,
+                "dest": value,
+                **self.position(node),
+            }
+        )
+        # THE SUSPEND POINT, and the state the execution resumes in.
+        resume = self.state.new_label("L")
+        self.emit_jump(resume, node, effect="SUSPEND")
+        self.emit_label(resume, LabelKind.BLOCK, node)
+        self.state.generator_states.append({"label": resume, "kind": "SUSPEND"})
+        self.emit_drop(
+            "expr.generator_yield",
+            "a generator's protocol is not in the TAC: the body is one stream, so who resumes it "
+            "and when is not expressed -- the values it produces reach the driver through the "
+            "envelope the generator returns",
+            DropImpact.SEMANTICS,
+            node,
+        )
+        # The expression's own value: what the driver sends back into the
+        # generator. It exists only once the execution has been resumed, so
+        # it is produced AT the resume point.
+        result = self.emit_havoc(node)
+        self.emit_drop(
+            "expr.generator_yield.value",
+            "the value a yield expression produces is not known: it is what the driver sends back "
+            "into the generator",
+            DropImpact.VALUE,
+            node,
+        )
+        return result
+
+    def generator_yielded_slot(self):
+        """The generator's own slot: the value it yields, in its own frame."""
+        if self.state.generator_slot is None:
+            self.state.generator_slot = var_op("gen_yielded", None, True)
+            self.declare_local(self.state.generator_slot)
+        return self.state.generator_slot
+
+    def generator_envelope_slot(self, node):
+        """The generator's ENVELOPE: the object that carries the values it produces.
+
+        One per function, created on the first ``yield``. The generator
+        RETURNS it, so the driver's iteration protocol reads the values out of
+        it.
+        """
+        if self.state.generator_envelope is None:
+            temp = self.state.new_temp()
+            self.emit({"kind": Kind.NEWARRAY, "dest": temp, **self.position(node)})
+            slot = var_op(
+                "gen_envelope", {"kind": Type.ARRAY, "component": {"kind": Type.UNKNOWN}}, True
+            )
+            self.declare_local(slot)
+            self.emit({"kind": Kind.MOVE, "dest": slot, "lhs1": temp, **self.position(node)})
+            self.state.generator_envelope = slot
+        return self.state.generator_envelope
+
+    def emit_generator_envelope_return(self, node):
+        """The generator's return: the envelope that carries the values it produces.
+
+        Emitted for a function that produced something -- that is, for a
+        generator -- and only when the body does not return on its own: a
+        body with a ``return`` of its own already says what the function
+        hands back, and two answers to one question would leave the caller
+        with neither.
+        """
+        envelope = self.state.generator_envelope
+        if envelope is None:
+            return
+        if self.state.has_return:
+            return
+        self.emit({"kind": Kind.RETURN, "lhs1": envelope, **self.position(node)})
 
     def lower_constant(self, node):
         """A literal."""
@@ -5084,16 +5199,23 @@ class Translator:
             }
         )
 
-    def emit_jump(self, name, node):
-        """Emit a jump."""
-        self.emit(
-            {
-                "kind": Kind.JUMP,
-                "label": name,
-                "labelRef": self.label_ref_of(name),
-                **self.position(node),
-            }
-        )
+    def emit_jump(self, name, node, effect=None):
+        """Emit a jump.
+
+        The EFFECT says what the jump does to the execution: a SUSPEND jump
+        is where a generator's execution LEAVES the function, and the label it
+        names is where the execution continues when the driver asks for the
+        next value.
+        """
+        instruction = {
+            "kind": Kind.JUMP,
+            "label": name,
+            "labelRef": self.label_ref_of(name),
+            **self.position(node),
+        }
+        if effect:
+            instruction["effect"] = effect
+        self.emit(instruction)
 
     def emit_branch(self, condition, true_label, false_label, guard, node):
         """Emit a branch.

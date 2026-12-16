@@ -1812,14 +1812,24 @@ There are two different measures of "how many rules", and the early documentatio
 
 | Measure | Count | Source |
 | --- | --- | --- |
-| **The checkers actually configured in the engine** | **16** | `plumb-dfa/src/main/resources/checkers.yaml:19-179` |
+| **The checkers actually configured in the engine** | **44 entries, 42 of them enabled** | `plumb-dfa/src/main/resources/checkers.yaml` |
 | The `RuleRegistry` of `plumb-rules` | 85 | `plumb-rules/.../RuleRegistry.java` |
 
-The 16 entries of `checkers.yaml`: `DivideByZero`, `IntegerOverflow`, `NullDereference`,
-`ResourceLeak`, `SensitiveDataLeak`, `UncheckedReturn`, `ConstantCondition`,
+**[MEASURED]** The 44 entries of `checkers.yaml`: `DivideByZero`, `IntegerOverflow`,
+`NullDereference`, `ResourceLeak`, `SensitiveDataLeak`, `UncheckedReturn`, `ConstantCondition`,
 `OrmLoadNullCheckDfa`, `OrmUnnecessaryGetDfa`, `OrmLostUpdateDfa`, `SingletonRaceDfa`,
 `ServletAtomicityDfa`, `BoundaryOverflow`, `BoundaryUnderflow`, `BoundaryDivZero`,
-`BoundaryArrayBounds`.
+`BoundaryArrayBounds`, `RegexInjection`, `ServerSideTemplateInjection`, `HttpParameterPollution`,
+`DangerousFileInclusion`, `NoSqlInjection`, `JsonInjection`, `XQueryInjection`, `XsltInjection`,
+`XmlInjection`, `FilePermission`, `CodeInjection`, `CookieInjection`, `CredentialExposure`,
+`DenialOfService`, `FormulaInjection`, `HeaderInjection`, `InsecureCommunication`,
+`InsecureRandomFamily`, `LogInjectionFamily`, `PrivacyViolation`, `ResourceInjection`,
+`SettingManipulation`, `Ssrf`, `Xxe`, `WeakCrypto`, `CleartextCredential`, `Cors`,
+`ImplicitIntent`.
+
+**[MEASURED]** Two of them are switched off in the file: `SingletonRaceDfa` and
+`ServletAtomicityDfa`. So a run loads 42 checkers, and the number 16 that the early documentation
+gave is the number of entries the file had when it was written.
 
 ⚠️ Many of the `org.plumb.dfa.checker.*` / `org.plumb.dfa.taint.*` class names registered in `RuleRegistry.java`
 **do not exist** under `plumb-dfa` (for example `:1010` points at `org.plumb.dfa.taint.TaintAnalysis`);
