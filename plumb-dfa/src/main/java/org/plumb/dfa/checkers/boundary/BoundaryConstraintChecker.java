@@ -319,6 +319,13 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   private ExactValueBranches.Facts exactFacts = ExactValueBranches.Facts.EMPTY;
 
   /**
+   * The bounds the loops of this function put on the variables they count.
+   *
+   * <p>Computed per function in {@link #initFunction}, and cleared there.
+   */
+  private LoopBounds loopBounds;
+
+  /**
    * Which values this function has shown to hold strings.
    *
    * <p>The arithmetic rules must not report a concatenation: adding two strings does not overflow.
@@ -420,8 +427,10 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       // and the arm it excludes cannot run.
       exactFacts = ExactValueBranches.of(fn, cfg, valueQueries(fn));
       deadInstructions.addAll(exactFacts.deadInstructions());
+      loopBounds = LoopBounds.of(fn, cfg);
     } else {
       exactFacts = ExactValueBranches.Facts.EMPTY;
+      loopBounds = null;
     }
     // The caller-seeded ranges are PER FUNCTION. They are cleared at every
     // CALL as well, but a function whose body has no call never clears them,
@@ -1026,6 +1035,62 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       case ">=" -> Range.of(lit, Long.MAX_VALUE / 2);
       default -> null;
     };
+  }
+
+  /**
+   * The value an operand holds, when the analysis knows it exactly.
+   *
+   * @param op the operand
+   * @return the value, or {@code null} when it is not known
+   */
+  protected Long knownValueOf(TacOperand op) {
+    Range r = rangeOf(op);
+    if (r == null || r.isBottom || r.lo != r.hi) {
+      return null;
+    }
+    return r.lo;
+  }
+
+  /**
+   * The upper bound a LOOP puts on the variable, where the instruction being checked stands.
+   *
+   * <p><b>Why the counter of a loop needs this.</b> The counter is incremented AFTER the access
+   * that uses it, and the engine walks every block once, so the values the counter was assigned do
+   * not say how far it counted -- they say it started at zero. The loop's condition says the rest:
+   * {@code for (int i = 0; i &lt; items.length; i++)} holds in the body, so the counter is below
+   * the length there.
+   *
+   * <p><b>Why the loop's condition and not a guard.</b> A guard states an upper bound, and an upper
+   * bound is not a value the program reaches: {@code int i = 5; if (i &lt; 10) { arr[i] = 1; }}
+   * says the index is at most 9, and the index is 5. The loop's condition is different: the counter
+   * walks up to the bound, so the bound IS a value the counter takes.
+   *
+   * @param v the variable
+   * @return the upper bound, or {@code null} when no loop bounds it here
+   */
+  protected Long loopUpperBoundOn(TacOperand.TacVar v) {
+    if (v == null || currentInstructionIndex < 0 || loopBounds == null) {
+      return null;
+    }
+    Long bound = null;
+    for (LoopBounds.Loop loop : loopBounds.loopsAt(currentInstructionIndex)) {
+      if (!loop.counted().equals(v)) {
+        continue;
+      }
+      Long c = knownValueOf(loop.bound());
+      if (c == null) {
+        // The bound is a number the analysis does not know: the loop says nothing the rule can
+        // use.
+        continue;
+      }
+      long upper = loop.inclusive() ? c : c - 1;
+      // Two loops that bound the same variable hold at once, so the tighter of the two is the
+      // bound.
+      if (bound == null || upper < bound) {
+        bound = upper;
+      }
+    }
+    return bound;
   }
 
   private void propagate(TacOperand.TacVar source) {

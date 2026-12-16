@@ -539,12 +539,43 @@ A length in a VARIABLE is the same length, because the value is copied like any 
 `int n = items.length;` puts the number into `n`, and a loop that counts to `n` is bounded the
 same way.
 
-**What this does NOT claim.** The counter's own INCREMENTS are not in the range the rule reads.
-The rule asks about the value the index holds AT the access, and a counter that is incremented
-after the access has not been incremented yet at that point. So a loop that counts to a bound
-LONGER than the array it indexes is still silent when the index IS the counter --
-`for (int i = 0; i < 4; i++) small[i] = 9;` with a two-element `small` -- while the same loop with
-the increment written before the access is reported.
+**The counter of a loop is bounded by the loop's OWN condition.** The counter is raised AFTER the
+access that uses it, and the engine walks every block once, so the values the counter was assigned do
+not say how far it counted -- they say it started at zero. The loop's condition says the rest: the
+counter walks up to the bound, so the bound IS a value the counter takes.
+
+```java
+int[] small = new int[2];
+for (int i = 0; i < 4; i++) {
+    small[i] = 9;                // reported as (i >= 2)
+}
+```
+
+**Why the condition and not a guard.** A guard states an upper bound, and an upper bound is not a
+value the program reaches: `int i = 5; if (i < 10) { arr[i] = 1; }` says the index is at most 9, and
+the index is 5. The loop's condition is different -- the counter walks up to the bound, so the bound
+is reached. The bound therefore comes from the LOOP, and the rule reads it off the loop's own
+condition.
+
+**How the loop is found.** A loop is a BACK EDGE: a jump whose target is a block above the jump. The
+natural loop is the head plus the blocks that reach the tail without passing through the head. The
+loop's TEST is the branch whose two arms are on different sides of that set -- a branch inside the
+body has both arms inside it, and the branch that ends the loop has one arm outside. The comparison
+may sit in the block BEFORE the branch (the front end puts the comparison after the label and the
+branch after the comparison), so it is looked up backwards from the branch. `LT` gives a bound the
+counter does not reach, `LE` gives one it does, and any other comparison gives no bound.
+
+The rule asks for the LARGEST of the two upper ends it has -- the end of the range the index was
+assigned, and the loop's bound. Both are upper bounds on the value the index holds at the access,
+so the larger is the one that cannot be too small; the smaller would trust a bound the program never
+reached.
+
+**What this does NOT claim.** The bound is a bound on the variable the loop's condition COMPARES, so
+a loop whose condition compares something else says nothing about the index. A counter that counts
+DOWN is not bounded this way -- `for (int i = 3; i >= 0; i--)` has no upper bound in its condition.
+The bound says nothing about an index that comes from elsewhere: `items[other]` inside the loop is
+still reported as possibly negative. And where two loops bound the same variable, the TIGHTER bound
+wins, because both hold at once.
 
 **Python counts a negative index from the END.** `items[-1]` is the last element of a list, and it
 is legal; `items[-5]` of a four-element list is an `IndexError`. The lower bound of a Python index
@@ -735,6 +766,14 @@ not, the length in a variable is the same length, the constant bound that alread
 fires, and the length of an array this function did not allocate says nothing.
 `LoopBoundLengthE2ETest` (in `plumb-main`) runs the same claim as a real scan, in Python, Java
 and TypeScript.
+`LoopCounterBoundTest` (in `plumb-dfa`) pins the loop whose counter IS the index: the counter that
+counts to the length of another array and writes into a shorter one is reported, the one that
+counts to a constant longer than the array is reported, the one that counts to the length of the
+array it writes into is silent (the silence is the point), the one that counts DOWN is silent, a
+bound below the length is silent, and an index that comes from outside the program is still
+reported. `LoopCounterBoundE2ETest` (in `plumb-main`) runs the same claim as a real scan, in
+Python, Java and TypeScript, and keeps the Python case as the control that shows the shape was
+the shape and not the language.
 `ArrayBoundsNestedFieldLengthTest` (in `plumb-dfa`) pins the NESTED place: the array is put in
 `outer.inner.data` and read back, and the length reaches the reader; the chain is three deep and
 the length still reaches; and the controls say that an index inside the array is silent, that two

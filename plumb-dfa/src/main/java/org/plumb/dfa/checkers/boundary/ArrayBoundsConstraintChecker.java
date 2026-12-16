@@ -1184,7 +1184,20 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
       if (r == null || r.isBottom) {
         return null;
       }
-      return r.hi;
+      long hi = r.hi;
+      // The counter of a loop is incremented AFTER the access that uses it, and the engine walks
+      // every block once, so the values the counter was assigned do not say how far it counted --
+      // they say it started at zero. The loop's condition says the rest, and it holds in the body:
+      // `for (int i = 0; i < items.length; i++)` keeps the counter below the length there.
+      //
+      // The two ends are joined by taking the LARGER of them. Both are upper bounds on the value
+      // the index holds here, so the larger is the one that cannot be too small; the smaller
+      // would trust a bound the program never reached.
+      Long loopBound = loopUpperBoundOn(v);
+      if (loopBound != null && loopBound > hi) {
+        hi = loopBound;
+      }
+      return hi;
     }
     return null;
   }

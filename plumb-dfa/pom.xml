@@ -758,6 +758,22 @@
                              worked, and the length that is not known
                              here. -->
                         <include>org/plumb/dfa/checkers/boundary/LoopBoundFromLengthTest.java</include>
+                        <!-- CWE-129: the counter of a loop is bounded by the
+                             loop's OWN condition. The counter is raised
+                             AFTER the access that uses it and the engine
+                             walks every block once, so the values the
+                             counter was assigned do not say how far it
+                             counted. A guard is not the answer either,
+                             because a guard's bound need not be a value the
+                             program reaches, but the loop's condition is,
+                             because the counter walks up to it. The test pins the
+                             counter that counts into a shorter array, the
+                             one that counts to a constant, the one that
+                             counts to the array it writes into (the
+                             silence is the point), the one that counts
+                             down, the bound that is below the length, and
+                             the index that comes from outside. -->
+                        <include>org/plumb/dfa/checkers/boundary/LoopCounterBoundTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds
