@@ -178,9 +178,22 @@ r.find(id);                // Repo.find
 class instance used to come out as `Object`, and its methods as calls on the FILE's module. A
 symbol without a name is a class without a name.
 
-The two free functions with no module to name are the globals. `eval` and `fetch` are not imported
-from anywhere, so their owner is the module the **file** belongs to -- and the catalogue matches
-them by the method name alone.
+
+**[MEASURED]** A receiver whose type is ANONYMOUS carries no owner at all. The compiler names an
+anonymous type `__type` and the type of an object literal `__object`, and those names are not
+identities: two anonymous types in one file share the name, and nothing in the program can be
+pointed at by it.
+
+```ts
+function go(res: { send(body: string): void }): void {
+  res.send(body);            // send
+}
+```
+
+An owner that names nothing is worse than no owner at all. The catalogue's script-language entries
+name the **method** -- that is the only kind of entry that can reach a call whose receiver is the
+program's own object -- and a rule that claims `send` would not claim `__type.send`. The sink sits
+right there, and the program scans clean.
 
 **[MEASURED]** The arity counts the **declared parameters**, not the arguments passed, when the
 compiler can resolve them: a method with one parameter is `UserStore.find/1`, with the receiver at

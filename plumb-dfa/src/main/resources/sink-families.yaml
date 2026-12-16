@@ -35,6 +35,22 @@
 #             arg_index: 0
 #             breakout: html
 #
+# A receiver the front end could not TYPE has no owner
+# --------------------------------------------------
+#
+# The owner of a call is the class of its receiver, and the sink
+# catalogue matches on that owner. A script language's front end can
+# only name the receiver's class when the compiler can: a class the
+# program declares, or a library class whose types are installed.
+# When it cannot, the call carries no owner at all, and the key is
+# `method/arity` -- so a catalogue entry that names a METHOD claims
+# those calls, and one that names a CLASS does not.
+#
+# This is why the TypeScript entries below name a method where the
+# receiver is the program's own object: `res.send(..)` names the
+# response, and the response's class is the framework's own, which the
+# compiler cannot name when the framework's types are not installed.
+#
 # `breakout` says what the sink does with the tainted value: which
 # characters an attack in that context needs. It is asked of the ENTRY and
 # not of the family, because the sinks of one family do not all receive the
@@ -3352,6 +3368,13 @@ families:
           arg_index: 0
         - pattern: '^akka\.http\.(java|scala)dsl\.model\.HttpHeader\.parse(/\d+)?'
           arg_index: 0
+      typescript,javascript,arkts:
+        # The header setter of a Node response writes the value the program
+        # hands it, and a value that carries CRLF ends the header and starts
+        # another one.  The value is the SECOND argument: the first one names
+        # the header.
+        - pattern: '^(?:[\w.]+\.)?(setHeader|appendHeader)\b(/\d+)?'
+          arg_index: 1
 
   http-parameter-pollution.sinks:
     cwe: CWE-235
@@ -7110,6 +7133,17 @@ families:
         # `.query` in the program.
         - pattern: '^(mysql|pg)\.query\b(/\d+)?'
           arg_index: 0
+        # The client of a project that does not wrap it: the receiver is a
+        # local variable, and a receiver the compiler could not type has no
+        # owner at all, so the method name is what the engine's callee key
+        # carries.  The SQL is the first argument.
+        - pattern: '^query\b(/\d+)?'
+          arg_index: 0
+        # The client CLASS of the driver packages, by the name the compiler
+        # gives it: `Pool` and `Client` are the pools and the clients of `pg`
+        # and `mysql`, and `Connection` is a MySQL server's connection.
+        - pattern: '^(Pool|Client|Connection)\.query\b(/\d+)?'
+          arg_index: 0
         - pattern: '^knex\.raw\b(/\d+)?'
           arg_index: 0
         # The ORM and the query builders name their owner by a local
@@ -7454,6 +7488,10 @@ families:
         # argument.
         - pattern: '^(?:node:)?net\.request\b(/\d+)?'
           arg_index: [0, 1]
+        # The HTTP client packages, named by the module they came from: the
+        # URL is the first argument of every one of these calls.
+        - pattern: '^axios\.(get|post|put|delete|head|patch|request)\b(/\d+)?'
+          arg_index: 0
       python3:
         # The URL is the first argument of every one of these.
         - pattern: '^urllib\.request\.urlopen\b(/\d+)?'
@@ -9291,6 +9329,12 @@ families:
       - pattern: '^(send|end)\b(/\d+)?'
         arg_index: 0
       - pattern: '^"express"\.Response\.(send|end)\b(/\d+)?'
+        arg_index: 0
+      # The response of a framework whose class the compiler CAN name, when
+      # the class carries no module of its own: the owner is then the class
+      # name alone, and the method is the one that puts the value into the
+      # body of the response.
+      - pattern: '^Response\.(send|end|write)\b(/\d+)?'
         arg_index: 0
       - pattern: '^nunjucks\.renderString\b(/\d+)?'
         arg_index: 0

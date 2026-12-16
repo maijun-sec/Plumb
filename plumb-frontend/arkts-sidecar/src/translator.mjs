@@ -4704,7 +4704,9 @@ export class Translator {
       if (!type) {
         return undefined;
       }
-      return classNameOf(type);
+      const name = classNameOf(type);
+      // A compiler placeholder is not a name: see isCompilerPlaceholderName.
+      return name && !isCompilerPlaceholderName(name) ? name : undefined;
     } catch (e) {
       return undefined;
     }
@@ -5270,6 +5272,28 @@ function isAmbientNamespace(node) {
   const modifiers = node.modifiers ?? [];
   return modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword);
 }
+/**
+ * Whether a type's name is the COMPILER'S OWN placeholder for an anonymous type.
+ *
+ * <p>The TypeScript compiler names an anonymous type `__type` and the type of an
+ * object literal `__object`. Those names are not identities: two anonymous types
+ * in one file share the name, and nothing in the program can be pointed at by
+ * it.
+ *
+ * <p><b>Why the owner has to drop it.</b> A call key is `owner.method/arity`,
+ * and the owner is what the sink catalogue matches on. A catalogue that claims
+ * `send` on a call whose receiver has NO name -- the shape a receiver gets when
+ * the compiler could not type it -- would not claim it on `__type.send`, so the
+ * sink sits right there and the program scans clean. An owner that names
+ * nothing is worse than no owner at all.
+ *
+ * <p>So a receiver whose type carries such a name has no owner at all, and the
+ * key says so.
+ */
+function isCompilerPlaceholderName(name) {
+  return typeof name === "string" && name.startsWith("__");
+}
+
 /**
  * The name of a compiler type's class, when it has one.
  *

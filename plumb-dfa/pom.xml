@@ -1692,6 +1692,14 @@
                              interface's summary is the one that answers the call, and the
                              walk follows the interface's own supertypes. -->
                         <include>org/plumb/dfa/summary/CalleeSummaryKeysGraphWalkTest.java</include>
+                        <!-- The catalogue has to reach the calls a TypeScript program
+                             actually makes. A receiver the compiler could not type
+                             carries no owner, so the key is the method alone, and the
+                             entries that name a class cannot match it. The test pins
+                             the TypeScript entries against the keys the front end
+                             produces, and pins that they are not blamed for a Java
+                             call. -->
+                        <include>org/plumb/dfa/config/SinkCatalogueTypeScriptTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

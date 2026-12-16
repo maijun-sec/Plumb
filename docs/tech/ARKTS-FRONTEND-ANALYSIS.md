@@ -92,13 +92,22 @@ because a catalogue cannot enumerate the file names of every program.
 The alias is resolved away: `import { parse as read }` calls `parse`, so the
 name the catalogue has to match is the exported one.
 
-A method's owner is the receiver's class, and the class name is the compiler's
-own answer. **[MEASURED]** This compiler does not name a local class instance:
-the type of `new Helper()` comes out as the global `Object`, so the owner falls
-back to the file the call is written in. The same is true of an untyped global
-such as `console`, because this compiler does not load the DOM declarations.
-The fallback is pinned by the smoke test, so it is a stated behaviour rather
-than a surprise.
+
+**[MEASURED]** A receiver whose type is ANONYMOUS carries no owner at all. This compiler names an
+anonymous type `__type` and the type of an object literal `__object`, and those names are not
+identities: two anonymous types in one file share the name, and nothing in the program can be
+pointed at by it.
+
+```ts
+function go(res: { send(body: string): void }): void {
+  res.send(body);            // send
+}
+```
+
+An owner that names nothing is worse than no owner at all. The catalogue's script-language entries
+name the **method** -- the only kind of entry that can reach a call whose receiver is the program's
+own object -- and a rule that claims `send` would not claim `__type.send`. The sink sits right
+there, and the program scans clean.
 
 ### 2.4 The arity of a component call
 

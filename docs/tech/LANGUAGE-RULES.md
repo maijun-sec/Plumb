@@ -15,15 +15,17 @@ python scripts/survey_language_readiness.py
 
 ## 1. What the configuration is today
 
-Six YAML files, loaded by `plumb-dfa`'s `ConfigLoader`:
+Eight YAML files, loaded by `plumb-dfa`'s `ConfigLoader`:
 
 | File | Shape | What it holds |
 | --- | --- | --- |
-| `sink-families.yaml` | `families:` | 39 families, 416 patterns -- the taint sources and sinks |
-| `receiver-passthrough.yaml` | `families:` | 9 families, 95 patterns -- which getters return tainted data |
+| `sink-families.yaml` | `families:` | 70 families, 2180 shared patterns and 2083 per-language ones -- the taint sources and sinks |
+| `receiver-passthrough.yaml` | `families:` | 18 families, 738 patterns -- which getters return tainted data |
+| `argument-passthrough.yaml` | `families:` | which arguments a call passes on to the one it calls |
 | `fact-kinds.yaml` | -- | the fact kinds the engine propagates |
 | `checkers.yaml` | -- | per-checker parameters |
 | `cwe-mappings.yaml` | -- | the CWE each checker carries |
+| `sanitizers.yaml` | -- | the calls that clean a value on the way |
 | `tuning.yaml` | -- | the aggressiveness knob and friends |
 
 `ConfigLoader` loads them from the classpath by default, or from a

@@ -80,10 +80,20 @@ json.stringify(text); // @ohos.util.json.stringify
 别名会被解析掉：`import { parse as read }` 调用的是 `parse`，所以目录要匹配的
 是导出时的那个名字。
 
-方法的 owner 是接收者的类，类名来自编译器自己的答案。**[MEASURED]** 这套编译器不给本地类实例
-命名：`new Helper()` 的类型出来是全局的 `Object`，所以 owner 回落到调用所在的那个文件。同样的事
-发生在没有类型的全局对象上（比如 `console`），因为这套编译器不加载 DOM 的声明。这个回落由烟雾
-测试钉住，所以它是一条写明的行为，而不是一个意外。
+
+**[MEASURED]** 接收者的类型是**匿名**的时候，这次调用根本没有 owner。这套编译器把匿名类型叫作
+`__type`，把对象字面量的类型叫作 `__object`——这两个名字都不是身份：同一个文件里的两个匿名类型
+共用同一个名字，程序里也没有任何东西能被它指到。
+
+```ts
+function go(res: { send(body: string): void }): void {
+  res.send(body);            // send
+}
+```
+
+一个什么也指不到的名字，比没有 owner 更糟。脚本语言的目录条目按**方法**点名——只有这一种条目
+能点到接收者是程序自己对象的调用——而一条认 `send` 的规则不会认 `__type.send`。sink 就在那里，
+程序却扫得干干净净。
 
 ### 2.4 组件调用的 arity
 

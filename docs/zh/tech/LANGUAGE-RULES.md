@@ -14,15 +14,17 @@ python scripts/survey_language_readiness.py
 
 ## 1. 今天的配置是什么样
 
-六个 YAML 文件，由 `plumb-dfa` 的 `ConfigLoader` 加载：
+八个 YAML 文件，由 `plumb-dfa` 的 `ConfigLoader` 加载：
 
 | 文件 | 形态 | 装的是什么 |
 | --- | --- | --- |
-| `sink-families.yaml` | `families:` | 39 个 family、416 条模式 —— 污点 source 和 sink |
-| `receiver-passthrough.yaml` | `families:` | 9 个 family、95 条模式 —— 哪些 getter 返回带污点的数据 |
+| `sink-families.yaml` | `families:` | 70 个 family、2180 条共享模式和 2083 条按语言分的条目 —— 污点 source 和 sink |
+| `receiver-passthrough.yaml` | `families:` | 18 个 family、738 条模式 —— 哪些 getter 返回带污点的数据 |
+| `argument-passthrough.yaml` | `families:` | 一次调用把哪些实参传给被调的调用 |
 | `fact-kinds.yaml` | -- | 引擎传播的 fact 种类 |
 | `checkers.yaml` | -- | 每个 checker 的参数 |
 | `cwe-mappings.yaml` | -- | 每个 checker 带的 CWE |
+| `sanitizers.yaml` | -- | 哪些调用会在路上把一个值洗干净 |
 | `tuning.yaml` | -- | 激进度旋钮及其同类 |
 
 `ConfigLoader` 默认从 classpath 加载，也可以从用户给的目录加载。
