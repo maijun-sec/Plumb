@@ -515,6 +515,14 @@ ACCESS -- the value the reaching writes agree on. When the writes disagree, the 
 the index's ASSIGNED range -- the join of every value the index was given -- and fires when the
 index's largest possible value reaches the length.
 
+**Python counts a negative index from the END.** `items[-1]` is the last element of a list, and it
+is legal; `items[-5]` of a four-element list is an `IndexError`. The lower bound of a Python index
+is therefore minus the LENGTH, not zero: the rule asks `(index < -length)` where it knows the
+length, and it says nothing where it does not -- a dictionary, a list read from a file, a
+parameter, none of which the analysis can work out the length of. A rule that cannot say something
+does not report it. Java and TypeScript keep the bound at zero, because a negative index is an
+error there.
+
 **A place holds the array, and the length travels with it.** A write of an array into a place puts
 the length into the place (`holder.data = new int[4]`), and a read of that place takes it out again
 (`holder.data[index]`). The length is still the FUNCTION's: a place filled by another method has no
@@ -680,6 +688,10 @@ constant is not reported for the lower bound, and the same program with the guar
 Its controls say that an index which comes from outside the program is still reported, that a
 counter which really does count below zero is still reported, that a counter counting down to zero
 is not reported, and that a guard on another variable does not silence the index.
+`PythonNegativeIndexE2ETest` (in `plumb-main`) pins the Python lower bound: a negative index
+inside the sequence is not reported, an index below minus the length is, an index the program does
+not know is still reported, a dictionary's key is not a position, and the same program in Java is
+still reported.
 `ArrayBoundsCrossFunctionTest` (in `plumb-dfa`) pins the length that crosses a call: the index
 that reaches the length of the array the caller passes is reported AT THE CALL, the index that
 stays inside is not, the receiver slot of an instance method does not shift the argument, a

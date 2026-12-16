@@ -306,7 +306,7 @@ class ChainedComparisonGuardTest {
     TacOperand.TacVar idx = doubleVar("idx");
     TacOperand.TacVar backing = temp("t_array");
     TacOperand.TacVar arr = temp("arr");
-    out.add(newArray(backing, 10));
+    out.add(newArray(backing, 3, 10));
     out.add(arrayStore(backing, i(0), i(1), 10));
     out.add(arrayStore(backing, i(1), i(2), 10));
     out.add(arrayStore(backing, i(2), i(3), 10));
@@ -395,7 +395,7 @@ class ChainedComparisonGuardTest {
   private static void addArrayRead(List<TacInstruction> out, TacOperand.TacVar idx, int line) {
     TacOperand.TacVar backing = temp("t_array");
     TacOperand.TacVar arr = temp("arr");
-    out.add(newArray(backing, line));
+    out.add(newArray(backing, 3, line));
     out.add(arrayStore(backing, i(0), i(1), line));
     out.add(arrayStore(backing, i(1), i(2), line));
     out.add(arrayStore(backing, i(2), i(3), line));
@@ -542,9 +542,14 @@ class ChainedComparisonGuardTest {
         .build();
   }
 
-  private static TacInstruction newArray(TacOperand dest, int line) {
+  private static TacInstruction newArray(TacOperand dest, int size, int line) {
+    // The size is part of the shape: every side car that lowers an array literal writes the
+    // element count into the NEWARRAY (Python's `lower_sequence`, TypeScript's
+    // `lowerArrayLiteral`, Java's `new int[3]`), and the length of the array is what the
+    // rule's bounds are asked about.
     return TacInstruction.builder(TacInstruction.Kind.NEWARRAY)
         .dest(dest)
+        .lhs1(i(size))
         .ctorType(TacType.arrayOf(TacType.UNKNOWN))
         .line(line)
         .column(1)

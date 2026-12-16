@@ -237,9 +237,11 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
   @Override
   protected String sinkPredicate(TacInstruction ins, AnalysisContext ctx) {
     TacOperand.TacVar idx;
+    TacOperand.TacVar array = null;
     if (ins.kind == TacInstruction.Kind.ARRAYLOAD || ins.kind == TacInstruction.Kind.ARRAYSTORE) {
       if (!(ins.lhs2 instanceof TacOperand.TacVar v)) return null;
       idx = v;
+      if (ins.lhs1 instanceof TacOperand.TacVar a) array = a;
     } else if (ins.kind == TacInstruction.Kind.NEWARRAY) {
       if (!(ins.lhs1 instanceof TacOperand.TacVar v)) return null;
       idx = v;
@@ -260,7 +262,43 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
     // index, so it does not fit here: it is
     // asked in checkOwnBound, where the
     // length the allocation gave is known.
+    if (array != null && isPython(ctx)) {
+      return pythonLowerBound(idx, array);
+    }
     return "(" + idx.name() + " < 0)";
+  }
+
+  /**
+   * The lower bound of an index in a Python sequence.
+   *
+   * <p><b>Python counts a negative index from the END.</b> {@code items[-1]} is the last element
+   * and it is legal; {@code items[-5]} of a four-element list is an {@code IndexError}. The lower
+   * bound is therefore minus the LENGTH, not zero, and asking "can this index be negative?" of a
+   * Python program is asking the wrong question -- the answer is almost always yes and it says
+   * nothing.
+   *
+   * <p>The bound is a fact about the LENGTH, so it can only be asked when the length is known. A
+   * sequence whose length the analysis cannot work out -- a dictionary, a list read from a file, a
+   * parameter -- says nothing about its lower bound, and a rule that cannot say something does not
+   * report it. The upper bound does not have that problem: it is asked in {@link #checkOwnBound},
+   * where the length the allocation gave is known.
+   *
+   * @param idx the index the program uses
+   * @param array the sequence the index goes into
+   * @return the bound, or null when the length is not known
+   */
+  private String pythonLowerBound(TacOperand.TacVar idx, TacOperand.TacVar array) {
+    Long length = arrayLengths.get(array);
+    if (length == null || length < 0) {
+      return null;
+    }
+    return "(" + idx.name() + " < -" + length + ")";
+  }
+
+  /** Whether the program being analysed is written in Python. */
+  private boolean isPython(AnalysisContext ctx) {
+    SourceLanguage language = ctx == null ? SourceLanguage.UNKNOWN : ctx.language();
+    return language == SourceLanguage.PYTHON3;
   }
 
   @Override
