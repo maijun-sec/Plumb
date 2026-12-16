@@ -344,6 +344,34 @@ script languages' own container types are part of that model: `Array.push` in Ty
 `list.append` in Python are container operations, and without them a value pushed into a list was
 invisible to the read that fetched it back out.
 
+**A key that names an entry is not a position, and the RULE says so too.** The points-to solver draws the
+line between the two kinds of key; the rule that reports an unchecked INDEX has to draw it as well.
+`dfa-taint-unchecked-array-index` fires when a value that came from outside the program is used as an
+index -- and a string key is not an index. In Python a list is indexed by integers, so a string key is
+either a mapping's key or a TypeError, and neither of those is an index that can leave the array.
+
+The rule asks the KEY, and the key is a NAME the program bound to a value: `key = input()`. So the front
+end has to say what the name holds -- and the Python front end already knew. The call's result was typed
+a string; the NAME did not carry the type over. The name was UNKNOWN, the rule could not say anything
+about it, and it reported a mapping's entry as an unchecked array index. The front end now records the
+type of a name that is bound to the RESULT of a call, taking the answer from the call's own lowering --
+which is the place that decided WHICH function was called, so a name the module imports is not mistaken
+for the builtin of the same name.
+
+The rule is asked in Python only, because the other languages disagree: in JavaScript `arr["0"]` IS
+`arr[0]`, so a string key can name a position there.
+
+**What this does NOT claim.** A key whose kind the analysis cannot work out is still a position: the
+rule cannot rule out that it is an integer, and a position it cannot rule out is a position. And a
+mapping whose keys are INTEGERS is not covered -- the key is a number there, and only the CONTAINER's
+kind would say that it is a mapping, and the container's kind is not known.
+
+**Where it is pinned.** `DictKeyIsNotAnIndexTest` (in `plumb-dfa`) pins the claim over six shapes: the
+dictionary written with a string key, the dictionary read with one, the list written with a string key,
+the list written with an INTEGER key, the key whose kind the analysis cannot work out, and the Java
+array. The first three are silent and the last three are not. `DictKeyE2ETest` (in `plumb-main`) runs
+the same claim as a real scan, in Python and in TypeScript.
+
 ### 3.1.4 What a checker may read as a proof
 
 A sink check does not ask one question. It asks the question the FAMILY declares, and the engine has a

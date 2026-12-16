@@ -774,6 +774,14 @@
                              down, the bound that is below the length, and
                              the index that comes from outside. -->
                         <include>org/plumb/dfa/checkers/boundary/LoopCounterBoundTest.java</include>
+                        <!-- CWE-129: a key that names an ENTRY is not a POSITION. The points-to
+                             solver already draws that line, and this rule draws it too: in
+                             Python a string key is either a mapping's key or a TypeError,
+                             and neither is an index that can leave the array. The test pins
+                             the dictionary write, the dictionary read, the list written
+                             with a string, the list written with an INTEGER, the key whose
+                             kind is unknown, and the Java array. -->
+                        <include>org/plumb/dfa/checkers/taint/DictKeyIsNotAnIndexTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds

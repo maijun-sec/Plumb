@@ -2483,13 +2483,19 @@ class Translator:
             if slot is not None:
                 self.write_slot(slot, target.id, value, target)
                 self.infer_type_of(
-                    target.id, node.value if isinstance(node, ast.Assign) else None
+                    target.id,
+                    node.value if isinstance(node, ast.Assign) else None,
+                    value,
                 )
                 return
             # The type is worked out BEFORE the variable is built, because the
             # variable carries it: a copy of a typed value is a typed value,
             # and the engine reasons about a value's range.
-            self.infer_type_of(target.id, node.value if isinstance(node, ast.Assign) else None)
+            self.infer_type_of(
+                target.id,
+                node.value if isinstance(node, ast.Assign) else None,
+                value,
+            )
             variable = var_op(self.comp_local(target.id), self.tac_type_of_variable(target.id))
             self.declare_local(variable)
             # A variable that holds a closure: the call of that variable
@@ -2606,7 +2612,7 @@ class Translator:
             return dest
         return self.lower_expression(node)
 
-    def infer_type_of(self, name, value):
+    def infer_type_of(self, name, value, lowered=None):
         """Record the type a variable was given, when the source says so.
 
         Python has no static types, so this is the narrow set of cases
@@ -2621,6 +2627,15 @@ class Translator:
         takes its type. That matters more than it looks: the engine reasons
         about a value's RANGE, and the range of the original does not reach
         the copy unless the copy is a typed value in the first place.
+
+        A CALL'S RESULT is the case the lowering already answered: the call
+        was lowered, and the type of the value it produced is on the operand
+        the lowering handed back. That operand is passed in as `lowered`,
+        because the lowering knows WHICH function was really called -- a name
+        the module imports is not the builtin of the same name, and only the
+        lowering can say which one it was. `input()` returns a str, and the
+        rules ask whether a subscript's key is a string: a key that names an
+        entry is not a position.
         """
         if value is None:
             return
@@ -2637,6 +2652,13 @@ class Translator:
                 returned = self.return_type_of_call(value)
                 if returned:
                     self.state.types[name] = returned
+                elif self.lowered_type_is(lowered, Type.STRING):
+                    # The call's OWN result type: the lowering worked it out, and
+                    # `input()` returns a str. The name is recorded as holding a
+                    # string, apart from the types too, because the `%` operator
+                    # asks the same question about the name it reads.
+                    self.state.types[name] = "str"
+                    self.state.string_vars.add(name)
         elif isinstance(value, ast.Name):
             source = self.state.types.get(value.id)
             if source:
@@ -2661,6 +2683,21 @@ class Translator:
             self.state.string_vars.add(name)
         elif isinstance(value, (ast.List, ast.Tuple)):
             self.state.types[name] = "list"
+
+    def lowered_type_is(self, lowered, kind):
+        """Whether a lowered value carries the given type kind.
+
+        The lowered operand is the dictionary the wire carries: a variable
+        operand with its type under "type", and the type's kind under "kind".
+        A value that is not an operand -- a literal, a havoc -- carries no type,
+        and the answer is no.
+        """
+        if not isinstance(lowered, dict):
+            return False
+        type_ = lowered.get("type")
+        if not isinstance(type_, dict):
+            return False
+        return type_.get("kind") == kind
 
     def lower_if(self, node):
         """An if statement."""

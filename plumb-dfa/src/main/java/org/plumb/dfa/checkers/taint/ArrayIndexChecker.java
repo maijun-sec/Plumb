@@ -56,9 +56,11 @@ import org.plumb.dfa.taint.TaintedCheckerBase;
 import org.plumb.reporter.Finding;
 import org.plumb.reporter.FlowStep;
 import org.plumb.tac.ir.BinaryOperator;
+import org.plumb.tac.ir.SourceLanguage;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
+import org.plumb.tac.ir.TacType;
 
 /**
  * Heuristic, taint-derived unchecked-array-index checker.
@@ -165,6 +167,16 @@ public final class ArrayIndexChecker extends TaintedCheckerBase {
     if (!this.taintedVars.containsKey(index)) {
       return;
     }
+    // A subscript whose key is a STRING names an ENTRY of a keyed namespace, not a
+    // POSITION -- and in Python that is certain. A list is indexed by integers, so a
+    // string key is either a mapping's key or a TypeError, and neither of those is an
+    // index that can leave the array.
+    //
+    // The rule is asked in Python only, because the other languages disagree: in
+    // JavaScript `arr["0"]` IS `arr[0]`, so a string key can name a position there.
+    if (isPython(ctx) && isStringKey(index)) {
+      return;
+    }
     // The array being indexed. A bound against another array's length says nothing about this
     // one, so the identity matters.
     TacOperand.TacVar array =
@@ -219,5 +231,35 @@ public final class ArrayIndexChecker extends TaintedCheckerBase {
           .guardStore()
           .add(g.boundedVar().name(), DivByZeroChecker.rewriteForArithDsl(desc));
     }
+  }
+
+  /**
+   * Whether the key of a subscript names an ENTRY rather than a POSITION.
+   *
+   * <p>A key that is a string is a name, and a name is not a position. The points-to solver already
+   * draws that line -- a string key and an integer key are different locations -- and this rule
+   * draws it too: a subscript whose key is a string is not an array index, so there is no index
+   * that can leave the array.
+   *
+   * @param index the key of the subscript
+   * @return true when the key is a string
+   */
+  private static boolean isStringKey(TacOperand.TacVar index) {
+    if (index == null) {
+      return false;
+    }
+    TacType type = index.type();
+    return type != null && type.kind() == TacType.Kind.STRING;
+  }
+
+  /**
+   * Whether the program being analysed is written in Python.
+   *
+   * @param ctx the analysis context
+   * @return true when the program is Python
+   */
+  private static boolean isPython(AnalysisContext ctx) {
+    SourceLanguage language = ctx == null ? SourceLanguage.UNKNOWN : ctx.language();
+    return language == SourceLanguage.PYTHON3;
   }
 }
