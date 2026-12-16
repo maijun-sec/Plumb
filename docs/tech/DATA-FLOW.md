@@ -487,6 +487,26 @@ answers it. The second -- "can the index reach past the end?" -- is a question a
 the index's range cannot answer it: an index of 4 into a four-element array is out of bounds even
 though 4 is perfectly non-negative.
 
+**A comparison with a constant does not make the interval wider.** The lattice narrows a guard by
+JOINING, and a join keeps the WIDER of the two intervals. The interval a comparison implies has two
+ends, and only one of them is a fact: `index < 3` says the index is at most 2, and the other end is
+the type's minimum, which the comparison says nothing about. Joining that end in dragged the type's
+minimum into the live range, and the live range stopped saying that a counter which starts at 0
+cannot be negative. The rule that asks "can this index be negative?" then fired on
+
+```java
+for (int index = 0; index < 3; index++) {
+    data[index] = 1;               // reported as (index < 0)
+}
+```
+
+while the same program with the redundant guard written out -- `if (index >= 0)` -- was silent. So
+the interval a comparison implies takes the end the comparison STATES and the end the variable has
+been ASSIGNED -- the range of values the program has actually put into it. What the comparison adds
+is then exactly what it says. The bound the loop states is about the TOP of the counter's range, and
+it must not cost the BOTTOM of it. A parameter has been assigned nothing, so its end stays the
+type's, and the comparison says nothing about that end either.
+
 So `ArrayBoundsConstraintChecker` keeps the length itself. The allocation gives the length to the
 variable it fills (`new int[4]`), a copy of the array carries the length with it
 (`int[] alias = data;`), and a variable that is given something else loses it. The rule then asks
@@ -655,6 +675,11 @@ overwritten before the access is not reported either. Its controls say that the 
 is past the end is still reported, that two arms writing different indexes are still reported, and
 that a guard on one side only does not make the other side safe. `DecidedConditionE2ETest` (in
 `plumb-main`) runs the same claim as a real scan, in four languages.
+`ArrayBoundsLoopGuardTest` (in `plumb-dfa`) pins the counter of a loop: a counter bounded by a
+constant is not reported for the lower bound, and the same program with the guard written out agrees.
+Its controls say that an index which comes from outside the program is still reported, that a
+counter which really does count below zero is still reported, that a counter counting down to zero
+is not reported, and that a guard on another variable does not silence the index.
 `ArrayBoundsCrossFunctionTest` (in `plumb-dfa`) pins the length that crosses a call: the index
 that reaches the length of the array the caller passes is reported AT THE CALL, the index that
 stays inside is not, the receiver slot of an instance method does not shift the argument, a

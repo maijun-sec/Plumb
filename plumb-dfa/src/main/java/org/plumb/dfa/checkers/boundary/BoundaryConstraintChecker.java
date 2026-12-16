@@ -1096,7 +1096,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
             }
             propagate(lv);
           } else {
-            Range narrowed = narrowFromCompare(lv, ins.binop, cv).narrowToType(lv.type());
+            Range narrowed = narrowFromCompare(lv, ins.binop, cv, assignedRanges.get(lv));
             ranges.merge(lv, narrowed, Range::join);
             emitGuard(lv, ins.binop, String.valueOf(cv));
             propagate(lv);
@@ -1114,7 +1114,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
             }
             propagate(rv);
           } else {
-            Range narrowed = narrowFromCompare(rv, flipOp(ins.binop), cv).narrowToType(rv.type());
+            Range narrowed = narrowFromCompare(rv, flipOp(ins.binop), cv, assignedRanges.get(rv));
             ranges.merge(rv, narrowed, Range::join);
             emitGuard(rv, flipOp(ins.binop), String.valueOf(cv));
             propagate(rv);
@@ -1130,7 +1130,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
         Range rhsRange = ranges.get(rv);
         if (rhsRange != null && !rhsRange.isBottom && rhsRange.lo == rhsRange.hi) {
           long cv = rhsRange.lo;
-          Range narrowed = narrowFromCompare(lv, ins.binop, cv).narrowToType(lv.type());
+          Range narrowed = narrowFromCompare(lv, ins.binop, cv, assignedRanges.get(lv));
           ranges.merge(lv, narrowed, Range::join);
           emitGuard(lv, ins.binop, String.valueOf(cv));
           propagate(lv);
@@ -1138,7 +1138,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
         Range lhsRange = ranges.get(lv);
         if (lhsRange != null && !lhsRange.isBottom && lhsRange.lo == lhsRange.hi) {
           long cv = lhsRange.lo;
-          Range narrowed = narrowFromCompare(rv, flipOp(ins.binop), cv).narrowToType(rv.type());
+          Range narrowed = narrowFromCompare(rv, flipOp(ins.binop), cv, assignedRanges.get(rv));
           ranges.merge(rv, narrowed, Range::join);
           emitGuard(rv, flipOp(ins.binop), String.valueOf(cv));
           propagate(rv);
@@ -2469,15 +2469,52 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     };
   }
 
-  /** Refine a range from a comparison with a constant. Conservative: only narrows, never widens. */
-  private static Range narrowFromCompare(TacOperand.TacVar v, BinaryOperator op, long c) {
-    return switch (op) {
-      case LT -> Range.of(Long.MIN_VALUE / 2, c - 1);
-      case LE -> Range.of(Long.MIN_VALUE / 2, c);
-      case GT -> Range.of(c + 1, Long.MAX_VALUE / 2);
-      case GE -> Range.of(c, Long.MAX_VALUE / 2);
-      default -> Range.BOTTOM;
-    };
+  /**
+   * The interval a comparison with a constant puts on a variable.
+   *
+   * <p><b>Why the interval keeps the end the variable was GIVEN.</b> A comparison states ONE bound:
+   * {@code x < c} bounds x from above, {@code x > c} bounds it from below. The other end of the
+   * interval is the type's minimum or maximum, and that end says nothing at all.
+   *
+   * <p>But the live range is JOINED with this interval, and a join keeps the WIDER of the two. An
+   * interval that reaches for the type's minimum therefore drags the type's minimum into the live
+   * range -- and the live range stops saying that a counter which starts at 0 cannot be negative.
+   * The rule that asks "can this index be negative?" then fires on a program that cannot go
+   * negative, while the same program with the redundant guard written out stays silent.
+   *
+   * <p>So the interval takes the end the comparison states and the end the variable was last GIVEN
+   * -- the range of the values the variable was assigned, which is the tightest statement about
+   * where it can be. The type's end is what that range says when the variable came from outside and
+   * nothing is known about it.
+   *
+   * <p>The end comes from the ASSIGNED range and not from the live one because the live range
+   * already carries the ends of the comparisons that came before. Two comparisons that a
+   * disjunction joins are facts about DIFFERENT paths, and the live range is the envelope of both;
+   * taking its end for a third comparison would cut the envelope down to one arm of the
+   * disjunction, and the guard that proves the bounds of the path that falls through would then
+   * contradict it.
+   *
+   * @param v the variable the comparison is about
+   * @param op the comparison
+   * @param c the literal the comparison is against
+   * @param given the range of the values the variable was assigned, or null when nothing is known
+   * @return the interval the comparison implies, bounded by the variable's type
+   */
+  private static Range narrowFromCompare(
+      TacOperand.TacVar v, BinaryOperator op, long c, Range given) {
+    Range typeRange = Range.ofType(v.type());
+    boolean known = given != null && !given.isBottom;
+    long lo = known ? given.lo : typeRange.lo;
+    long hi = known ? given.hi : typeRange.hi;
+    Range implied =
+        switch (op) {
+          case LT -> Range.of(lo, c - 1);
+          case LE -> Range.of(lo, c);
+          case GT -> Range.of(c + 1, hi);
+          case GE -> Range.of(c, hi);
+          default -> Range.BOTTOM;
+        };
+    return implied.narrowToType(v.type());
   }
 
   /**

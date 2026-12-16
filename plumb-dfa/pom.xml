@@ -736,6 +736,17 @@
                              either. The test also pins the three shapes that
                              must stay reported. -->
                         <include>org/plumb/dfa/checkers/boundary/ArrayBoundsDecidedConditionTest.java</include>
+                        <!-- A comparison with a constant bounds the
+                             variable from ONE side, and the other
+                             side of the interval it implies is the
+                             type's bound, which the comparison says
+                             nothing about.  Joining that end into the
+                             live range made a counter that starts at 0
+                             look like it could be negative.  The test
+                             pins the loop counter, the control that
+                             must stay reported, and the counter that
+                             really does count below zero. -->
+                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsLoopGuardTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds
