@@ -22,14 +22,20 @@
 package org.plumb.dfa.checkers.boundary;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.plumb.dfa.engine.AnalysisContext;
 import org.plumb.dfa.summary.CalleeSummaryKeys;
 import org.plumb.dfa.summary.FunctionSummary;
 import org.plumb.dfa.summary.Operation;
 import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
+import org.plumb.tac.ir.CalleeOwnerMethod;
+import org.plumb.tac.ir.SourceLanguage;
 import org.plumb.tac.ir.TacAccessPath;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
@@ -150,6 +156,46 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
    */
   private final Map<TacOperand.TacVar, Integer> paramOrigins = new LinkedHashMap<>();
 
+  /**
+   * The variables whose value IS a length.
+   *
+   * <p>{@code int n = data.length;} is ordinary code, and the program uses {@code n} as a number.
+   * The length is a fact about the allocation, and the allocation is known in the function that
+   * made it -- so the number is known too.
+   *
+   * <p>The FACT and the VALUE are kept apart. A length is never negative, and that is true of every
+   * length -- including the length of an array this function did not allocate, whose value it
+   * cannot know. So a variable belongs here as soon as it holds a length, and {@link #lengthValues}
+   * holds the number only when the number is known.
+   */
+  private final Set<TacOperand.TacVar> lengthHolders = new LinkedHashSet<>();
+
+  /**
+   * The length each of those variables holds, when the length is known.
+   *
+   * <p>An absent entry means "the value is not known here": the array came from somewhere else, or
+   * its size was not a constant.
+   */
+  private final Map<TacOperand.TacVar, Long> lengthValues = new LinkedHashMap<>();
+
+  /**
+   * The PLACES whose value IS a length.
+   *
+   * <p>A place can hold a length the same way a variable can: {@code n = data.length} puts a length
+   * into the place, and the read of the place takes it out again. Python keeps a module-level
+   * variable in the scope object, so the store and the read are a place and not a variable -- and a
+   * length tracked per variable alone stops at the store.
+   */
+  private final Set<TacAccessPath> locationLengthHolders = new LinkedHashSet<>();
+
+  /**
+   * The length each of those places holds, when the length is known.
+   *
+   * <p>An absent entry means "the value is not known here": the array came from somewhere else, or
+   * its size was not a constant.
+   */
+  private final Map<TacAccessPath, Long> locationLengthValues = new LinkedHashMap<>();
+
   public ArrayBoundsConstraintChecker() {
     super(
         new TaintRule(
@@ -200,6 +246,12 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
     } else {
       return null;
     }
+    // The index IS the length of an array: the length of an array is never negative, so the
+    // lower bound cannot hold. Saying so is not a guess -- the value is known, and it is a
+    // length.
+    if (lengthHolders.contains(idx)) {
+      return null;
+    }
     // The bound question is "idx < 0" — for
     // NEWARRAY the only meaningful bound is
     // the lower bound (negative sizes throw).
@@ -219,6 +271,10 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
     placePaths.clear();
     paramArrayIndexes.clear();
     paramOrigins.clear();
+    lengthHolders.clear();
+    lengthValues.clear();
+    locationLengthHolders.clear();
+    locationLengthValues.clear();
     // Every parameter is the origin of its own array: the array the caller passes arrives here.
     List<TacOperand.TacVar> params = fn == null ? List.of() : fn.params();
     for (int i = 0; i < params.size(); i++) {
@@ -229,7 +285,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
   @Override
   protected void checkOwnBound(
       TacInstruction ins, org.plumb.tac.ir.TacFunction fn, AnalysisContext ctx) {
-    rememberArrayLength(ins);
+    rememberArrayLength(ins, ctx);
     if (ins.kind == TacInstruction.Kind.CALL) {
       checkArrayLengthAtCallSite(ins, fn, ctx);
       return;
@@ -263,7 +319,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
    * it. A variable that is given something else -- another array, a value that is not an array --
    * loses its length: the old length would be a fact about an array that is no longer there.
    */
-  private void rememberArrayLength(TacInstruction ins) {
+  private void rememberArrayLength(TacInstruction ins, AnalysisContext ctx) {
     if (ins == null) {
       return;
     }
@@ -280,6 +336,9 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           paramOrigins.remove(array);
           // A fresh array is not a member of anything either.
           placePaths.remove(array);
+          // A fresh array is not a length.
+          lengthHolders.remove(array);
+          lengthValues.remove(array);
         }
       }
       case MOVE -> {
@@ -314,6 +373,27 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           // The variable holds a copy now, and a copy names no place in particular: the place
           // it was read from is the place of the OBJECT, and the copy is a second name for it.
           placePaths.remove(dest);
+          // A copy of a length IS that length.
+          if (ins.lhs1 instanceof TacOperand.TacVar src && lengthHolders.contains(src)) {
+            lengthHolders.add(dest);
+          } else {
+            lengthHolders.remove(dest);
+          }
+          Long lengthValue =
+              ins.lhs1 instanceof TacOperand.TacVar src ? lengthValues.get(src) : null;
+          if (lengthValue == null) {
+            lengthValues.remove(dest);
+          } else {
+            // THE NUMBER SURVIVES ONLY WHILE EVERY ASSIGNMENT AGREES ON IT. A variable that
+            // holds two lengths of two numbers has no NUMBER of its own -- but it is still a
+            // length, so the FACT stays.
+            Long known = lengthValues.get(dest);
+            if (known != null && !known.equals(lengthValue)) {
+              lengthValues.remove(dest);
+            } else {
+              lengthValues.put(dest, lengthValue);
+            }
+          }
         }
       }
       case FIELDSTORE -> {
@@ -329,6 +409,8 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
         takeFromPlace(ins, ins.dest);
         // The result names the place it was read from.
         rememberPlace(ins, ins.dest);
+        // The length of an array is a number the program can use.
+        recordLengthValue(ins, ins.dest);
       }
       case ARRAYSTORE -> {
         if (locationKey(ins) != null) {
@@ -343,6 +425,8 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           arrayLengths.remove(dest);
           paramOrigins.remove(dest);
           placePaths.remove(dest);
+          lengthHolders.remove(dest);
+          lengthValues.remove(dest);
         }
       }
       case ARRAYLOAD -> {
@@ -350,15 +434,19 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           // A keyed access, not an array access: the side cars' namespace.
           takeFromPlace(ins, ins.dest);
           rememberPlace(ins, ins.dest);
+          // The length of an array is a number the program can use.
+          recordLengthValue(ins, ins.dest);
           return;
         }
         if (ins.dest instanceof TacOperand.TacVar dest) {
           arrayLengths.remove(dest);
           paramOrigins.remove(dest);
           placePaths.remove(dest);
+          lengthHolders.remove(dest);
+          lengthValues.remove(dest);
         }
       }
-      case BINOP, UNARYOP, CALL -> {
+      case BINOP, UNARYOP, CALL, UNINTERPRETED -> {
         if (ins.dest instanceof TacOperand.TacVar dest) {
           // The destination holds something else now, and the old length is a fact about
           // an array that is no longer there.
@@ -370,6 +458,17 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
             clearPlacesOf(dest.name());
           }
           placePaths.remove(dest);
+          // A computed value is not a length -- unless the call IS the way the program asks
+          // for a length.
+          lengthHolders.remove(dest);
+          lengthValues.remove(dest);
+          if (isLengthCall(ins, ctx)) {
+            lengthHolders.add(dest);
+            Long length = lengthFromCall(ins, ctx);
+            if (length != null) {
+              lengthValues.put(dest, length);
+            }
+          }
         }
       }
       default -> {
@@ -377,9 +476,181 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
         if (ins.dest instanceof TacOperand.TacVar dest) {
           // A new object is not a member of anything either.
           placePaths.remove(dest);
+          // And it is not a length.
+          lengthHolders.remove(dest);
+          lengthValues.remove(dest);
         }
       }
     }
+  }
+
+  /**
+   * Remember the length an instruction READ, when it read the length of an array.
+   *
+   * @param ins the instruction that read the length
+   * @param destination the variable the read fills
+   */
+  private void recordLengthValue(TacInstruction ins, TacOperand destination) {
+    if (!(destination instanceof TacOperand.TacVar dest)) {
+      return;
+    }
+    if (!readsLength(ins)) {
+      // The read was not a length. What the destination holds is settled by the PLACE that
+      // was read -- not here: the place knows what it holds, and it may hold a length.
+      return;
+    }
+    // The value IS a length, and a length is never negative -- whether or not the number
+    // behind it is known here.
+    lengthHolders.add(dest);
+    Long length = lengthReadBy(ins);
+    if (length == null) {
+      lengthValues.remove(dest);
+      return;
+    }
+    lengthValues.put(dest, length);
+  }
+
+  /**
+   * Whether the instruction reads the LENGTH of an array.
+   *
+   * <p>It reads one when it reads the member "length" of an array -- Java's spelling -- or the
+   * attribute "length" of an array, which is the side cars' spelling. A receiver that is not an
+   * array has no length, and a member called "length" on it says nothing about one.
+   *
+   * @param ins the instruction
+   * @return true when the instruction reads a length
+   */
+  private boolean readsLength(TacInstruction ins) {
+    if (ins == null) {
+      return false;
+    }
+    if (ins.kind == TacInstruction.Kind.FIELDLOAD && "length".equals(ins.fieldName)) {
+      return isArrayAt(ins.lhs1);
+    }
+    if (ins.kind == TacInstruction.Kind.ARRAYLOAD
+        && ins.lhs2 instanceof TacOperand.Const key
+        && key.kind() == TacOperand.Const.Kind.STRING
+        && "length".equals(key.value())) {
+      return isArrayAt(ins.lhs1);
+    }
+    return false;
+  }
+
+  /**
+   * Whether the receiver holds an array.
+   *
+   * @param receiver the receiver
+   * @return true when the receiver's type is an array
+   */
+  private boolean isArrayAt(TacOperand receiver) {
+    if (!(receiver instanceof TacOperand.TacVar v)) {
+      return false;
+    }
+    TacType type = v.type();
+    return type != null && type.kind() == TacType.Kind.ARRAY;
+  }
+
+  /**
+   * The length the instruction reads, when it reads the length of an array.
+   *
+   * <p><b>The Java spelling.</b> {@code data.length} is a read of the member "length" on the array.
+   *
+   * <p><b>The side car spelling.</b> The side cars keep an attribute in the receiver's NAMESPACE
+   * and address it by name, so {@code data.length} is a keyed access whose key is the name "length"
+   * -- and the length is the one attribute every array has.
+   *
+   * @param ins the instruction
+   * @return the length, or {@code null} when it did not read one
+   */
+  private Long lengthReadBy(TacInstruction ins) {
+    if (ins == null) {
+      return null;
+    }
+    if (ins.kind == TacInstruction.Kind.FIELDLOAD && "length".equals(ins.fieldName)) {
+      return arrayLengthAt(ins.lhs1);
+    }
+    if (ins.kind == TacInstruction.Kind.ARRAYLOAD
+        && ins.lhs2 instanceof TacOperand.Const key
+        && key.kind() == TacOperand.Const.Kind.STRING
+        && "length".equals(key.value())) {
+      return arrayLengthAt(ins.lhs1);
+    }
+    return null;
+  }
+
+  /**
+   * The length of the array a receiver holds, when this function knows it.
+   *
+   * @param receiver the receiver
+   * @return the length, or {@code null} when it is not known here
+   */
+  private Long arrayLengthAt(TacOperand receiver) {
+    if (receiver instanceof TacOperand.TacVar v) {
+      return arrayLengths.get(v);
+    }
+    return null;
+  }
+
+  /**
+   * The length of a collection, when the program asks for it with a CALL.
+   *
+   * <p>Python writes it {@code len(data)} and PHP writes it {@code count($data)}: there is no
+   * member to read, so the length arrives as the RESULT of a call. The call is recognised by the
+   * language it is written in and by the name it carries -- and Python's owner says whether the
+   * name is the builtin or the program's own function.
+   *
+   * @param ins the call
+   * @param ctx the analysis context
+   * @return the length, or {@code null} when the call did not ask for one
+   */
+  private Long lengthFromCall(TacInstruction ins, AnalysisContext ctx) {
+    if (!isLengthCall(ins, ctx)) {
+      return null;
+    }
+    // The collection is the LAST argument: a call that carries a receiver carries it first.
+    return arrayLengthAt(ins.args.get(ins.args.size() - 1));
+  }
+
+  /**
+   * Whether the call is the way the program asks for a LENGTH.
+   *
+   * <p>Python writes it {@code len(data)} and PHP writes it {@code count($data)}: there is no
+   * member to read, so the length arrives as the RESULT of a call. The call is recognised by the
+   * language it is written in and by the name it carries -- and Python's owner says whether the
+   * name is the builtin or the program's own function.
+   *
+   * @param ins the call
+   * @param ctx the analysis context
+   * @return true when the call asks for a length
+   */
+  private boolean isLengthCall(TacInstruction ins, AnalysisContext ctx) {
+    if (ins == null || ins.calleeSig == null || ins.args == null || ins.args.isEmpty()) {
+      return false;
+    }
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(ins.calleeSig);
+    if (parts == null || !"1".equals(parts.arity())) {
+      return false;
+    }
+    CalleeOwnerMethod split = CalleeKeyNormalizer.splitOwnerMethodAll(ins.calleeSig);
+    if (split == null) {
+      return false;
+    }
+    String owner = split.owner();
+    String method = split.method();
+    SourceLanguage language = ctx == null ? SourceLanguage.UNKNOWN : ctx.language();
+    return switch (language) {
+      case PYTHON3 -> "len".equals(method) && "builtins".equals(owner);
+      // PHP's `count` is a GLOBAL function, and the evidence that a call is the builtin is
+      // that the file does not declare it: a call the engine could resolve is a call of the
+      // program's own function, and a namespaced function of that name shadows the builtin.
+      // It is a FUNCTION and not a method: PHP spells a method `owner::member`, and a method
+      // that happens to be named `count` is not the builtin.
+      case PHP ->
+          "count".equals(method)
+              && ins.kind == TacInstruction.Kind.UNINTERPRETED
+              && !parts.qualified().contains("::");
+      default -> false;
+    };
   }
 
   /**
@@ -492,6 +763,13 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
       return;
     }
     locationLengths
+        .keySet()
+        .removeIf(place -> written.isPrefixOf(place) && !written.sameLocation(place));
+    // The places UNDER the written one held the old object's members, and one of them may
+    // have held a length.
+    locationLengthHolders.removeIf(
+        place -> written.isPrefixOf(place) && !written.sameLocation(place));
+    locationLengthValues
         .keySet()
         .removeIf(place -> written.isPrefixOf(place) && !written.sameLocation(place));
   }
@@ -678,6 +956,27 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
         locationLengths.put(key, length);
       }
     }
+    // The value that went into the place may ITSELF be a length: `n = data.length` puts one
+    // there, and the read of the place takes it out again.
+    if (!(value instanceof TacOperand.TacVar v) || !lengthHolders.contains(v)) {
+      locationLengthHolders.remove(key);
+      locationLengthValues.remove(key);
+      return;
+    }
+    locationLengthHolders.add(key);
+    Long number = lengthValues.get(v);
+    if (number == null) {
+      locationLengthValues.remove(key);
+      return;
+    }
+    // Two lengths of two numbers leave the place without a NUMBER -- and it is still a place
+    // that holds a length.
+    Long knownNumber = locationLengthValues.get(key);
+    if (knownNumber != null && !knownNumber.equals(number)) {
+      locationLengthValues.remove(key);
+    } else {
+      locationLengthValues.put(key, number);
+    }
   }
 
   /**
@@ -697,6 +996,20 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
     } else {
       arrayLengths.put(dest, length);
     }
+    // The place may hold a LENGTH: `n = data.length` puts one there, and the read of the
+    // place takes it out again.
+    if (key == null || !locationLengthHolders.contains(key)) {
+      lengthHolders.remove(dest);
+      lengthValues.remove(dest);
+      return;
+    }
+    lengthHolders.add(dest);
+    Long number = locationLengthValues.get(key);
+    if (number == null) {
+      lengthValues.remove(dest);
+    } else {
+      lengthValues.put(dest, number);
+    }
   }
 
   /**
@@ -713,6 +1026,8 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
       return;
     }
     locationLengths.keySet().removeIf(place -> place.root().equals(receiverName));
+    locationLengthHolders.removeIf(place -> place.root().equals(receiverName));
+    locationLengthValues.keySet().removeIf(place -> place.root().equals(receiverName));
     // A temporary that read a place under this root read the object that was there before.
     // The root names a different object now, so the path does not say which place the
     // temporary holds.
@@ -792,6 +1107,12 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
       return constantValue(c);
     }
     if (operand instanceof TacOperand.TacVar v) {
+      // The index IS a length: `int n = data.length; ... b[n]` -- the number is known, and it
+      // is the length of the array it was read from.
+      Long lengthValue = lengthValues.get(v);
+      if (lengthValue != null) {
+        return lengthValue;
+      }
       // The value the program holds AT THIS POINT, when every write that reaches this point put the
       // same constant there. That is the value the index holds, so it is the value the upper bound
       // has to compare with the length -- and not the join of every value the index was ever given,

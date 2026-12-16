@@ -721,6 +721,14 @@
                              index inside the array, two objects with two
                              lengths, and a receiver that was replaced. -->
                         <include>org/plumb/dfa/checkers/boundary/ArrayBoundsNestedFieldLengthTest.java</include>
+                        <!-- The LENGTH of an array is a value the program
+                             can use: `int n = data.length;` and then `b[n]`.
+                             The test pins that the value is known, that an
+                             index that IS the length is inside a longer
+                             array and is silent, and that the length of an
+                             array this function did not allocate says
+                             nothing. -->
+                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsLengthValueTest.java</include>
                         <!-- The program has already decided and the rule asked
                              anyway: a compound condition that cannot hold
                              leaves its arm unreported, and an index that was

@@ -517,6 +517,51 @@ Writing a place forgets the places UNDER it: the middle field of the example abo
 object, and the length that belonged to the old object's member is a fact about an array that is no
 longer there.
 
+**The length is a VALUE the program can use.** `int n = data.length;` is ordinary code, and when `n`
+is used as an index the rule has two questions to ask about it. The first is whether it can be
+NEGATIVE: the length of an array never is, so "the index may be negative" is a finding about a number
+that cannot be negative. The second is whether it can REACH the end of the array it indexes: when the
+number is known, it is the number the array was allocated with.
+
+```java
+int[] a = new int[4];
+int n = a.length;   // n is the length of a: it is 4, and it is never negative
+int[] b = new int[4];
+b[n] = 1;           // one past the end of b -- reported as (n >= 4)
+```
+
+**The FACT and the VALUE are kept apart.** A length is never negative even when its NUMBER is not
+known: an array that arrived as a parameter has no length here, but the value that was read out of it
+is still a length. So the rule keeps two facts about a variable -- that it HOLDS a length, and what
+that length IS -- and the first one does not wait for the second.
+
+**The length travels through a PLACE as well.** A place can hold a length the way a variable can:
+`n = data.length` puts one into the place, and the read of the place takes it out again. Python
+keeps a module-level variable in the SCOPE OBJECT, so the store and the read are a place and not a
+variable -- and a length tracked per variable alone stops at the store, and the rule goes on saying
+"the index may be negative" about a length.
+
+**The length is read three ways.** Java reads the member "length" on the array (a FIELDLOAD whose
+field is "length"), the side cars read the attribute of the same name in the receiver's namespace (an
+ARRAYLOAD whose key is the name "length"), and Python and PHP have no member to read at all: they
+ask for it with a CALL -- `len(data)` and `count($data)`. A member called "length" on something that
+is not an array is not a length, so the receiver's type is asked before the name is accepted.
+
+**A call that asks for a length.** Python's builtin is named by its owner: `builtins.len/1` says the
+name is the builtin's and not the program's own function. PHP has no such owner -- `count` is a
+global function -- so the evidence is the call itself: a call of `count` that the file does not
+declare is an UNINTERPRETED call, and the one the engine could not see into is the builtin. A call
+the file DOES declare is the program's own function, and a method that happens to be named `count` is
+not the builtin either.
+
+**The length is NOT put into the range lattice.** The lattice that tracks the index's interval
+narrows a guard by JOINING, and a join is a union: a guard that narrows an interval to [0, 4] makes
+it [0, MAX] again. A length in that lattice would therefore widen every interval it touched, and
+`for (int i = 0; i < data.length; i++)` would turn into a fresh "the index may be negative". The rule
+keeps the length OUT of the lattice and asks about it itself. What that costs: the length does not
+combine with arithmetic (`data.length + 1` is still unknown), and a guard written as
+`i < data.length` is not narrowed -- it says nothing, as it did before.
+
 **The length crosses the call, and the question is asked at the call.** The two halves of the
 out-of-bounds question live on opposite sides of a call: the CALLEE knows which index it uses, and
 the CALLER knows how long the array it passes is. Neither side knows both, so one side has to tell
@@ -608,6 +653,17 @@ objects with two lengths do not share one, that a replaced middle field forgets 
 reassigned root forgets its places, and that a nested field filled by another method has no length
 here. `NestedAttributeArrayLengthE2ETest` (in `plumb-main`) runs the same claim as a real scan, in
 the four side car languages.
+`ArrayBoundsLengthValueTest` (in `plumb-dfa`) pins the length AS A VALUE: an index that is the length
+of a four-element array and reaches the end of a four-element array is reported on the UPPER bound;
+the same index inside a ten-element array is silent; the length of an array in a field is known; a
+copy of the length is the length; a length put in a field and read back out of it is the length; and
+the length of an array that arrived as a parameter is unknown -- the rule then says nothing about the
+upper bound, because it does not know the number, and it still says nothing about the lower bound,
+because a length it cannot number is never negative.
+`ArrayLengthValueE2ETest` (in `plumb-main`) runs the same claim as a real scan, in the four side car
+languages -- and in Python it runs it twice, once inside a class and once at the MODULE level, where
+the variable lives in the scope object -- and adds the control: a `count` of the program's own is
+not the builtin's length.
 
 ### 3.3 Points-to analysis (points-to)
 
