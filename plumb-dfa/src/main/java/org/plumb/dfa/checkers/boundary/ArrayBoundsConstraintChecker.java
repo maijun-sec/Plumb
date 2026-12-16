@@ -650,6 +650,27 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
   }
 
   /**
+   * The length an instruction returns, when this checker knows it.
+   *
+   * <p>This checker is the one that tracks how long the arrays are, so it is the one that can say
+   * what {@code len(items)} and {@code items.length} return. The base class uses the answer to put
+   * the length into the interval lattice, and a loop that counts up to it can then be seen from the
+   * inside: the counter of {@code for i in range(len(items))} never reaches the length.
+   *
+   * @param ins the instruction
+   * @param ctx the analysis context
+   * @return the length, or null when this checker does not know it
+   */
+  @Override
+  protected Long knownLengthValue(TacInstruction ins, AnalysisContext ctx) {
+    Long fromCall = lengthFromCall(ins, ctx);
+    if (fromCall != null) {
+      return fromCall;
+    }
+    return lengthReadBy(ins);
+  }
+
+  /**
    * Whether the call is the way the program asks for a LENGTH.
    *
    * <p>Python writes it {@code len(data)} and PHP writes it {@code count($data)}: there is no

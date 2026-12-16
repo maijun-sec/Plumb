@@ -515,6 +515,37 @@ ACCESS -- the value the reaching writes agree on. When the writes disagree, the 
 the index's ASSIGNED range -- the join of every value the index was given -- and fires when the
 index's largest possible value reaches the length.
 
+**The length is a NUMBER the program compares with.** A loop that counts to the length of an array
+-- `for (int i = 0; i < items.length; i++)` -- compares with a number on every step, and a number
+the analysis knows is what the comparison can narrow the counter with. The length was known to the
+checker that tracks the lengths of arrays, and it stopped there: it never reached the interval
+lattice, so the comparison could not narrow anything, the loop's bound was a number nobody had,
+and the index that leaves the array on the last step was not reported.
+
+```java
+int[] items = new int[4];
+for (int i = 0; i < items.length; i++) {
+    items[i + 1] = 9;            // reported as (t_t3 >= 4)
+}
+```
+
+The length reaches the lattice through a HOOK. The base class asks its subclasses what an
+instruction returns, and the checker that tracks the lengths answers for the two ways a program
+asks for one: the CALL (`len(items)`) and the read of the member (`items.length`). A checker that
+does not track the lengths answers nothing, and the length stays unknown -- and then the rule that
+asks "can this index reach the end?" says nothing either.
+
+A length in a VARIABLE is the same length, because the value is copied like any other value:
+`int n = items.length;` puts the number into `n`, and a loop that counts to `n` is bounded the
+same way.
+
+**What this does NOT claim.** The counter's own INCREMENTS are not in the range the rule reads.
+The rule asks about the value the index holds AT the access, and a counter that is incremented
+after the access has not been incremented yet at that point. So a loop that counts to a bound
+LONGER than the array it indexes is still silent when the index IS the counter --
+`for (int i = 0; i < 4; i++) small[i] = 9;` with a two-element `small` -- while the same loop with
+the increment written before the access is reported.
+
 **Python counts a negative index from the END.** `items[-1]` is the last element of a list, and it
 is legal; `items[-5]` of a four-element list is an `IndexError`. The lower bound of a Python index
 is therefore minus the LENGTH, not zero: the rule asks `(index < -length)` where it knows the
@@ -698,6 +729,12 @@ stays inside is not, the receiver slot of an instance method does not shift the 
 callee nobody calls is silent, a caller that does not know the length is silent, a copy of the
 parameter's array is the same array, and a variable that holds two arrays of two lengths has no
 length at all.
+`LoopBoundFromLengthTest` (in `plumb-dfa`) pins the loop whose bound is the LENGTH of an array:
+the index that leaves the array on the last step is reported, the index that IS the counter is
+not, the length in a variable is the same length, the constant bound that already worked still
+fires, and the length of an array this function did not allocate says nothing.
+`LoopBoundLengthE2ETest` (in `plumb-main`) runs the same claim as a real scan, in Python, Java
+and TypeScript.
 `ArrayBoundsNestedFieldLengthTest` (in `plumb-dfa`) pins the NESTED place: the array is put in
 `outer.inner.data` and read back, and the length reaches the reader; the chain is three deep and
 the length still reaches; and the controls say that an index inside the array is silent, that two

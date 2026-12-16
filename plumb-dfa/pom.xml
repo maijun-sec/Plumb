@@ -747,6 +747,17 @@
                              must stay reported, and the counter that
                              really does count below zero. -->
                         <include>org/plumb/dfa/checkers/boundary/ArrayBoundsLoopGuardTest.java</include>
+                        <!-- CWE-129: a loop that counts to the LENGTH of an
+                             array. The length is a number the program
+                             compares with, and it has to reach the
+                             interval lattice for that comparison to
+                             narrow the counter; the test pins the index
+                             that leaves the array on the last step, the
+                             index that IS the counter, the length in a
+                             variable, the constant bound that already
+                             worked, and the length that is not known
+                             here. -->
+                        <include>org/plumb/dfa/checkers/boundary/LoopBoundFromLengthTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds

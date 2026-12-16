@@ -497,6 +497,49 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     ranges.put(dest, Range.ofConst(c));
   }
 
+  /**
+   * Seed the result of a LENGTH with the length it returns.
+   *
+   * <p><b>Why the length has to be a number here.</b> A program that asks how long an array is --
+   * {@code len(items)} in Python, {@code items.length} in Java -- gets a NUMBER back, and a number
+   * the analysis knows is what a loop's bound can be compared with. The loop counter of {@code for
+   * i in range(len(items))} is below that number for every step it takes, so the counter's own
+   * upper bound is a fact about the program rather than something the rule has to guess. Without it
+   * the counter's range grows with the loop, and a rule that asks "can this index reach the end of
+   * the array?" cannot answer.
+   *
+   * <p>The checker that knows the lengths is the one that tracks them, so it answers the question
+   * here; a checker that does not track them says nothing, and the length stays unknown.
+   *
+   * @param ins the instruction
+   * @param ctx the analysis context
+   */
+  private void seedKnownLength(TacInstruction ins, AnalysisContext ctx) {
+    Long length = knownLengthValue(ins, ctx);
+    if (length == null || length < 0) return;
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    Range known = ranges.get(dest);
+    if (known != null && !known.isBottom) {
+      // Something else already knows what this value is, and it is not the length.
+      return;
+    }
+    ranges.put(dest, Range.ofConst(length));
+  }
+
+  /**
+   * The length an instruction returns, when this checker knows it.
+   *
+   * <p>The default is nothing: a checker that does not track the lengths of arrays cannot say how
+   * long one is.
+   *
+   * @param ins the instruction
+   * @param ctx the analysis context
+   * @return the length, or null when this checker does not know it
+   */
+  protected Long knownLengthValue(TacInstruction ins, AnalysisContext ctx) {
+    return null;
+  }
+
   // ─────────── Cross-function range seed ───────────
 
   /**
@@ -813,6 +856,9 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
         /* ARRAYLOAD / ARRAYSTORE / NEWARRAY handled below */
       }
     }
+    // A LENGTH the program asked for is a number, and a number the analysis knows
+    // is a bound the loop that uses it can be compared with.
+    seedKnownLength(ins, ctx);
     recordAssignment(ins);
     // A bound the sink predicate cannot express. The index's range says what the INDEX
     // can be; it says nothing about how long the ARRAY is, and the two questions are
