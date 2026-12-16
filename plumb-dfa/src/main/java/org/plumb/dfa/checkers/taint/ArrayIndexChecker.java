@@ -181,6 +181,20 @@ public final class ArrayIndexChecker extends TaintedCheckerBase {
     // one, so the identity matters.
     TacOperand.TacVar array =
         (ins.lhs1 instanceof TacOperand.TacVar) ? (TacOperand.TacVar) ins.lhs1 : null;
+    // A subscript of a container that is not a SEQUENCE names an ENTRY and not a POSITION.
+    //
+    // In Python only a sequence is indexed by position: a list, a tuple, a string, a bytes
+    // object. Everything else -- a dictionary above all -- is subscripted through __getitem__,
+    // so the key names an entry and there is no position that can leave anything. CWE-129 is
+    // about an INDEX, so there is nothing here to report.
+    //
+    // The container's type is what says which it is. A CLASS is a reference to an object, and
+    // an object is not a sequence. A container whose kind could not be worked out is an UNKNOWN
+    // one, and it is not one of these either -- so the rule keeps reporting there, which is the
+    // reading that leaves no finding unaccounted for.
+    if (isPython(ctx) && isNotASequence(array)) {
+      return;
+    }
     if (this.guards.isIndexProvenInRange(index, array)) {
       return;
     }
@@ -261,5 +275,26 @@ public final class ArrayIndexChecker extends TaintedCheckerBase {
   private static boolean isPython(AnalysisContext ctx) {
     SourceLanguage language = ctx == null ? SourceLanguage.UNKNOWN : ctx.language();
     return language == SourceLanguage.PYTHON3;
+  }
+
+  /**
+   * Whether the container is one that is not indexed by position.
+   *
+   * <p>A container whose type is a CLASS is a reference to an OBJECT, and an object is not a
+   * sequence: in Python a subscript of one names an entry of a keyed namespace, so there is no
+   * position that can leave it. A container whose type is an ARRAY is a sequence, and so is a
+   * STRING -- a text is indexed by position as well -- and an UNKNOWN container is one whose kind
+   * could not be worked out, which is not the same thing as a container that is known not to be a
+   * sequence.
+   *
+   * @param container the receiver of the subscript
+   * @return true when the container is a reference to an object rather than a sequence
+   */
+  private static boolean isNotASequence(TacOperand.TacVar container) {
+    if (container == null) {
+      return false;
+    }
+    TacType type = container.type();
+    return type != null && type.kind() == TacType.Kind.CLASS;
   }
 }

@@ -361,16 +361,38 @@ for the builtin of the same name.
 The rule is asked in Python only, because the other languages disagree: in JavaScript `arr["0"]` IS
 `arr[0]`, so a string key can name a position there.
 
+**The CONTAINER's kind decides, and the key's kind cannot.** A string key names an entry, but that
+was only half the answer: an INTEGER key names an entry of a dictionary just as well as a string one
+does. What tells a mapping from a sequence is the CONTAINER -- a list is indexed by position, a
+dictionary is not -- so the container's kind is the fact the rule needs, and the front end has to
+say it.
+
+The TAC has no MAPPING kind, and adding one would mean changing the wire protocol and every side
+car. A dictionary is a CLASS instead: a reference to an object, and not an array. That is what a
+dictionary IS, and it is the kind the rule reads. The Python front end records that kind -- for a
+dictionary literal and for the result of `dict()` -- and the rule asks the container: in Python only
+a SEQUENCE is indexed by position (a list, a tuple, a text, a bytes object), while everything else
+is subscripted through `__getitem__`, so there is no position that can leave it.
+
 **What this does NOT claim.** A key whose kind the analysis cannot work out is still a position: the
-rule cannot rule out that it is an integer, and a position it cannot rule out is a position. And a
-mapping whose keys are INTEGERS is not covered -- the key is a number there, and only the CONTAINER's
-kind would say that it is a mapping, and the container's kind is not known.
+rule cannot rule out that it is an integer, and a position it cannot rule out is a position. A
+container whose kind the analysis cannot work out is a sequence for the same reason: UNKNOWN is not
+"known not to be a sequence". A text IS a sequence, and it is still indexed by position. And the
+question is asked in Python only: in JavaScript an array is an object with numeric property names,
+so there `arr["0"]` really is `arr[0]`.
 
 **Where it is pinned.** `DictKeyIsNotAnIndexTest` (in `plumb-dfa`) pins the claim over six shapes: the
 dictionary written with a string key, the dictionary read with one, the list written with a string key,
 the list written with an INTEGER key, the key whose kind the analysis cannot work out, and the Java
 array. The first three are silent and the last three are not. `DictKeyE2ETest` (in `plumb-main`) runs
 the same claim as a real scan, in Python and in TypeScript.
+
+`MappingIsNotASequenceTest` (in `plumb-dfa`) pins the container's half over seven shapes: the
+dictionary written with an INTEGER key, the one the constructor makes, the one read instead of
+written, the list written with an INTEGER key, the container whose kind cannot be worked out, the
+text, and the Java array. The first three are silent and the last four are not.
+`MappingIsNotASequenceE2ETest` (in `plumb-main`) runs the same claim as a real scan, in Python and
+in TypeScript.
 
 ### 3.1.4 What a checker may read as a proof
 

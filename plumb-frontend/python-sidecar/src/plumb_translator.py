@@ -69,6 +69,20 @@ BUILTIN_EXCEPTION_NAMES = frozenset(
     and issubclass(getattr(builtins, name), BaseException)
 )
 
+# The names Python's own runtime provides as TYPES.
+#
+# A call to one of them MAKES an object of that type: `dict()` makes a
+# dictionary and `int()` makes an integer. These are the classes the RUNTIME
+# provides, so the side car can tell a built-in type from a class the module
+# declares for itself -- and the two want different things said about them: a
+# built-in type names the kind of the object a call makes, and a class of the
+# program's own is a type the program says something about.
+BUILTIN_TYPE_NAMES = frozenset(
+    name
+    for name in BUILTIN_NAMES
+    if isinstance(getattr(builtins, name), type)
+)
+
 # The type a call of a BUILT-IN function returns.
 #
 # These are facts about the language, not declarations: `int(x)` returns an int
@@ -2659,6 +2673,12 @@ class Translator:
                     # asks the same question about the name it reads.
                     self.state.types[name] = "str"
                     self.state.string_vars.add(name)
+                elif self.lowered_builtin_type(lowered):
+                    # The call MADE an object of a built-in type: `dict()` makes
+                    # a dictionary. The lowering is the place that decided WHICH
+                    # function was really called, so the answer comes from there
+                    # and not from the spelling in the source.
+                    self.state.types[name] = self.lowered_builtin_type(lowered)
         elif isinstance(value, ast.Name):
             source = self.state.types.get(value.id)
             if source:
@@ -2683,6 +2703,11 @@ class Translator:
             self.state.string_vars.add(name)
         elif isinstance(value, (ast.List, ast.Tuple)):
             self.state.types[name] = "list"
+        elif isinstance(value, ast.Dict):
+            # A dictionary literal: a MAPPING. The kind of the container is what
+            # says whether a subscript names an entry or a position, so the
+            # literal's kind is recorded like every other name's kind.
+            self.state.types[name] = "dict"
 
     def lowered_type_is(self, lowered, kind):
         """Whether a lowered value carries the given type kind.
@@ -2698,6 +2723,32 @@ class Translator:
         if not isinstance(type_, dict):
             return False
         return type_.get("kind") == kind
+
+    def lowered_builtin_type(self, lowered):
+        """The built-in type a lowered value is an instance of, when it says so.
+
+        A call to a built-in TYPE makes an object of that type: `dict()` makes
+        a dictionary. The lowering typed the value it produced, and the type it
+        named is the runtime's own -- a class the program declares is not one of
+        them -- so a class of the program is not mistaken for a built-in type.
+
+        The answer is the type's NAME, which is what the rest of the side car
+        records: `state.types` holds names, and `tac_type_of_name` turns a name
+        into the type the wire carries.
+        """
+        if not isinstance(lowered, dict):
+            return None
+        type_ = lowered.get("type")
+        if not isinstance(type_, dict):
+            return None
+        if type_.get("kind") != Type.CLASS:
+            return None
+        name = type_.get("name")
+        if not isinstance(name, str) or not name:
+            return None
+        if name.split(".")[-1] not in BUILTIN_TYPE_NAMES:
+            return None
+        return name
 
     def lower_if(self, node):
         """An if statement."""
@@ -5814,6 +5865,12 @@ class Translator:
             return {"kind": Type.STRING}
         if simple in ("None", "NoneType"):
             return {"kind": Type.NULL}
-        if simple in ("list", "tuple", "set", "frozenset", "dict"):
+        if simple in ("list", "tuple", "set", "frozenset"):
             return {"kind": Type.ARRAY, "component": {"kind": Type.UNKNOWN}}
+        # A DICTIONARY is not in that list on purpose. A dict is a MAPPING and
+        # not a SEQUENCE: its subscript names an ENTRY and not a POSITION, so
+        # there is no index that can leave anything. The TAC has no MAPPING
+        # kind, and adding one would mean changing the wire protocol and every
+        # side car, so a dict is a CLASS -- which is what it IS: a reference to
+        # an object, and not an array.
         return {"kind": Type.CLASS, "name": name}

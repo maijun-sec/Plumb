@@ -782,6 +782,18 @@
                              with a string, the list written with an INTEGER, the key whose
                              kind is unknown, and the Java array. -->
                         <include>org/plumb/dfa/checkers/taint/DictKeyIsNotAnIndexTest.java</include>
+                        <!-- CWE-129: a MAPPING is not a SEQUENCE, so its key is not a
+                             POSITION. The key's own kind is not enough: an INTEGER
+                             key names an entry of a dictionary just as well as a
+                             string one does. What tells the two apart is the
+                             CONTAINER, and the container's kind is the front end's
+                             to say: a dictionary is a CLASS, a reference to an
+                             object and not an array. The test pins the dictionary
+                             written with an integer key, the one the constructor
+                             makes, the one read instead of written, the list
+                             written with an integer, the container whose kind is
+                             unknown, the text, and the Java array. -->
+                        <include>org/plumb/dfa/checkers/taint/MappingIsNotASequenceTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds
