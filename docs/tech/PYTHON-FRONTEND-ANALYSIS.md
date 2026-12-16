@@ -180,7 +180,47 @@ That is the conservative direction, and it keeps a clean value later from taking
 The body is one stream, so the TAC cannot say which of the values the driver gets first. That is
 recorded as a loss of semantics, so a generator whose protocol is not modelled says so.
 
-### 2.6 What is not modelled, and how it is reported
+### 2.6 A range is counted, not iterated
+
+**[MEASURED]** `for i in range(len(items))` is how every Python program that walks a list is
+written, and the loop variable is a NUMBER the program knows: the counter of the range. Lowered
+through the iteration protocol it was whatever `__next__` handed back instead -- a value the
+analysis knows nothing about -- so the rule that asks "can this index be negative?" had to answer
+"yes", and it reported `(i < -4)` about a program that cannot fail: the counter of a range starts
+at zero.
+
+**[MEASURED]** A `range` holds numbers the side car knows, so the loop COUNTS them. The counter
+starts at the range's start, grows by the range's step, and the loop ends when the counter reaches
+the range's STOP -- not when it reaches the number of values, because a counter that starts above
+zero reaches the stop last:
+
+```
+CALL t_t2 <- builtins.range/1(t_t2)      # the range itself
+MOVE t_t3 <- t_t2                        # the bound: the range's stop
+MOVE t_t4 <- const(0)                    # the counter: the range's start
+L1:
+BINOP t_t5 <- t_t4 < t_t3                # the counter against the stop
+BRANCH t_t5 -> L2, L3
+L2:
+MOVE t_t6 <- t_t4                        # the loop variable: the counter
+MOVE i <- t_t6
+```
+
+**[MEASURED]** The counter IS the value, so the index is a number the analysis knows:
+`items[i]` inside `for i in range(len(items))` is not reported any more. A range that is LONGER
+than the array is still reported -- the error is real there -- and so is an index that leaves the
+array above it or below it.
+
+**[MEASURED]** The iteration protocol is not used for a range, and neither is the `len` of the
+iterable: the range's own numbers ARE the loop. A program that binds its own `range` -- as a
+variable, as a function of the module, or as a class -- means something else by the name, and the
+side car leaves that loop to the protocol.
+
+**[MEASURED]** What is not modelled: a range that goes DOWN (`range(3, -1, -1)`), and a range
+whose step is not a number the side car can see. The counter of such a loop does not grow, so it
+cannot be the value, and the loop goes through the protocol like any other unknown iterable.
+
+### 2.7 What is not modelled, and how it is reported
 
 Every one of these is reported as a problem on the function, and the affected
 value becomes an unknown value. Never a silent omission.
@@ -294,6 +334,7 @@ end of the argument list: both make the tests red.
 | Python produces findings | Not yet: the sink catalogue and the semantics table for Python do not exist |
 | A callee's owner is always right | Not claimed: a method whose receiver's type cannot be inferred falls back to the module's name, and that is reported |
 | Python 2 is supported | False, and deliberately: the enumeration is `PYTHON3` and a Python 2 interpreter is refused |
+| A range loop's index is a number the analysis knows | Only for an ascending range: a range that goes down, and a range whose step is not a number the side car can see, are left to the iteration protocol |
 
 ## Appendix: where the facts come from
 

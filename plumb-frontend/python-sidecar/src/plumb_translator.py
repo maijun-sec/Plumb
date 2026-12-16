@@ -2719,9 +2719,10 @@ class Translator:
     def lower_for(self, node):
         """A for loop.
 
-        The loop reads the iterable by index. The length is a call to the
-        language's own ``len``, under a synthetic owner: the TAC has no
-        length, and a stand-in says so.
+        The loop reads the iterable by index, and its bound is the iterable's
+        length -- a call to the language's own ``len``, under a synthetic
+        owner: the TAC has no length, and a stand-in says so. A ``range`` is
+        the exception: its own numbers are the bound.
 
         Python iterates an iterable through ``__iter__`` and ``__next__``.
         When the iterable's type is not known, those calls are made, so
@@ -2737,25 +2738,53 @@ class Translator:
         would be reading a member of the element, which is a different
         thing entirely.
 
+        A ``range`` is neither of those: its values are NUMBERS, and the
+        side car knows them. So the loop counts them -- the counter starts
+        at the range's start, grows by its step, and stops before its stop
+        -- and the counter IS the value the loop variable holds. The
+        protocol is not used, because the loop is not over something
+        unknown.
+
         The loop's ``else`` runs when the loop finished WITHOUT a break, so
         the break's target has to skip it.
         """
         self.state.new_scope()
         iterable = self.lower_expression(node.iter)
         iterable_type = self.type_of_expression(node.iter)
-        length = self.state.new_temp(Type.INT)
-        self.emit(
-            {
-                "kind": Kind.CALL,
-                "dest": length,
-                "calleeSig": synthetic_signature("len", 1),
-                "args": [const_op(Const.STRING, SYNTHETIC_OWNER), iterable],
-                **self.position(node),
-            }
-        )
+        # The values of a range are numbers the side car knows, so the loop
+        # counts them instead of asking an iterator for them. The call is the
+        # LAST thing lowered here, so its arguments are the ones the loop
+        # walks over.
+        range_spec = self.range_spec(node)
+        bound = self.state.new_temp(Type.INT)
+        start_operand = None
+        step_operand = None
+        if range_spec is not None:
+            start_operand, step_operand, stop_operand = range_spec
+            # The loop ends at the range's STOP, not at the number of its
+            # values: the counter starts at the range's start, so it is the
+            # stop it reaches last.
+            self.emit(
+                {
+                    "kind": Kind.MOVE,
+                    "dest": bound,
+                    "lhs1": stop_operand,
+                    **self.position(node),
+                }
+            )
+        else:
+            self.emit(
+                {
+                    "kind": Kind.CALL,
+                    "dest": bound,
+                    "calleeSig": synthetic_signature("len", 1),
+                    "args": [const_op(Const.STRING, SYNTHETIC_OWNER), iterable],
+                    **self.position(node),
+                }
+            )
         protocol_owner = iterable_type or UNKNOWN_OWNER
         iterator = None
-        if iterable_type is None:
+        if range_spec is None and iterable_type is None:
             # The type is not known, so the protocol is modelled: it is what
             # Python actually does, and it is the only shape that is right
             # for a generator or an iterator.
@@ -2782,7 +2811,7 @@ class Translator:
             {
                 "kind": Kind.MOVE,
                 "dest": index,
-                "lhs1": const_op(Const.INT, "0"),
+                "lhs1": start_operand if start_operand is not None else const_op(Const.INT, "0"),
                 **self.position(node),
             }
         )
@@ -2798,7 +2827,7 @@ class Translator:
                 "kind": Kind.BINOP,
                 "dest": comparison,
                 "lhs1": index,
-                "lhs2": length,
+                "lhs2": bound,
                 "binop": "LT",
                 **self.position(node),
             }
@@ -2807,12 +2836,24 @@ class Translator:
             comparison,
             body_label,
             end_label,
-            {"kind": Guard.COMPARE, "lhs": index, "op": "LT", "rhs": length},
+            {"kind": Guard.COMPARE, "lhs": index, "op": "LT", "rhs": bound},
             node,
         )
         self.emit_label(body_label, LabelKind.BLOCK, node)
-        element = self.state.new_temp()
-        if iterator is not None:
+        if range_spec is not None:
+            # The counter IS the value: the range's numbers are the counter's
+            # own values, so the loop variable is a copy of the counter.
+            element = self.state.new_temp(Type.INT)
+            self.emit(
+                {
+                    "kind": Kind.MOVE,
+                    "dest": element,
+                    "lhs1": index,
+                    **self.position(node),
+                }
+            )
+        elif iterator is not None:
+            element = self.state.new_temp()
             # The element IS the result of __next__: Python's __next__ returns
             # the element, not a pair of a value and a done flag.
             self.emit(
@@ -2826,6 +2867,7 @@ class Translator:
                 }
             )
         else:
+            element = self.state.new_temp()
             self.emit(
                 {
                     "kind": Kind.ARRAYLOAD,
@@ -2851,7 +2893,7 @@ class Translator:
                 "kind": Kind.BINOP,
                 "dest": incremented,
                 "lhs1": index,
-                "lhs2": const_op(Const.INT, "1"),
+                "lhs2": step_operand if step_operand is not None else const_op(Const.INT, "1"),
                 "binop": "ADD",
                 **self.position(node),
             }
@@ -2870,6 +2912,111 @@ class Translator:
         self.emit_label(end_label, LabelKind.LOOP_END, node)
         if node.orelse:
             self.lower_body(node.orelse)
+
+    def range_spec(self, node):
+        """The numbers a ``range`` walks over: its start, its step, its stop.
+
+        Python's ``range`` is a sequence of NUMBERS, and the loop variable of
+        ``for x in range(...)`` is one of them. The side car knows what they
+        are, so the loop does not have to ask an iterator for them.
+
+        The loop COUNTS them: the counter starts at the START, grows by the
+        STEP, and stops before the STOP. So the counter IS the value the loop
+        variable holds, and the comparison that ends the loop is a comparison
+        against the STOP.
+
+        Only a range that goes UP is modelled: the counter has to grow, or
+        the loop does not end where the program says it does. A range with a
+        step that is not a number the side car can see is left to the
+        iteration protocol, which says nothing it cannot support.
+
+        @param node the for statement
+        @return a triple of operands -- the start, the step and the stop --
+            or None when the iterable is not an ascending call of the
+            built-in ``range``
+        """
+        iterable = node.iter
+        if not isinstance(iterable, ast.Call) or not isinstance(iterable.func, ast.Name):
+            return None
+        callee = self.resolve_callee(iterable)
+        if callee.get("owner") != "builtins" or callee.get("method") != "range":
+            return None
+        if not self.range_is_the_builtin():
+            return None
+        count = len(iterable.args)
+        if count < 1 or count > 3:
+            return None
+        # The call was lowered already, so the instruction carries the
+        # arguments: reading them here does not lower them a second time.
+        instructions = self.state.instructions
+        if not instructions:
+            return None
+        instruction = instructions[-1]
+        if instruction.get("kind") != Kind.CALL:
+            return None
+        if instruction.get("calleeSig") != "builtins.range/%d" % count:
+            return None
+        if instruction.get("namedArgs"):
+            # A keyword argument says WHICH parameter it is, and the
+            # positional list does not say that.
+            return None
+        passed = instruction.get("args") or []
+        if len(passed) != count + 1:
+            # The first argument is the receiver, and the rest are the ones
+            # the program passed.
+            return None
+        program_args = passed[1:]
+        if count == 1:
+            # range(stop) walks 0, 1, 2, ...
+            start, step, stop = None, None, program_args[0]
+        elif count == 2:
+            # range(start, stop)
+            start, step, stop = program_args[0], None, program_args[1]
+        else:
+            # range(start, stop, step)
+            start, step, stop = program_args[0], program_args[2], program_args[1]
+        step_value = 1 if step is None else self.constant_of(step)
+        if step_value is None or step_value <= 0:
+            return None
+        return (
+            start if start is not None else const_op(Const.INT, "0"),
+            step if step is not None else const_op(Const.INT, "1"),
+            stop,
+        )
+
+    def range_is_the_builtin(self):
+        """Whether the name ``range`` still means Python's own.
+
+        A call is resolved by NAME, so a program that binds its own
+        ``range`` -- as a variable, as a function of the module, or as a
+        class -- means something else by it, and the loop is not over a
+        sequence of numbers.
+        """
+        if "range" in self.defined_functions or "range" in self.defined_classes:
+            return False
+        if "range" in self.module_value_names:
+            return False
+        scope_names = getattr(self.state, "scope_names", None) or set()
+        return "range" not in scope_names
+
+    def constant_of(self, operand):
+        """The integer an operand is, when it is an integer constant.
+
+        @param operand the operand to read
+        @return the number, or None when the operand is not an integer
+            constant
+        """
+        if not isinstance(operand, dict) or operand.get("kind") != "CONST":
+            return None
+        if operand.get("constKind") != Const.INT:
+            return None
+        value = operand.get("value")
+        if value is None:
+            return None
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return None
 
     def lower_with(self, node):
         """A with statement.
