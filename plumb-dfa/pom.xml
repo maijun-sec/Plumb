@@ -712,6 +712,15 @@
                              the array, two objects with two lengths, and a
                              receiver that was reassigned. -->
                         <include>org/plumb/dfa/checkers/boundary/ArrayBoundsFieldLengthTest.java</include>
+                        <!-- A place is a PATH, not a receiver and a field: the
+                             front end reads outer.inner into a different
+                             temporary each time, so a place keyed by the
+                             receiver's name sees two places where the program
+                             has one. The test pins the chain of every depth and
+                             the three ways the answer must stay silent: an
+                             index inside the array, two objects with two
+                             lengths, and a receiver that was replaced. -->
+                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsNestedFieldLengthTest.java</include>
                         <!-- The program has already decided and the rule asked
                              anyway: a compound condition that cannot hold
                              leaves its arm unreported, and an index that was

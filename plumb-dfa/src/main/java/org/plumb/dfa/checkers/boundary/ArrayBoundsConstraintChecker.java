@@ -30,6 +30,7 @@ import org.plumb.dfa.summary.FunctionSummary;
 import org.plumb.dfa.summary.Operation;
 import org.plumb.dfa.taint.TaintDomain;
 import org.plumb.dfa.taint.TaintRule;
+import org.plumb.tac.ir.TacAccessPath;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
 import org.plumb.tac.ir.TacType;
@@ -70,6 +71,14 @@ import org.plumb.tac.ir.TacType;
  * The same program is therefore a field in one language and a keyed access in another, and a
  * tracker that knows only one of them is silent in the other.
  *
+ * <p><b>A place is a PATH, not a receiver and a field.</b> A front end reads {@code outer.inner}
+ * into a TEMPORARY, and it reads it into a DIFFERENT temporary each time -- so the write of {@code
+ * outer.inner.data} and the read of it name two different variables. A place keyed by the
+ * receiver's variable name therefore sees two places where the program has one, and the length does
+ * not travel. A place keyed by the PATH -- {@code outer.inner.data} -- is one place, and the length
+ * travels. The path is built from the reads that produced the receiver, so a chain of reads of any
+ * depth ends at the same place.
+ *
  * <p>The {@link Range} lattice tracks the index's interval; the inherited {@link
  * BoundaryConstraintChecker#sinkPredicate} builds the SMT predicate the {@link
  * org.plumb.dfa.solver.SolverZ3Bridge} evaluates against recorded guards.
@@ -92,15 +101,28 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
   /**
    * The length of the array every PLACE holds, by the place it is in.
    *
-   * <p>A place is a Java field or a side car namespace entry, and the key says which: a dot
-   * separates the receiver and the field, a hash separates the receiver and the key. The two
-   * spellings cannot collide, and the receiver's name is part of the key, so two objects with two
-   * different lengths in the same field do not share one.
+   * <p>A place is a path from a root: {@code outer.inner.data}. The path says which object the
+   * place belongs to and which member of it the place is, so two objects with two different lengths
+   * in the same member do not share one, and one object reached through two different chains of
+   * reads is still one place.
    *
    * <p>An absent entry means "the length is not known here": the place was written in another
    * function, or it holds something that is not an array, or the array's size was not a constant.
    */
-  private final Map<String, Long> locationLengths = new LinkedHashMap<>();
+  private final Map<TacAccessPath, Long> locationLengths = new LinkedHashMap<>();
+
+  /**
+   * The PLACE each variable names, by the variable that holds it.
+   *
+   * <p>A front end reads a member into a temporary, and it reads it into a different temporary each
+   * time. The variable alone does not say which place the temporary holds -- {@code outer.inner}
+   * read twice is two variables and one place. This map says it: the place a read produced, so the
+   * next read of a member OF it extends the path instead of starting a new one.
+   *
+   * <p>An absent entry means "this variable names no place in particular": it is a root, and the
+   * root's own name is the path.
+   */
+  private final Map<TacOperand.TacVar, TacAccessPath> placePaths = new LinkedHashMap<>();
 
   /**
    * The largest index this function uses on the array each PARAMETER holds, by the parameter's
@@ -194,6 +216,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
     super.initFunction(ctx, fn);
     arrayLengths.clear();
     locationLengths.clear();
+    placePaths.clear();
     paramArrayIndexes.clear();
     paramOrigins.clear();
     // Every parameter is the origin of its own array: the array the caller passes arrives here.
@@ -255,6 +278,8 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           }
           // A fresh array is not the one the caller passed.
           paramOrigins.remove(array);
+          // A fresh array is not a member of anything either.
+          placePaths.remove(array);
         }
       }
       case MOVE -> {
@@ -286,9 +311,15 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           // The variable names another object now, so the places it used to hold are not
           // this object's places.
           clearPlacesOf(dest.name());
+          // The variable holds a copy now, and a copy names no place in particular: the place
+          // it was read from is the place of the OBJECT, and the copy is a second name for it.
+          placePaths.remove(dest);
         }
       }
       case FIELDSTORE -> {
+        // The place that was written holds another object now, so the places under it are
+        // the new object's places and not the old one's.
+        forgetPlacesUnder(ins);
         // The value that went into the field. Its length is the field's length now, and a
         // value whose length is not known makes the field's length unknown too.
         recordAtPlace(ins, ins.dest);
@@ -296,10 +327,13 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
       case FIELDLOAD -> {
         // The field's array, when this function is the one that put it there.
         takeFromPlace(ins, ins.dest);
+        // The result names the place it was read from.
+        rememberPlace(ins, ins.dest);
       }
       case ARRAYSTORE -> {
         if (locationKey(ins) != null) {
           // A keyed access, not an array access: the side cars' namespace.
+          forgetPlacesUnder(ins);
           recordAtPlace(ins, ins.dest);
           return;
         }
@@ -308,17 +342,20 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           // an array that is no longer there.
           arrayLengths.remove(dest);
           paramOrigins.remove(dest);
+          placePaths.remove(dest);
         }
       }
       case ARRAYLOAD -> {
         if (locationKey(ins) != null) {
           // A keyed access, not an array access: the side cars' namespace.
           takeFromPlace(ins, ins.dest);
+          rememberPlace(ins, ins.dest);
           return;
         }
         if (ins.dest instanceof TacOperand.TacVar dest) {
           arrayLengths.remove(dest);
           paramOrigins.remove(dest);
+          placePaths.remove(dest);
         }
       }
       case BINOP, UNARYOP, CALL -> {
@@ -332,29 +369,40 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           if (ins.kind == TacInstruction.Kind.CALL) {
             clearPlacesOf(dest.name());
           }
+          placePaths.remove(dest);
         }
       }
       default -> {
         /* only an allocation and a copy change what a variable holds */
+        if (ins.dest instanceof TacOperand.TacVar dest) {
+          // A new object is not a member of anything either.
+          placePaths.remove(dest);
+        }
       }
     }
   }
 
   /**
-   * The key of the PLACE an instruction reads or writes, or null when it reads or writes no place.
+   * The PLACE an instruction reads or writes, or null when it reads or writes no place.
    *
    * <p><b>The Java spelling.</b> The receiver is the instruction's first operand, the way every
-   * other reader of a field access in the engine reads it, and the place is the receiver's name and
-   * the field's name.
+   * other reader of a field access in the engine reads it, and the place is the receiver's PATH
+   * extended by the field's name.
    *
    * <p><b>The side car spelling.</b> An ARRAYLOAD or an ARRAYSTORE whose index is a STRING is a
    * keyed access and not an array access: the side cars keep an attribute in the receiver's
-   * namespace and address it by name. The place is the receiver's name and that name.
+   * namespace and address it by name. The place is the receiver's PATH extended by that name.
+   *
+   * <p><b>The path of the receiver.</b> A receiver that is a plain variable is a root, and the
+   * root's name is its path. A receiver that is the result of a read of a place is that place, so
+   * the path of {@code outer.inner.data} is the path of {@code outer.inner} extended by {@code
+   * data} -- which is what makes the write of it and the read of it the same place even though the
+   * front end put them in two different temporaries.
    *
    * @param ins the instruction
-   * @return the place's key, or null
+   * @return the place, or null
    */
-  private static String locationKey(TacInstruction ins) {
+  private TacAccessPath locationKey(TacInstruction ins) {
     if (ins == null) {
       return null;
     }
@@ -363,30 +411,89 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
       if (field == null || field.isEmpty()) {
         return null;
       }
-      if (!(ins.lhs1 instanceof TacOperand.TacVar receiver)) {
+      TacAccessPath receiver = receiverPath(ins.lhs1);
+      if (receiver == null) {
         return null;
       }
-      String name = receiver.name();
-      if (name == null || name.isEmpty()) {
-        return null;
-      }
-      return name + "." + field;
+      return receiver.withField(field);
     }
     if (ins.lhs2 instanceof TacOperand.Const key && key.kind() == TacOperand.Const.Kind.STRING) {
-      if (!(ins.lhs1 instanceof TacOperand.TacVar receiver)) {
-        return null;
-      }
-      String name = receiver.name();
-      if (name == null || name.isEmpty()) {
+      TacAccessPath receiver = receiverPath(ins.lhs1);
+      if (receiver == null) {
         return null;
       }
       Object value = key.value();
       if (!(value instanceof String text) || text.isEmpty()) {
         return null;
       }
-      return name + "#" + text;
+      return receiver.withMapKey(text);
     }
     return null;
+  }
+
+  /**
+   * The PATH a receiver names.
+   *
+   * <p>A receiver that is the result of a read of a place names that place. A receiver that is
+   * anything else is a root, and the root's own name is its path.
+   *
+   * @param operand the receiver
+   * @return the path, or null when the receiver names no path at all
+   */
+  private TacAccessPath receiverPath(TacOperand operand) {
+    if (!(operand instanceof TacOperand.TacVar receiver)) {
+      return null;
+    }
+    TacAccessPath place = placePaths.get(receiver);
+    if (place != null) {
+      return place;
+    }
+    String name = receiver.name();
+    if (name == null || name.isEmpty()) {
+      return null;
+    }
+    return TacAccessPath.root(name);
+  }
+
+  /**
+   * Remember the place a read produced, so that a read of a member OF it extends the path.
+   *
+   * @param ins the instruction that read the place
+   * @param destination the variable the read fills
+   */
+  private void rememberPlace(TacInstruction ins, TacOperand destination) {
+    if (!(destination instanceof TacOperand.TacVar dest)) {
+      return;
+    }
+    TacAccessPath place = locationKey(ins);
+    if (place == null) {
+      placePaths.remove(dest);
+      return;
+    }
+    placePaths.put(dest, place);
+  }
+
+  /**
+   * Forget the lengths of the places UNDER a place that was written.
+   *
+   * <p>A place that is written holds another object now, and the members of that object are the new
+   * object's members. A length that belonged to the old object's member is a fact about an array
+   * that is no longer there, so keeping it would claim an index is out of bounds on an array that
+   * may well be the long one.
+   *
+   * <p>The place itself is NOT forgotten: it is written again right after, and a place that is
+   * filled with two arrays of two lengths has no length of its own.
+   *
+   * @param ins the instruction that wrote the place
+   */
+  private void forgetPlacesUnder(TacInstruction ins) {
+    TacAccessPath written = locationKey(ins);
+    if (written == null) {
+      return;
+    }
+    locationLengths
+        .keySet()
+        .removeIf(place -> written.isPrefixOf(place) && !written.sameLocation(place));
   }
 
   /**
@@ -552,7 +659,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
    * @param value the value that was written
    */
   private void recordAtPlace(TacInstruction ins, TacOperand value) {
-    String key = locationKey(ins);
+    TacAccessPath key = locationKey(ins);
     if (key == null) {
       return;
     }
@@ -583,7 +690,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
     if (!(destination instanceof TacOperand.TacVar dest)) {
       return;
     }
-    String key = locationKey(ins);
+    TacAccessPath key = locationKey(ins);
     Long length = key == null ? null : locationLengths.get(key);
     if (length == null) {
       arrayLengths.remove(dest);
@@ -595,9 +702,9 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
   /**
    * Forget the lengths of the places a receiver that now holds a different object used to name.
    *
-   * <p>The place key names the receiver by its variable name, so a receiver that is reassigned
-   * names a different object -- and the length that belonged to the old one is a fact about an
-   * array that is no longer there.
+   * <p>The path of a place starts at a root, and the root is a variable's name, so a receiver that
+   * is reassigned names a different object -- and the length that belonged to the old one is a fact
+   * about an array that is no longer there. Every place under that root goes with it.
    *
    * @param receiverName the receiver's variable name
    */
@@ -605,11 +712,11 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
     if (receiverName == null || receiverName.isEmpty()) {
       return;
     }
-    String fieldPrefix = receiverName + ".";
-    String namespacePrefix = receiverName + "#";
-    locationLengths
-        .keySet()
-        .removeIf(key -> key.startsWith(fieldPrefix) || key.startsWith(namespacePrefix));
+    locationLengths.keySet().removeIf(place -> place.root().equals(receiverName));
+    // A temporary that read a place under this root read the object that was there before.
+    // The root names a different object now, so the path does not say which place the
+    // temporary holds.
+    placePaths.entrySet().removeIf(entry -> entry.getValue().root().equals(receiverName));
   }
 
   /**

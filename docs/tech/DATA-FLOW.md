@@ -500,6 +500,23 @@ the length into the place (`holder.data = new int[4]`), and a read of that place
 (`holder.data[index]`). The length is still the FUNCTION's: a place filled by another method has no
 length here, because the array in it was allocated somewhere this function has not seen.
 
+**A place is a PATH, and not a receiver and a field.** The front end does not name a place the way
+the program does. It reads `outer.inner` into a TEMPORARY, and it reads it into a DIFFERENT temporary
+each time -- so the write of `outer.inner.data` and the read of it land in two variables that share
+nothing but the name of a temporary. A place keyed by the receiver's variable name therefore sees two
+places where the program has one, and the length does not travel. A place keyed by the PATH --
+`outer.inner.data` -- is one place, and the length travels. The path is built from the reads that
+produced the receiver, so a chain of reads of any depth ends at the same place:
+
+```java
+outer.inner.data = new int[4];   // the path outer.inner.data holds the length 4
+outer.inner.data[index] = 1;     // the same path, and the index reaches the length
+```
+
+Writing a place forgets the places UNDER it: the middle field of the example above now holds another
+object, and the length that belonged to the old object's member is a fact about an array that is no
+longer there.
+
 **The length crosses the call, and the question is asked at the call.** The two halves of the
 out-of-bounds question live on opposite sides of a call: the CALLEE knows which index it uses, and
 the CALLER knows how long the array it passes is. Neither side knows both, so one side has to tell
@@ -521,11 +538,11 @@ about one of the two arrays, and the program may hold the other one. The length 
 only while every assignment to the variable agrees on it.
 
 **A place has two spellings, one per front end.** Java's front end writes an attribute as a
-FIELDSTORE and reads it as a FIELDLOAD, so the place is the receiver's name and the field's name.
-The side cars keep an attribute in the receiver's NAMESPACE and address it by name -- an ARRAYSTORE
-and an ARRAYLOAD whose index is the attribute's NAME -- so the place is the receiver's name and that
-name. The same program is therefore a field in one language and a keyed access in another, and a
-tracker that knows only one of them is silent in the other.
+FIELDSTORE and reads it as a FIELDLOAD, so the place is the receiver's PATH extended by the field's
+name. The side cars keep an attribute in the receiver's NAMESPACE and address it by name -- an
+ARRAYSTORE and an ARRAYLOAD whose index is the attribute's NAME -- so the place is the receiver's
+PATH extended by that name. The same program is therefore a field in one language and a keyed access
+in another, and a tracker that knows only one of them is silent in the other.
 
 **The value AT THE ACCESS, and not the join of every value the index was given.** The upper bound
 asks one question -- can the index reach past the end? -- and it asks it of the value the program
@@ -556,10 +573,10 @@ Two things the rule deliberately does NOT say:
   rule cannot claim an index is out of bounds when it does not know how long the array is. An array
   that arrives as a PARAMETER is the one case that has an answer, and the answer is asked at the
   call: the caller knows the length.
-- **The receiver is part of the key.** Two objects with two different lengths in the same field name
-  do not share one, and a receiver that is reassigned forgets the lengths of the places it used to
-  hold: the same name can name a different object later on, and the length that belonged to the old
-  one is a fact about an array that is no longer there.
+- **The root is part of the path.** Two objects with two different lengths in the same member do not
+  share one, and a receiver that is reassigned forgets the lengths of the places it used to hold: the
+  same name can name a different object later on, and the length that belonged to the old one is a
+  fact about an array that is no longer there.
 - **An index nobody can bound says nothing about the upper bound.** The rule compares a number with
   the length, and an index with no number cannot be compared. That is the taint rule's business --
   `dfa-taint-unchecked-array-index` is the rule that says "this index came from outside".
@@ -584,6 +601,13 @@ stays inside is not, the receiver slot of an instance method does not shift the 
 callee nobody calls is silent, a caller that does not know the length is silent, a copy of the
 parameter's array is the same array, and a variable that holds two arrays of two lengths has no
 length at all.
+`ArrayBoundsNestedFieldLengthTest` (in `plumb-dfa`) pins the NESTED place: the array is put in
+`outer.inner.data` and read back, and the length reaches the reader; the chain is three deep and
+the length still reaches; and the controls say that an index inside the array is silent, that two
+objects with two lengths do not share one, that a replaced middle field forgets its members, that a
+reassigned root forgets its places, and that a nested field filled by another method has no length
+here. `NestedAttributeArrayLengthE2ETest` (in `plumb-main`) runs the same claim as a real scan, in
+the four side car languages.
 
 ### 3.3 Points-to analysis (points-to)
 
