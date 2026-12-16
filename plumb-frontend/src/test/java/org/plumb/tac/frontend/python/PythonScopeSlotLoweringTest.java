@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.plumb.tac.ir.TacFunction;
+import org.plumb.tac.ir.TacGuard;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
 import org.plumb.tac.ir.TacType;
@@ -47,6 +48,19 @@ import org.plumb.tac.ir.TacType;
  * owner stands for the scope, and the field's name is the name inside it. The engine's
  * cross-function field tracker is the fact that carries a value from one function to another, so a
  * write and a read that name the same owner are the same location.
+ *
+ * <h2>Why a name NOBODY ELSE can see is not a slot</h2>
+ *
+ * <p>A slot exists so that a value can be seen by the scopes AROUND the one that writes it: the
+ * module's own names live in the module's scope because a function of the module may read them as
+ * globals. A name that no function of the module reads is the module's own local variable, and
+ * nothing around the module can see it.
+ *
+ * <p>And it matters that it is a local rather than a slot: reading a slot produces a FRESH
+ * TEMPORARY every time, so a guard on the value and the use of the value would be two variables and
+ * the guard would say nothing about the use. A name the module keeps to itself is held in a
+ * variable, so the guard and the use name the SAME variable -- which is what lets the engine's
+ * guard reach the use.
  *
  * <h2>Why the OWNER's NAME has to start with an upper-case letter</h2>
  *
@@ -118,6 +132,24 @@ class PythonScopeSlotLoweringTest {
       def use():
           CACHE = 2
           return CACHE
+      """;
+
+  /** A module's name that no function of the module reads. */
+  private static final String MODULE_ONLY =
+      """
+      CACHE = 1
+
+      ITEMS = [1, 2, 3]
+      """;
+
+  /** A module's name that the module itself guards on, and then uses as an index. */
+  private static final String MODULE_GUARDED =
+      """
+      ITEMS = [1, 2, 3]
+      index = 1
+
+      if index >= 0:
+          ITEMS[index] = 7
       """;
 
   @Test
@@ -243,6 +275,10 @@ class PythonScopeSlotLoweringTest {
         CACHE = 1
 
 
+        def use():
+            return CACHE
+
+
         class Holder:
             CACHE = 2
         """;
@@ -252,13 +288,93 @@ class PythonScopeSlotLoweringTest {
 
     TacInstruction moduleWrite = PythonTestSupport.fieldStoreOf(module, "CACHE");
     TacInstruction classWrite = PythonTestSupport.fieldStoreOf(body, "CACHE");
-    assertThat(moduleWrite).as("the module's own name must be a slot").isNotNull();
+    assertThat(moduleWrite)
+        .as("the module's own name is read by a function of the module, so it is a slot")
+        .isNotNull();
     assertThat(classWrite).as("the class body's own name must be a slot").isNotNull();
     assertThat(ownerTypeNameOf(classWrite))
         .as(
             "the module's scope and the class's scope are two scopes, and the tracker keys on the"
                 + " owner's type, so they must not share one")
         .isNotEqualTo(ownerTypeNameOf(moduleWrite));
+  }
+
+  @Test
+  @DisplayName("a module's name that no inner scope touches is the module's own variable")
+  void aModulesNameNoInnerScopeTouchesIsItsOwnVariable(@TempDir Path directory) throws IOException {
+    List<TacFunction> functions = PythonTestSupport.translateAll(directory, MODULE_ONLY);
+    TacFunction module = PythonTestSupport.functionNamed(functions, "<module>");
+
+    assertThat(module).as("the module's own code must be in the stream").isNotNull();
+
+    assertThat(PythonTestSupport.fieldStoreOf(module, "CACHE"))
+        .as(
+            "no function of the module reads the name, so nothing around the module can see it: a"
+                + " slot would only turn every read of it into a fresh temporary")
+        .isNull();
+    assertThat(PythonTestSupport.moveTo(module, "CACHE"))
+        .as("so the module holds the value in a variable of its own, the way a local is held")
+        .isNotNull();
+  }
+
+  @Test
+  @DisplayName("the guard and the use of a module's name name the same variable")
+  void theGuardAndTheUseOfAModulesNameNameTheSameVariable(@TempDir Path directory)
+      throws IOException {
+    List<TacFunction> functions = PythonTestSupport.translateAll(directory, MODULE_GUARDED);
+    TacFunction module = PythonTestSupport.functionNamed(functions, "<module>");
+
+    assertThat(module).as("the module's own code must be in the stream").isNotNull();
+
+    TacInstruction branch = theCompareBranchOf(module);
+    TacInstruction store = theArrayStoreOf(module, "ITEMS");
+    assertThat(branch).as("the module's branch must be in the stream").isNotNull();
+    assertThat(store).as("the module's store must be in the stream").isNotNull();
+
+    assertThat(operandNameOf(branch.guard.subject()))
+        .as(
+            "the guard is about the name itself, so it names the variable the name is held in --"
+                + " a fresh temporary would make the guard and the use two variables")
+        .isEqualTo("index");
+    assertThat(operandNameOf(store.lhs2))
+        .as(
+            "and the index is that same variable, so the guard the program wrote says something"
+                + " about the index it wrote")
+        .isEqualTo("index");
+  }
+
+  /** The branch that compares two values, or null when the function has none. */
+  private static TacInstruction theCompareBranchOf(TacFunction function) {
+    for (TacInstruction instruction : function.instructions()) {
+      if (instruction.kind == TacInstruction.Kind.BRANCH
+          && instruction.guard != null
+          && instruction.guard.kind() == TacGuard.Kind.COMPARE) {
+        return instruction;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The store into the named array, or null when the function has none.
+   *
+   * <p>The array is named and not the one a list literal builds: a literal is stored into a
+   * TEMPORARY, so the first store of the function would be a store of the literal and not the store
+   * the program wrote.
+   */
+  private static TacInstruction theArrayStoreOf(TacFunction function, String arrayName) {
+    for (TacInstruction instruction : function.instructions()) {
+      if (instruction.kind == TacInstruction.Kind.ARRAYSTORE
+          && arrayName.equals(operandNameOf(instruction.lhs1))) {
+        return instruction;
+      }
+    }
+    return null;
+  }
+
+  /** The name of the variable an operand is, or null. */
+  private static String operandNameOf(TacOperand operand) {
+    return operand instanceof TacOperand.TacVar variable ? variable.name() : null;
   }
 
   @Test

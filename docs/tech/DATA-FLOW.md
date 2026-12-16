@@ -536,10 +536,10 @@ is still a length. So the rule keeps two facts about a variable -- that it HOLDS
 that length IS -- and the first one does not wait for the second.
 
 **The length travels through a PLACE as well.** A place can hold a length the way a variable can:
-`n = data.length` puts one into the place, and the read of the place takes it out again. Python
-keeps a module-level variable in the SCOPE OBJECT, so the store and the read are a place and not a
-variable -- and a length tracked per variable alone stops at the store, and the rule goes on saying
-"the index may be negative" about a length.
+`n = data.length` puts one into the place, and the read of the place takes it out again. A name the
+module SHARES with a function of its own lives in the SCOPE OBJECT, so the store and the read are a
+place and not a variable -- and a length tracked per variable alone stops at the store, and the rule
+goes on saying "the index may be negative" about a length.
 
 **The length is read three ways.** Java reads the member "length" on the array (a FIELDLOAD whose
 field is "length"), the side cars read the attribute of the same name in the receiver's namespace (an
@@ -606,6 +606,21 @@ index of 7 the arm cannot run -- and the access inside it is not a finding. The 
 for a comparison and stop there, so a compound condition left its arm alive in the analysis and the
 code that cannot run was still reported.
 
+**A name the MODULE keeps to itself is a variable, and a guard on it reaches its use.** Python's
+module level is a scope like any other, and a name bound there is a global: a function of the module
+may read it. The side car therefore keeps such a name in the module's scope object -- a SLOT -- so
+that the function can read it, and reading a slot produces a FRESH TEMPORARY every time. At the
+module level that made the guard and the use of the name two different variables, so a guard the
+program had written (`if index >= 0:`) said nothing about the index that followed it, and the rule
+reported an index the program had already proved to be in range. The same held for the chained
+comparison Python writes as one guard (`if 0 <= index < len(items):`).
+
+The slot exists for the names an inner scope TOUCHES: a function that reads the name as a global, a
+class body that reads it, a function that writes it by `global`. A name that no inner scope touches
+is the module's own local variable, and it is held in a variable -- so the guard and the use name
+the SAME variable, and the guard reaches the use. The rule for a slot is therefore: a name is a slot
+when something around it can see it, and a plain variable when nothing can.
+
 The join is the fallback, and not the live range: the live range is narrowed in place by the guards,
 so `if (data >= 0)` leaves it at `[0, MAX]`, and a rule that read the largest value of that would
 report the very guard the programmer wrote to keep the index in range. The guards are not
@@ -662,8 +677,15 @@ upper bound, because it does not know the number, and it still says nothing abou
 because a length it cannot number is never negative.
 `ArrayLengthValueE2ETest` (in `plumb-main`) runs the same claim as a real scan, in the four side car
 languages -- and in Python it runs it twice, once inside a class and once at the MODULE level, where
-the variable lives in the scope object -- and adds the control: a `count` of the program's own is
+the names are the module's own -- and adds the control: a `count` of the program's own is
 not the builtin's length.
+`PythonScopeSlotLoweringTest` (in `plumb-frontend`) pins the SHAPE of the module's scope: a name
+that no inner scope touches is held in a variable, the guard on it and the use of it name that same
+variable, and a name a function of the module reads is still a slot -- so the value still crosses
+into the function. `PythonModuleScopeE2ETest` (in `plumb-main`) runs the same claim as a real scan:
+a guard on a module-level name reaches the index, a chained comparison reaches it too, an index with
+no guard at all is still reported, and a name a function reads still carries its value into the
+function.
 
 ### 3.3 Points-to analysis (points-to)
 

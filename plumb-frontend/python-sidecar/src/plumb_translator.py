@@ -954,6 +954,41 @@ class Translator:
                 )
                 self.read_class_slots(node, class_path)
         self.promote_cells(tree)
+        self.prune_module_slots(tree)
+
+    def prune_module_slots(self, tree):
+        """A module-level name that no inner scope touches does not need a slot.
+
+        <p>A slot is a named location in a scope, and it exists so that a value
+        can be seen by the scopes AROUND the one that writes it: the module's own
+        names live in the module's scope because a function of the module may
+        read them as globals. A name no function reads is the module's own
+        local variable, and nothing else can see it.
+
+        <p>Reading such a name through the scope object turns every read into a
+        FRESH TEMPORARY -- so a guard on the value and the use of the value are
+        two variables, and the guard says nothing about the use. The value is
+        then a local variable like any other, and the guard reaches it.
+
+        <p>The names that stay are the ones an inner scope touches: a function
+        that reads the name as a global, a class body that reads it, and a
+        function that writes it by ``global``. Those are the reads and the
+        writes the slot exists for.
+        """
+        module = self.own_slots.get(tree)
+        if not module:
+            return
+        identity = self.module_scope_identity()
+        shared = set()
+        for node, outer in self.outer_slots.items():
+            if node is tree:
+                continue
+            for name, owner in outer.items():
+                if owner == identity:
+                    shared.add(name)
+        for name in list(module):
+            if name not in shared:
+                del module[name]
 
     def read_function_slots(self, node):
         """Read the slots one function's names live in.

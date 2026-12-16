@@ -81,7 +81,7 @@ class ArrayLengthValueE2ETest {
               b[n] = 7
       """;
 
-  /** The length is read into a MODULE-level variable -- which Python keeps in the scope. */
+  /** The length is read into a MODULE-level variable -- the module's own name. */
   private static final String PYTHON_MODULE_INSIDE =
       """
       a = [1, 2, 3, 4]
@@ -223,21 +223,21 @@ class ArrayLengthValueE2ETest {
   }
 
   @Test
-  @DisplayName("Python: the length survives the scope object")
-  void pythonTheLengthSurvivesTheScopeObject() throws Exception {
+  @DisplayName("Python: the length survives at the module level")
+  void pythonTheLengthSurvivesAtTheModuleLevel() throws Exception {
     assumeTrue(pythonAvailable(), "the Python front end needs a Python 3 interpreter");
     String inside = scan("length_value_module_inside.py", PYTHON_MODULE_INSIDE);
     String atEnd = scan("length_value_module_at_end.py", PYTHON_MODULE_AT_END);
 
     assertThat(inside)
         .as(
-            "the length is kept in the scope object, so the index that reads it back is still the"
-                + " length of a four-element array, and it indexes a ten-element array")
+            "the module keeps the length in a name of its own, so the index that reads it back is"
+                + " still the length of a four-element array, and it indexes a ten-element array")
         .doesNotContain(RULE);
     assertThat(atEnd)
         .as(
-            "the length is kept in the scope object, so the index that reads it back is still the"
-                + " length of a four-element array, and it indexes a four-element array")
+            "the module keeps the length in a name of its own, so the index that reads it back is"
+                + " still the length of a four-element array, and it indexes a four-element array")
         .contains(RULE);
   }
 
