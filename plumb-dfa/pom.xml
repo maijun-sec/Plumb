@@ -803,6 +803,16 @@
                              as a receiver, the call the analysis knows nothing about, the call of
                              a name the module declares itself, and the Java method. -->
                         <include>org/plumb/dfa/checkers/taint/ConstructedObjectIsNotNullTest.java</include>
+                        <!-- CWE-476: the receiver of a black-box call is dereferenced by that
+                             call. The rule doubts every value that arrives from a call, and a
+                             member call on such a value dereferences it, whatever the callee
+                             is. The rule ignored every black box in a language the API catalogue
+                             does not cover, so the receiver was never checked there. The test
+                             pins the member call on a value from a call, and the controls: the
+                             argument of a free call, the guarded member call, the receiver the
+                             program wrote, the receiver the program made, and the Java
+                             receiver that was reported already. -->
+                        <include>org/plumb/dfa/checkers/taint/BlackBoxReceiverNullDerefTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds

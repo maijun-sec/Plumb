@@ -346,6 +346,15 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
         // The catalogue is the only source of the premise, and it answers for the languages
         // it declares.
         if (!catalogueSpeaksFor(fn, ctx)) {
+          // The RESULT's premise needs the catalogue: a black-box call's result may be
+          // absent only when the catalogue names the call. The RECEIVER's question is a
+          // different one, and the analysis answers it: the receiver is a variable the
+          // analysis already knows may be null, and a member call on it dereferences it.
+          //
+          // The receiver slot holds the OWNER's NAME for a call that has no receiver, so
+          // a call that dereferences nothing is not reported: the receiver has to be a
+          // variable for there to be anything to dereference.
+          checkDereference(ins, fn, ctx);
           return;
         }
         TacOperand.TacVar dest = asVar(ins.dest);

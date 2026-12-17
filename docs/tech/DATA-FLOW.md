@@ -2141,6 +2141,42 @@ method's result. The first three are silent and the last three are not. `Constru
 reported, while a call the analysis knows nothing about, a call of a name the module declares
 itself, and a Java method's result still are.
 
+### 6.19 The receiver of a black-box call is dereferenced by that call
+
+The null-dereference rule checks the receiver of every call it can see inside: a receiver that may
+be absent is reported. A call the engine cannot see inside is a BLACK BOX, and the rule stopped
+there -- in a language the API catalogue does not cover, a black box was ignored completely, the
+receiver included.
+
+**What a black box is.** A call whose callee the front end could not resolve: a library call, a
+call on a value whose type the program does not name. The side car lowers it as UNINTERPRETED, and
+the engine sees a call with no body. The rule's RESULT premise for such a call comes from the
+catalogue: a black-box result may be absent only when the catalogue names the call, in
+`nullable-return.calls` or in `nullable-return.false-calls`.
+
+**The RECEIVER's question is a different one.** The receiver is a value the ANALYSIS knows: a
+variable it has already learned may be absent. A member call on it dereferences it -- in every
+language here, because a member call reads a member of the receiver, and reading a member of
+nothing is the failure. So that answer needs no API knowledge at all, and the catalogue has nothing
+to say about it.
+
+**What the change does.** The black-box path checks the receiver even where the catalogue is
+silent. The receiver slot holds the OWNER's NAME for a call that has no receiver -- a free
+function, a static call -- so a call that dereferences nothing has no receiver to report: the
+receiver has to be a variable for there to be anything to dereference.
+
+**What it does not change.** The RESULT's premise is untouched: a black-box result may be absent
+only when the catalogue names the call, and a language the catalogue does not cover still has no
+absent black-box results. Only the receiver is checked, and only when the analysis already knows it
+may be absent -- a guard that proves the value is there still silences it.
+
+**Where it is pinned.** `BlackBoxReceiverNullDerefTest` (in `plumb-dfa`) pins the rule over six
+shapes: the member call on a value from a call, the argument of a free call, the guarded member
+call, the receiver the program wrote, the receiver the program made, and the Java receiver that was
+reported already. The first is reported and the rest are not. `BlackBoxReceiverNullDerefE2ETest`
+(in `plumb-main`) runs the same claim as a real scan: the Python member call is reported, the free
+call's argument is not, and the Java receiver still is.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:
