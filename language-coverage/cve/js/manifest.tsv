@@ -1,0 +1,11 @@
+cve_id	project	fix_commit	tag	files	cwe	summary
+CVE-2024-12905	mafintosh/tar-fs	1e4cc042b7a767a69c9728412d39d588519094f6	v3.0.6	index.js	CWE-22;CWE-59	An Improper Link Resolution Before File Access ("Link Following") and Improper Limitation of a Pathname to a Restricted Directory ("Path Traversal"). This vulnerability occurs when extracting a malici
+CVE-2024-21538	moxystudio/node-cross-spawn	085268352dcbcad8064c64c5efb25268b4023184	v7.0.4	lib/util/escape.js	CWE-1333	Versions of the package cross-spawn before 6.0.6, from 7.0.0 and before 7.0.5 are vulnerable to Regular Expression Denial of Service (ReDoS) due to improper input sanitization. An attacker can increas
+CVE-2024-37890	websockets/ws	3c56601092872f7d7566989f0e379271afd0e4a1	8.17.0	lib/websocket-server.js,lib/websocket.js	CWE-476	Denial of service when handling a request with many HTTP headers in ws
+CVE-2024-43799	pillarjs/send	9d2db99518b366d20783fe1c08a1b9bd418929ce	0.18.0	index.js	CWE-79	send vulnerable to template injection that can lead to XSS
+CVE-2024-45590	expressjs/body-parser	17529513673e39ba79886a7ce3363320cf1c0c50	1.20.2	lib/types/urlencoded.js	CWE-405	body-parser vulnerable to denial of service when url encoding is enabled
+CVE-2025-13158	apidoc/apidoc	d4685b5076383a4f68475b78f0e0d72d41b1b5d4	1.2.0	lib/core/workers/api_group.js,lib/core/workers/api_param_title.js,lib/core/workers/api_permission.js,lib/core/workers/api_use.js	?	?
+CVE-2025-23084	webpack/webpack-dev-server	195a7e6f7102e48725b1b1fbc3bb80c5df0efedf	v5.2.1	lib/Server.js	?	A vulnerability has been identified in Node.js, specifically affecting the handling of drive names in the Windows environment. Certain Node.js functions do not treat drive names as special on Windows.
+CVE-2025-27152	axios/axios	a9f7689b0c4b6d68c7f587c3aa376860da509d94	v1.8.1	lib/adapters/http.js	CWE-918	Possible SSRF and Credential Leakage via Absolute URL in axios Requests
+CVE-2025-7783	form-data/form-data	41996f5ac73a867046d48512cab62e64fc846dad	v4.0.3	lib/form_data.js	CWE-330	Usage of unsafe random function in form-data for choosing boundary
+CVE-2026-107723	nearform/fast-jwt	b351e31a755cdce457e0d25ce22b139bbcf469da	v6.2.4	src/decoder.js	CWE-1287	fast-jwt : Silent claim-validator bypass when JWT payload is a JSON array

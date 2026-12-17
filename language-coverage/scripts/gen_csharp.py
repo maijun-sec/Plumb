@@ -1,0 +1,506 @@
+# -*- coding: utf-8 -*-
+"""The C# case corpus: 24 cases.
+
+usage: gen_csharp.py
+"""
+import io
+import os
+import shutil
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths  # noqa: E402
+from corpus import manifest_for, write_manifest  # noqa: E402
+import naming  # noqa: E402
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+ROOT = os.path.join(paths.CASES, "csharp")
+
+CASES = {
+    "c01": [("C01ParamToSink.cs", """using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C01ParamToSink
+    {
+        public static void Run(string cmd)
+        {
+            Process.Start(cmd);
+        }
+    }
+}
+""")],
+    "c02": [("C02ReturnToSink.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C02ReturnToSink
+    {
+        static string Read()
+        {
+            return Environment.GetEnvironmentVariable("CMD") ?? "";
+        }
+
+        public static void Run()
+        {
+            string cmd = Read();
+            Process.Start(cmd);
+        }
+    }
+}
+""")],
+    "c03": [("C03FieldToSink.cs", """using System.Diagnostics;
+
+namespace Cases
+{
+    public class C03FieldToSink
+    {
+        private string cmd = "";
+
+        public void SetCmd(string value)
+        {
+            this.cmd = value;
+        }
+
+        public void Run()
+        {
+            Process.Start(this.cmd);
+        }
+    }
+}
+""")],
+    "c04": [("C04ListToSink.cs", """using System.Collections.Generic;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C04ListToSink
+    {
+        public static void Run(List<string> items)
+        {
+            string first = items[0];
+            Process.Start(first);
+        }
+    }
+}
+""")],
+    "c05": [("C05MapToSink.cs", """using System.Collections.Generic;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C05MapToSink
+    {
+        public static void Run(Dictionary<string, string> table)
+        {
+            string value = table["k"];
+            Process.Start(value);
+        }
+    }
+}
+""")],
+    "c06": [("C06VirtualToSink.cs", """using System.Diagnostics;
+
+namespace Cases
+{
+    public interface IRunner
+    {
+        void Run(string cmd);
+    }
+
+    public class Shell : IRunner
+    {
+        public void Run(string cmd)
+        {
+            Process.Start(cmd);
+        }
+    }
+
+    public static class C06VirtualToSink
+    {
+        public static void Go(IRunner runner, string cmd)
+        {
+            runner.Run(cmd);
+        }
+    }
+}
+""")],
+    "c07": [("C07SinkFile.cs", """using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C07SinkFile
+    {
+        public static void Run()
+        {
+            string cmd = C07HelperFile.Read();
+            Process.Start(cmd);
+        }
+    }
+}
+"""), ("C07HelperFile.cs", """using System;
+
+namespace Cases
+{
+    public static class C07HelperFile
+    {
+        public static string Read()
+        {
+            return Environment.GetEnvironmentVariable("CMD") ?? "";
+        }
+    }
+}
+""")],
+    "c08": [("C08SinkFile.cs", """using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C08SinkFile
+    {
+        public static void Run(C08Holder holder)
+        {
+            Process.Start(holder.Cmd);
+        }
+    }
+}
+"""), ("C08Holder.cs", """using System;
+
+namespace Cases
+{
+    public class C08Holder
+    {
+        public string Cmd = Environment.GetEnvironmentVariable("CMD") ?? "";
+
+        // A type with no method at all yields NO function, and a file that
+        // yields no function is recorded as "not analysed" rather than as
+        // "clean".  The getter gives the file a function to analyse.
+        public string Read()
+        {
+            return Cmd;
+        }
+    }
+}
+""")],
+    "c09": [("C09TwoInstances.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public class Box
+    {
+        public string Cmd = "";
+    }
+
+    public static class C09TwoInstances
+    {
+        public static void Run()
+        {
+            Box tainted = new Box { Cmd = Environment.GetEnvironmentVariable("CMD") ?? "" };
+            Box clean = new Box { Cmd = "ls" };
+            Process.Start(clean.Cmd);
+        }
+    }
+}
+""")],
+    "c10": [("C10Polymorphic.cs", """using System.Diagnostics;
+
+namespace Cases
+{
+    public class Base
+    {
+        public virtual void Handle(string value)
+        {
+        }
+    }
+
+    public class Child : Base
+    {
+        public override void Handle(string value)
+        {
+            Process.Start(value);
+        }
+    }
+
+    public static class C10Polymorphic
+    {
+        public static void Run(Base target, string cmd)
+        {
+            target.Handle(cmd);
+        }
+    }
+}
+""")],
+    "c11": [("C11BranchJoin.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C11BranchJoin
+    {
+        public static void Run(bool flag)
+        {
+            string cmd;
+            if (flag)
+            {
+                cmd = Environment.GetEnvironmentVariable("CMD") ?? "";
+            }
+            else
+            {
+                cmd = "ls";
+            }
+            Process.Start(cmd);
+        }
+    }
+}
+""")],
+    "c12": [("C12ReassignedClean.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C12ReassignedClean
+    {
+        public static void Run()
+        {
+            string cmd = Environment.GetEnvironmentVariable("CMD") ?? "";
+            cmd = "ls";
+            Process.Start(cmd);
+        }
+    }
+}
+""")],
+    "c13": [("C13LoopCarried.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C13LoopCarried
+    {
+        public static void Run()
+        {
+            string cmd = "ls";
+            for (int i = 0; i < 3; i++)
+            {
+                cmd = Environment.GetEnvironmentVariable("CMD") ?? "";
+            }
+            Process.Start(cmd);
+        }
+    }
+}
+""")],
+    "c14": [("C14TryCatch.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C14TryCatch
+    {
+        public static void Run()
+        {
+            string cmd = Environment.GetEnvironmentVariable("CMD") ?? "";
+            try
+            {
+                Process.Start(cmd);
+            }
+            catch (Exception)
+            {
+                Process.Start(cmd);
+            }
+        }
+    }
+}
+""")],
+    "c15": [("C15SqlSink.cs", """using System.Data.SqlClient;
+
+namespace Cases
+{
+    public static class C15SqlSink
+    {
+        public static void Run(SqlConnection connection, string name)
+        {
+            SqlCommand command = new SqlCommand("SELECT * FROM users WHERE name = '" + name + "'", connection);
+            command.ExecuteNonQuery();
+        }
+    }
+}
+""")],
+    "c16": [("C16ResponseWrite.cs", """using System.IO;
+
+namespace Cases
+{
+    public static class C16ResponseWrite
+    {
+        public static void Run(TextWriter writer, string name)
+        {
+            writer.Write("<p>" + name + "</p>");
+        }
+    }
+}
+""")],
+    "c17": [("C17OobTaintedIndex.cs", """namespace Cases
+{
+    public static class C17OobTaintedIndex
+    {
+        public static void Run(int[] data, int length)
+        {
+            int value = data[length];
+            System.Console.WriteLine(value);
+        }
+    }
+}
+""")],
+    "c18": [("C18OobConstant.cs", """namespace Cases
+{
+    public static class C18OobConstant
+    {
+        public static void Run()
+        {
+            int[] data = new int[] { 1, 2, 3 };
+            int value = data[5];
+            System.Console.WriteLine(value);
+        }
+    }
+}
+""")],
+    "c19": [("C19NullDeref.cs", """namespace Cases
+{
+    public class Holder
+    {
+        public string Cmd = "";
+    }
+
+    public static class C19NullDeref
+    {
+        static Holder Maybe()
+        {
+            return null;
+        }
+
+        public static void Run()
+        {
+            Holder value = Maybe();
+            string cmd = value.Cmd;
+            System.Console.WriteLine(cmd);
+        }
+    }
+}
+""")],
+    "c20": [("C20NullChecked.cs", """namespace Cases
+{
+    public class Holder
+    {
+        public string Cmd = "";
+    }
+
+    public static class C20NullChecked
+    {
+        static Holder Maybe()
+        {
+            return null;
+        }
+
+        public static void Run()
+        {
+            Holder value = Maybe();
+            if (value == null)
+            {
+                return;
+            }
+            string cmd = value.Cmd;
+            System.Console.WriteLine(cmd);
+        }
+    }
+}
+""")],
+    "c21": [("C21FunctionValue.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C21FunctionValue
+    {
+        public static void Run(string cmd)
+        {
+            Action<string> action = value => Process.Start(value);
+            action(cmd);
+        }
+    }
+}
+""")],
+    "c22": [("C22TwoHops.cs", """using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C22TwoHops
+    {
+        static string First(string value)
+        {
+            return value;
+        }
+
+        static string Second(string value)
+        {
+            return First(value);
+        }
+
+        public static void Run(string cmd)
+        {
+            Process.Start(Second(cmd));
+        }
+    }
+}
+""")],
+    "c23": [("C23ControlLiteral.cs", """using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C23ControlLiteral
+    {
+        public static void Run()
+        {
+            Process.Start("ls -la");
+        }
+    }
+}
+""")],
+    "c24": [("C24ControlNonSink.cs", """namespace Cases
+{
+    public static class C24ControlNonSink
+    {
+        public static string Run(string cmd)
+        {
+            return cmd.ToUpper();
+        }
+    }
+}
+""")],
+}
+
+
+def main():
+    if os.path.isdir(ROOT):
+        shutil.rmtree(ROOT)
+    os.makedirs(ROOT)
+    count = 0
+    for case_id in sorted(CASES):
+        for name, source in CASES[case_id]:
+            # Every case's TYPE names carry the case id: the cases share one
+            # namespace, and two types of the same name in one namespace do
+            # not compile.
+            source = naming.rename(source, case_id.upper(), naming.CSHARP_IDS)
+            with io.open(os.path.join(ROOT, name), "w", encoding="utf-8",
+                         newline="\n") as handle:
+                handle.write(source)
+            count += 1
+    print("%s: %d cases, %d files" % (ROOT, len(CASES), count))
+    # The SQL case is not applicable here: the front end's reference
+    # assemblies do not carry System.Data.SqlClient, so the sink's type
+    # cannot be resolved and the file is not analysed at all.
+    write_manifest(ROOT, manifest_for(sql=False, xss=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

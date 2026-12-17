@@ -1,0 +1,13 @@
+cve_id	project	fix_commit	tag	files	cwe	summary
+CVE-2024-34064	pallets/jinja	0668239dc6b44ef38e7a6c9f91f312fd4ca581cb	3.1.3	src/jinja2/filters.py	CWE-79	Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter
+CVE-2024-34069	pallets/werkzeug	3386395b24c7371db11a5b8eaac0c91da5362692	3.0.2	src/werkzeug/debug/__init__.py,src/werkzeug/sansio/utils.py	CWE-352	Werkzeug debugger vulnerable to remote execution when interacting with attacker controlled domain
+CVE-2024-42005	django/django	32ebcbf2e1fe3e5ba79a6554a167efce81f7422d	5.0.7	django/db/models/sql/query.py	CWE-89	Django SQL injection vulnerability
+CVE-2024-45230	django/django	022ab0a75c76ab2ea31dfcc5f2cf5501e378d397	5.1	django/utils/html.py	CWE-120;CWE-400	Django vulnerable to denial-of-service attack via the urlize() and urlizetrunc() template filters
+CVE-2024-47081	psf/requests	96ba401c1296ab1dda74a2365ef36d88f7d144ef	v2.32.3	src/requests/utils.py	CWE-522	Requests vulnerable to .netrc credentials leak via malicious URLs
+CVE-2024-49766	pallets/werkzeug	2767bcb10a7dd1c297d812cc5e6d11a474c1f092	3.0.5	src/werkzeug/security.py	CWE-22	Werkzeug safe_join not safe on Windows
+CVE-2024-56326	pallets/jinja	48b0687e05a5466a91cd5812d604fa37ad0943b4	3.1.4	src/jinja2/sandbox.py	CWE-693	Jinja has a sandbox breakout through indirect reference to format method
+CVE-2024-6345	pypa/setuptools	88807c7062788254f654ea8c03427adc859321f0	v69.5.1	setuptools/package_index.py	CWE-94	setuptools vulnerable to Command Injection via package URL
+CVE-2024-8309	langchain-ai/langchain	64c317eba05fbac0c6a6fc5aa192bc0d7130972e	?	libs/community/langchain_community/chains/graph_qa/arangodb.py,libs/community/langchain_community/chains/graph_qa/cypher.py	CWE-74;CWE-89	Langchain SQL Injection vulnerability
+CVE-2025-53643	aio-libs/aiohttp	e8d774f635dc6d1cd3174d0e38891da5de0e2b6a	v3.12.13	aiohttp/http_parser.py,aiohttp/multipart.py	CWE-444	 AIOHTTP is vulnerable to HTTP Request/Response Smuggling through incorrect parsing of chunked trailer sections
+CVE-2025-54121	encode/starlette	9f7ec2eb512fcc3fe90b43cb9dd9e1d08696bec1	0.47.1	starlette/datastructures.py	CWE-770	Starlette has possible denial-of-service vector when parsing large files in multipart forms
+CVE-2025-8869	pypa/pip	f2b92314da012b9fffa36b3f3e67748a37ef464a	25.2	src/pip/_internal/utils/unpacking.py	CWE-59	pip's fallback tar extraction doesn't check symbolic links point to extraction directory

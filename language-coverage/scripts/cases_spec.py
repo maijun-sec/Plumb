@@ -1,0 +1,65 @@
+# -*- coding: utf-8 -*-
+"""The case catalogue: 24 cases per language, shared across the languages.
+
+Every case has an id, the CAPABILITY it exercises, the RULE kind it targets,
+what the engine is EXPECTED to do, and a one-line description of the shape.
+The languages differ in syntax, not in intent, so the same id means the same
+shape in every language.
+
+  capability : interproc | crossfile | points-to | domain | rule | funcvalue | control
+  rule       : which defect class the flow targets (command / sql / xss / oob / null)
+  expect     : finding | none
+"""
+
+CASES = [
+    ("c01", "interproc", "command", "finding",
+     "a parameter reaches the command sink"),
+    ("c02", "interproc", "command", "finding",
+     "a helper's return value reaches the command sink"),
+    ("c03", "interproc", "command", "finding",
+     "a field written by a setter reaches the command sink"),
+    ("c04", "interproc", "command", "finding",
+     "a list element reaches the command sink"),
+    ("c05", "interproc", "command", "finding",
+     "a map value reaches the command sink"),
+    ("c06", "interproc", "command", "finding",
+     "a virtual call reaches the command sink through the abstract type"),
+    ("c07", "crossfile", "command", "finding",
+     "a helper in another file reaches the command sink"),
+    ("c08", "crossfile", "command", "finding",
+     "a field set in another file reaches the command sink"),
+    ("c09", "points-to", "command", "none",
+     "two instances of one class: only the tainted one is used at the sink"),
+    ("c10", "points-to", "command", "finding",
+     "a polymorphic receiver passes the tainted value to the concrete type"),
+    ("c11", "domain", "command", "finding",
+     "the value is tainted on one branch and the sink is on that branch"),
+    ("c12", "domain", "command", "none",
+     "the value is tainted and then replaced by a clean one before the sink"),
+    ("c13", "domain", "command", "finding",
+     "the value is tainted inside a loop and used after the loop"),
+    ("c14", "domain", "command", "finding",
+     "the value is tainted in a try and used in the catch"),
+    ("c15", "rule", "sql", "finding",
+     "the tainted value reaches the SQL sink"),
+    ("c16", "rule", "xss", "finding",
+     "the tainted value reaches the response write"),
+    ("c17", "rule", "oob", "finding",
+     "an index derived from a tainted length reaches the array access"),
+    ("c18", "rule", "oob", "finding",
+     "a constant index is one past the end of the array"),
+    ("c19", "rule", "null", "finding",
+     "a method that may return null is dereferenced"),
+    ("c20", "rule", "null", "none",
+     "the value is null-checked before it is dereferenced"),
+    ("c21", "funcvalue", "command", "finding",
+     "a callback passed as a value carries the taint into the sink"),
+    ("c22", "interproc", "command", "finding",
+     "the taint crosses two calls before it reaches the sink"),
+    ("c23", "control", "command", "none",
+     "the sink's argument is a literal"),
+    ("c24", "control", "command", "none",
+     "the tainted value reaches a call that is not a sink"),
+]
+
+BY_ID = {case[0]: case for case in CASES}

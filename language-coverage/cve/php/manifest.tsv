@@ -1,0 +1,14 @@
+cve_id	project	fix_commit	tag	files	cwe	summary
+CVE-2024-22640	tecnickcom/TCPDF	05f3a28f4a7905019469e040cf77e53d6aa7f679	?	include/tcpdf_colors.php	CWE-1333	TCPDF vulnerable to Regular Expression Denial of Service
+CVE-2024-32877	yiisoft/yii2	62d081f18c3602d09e7d075bba3a0ca5c313f0b4	?	framework/web/ErrorHandler.php	CWE-79	Reflected Cross-site Scripting in yiisoft/yii2 Debug mode
+CVE-2024-45411	twigphp/Twig	11f68e2aeb526bfaf638e30d4420d8a710f3f7c6	?	src/Extension/CoreExtension.php	CWE-693	Twig has a possible sandbox bypass
+CVE-2024-4990	yiisoft/yii2	628d406bfafb80fc32147837888c0057d89a021e	?	framework/base/Component.php	CWE-470	Unsafe Reflection in base Component class in yiisoft/yii2
+CVE-2024-50345	symfony/symfony	5a9b08e5740af795854b1b639b7d45b9cbfe8819	?	src/Symfony/Component/HttpFoundation/Request.php	CWE-601	Symfony vulnerable to open redirect via browser-sanitized URLs
+CVE-2024-51058	tecnickcom/TCPDF	bfa7d2b6d455ebf72ebe3d48fbd487ee5a1f6f3b	?	tcpdf.php	CWE-552	TCPDF Local File Inclusion vulnerability
+CVE-2024-51754	twigphp/Twig	2bb8c2460a2c519c498df9b643d5277117155a73	?	src/Extension/SandboxExtension.php,src/NodeVisitor/SandboxNodeVisitor.php	CWE-668	Twig has unguarded calls to `__toString()` when nesting an object into an array
+CVE-2024-56519	tecnickcom/TCPDF	c9f41cbb84880bdb4fc3e0a9d287214d1ac4d7f4	?	tcpdf.php	CWE-79	TCPDF lacks SVG sanitization
+CVE-2025-24374	twigphp/Twig	38576b12f05df3cc871bf68f39ccb46b418334a3	?	src/Node/Expression/Binary/NullCoalesceBinary.php	CWE-74	Twig security issue where escaping was missing when using null coalesce operator
+CVE-2025-24530	phpmyadmin/phpmyadmin	23c13a81709728089ff031e5b1c29b5e91baa6a7	?	libraries/classes/Table/Maintenance.php	CWE-79	phpMyAdmin XSS when checking tables
+CVE-2025-27515	laravel/framework	a4f7a8f9b83e21882abeef78c3174c66b0f4a26b	v10.48.28	src/Illuminate/Validation/Validator.php	CWE-155	Laravel has a File Validation Bypass
+CVE-2025-64500	symfony/symfony	9962b91b12bb791322fa73836b350836b6db7cac	?	src/Symfony/Component/HttpFoundation/Request.php	CWE-647	Symfony's incorrect parsing of PATH_INFO can lead to limited authorization bypass
+CVE-2026-108082	symfony/symfony	343a1772ce6ac03e48b228d2d7168d19750e3f36	?	src/Symfony/Component/HttpFoundation/HeaderUtils.php	CWE-1333	Symfony: ReDoS in HeaderUtils::split() Reachable Through the Cache-Control Request Header

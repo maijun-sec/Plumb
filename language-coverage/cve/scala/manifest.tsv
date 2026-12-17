@@ -1,0 +1,6 @@
+cve_id	project	fix_commit	tag	files	cwe	summary
+CVE-2025-66518	kyuubi-server	15d1b2a29b5588d1dd958890785c5be41f011e6d	?	kyuubi-server/src/main/scala/org/apache/kyuubi/engine/KyuubiApplicationManager.scala	CWE-27	Apache Kyuubi: Unauthorized directory access due to missing path normalization
+CVE-2026-23904	kyuubi-server	7067644e1bf469a761b0516ce73b432a2ebf9f9d	?	kyuubi-server/src/main/scala/org/apache/kyuubi/server/api/EngineUIProxyServlet.scala	CWE-923	Apache Kyuubi: Unrestricted access via Kyuubi engine-ui proxy
+CVE-2026-46682	akka-bbb-apps	?	?	akka-bbb-apps/src/main/scala/org/bigbluebutton/core/db/BreakoutRoomUserDAO.scala	?	?
+CVE-2026-52680	kyuubi-common	69e7167a946245afdf81c6f3996e07e319f39d69	?	kyuubi-common/src/main/scala/org/apache/kyuubi/Utils.scala	CWE-22;CWE-73	Apache Kyuubi: REST batch multipart upload path traversal allows controlled file write
+CVE-2026-62391	kyuubi-server	?	?	kyuubi-server/src/main/scala/org/apache/kyuubi/engine/KyuubiApplicationManager.scala,kyuubi-server/src/main/scala/org/apache/kyuubi/engine/spark/SparkProcessBuilder.scala	CWE-22;CWE-27	Apache Kyuubi: kyuubi.session.local.dir.allow.list bypass via unprefixed Spark file-conf aliases

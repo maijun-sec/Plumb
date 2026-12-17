@@ -1,0 +1,260 @@
+# -*- coding: utf-8 -*-
+"""The PHP case corpus: 24 cases.
+
+usage: gen_php.py
+"""
+import io
+import os
+import shutil
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths  # noqa: E402
+from corpus import manifest_for, write_manifest  # noqa: E402
+import naming  # noqa: E402
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+ROOT = os.path.join(paths.CASES, "php")
+
+CASES = {
+    "c01": [("c01_param_to_sink.php", """<?php
+function run($cmd) {
+    system($cmd);
+}
+""")],
+    "c02": [("c02_return_to_sink.php", """<?php
+function read() {
+    return $_ENV["CMD"] ?? "";
+}
+
+function run() {
+    $cmd = read();
+    system($cmd);
+}
+""")],
+    "c03": [("c03_field_to_sink.php", """<?php
+class Box {
+    public $cmd = "";
+
+    public function setCmd($value) {
+        $this->cmd = $value;
+    }
+
+    public function run() {
+        system($this->cmd);
+    }
+}
+""")],
+    "c04": [("c04_list_to_sink.php", """<?php
+function run($items) {
+    $first = $items[0];
+    system($first);
+}
+""")],
+    "c05": [("c05_map_to_sink.php", """<?php
+function run($table) {
+    $value = $table["k"];
+    system($value);
+}
+""")],
+    "c06": [("c06_virtual_to_sink.php", """<?php
+interface Runner {
+    public function run($cmd);
+}
+
+class Shell implements Runner {
+    public function run($cmd) {
+        system($cmd);
+    }
+}
+
+function go($runner, $cmd) {
+    $runner->run($cmd);
+}
+""")],
+    "c07": [("c07_sink_file.php", """<?php
+require_once __DIR__ . "/c07_helper_file.php";
+
+function run() {
+    $cmd = readHelper();
+    system($cmd);
+}
+"""), ("c07_helper_file.php", """<?php
+function readHelper() {
+    return $_ENV["CMD"] ?? "";
+}
+""")],
+    "c08": [("c08_sink_file.php", """<?php
+require_once __DIR__ . "/c08_holder.php";
+
+function run($holder) {
+    system($holder->cmd);
+}
+"""), ("c08_holder.php", """<?php
+class Holder {
+    public $cmd = "";
+}
+""")],
+    "c09": [("c09_two_instances.php", """<?php
+class Box {
+    public $cmd = "";
+}
+
+function run() {
+    $tainted = new Box();
+    $clean = new Box();
+    $tainted->cmd = $_ENV["CMD"] ?? "";
+    $clean->cmd = "ls";
+    system($clean->cmd);
+}
+""")],
+    "c10": [("c10_polymorphic.php", """<?php
+class Base {
+    public function handle($value) {
+    }
+}
+
+class Child extends Base {
+    public function handle($value) {
+        system($value);
+    }
+}
+
+function run($target, $cmd) {
+    $target->handle($cmd);
+}
+""")],
+    "c11": [("c11_branch_join.php", """<?php
+function run($flag) {
+    if ($flag) {
+        $cmd = $_ENV["CMD"] ?? "";
+    } else {
+        $cmd = "ls";
+    }
+    system($cmd);
+}
+""")],
+    "c12": [("c12_reassigned_clean.php", """<?php
+function run() {
+    $cmd = $_ENV["CMD"] ?? "";
+    $cmd = "ls";
+    system($cmd);
+}
+""")],
+    "c13": [("c13_loop_carried.php", """<?php
+function run() {
+    $cmd = "ls";
+    for ($i = 0; $i < 3; $i++) {
+        $cmd = $_ENV["CMD"] ?? "";
+    }
+    system($cmd);
+}
+""")],
+    "c14": [("c14_try_catch.php", """<?php
+function run() {
+    $cmd = $_ENV["CMD"] ?? "";
+    try {
+        system($cmd);
+    } catch (Throwable $e) {
+        system($cmd);
+    }
+}
+""")],
+    "c15": [("c15_sql_sink.php", """<?php
+function run($pdo, $name) {
+    $statement = $pdo->prepare("SELECT * FROM users WHERE name = '" . $name . "'");
+    $statement->execute();
+}
+""")],
+    "c16": [("c16_response_write.php", """<?php
+function run($name) {
+    echo "<p>" . $name . "</p>";
+}
+""")],
+    "c17": [("c17_oob_tainted_index.php", """<?php
+function run($data, $length) {
+    $value = $data[$length];
+    echo $value;
+}
+""")],
+    "c18": [("c18_oob_constant.php", """<?php
+function run() {
+    $data = [1, 2, 3];
+    $value = $data[5];
+    echo $value;
+}
+""")],
+    "c19": [("c19_null_deref.php", """<?php
+function run($json) {
+    $value = json_decode($json, true);
+    $item = $value["k"];
+    echo $item;
+}
+""")],
+    "c20": [("c20_null_checked.php", """<?php
+function run($json) {
+    $value = json_decode($json, true);
+    if ($value === null) {
+        return;
+    }
+    $item = $value["k"];
+    echo $item;
+}
+""")],
+    "c21": [("c21_function_value.php", """<?php
+function run() {
+    $items = [$_GET["cmd"]];
+    array_map(function ($item) {
+        system($item);
+    }, $items);
+}
+""")],
+    "c22": [("c22_two_hops.php", """<?php
+function first($value) {
+    return $value;
+}
+
+function second($value) {
+    return first($value);
+}
+
+function run($cmd) {
+    system(second($cmd));
+}
+""")],
+    "c23": [("c23_control_literal.php", """<?php
+function run() {
+    system("ls -la");
+}
+""")],
+    "c24": [("c24_control_non_sink.php", """<?php
+function run($cmd) {
+    $copy = strtoupper($cmd);
+    return $copy;
+}
+""")],
+}
+
+
+def main():
+    if os.path.isdir(ROOT):
+        shutil.rmtree(ROOT)
+    os.makedirs(ROOT)
+    count = 0
+    for case_id in sorted(CASES):
+        for name, source in CASES[case_id]:
+            # Every case's top-level names carry the case id, so the twenty-four
+            # cases can share one directory without overwriting each other.
+            source = naming.rename(source, case_id.upper(), naming.PHP_IDS)
+            with io.open(os.path.join(ROOT, name), "w", encoding="utf-8",
+                         newline="\n") as handle:
+                handle.write(source)
+            count += 1
+    print("%s: %d cases, %d files" % (ROOT, len(CASES), count))
+    write_manifest(ROOT, manifest_for(sql=False, xss=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

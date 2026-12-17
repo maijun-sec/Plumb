@@ -1,0 +1,6 @@
+cve_id	project	fix_commit	tag	files	cwe	summary
+CVE-2024-49580	ktor-client	5b4435feb012c309c6a6550b899e5130903b0fe7	?	ktor-client/ktor-client-core/common/src/io/ktor/client/plugins/cache/HttpCache.kt	?	?
+CVE-2025-29904	ktor-http	58054deba9aa3ed9bd98dad6d5a56f08d7fd81c8	?	ktor-http/ktor-http-cio/common/src/io/ktor/http/cio/HttpParser.kt	?	?
+CVE-2026-108714	kotlin-sdk-core	?	?	kotlin-sdk-core/src/commonMain/kotlin/io/modelcontextprotocol/kotlin/sdk/shared/WebSocketMcpTransport.kt,kotlin-sdk-server/src/commonMain/kotlin/io/modelcontextprotocol/kotlin/sdk/server/WebSocketMcpKtorServerExtensions.kt	?	?
+CVE-2026-129482	okhttp	?	?	okhttp/src/commonJvmAndroid/kotlin/okhttp3/CertificatePinner.kt	?	?
+CVE-2026-68762	ktor-shared	829c209d49cbc456e62d547b4368c01708dae713	?	ktor-shared/ktor-websockets/jvm/src/io/ktor/websocket/WebSocketDeflateExtension.kt	?	?
