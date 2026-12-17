@@ -2223,9 +2223,11 @@ stays where it was. The side car already took this view on the construction side
 name a built-in class for a shadowed name either -- so both sides of a built-in call now read the
 program's own binding first.
 
-**What it does not claim.** The side car still NAMES such a call after the built-in it shadows
-(`builtins.input/0`), so which body the engine reaches for it is unchanged by this round; what this
-round stops is the TYPE the side car states for it.
+**What it does not claim.** The side car states a built-in's type for a built-in and not for a
+name the program binds, and it names such a call after the program's own value rather than after the
+built-in it shadows -- so a call the program takes the name of never reaches this gate, and neither
+the sink catalogue nor the source catalogue claims it. What is left is the front end's own
+inference, which trusts annotations.
 
 **Where it is pinned.** `PythonValueTypeIsNotNullTest` (in `plumb-dfa`) pins the rule over eight
 shapes: the text a built-in returns, the number a built-in returns, the count a built-in returns,
@@ -2280,6 +2282,52 @@ return type, and a Java string from a call. The first is silent and the rest are
 `PythonMethodOfAValueTypeE2ETest` (in `plumb-main`) runs the same claim as a real scan: the result
 is silent, the absent value is reported, the class named after a value type is reported, and the
 taint still flows through the method call.
+
+### 6.22 A built-in the program owns is not the built-in the catalogue names
+
+A call is resolved by NAME, so a program that takes a built-in's name for its own means something
+else by it. Python decides the scope of a name when the function is compiled, so a local shadows
+the built-in for the whole body, and a name the MODULE binds is a global that every function of the
+module sees.
+
+**What the defect was.** The front end named such a call after the built-in it shadowed:
+`builtins.eval/1` for a program that declares its own `eval`. Two catalogues read that name. The
+SINK catalogue claims `builtins.eval` and `builtins.exec`, so the program's own function was
+reported as a code-injection sink. The SOURCE catalogue claims `builtins.input`, so the program's
+own `input()` was reported as where the user's input comes from -- and everything the program did
+with that value was reported as a flow the attacker controls.
+
+**Who owns a name.** The front end knows what the module declares and what each scope binds, so it
+can say who owns a name; the language's table of the built-ins says nothing about a name the program
+took for its own. The program takes a built-in's name in four ways: it declares a function of that
+name, it declares a class of that name, it binds the name to a value of its own, or the scope being
+lowered binds it -- a local, a parameter, an import.
+
+**What the front end does with such a call.** It is not named after the built-in. A call of a
+function the module declares is named after the module (`app.eval/1`), and a call of a value the
+program holds is a black box: the front end says so, because the engine cannot see inside it.
+
+**What the engine does with it.** A black box's result may be absent only when the catalogue names
+the call, and the catalogue cannot name this one: the front end names it after the program's own
+value, so no pattern of the language's table matches it. But the premise here is not the language's
+-- it is the program's own: a call of a name the program binds is a call of the program's own value,
+and the program may return None from it. So the engine asks the program whether it binds that name,
+and the doubt stays.
+
+**What it does not change.** The built-in nobody took for its own is still named after it and still
+carries the flow: `builtins.eval/1` is still a code-injection sink, and `builtins.input/0` is still
+where the user's input comes from. A method of a value type keeps the name of the type it belongs
+to (`str.strip/0`), because that name is the TYPE's and the program took no such name.
+
+**Where it is pinned.** `PythonShadowedBuiltinNameTest` (in `plumb-frontend`) pins the naming over
+six shapes: a function of the program that takes a built-in's name, the built-in itself, a local of
+that name, a name the module binds, a method of a value type, and the notice the front end gives
+when it cannot see inside the call. `PythonShadowedBuiltinSinkTest` (in `plumb-dfa`) pins the two
+catalogues: the program's own `eval` is silent and the built-in `eval` is reported, and the
+program's own `input` is silent and the built-in `input` still carries the flow.
+`PythonShadowedBuiltinDoubtTest` (in `plumb-dfa`) pins the doubt: a local of the built-in's name
+keeps it, a name the program binds nowhere does not, and the built-in nobody took for its own makes
+an object.
 
 ## 7. Number of rules
 

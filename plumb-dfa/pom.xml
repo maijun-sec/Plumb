@@ -830,6 +830,21 @@
                              type, a method of a list, a declared return type and a Java
                              string. -->
                         <include>org/plumb/dfa/checkers/taint/PythonMethodOfAValueTypeTest.java</include>
+                        <!-- CWE-94: a built-in the PROGRAM owns is not the built-in
+                             the catalogue names. The front end named a call after the
+                             built-in it shadowed, so the sink catalogue claimed the
+                             program's own function and the source catalogue claimed
+                             the program's own input(). The test pins the program's own
+                             eval and input, and the controls: the built-in eval and the
+                             built-in input. -->
+                        <include>org/plumb/dfa/checkers/taint/PythonShadowedBuiltinSinkTest.java</include>
+                        <!-- CWE-476: a call of a name the PROGRAM binds is a call of the
+                             program's own value, and the program may return None from it. The
+                             front end names such a call after the program's own value, so the
+                             catalogue cannot name it and the program is asked instead. The test
+                             pins the doubt, and the controls: a name the program binds nowhere,
+                             and the built-in nobody took for its own. -->
+                        <include>org/plumb/dfa/checkers/taint/PythonShadowedBuiltinDoubtTest.java</include>
                         <!-- CWE-129: a set has no subscript at all. The rule asks the
                              CONTAINER's kind, and a set is neither a mapping nor a
                              sequence: it has no __getitem__, so a subscript on it is a

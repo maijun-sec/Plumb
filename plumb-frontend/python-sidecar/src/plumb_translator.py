@@ -4757,17 +4757,20 @@ class Translator:
     def shadows_builtin(self, name):
         """Whether the PROGRAM binds this name, so the built-in is not the one meant.
 
-        <p>Two ways the program can take a built-in's name. The module may
-        declare a function of that name, or the scope being lowered may bind it
-        to a value of its own -- a local, a parameter, an import. Python decides
-        the scope of a name when the function is compiled, so a local shadows
-        the built-in for the WHOLE body.
+        <p>Four ways the program can take a built-in's name. The module may
+        declare a function or a class of that name, or bind the name to a value
+        of its own; or the scope being lowered may bind it -- a local, a
+        parameter, an import. Python decides the scope of a name when the
+        function is compiled, so a local shadows the built-in for the WHOLE body.
 
         <p>Either way the call is a call of the program's own value, and what it
-        returns is the program's own business: the language's table of the
-        built-in says nothing about it. So the table is not read for such a name.
+        returns and what it IS are the program's own business: the language's
+        table of the built-in says nothing about it. So the table is not read for
+        such a name, and the call is not NAMED after the built-in either.
         """
-        if name in self.defined_functions:
+        if name in self.defined_functions or name in self.defined_classes:
+            return True
+        if name in self.module_value_names:
             return True
         if self.state is not None and name in self.state.shadowed_names:
             return True
@@ -5100,7 +5103,15 @@ class Translator:
                 "resolved": True,
                 "reason": None,
             }
-        if name in BUILTIN_NAMES:
+        if name in BUILTIN_NAMES and not self.shadows_builtin(name):
+            # The PROGRAM may take a built-in's name for its own -- a function
+            # called `eval`, a local called `input` -- and then the name means
+            # the program's own value and not the built-in. Naming the call
+            # after the built-in would say it is the built-in, and the sink and
+            # the source catalogues read that name: the program's own function
+            # would be reported as a code-injection sink, and the program's own
+            # `input()` as where the user's input comes from. So the program is
+            # asked who owns the name first.
             return {
                 "owner": "builtins",
                 "method": name,
@@ -5154,6 +5165,11 @@ class Translator:
             }
         if name in self.imported_modules:
             reason = "this name is a module, so calling it could not be resolved"
+        elif name in BUILTIN_NAMES:
+            reason = (
+                "the program binds this name, so the call is a call of the program's own"
+                " value and not of the built-in of that name"
+            )
         else:
             reason = (
                 "the name is neither a builtin, nor an import, nor a function of this module"

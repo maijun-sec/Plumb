@@ -121,6 +121,17 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
   private final Set<String> programClassNames = new java.util.HashSet<>();
 
   /**
+   * The program whose bound names are cached here, and the names themselves.
+   *
+   * <p>A name the program BINDS is a name the program holds a value for: a local, a parameter, a
+   * value the module binds. The cache is keyed by the program for the same reason the class-name
+   * cache is: a checker instance lives across the functions of a run.
+   */
+  private TacProgram boundNamesProgram;
+
+  private final Set<String> programBoundNames = new java.util.HashSet<>();
+
+  /**
    * References that may currently be ABSENT, when the absence is false rather than null.
    *
    * <p>PHP has two ways of saying "there is nothing here": a lookup that finds nothing returns
@@ -366,7 +377,17 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
         //
         // The catalogue is the only source of the premise, and it answers for the languages
         // it declares.
-        if (!catalogueSpeaksFor(fn, ctx)) {
+        //
+        // There is ONE premise that does not come from the catalogue, because it is not a
+        // fact about the LANGUAGE but a fact about the PROGRAM: a call of a name the
+        // program binds is a call of the program's OWN value, and the program may return
+        // None from it. The front end names such a call after the program's own value
+        // and not after the built-in it took the name of, so the catalogue cannot name
+        // it -- and the program itself can.
+        TacOperand.TacVar dest = asVar(ins.dest);
+        if (programBindsTheName(ins, fn, ctx)) {
+          markCallResult(dest, ins.calleeSig);
+        } else if (!catalogueSpeaksFor(fn, ctx)) {
           // The RESULT's premise needs the catalogue: a black-box call's result may be
           // absent only when the catalogue names the call. The RECEIVER's question is a
           // different one, and the analysis answers it: the receiver is a variable the
@@ -377,9 +398,7 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
           // variable for there to be anything to dereference.
           checkDereference(ins, fn, ctx);
           return;
-        }
-        TacOperand.TacVar dest = asVar(ins.dest);
-        if (catalogueNames(ins.calleeSig, NULLABLE_RETURN_FAMILY, fn, ctx)) {
+        } else if (catalogueNames(ins.calleeSig, NULLABLE_RETURN_FAMILY, fn, ctx)) {
           markCallResult(dest, ins.calleeSig);
         } else if (catalogueNames(ins.calleeSig, FALSEABLE_RETURN_FAMILY, fn, ctx)) {
           markFalseableResult(dest, ins.calleeSig);
@@ -511,38 +530,6 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
   }
 
   /**
-   * Whether the call's result cannot be absent.
-   *
-   * <p>The premise this rule doubts a call's result on is "the callee is unknown". A call to one of
-   * the LANGUAGE's own built-ins is not unknown: the front end resolved it, and it stated the kind
-   * of the value the call produced. In Python that kind says the value cannot be absent, because
-   * Python's {@code str}, {@code bytes}, {@code int}, {@code bool}, {@code float}, {@code list} and
-   * {@code tuple} are VALUES -- {@code None} is a value of its own type, so a value of one of these
-   * kinds cannot be it.
-   *
-   * <p>So {@code text = input()} hands back a str, {@code text.strip()} dereferences a str, and
-   * there is nothing absent about it. The finding the rule reported there was a false positive: a
-   * method call on a value that cannot be None.
-   *
-   * <p><b>Why the call has to be a built-in.</b> The type of a call of the PROGRAM's own function
-   * comes from an annotation, and Python does not enforce its annotations -- a function declared
-   * {@code -> str} may return None all the same. The built-ins are the ones the language itself
-   * states, so only they answer for their result. A call of the program's own function is named
-   * after the module it is declared in, so the owner tells the two apart.
-   *
-   * <p><b>What this does not claim.</b> The front end's kind is trusted, so this gate is only as
-   * good as the front end's answer. The side car does not state a built-in's return type for a name
-   * the program binds itself -- a function of the module's own of that name, or a local, a
-   * parameter or an import that shadows it -- so a shadowed built-in never reaches this gate. What
-   * is left is the side car's own NAMING: such a call is still named after the built-in it shadows,
-   * so which body the engine reaches for it is unchanged. That is recorded as a known limit rather
-   * than papered over.
-   *
-   * @param ins the instruction
-   * @param fn the function it belongs to
-   * @return true when the call's result cannot be absent
-   */
-  /**
    * Whether the call is a METHOD of a Python value type, and so returns a value.
    *
    * <p>No method of Python's {@code str}, {@code bytes}, {@code int}, {@code bool} or {@code float}
@@ -632,6 +619,119 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
     return this.programClassNames.contains(name);
   }
 
+  /**
+   * Whether the call is of a name the PROGRAM binds.
+   *
+   * <p><b>Why this is a question about the program and not about the language.</b> The catalogue
+   * says which of the LANGUAGE's calls may hand back nothing: {@code json_decode} may return null,
+   * and the table names it. A call of a name the program binds is not one of the language's calls
+   * at all -- it is the program's own value -- and the language's table says nothing about it. The
+   * program does: it may return None from its own value, so the result may be absent.
+   *
+   * <p><b>Why the call has to be a FREE one.</b> The receiver slot tells the two apart: a free call
+   * passes the module it calls in that slot, and that is a CONSTANT, while a member call passes the
+   * RECEIVER, and that is a VARIABLE. A member call is a call of the RECEIVER's method, so a name
+   * the program binds says nothing about it -- {@code data.strip()} is a method of the receiver,
+   * and the receiver's method is not the program's own value.
+   *
+   * <p><b>Why the program is asked, and not the front end.</b> The front end knows the scopes; the
+   * program knows the bindings, and a binding is a name the program holds a value for. The names
+   * are read from the program itself: every name a variable of the program carries.
+   *
+   * @param ins the instruction
+   * @param fn the function it belongs to
+   * @param ctx the analysis context
+   * @return true when the program binds the name the call is of
+   */
+  private boolean programBindsTheName(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
+    if (ins == null || fn == null || ctx == null) return false;
+    if (fn.sourceLanguage() != SourceLanguage.PYTHON3) return false;
+    if (ins.args == null || ins.args.isEmpty()) return false;
+    // The receiver slot holds a CONSTANT for a free call and a VARIABLE for a member call.
+    if (ins.args.get(0) instanceof TacOperand.TacVar) return false;
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(ins.calleeSig);
+    if (parts == null) return false;
+    String name = parts.method();
+    if (name == null || name.isEmpty()) return false;
+    return boundNames(ctx).contains(name);
+  }
+
+  /**
+   * The names the program binds, by the program's own variables.
+   *
+   * <p>Every name a variable of the program carries is a name the program binds: a local, a
+   * parameter, a value the module binds. The set is cached by the program, because a checker
+   * instance lives across the functions of a run and the program is not rebuilt in the middle of
+   * one.
+   *
+   * @param ctx the analysis context
+   * @return the names the program binds
+   */
+  private Set<String> boundNames(AnalysisContext ctx) {
+    TacProgram program = ctx == null ? null : ctx.program();
+    if (program == null) return java.util.Collections.emptySet();
+    if (program != this.boundNamesProgram) {
+      this.boundNamesProgram = program;
+      this.programBoundNames.clear();
+      for (TacFunction function : program.functions()) {
+        if (function == null) continue;
+        for (TacInstruction instruction : function.instructions()) {
+          if (instruction == null) continue;
+          addBoundName(instruction.dest);
+          addBoundName(instruction.lhs1);
+          addBoundName(instruction.lhs2);
+        }
+      }
+    }
+    return this.programBoundNames;
+  }
+
+  /**
+   * Record the name of a variable the program binds.
+   *
+   * @param operand the operand to read
+   */
+  private void addBoundName(TacOperand operand) {
+    if (operand instanceof TacOperand.TacVar variable) {
+      String name = variable.name();
+      if (name != null && !name.isEmpty()) {
+        this.programBoundNames.add(name);
+      }
+    }
+  }
+
+  /**
+   * Whether the call's result cannot be absent.
+   *
+   * <p>The premise this rule doubts a call's result on is "the callee is unknown". A call to one of
+   * the LANGUAGE's own built-ins is not unknown: the front end resolved it, and it stated the kind
+   * of the value the call produced. In Python that kind says the value cannot be absent, because
+   * Python's {@code str}, {@code bytes}, {@code int}, {@code bool}, {@code float}, {@code list} and
+   * {@code tuple} are VALUES -- {@code None} is a value of its own type, so a value of one of these
+   * kinds cannot be it.
+   *
+   * <p>So {@code text = input()} hands back a str, {@code text.strip()} dereferences a str, and
+   * there is nothing absent about it. The finding the rule reported there was a false positive: a
+   * method call on a value that cannot be None.
+   *
+   * <p><b>Why the call has to be a built-in.</b> The type of a call of the PROGRAM's own function
+   * comes from an annotation, and Python does not enforce its annotations -- a function declared
+   * {@code -> str} may return None all the same. The built-ins are the ones the language itself
+   * states, so only they answer for their result. A call of the program's own function is named
+   * after the module it is declared in, so the owner tells the two apart.
+   *
+   * <p><b>What this does not claim.</b> The front end's kind is trusted, so this gate is only as
+   * good as the front end's answer. The side car states a built-in's kind for a built-in and not
+   * for a name the program binds -- a function of the module's own of that name, a local, a
+   * parameter or an import that shadows it -- and it names such a call after the program's own
+   * value, so a call the program takes the name of never reaches this gate. What is left is the
+   * front end's own inference, which trusts annotations; that is recorded as a known limit rather
+   * than papered over.
+   *
+   * @param ins the instruction
+   * @param fn the function it belongs to
+   * @return true when the call's result cannot be absent
+   */
   private static boolean cannotBeAbsent(TacInstruction ins, TacFunction fn) {
     if (ins == null || fn == null) return false;
     if (fn.sourceLanguage() != SourceLanguage.PYTHON3) return false;
