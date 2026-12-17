@@ -2424,6 +2424,53 @@ pins the same shape in its own side car: the captured values are the leading par
 hands them over, the arity counts them, a module level function is not a closure, and the call from
 outside the scope is a black box with a drop.
 
+### 6.26 A `global` name is the module's name
+
+**What the defect was.** A PHP program that put the user's input into a module level variable, and
+read that variable inside a function that declared it `global`, was not reported:
+
+```php
+<?php
+$value = $_GET["cmd"];
+
+function reachesGlobal() {
+    global $value;
+    system($value);
+}
+```
+
+The sink was in the program and the value was the user's. **Measured: no finding.** The same
+program with the value handed to the function as an argument was reported.
+
+**Why it stopped there.** PHP has one global scope per request, and the module's own code runs in
+it. A function does NOT see it: a name the function reads is its own, unless a `global` statement
+binds it -- and then it is the global scope's name. So the two names were two locations, and the
+taint the module's write carried stopped at the module's own function. The side car recorded the
+binding, and nothing consumed it: the TAC has no scope, so the name inside the function was a
+local variable of that function, and nothing ever wrote it.
+
+**What the front end does now.** The PHP side car reads the file before it lowers it, finds the
+`global` statements, and gives the names they bind a home: the global scope. A name that lives in
+a scope is a SLOT, and a slot is a field access on a synthetic owner whose type names the scope.
+The module's write lands in the slot and the function's read comes out of it, so the engine's
+cross function field tracker carries the value from one function to the other. The engine does not
+change: the field tracker it already had is the fact that carries a value across a function
+boundary.
+
+**What it does not change.** A function that does NOT declare `global` keeps its own name: PHP
+does not let a function see the module's variables, and neither does this. A module level name that
+no function reaches for stays the module's own local variable -- it is not a slot, so a guard on
+that value and the use of it stay one value and the guard still says something about the use. A
+name in the global scope that holds a clean value stays clean.
+
+**What it costs.** Nothing the probes could measure: the module's own flow through a name that is
+also a slot -- plain, and guarded -- is reported exactly as it was before.
+
+**Where it is pinned.** The PHP side car's own smoke test pins the shape: the module's write lands
+in the scope, the function's read comes out of it, both name the same scope the same way, a name
+no inner scope reaches for stays a plain variable, and a function that does not declare `global`
+keeps its own name.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:

@@ -223,6 +223,50 @@ taint flows.
 **The same problem is reported once, with a count.** A file with fifty
 switches has one problem saying so fifty times, not fifty problems.
 
+### 2.8 The global scope is a scope, not a variable
+
+PHP has **one global scope per request**, and the module's own code runs in
+it. A function does **not** see it: a name the function reads is its own,
+unless a `global` statement binds it -- and then it is the global scope's
+name, and the value that lives there is what the function reads.
+
+```php
+$value = $_GET["cmd"];
+
+function reachesGlobal() {
+    global $value;
+    system($value);      // the module's $value
+}
+```
+
+So a name that lives in the global scope is a **slot**: a named location in a
+scope. The TAC has no scope of its own, so a slot is a field access on a
+synthetic owner whose type names the scope:
+
+```
+FIELDSTORE Scope_php_module_app.value <- t_t1     // the module writes it
+FIELDLOAD  t_t2 <- Scope_php_module_app.value     // the function reads it
+```
+
+**This is not the keyed namespace of 2.1.** A property is an entry of an
+object, so it is a container access with a string key. A scope is not an
+object and has no instance: it is the place a name lives. The engine's cross
+function field tracker is keyed on the pair (the owner's type, the field's
+name), and that is the fact that carries a value from one function to
+another -- which is what the global scope does.
+
+**Only the names an inner scope reaches for become slots.** A module level
+name that no function declares `global` is the module's own local variable,
+and it stays one: nothing else can see it, and a slot read is a fresh
+temporary, so a guard on that value and the use of it would be two values and
+the guard would say nothing about the use.
+
+**What is still not modelled.** The global scope is per REQUEST, so two
+requests share the file and not the scope; the analysis is per file, which is
+the same scope for both. A file that is `include`d has a global scope of its
+own here: the include is a black box, and the included file's names are not
+the including file's.
+
 ## 3. The project, not the file
 
 ### 3.1 A file's module name is its path

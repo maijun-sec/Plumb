@@ -1215,19 +1215,27 @@ private final String aliasOf;   // 这个位置与哪个变量是同一个位置
   **作用域槽**用的是**既有**的 `FIELDLOAD`/`FIELDSTORE` + 一个合成的作用域所有者，
   而引擎的**跨函数字段污点表**（`TaintedCheckerBase.crossFnClassFieldTaint`，键 = `<类>.<字段>`）
   **本来就是「一个跨函数活着的可变位置」这件事已有的实现** ⇒ ⇒ **所以这条提案对 Python 已不再是前置**；
-  **PHP 侧仍未兑现**（`global $x` 的写还是进函数自己的局部）。
+  **PHP 侧现在也走同一条路**：`global $x` 的写落进**模块作用域的槽**（同样用**既有**的
+  `FIELDLOAD`/`FIELDSTORE` + 一个合成的作用域所有者），读它的那个函数从同一个槽里读，
+  引擎与 IR 都没有改（见 `docs/tech/PHP-FRONTEND-ANALYSIS.md` §2.8）。
   **⇒ 而本节「生产消费方」写的那条通道**（按 `scopeBindings` 把 `global` 写路由到模块作用域的位置）
   **在仓库里零命中**（`plumb-dfa` / `plumb-main` / `plumb-tac` 的 `src/main` 都搜不到 `scopeBindings`）——
-  这条通道**存在但没有人消费**，所以它**不能**被当成「已经有的能力」。
+  这条通道**存在但没有人消费**，所以它**不能**被当成「已经有的能力」；
+  **两侧现在都不再需要它**：槽的做法是在**侧车里**把那个位置表达出来，不是加一条 IR 通道。
 - **数据流友好性**：这是**跨函数污点**在 PHP / Python 里最常见的断点：
   `global G; G = cmd` 现在写进**函数自己的局部**（审计 S9），
   脏数据永远到不了读它的另一个函数。
   **⇒ R21 的 B3 已修好 Python 那一半**（`14` §3.41）：端到端实测，模块级写 / `global` 写 /
   类属性 / `nonlocal` 写**四种形状**从 **0 条**变成 **各 1 条**，而四条反向对照**仍然是 0 条**。
+  **⇒ PHP 那一半也已修好**（同一条配方）：模块级写 / `global` 写 / 方法里的 `global` /
+  闭包里的 `global` **四种形状**从 **0 条**变成 **各 1 条**，
+  而「没声明 `global` 的函数」「形参遮住模块的名字」「干净的值」「没人赋过值的名字」
+  **四条反向对照仍然是 0 条**。
 - **Z3 友好性**：无直接影响。
 - **生产消费方**：`DFA/taint/TaintedCheckerBase.java` 的 per-function 变量表与模块级变量表
   （按 `scopeBindings` 把 `global` 写路由到模块作用域的位置）。
-  **⇒ 而 Python 侧现在走的是另一条消费方**：`crossFnClassFieldTaint` + `classFieldKey`（`14` §3.41）。
+  **⇒ 而 Python 侧与 PHP 侧现在走的是同一条消费方**：`crossFnClassFieldTaint` + `classFieldKey`
+  （`14` §3.41；PHP 侧见 `docs/tech/PHP-FRONTEND-ANALYSIS.md` §2.8）。
 - **序列化影响**：末尾追加 ⇒ 兼容。
 
 ### 8.3 补充提案与既有提案的合并说明

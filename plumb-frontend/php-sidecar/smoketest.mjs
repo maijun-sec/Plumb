@@ -1000,6 +1000,94 @@ class Child extends Base implements Shape {
       `a class's interfaces must be declared: ${JSON.stringify(childType.interfaces)}`,
     );
 
+    // ---- the global scope -----------------------------------------------------------------
+    //
+    // PHP has one global scope per request, and the module's own code runs in
+    // it. A function does NOT see it: a name the function reads is its own,
+    // unless a `global` statement binds it -- and then it is the global
+    // scope's name, and the value that lives there is what the function
+    // reads.
+    //
+    // So a name that lives in the global scope is a SLOT, and a slot is a
+    // field access on a synthetic owner: the TAC has no scope of its own.
+    const GLOBAL_SOURCE = `<?php
+$value = $_GET["cmd"];
+$plain = "hello";
+
+function reachesGlobal() {
+    global $value;
+    system($value);
+}
+
+function ownName() {
+    $value = "local";
+    system($value);
+}
+`;
+    const globalProgram = phpParser.parseCode(GLOBAL_SOURCE, PARSER_OPTIONS);
+    const globalResult = new Translator({ moduleName: "smoke", text: GLOBAL_SOURCE }).translateProgram(
+      globalProgram,
+    );
+    const moduleFunction = globalResult.functions.find((f) => f.name === "<module>");
+    check(!!moduleFunction, "the module's own code must be a function of its own");
+    const reaches = globalResult.functions.find((f) => f.name === "reachesGlobal");
+    check(!!reaches, "the function that reaches for the global scope must be in the stream");
+    const own = globalResult.functions.find((f) => f.name === "ownName");
+    check(!!own, "the function with a name of its own must be in the stream");
+
+    // The module's write of the name lands in the global scope.
+    const scopeWrite = (moduleFunction.instructions ?? []).find(
+      (i) => i.kind === "FIELDSTORE" && i.fieldName === "value",
+    );
+    check(!!scopeWrite, "a name the global scope holds must be written into the scope");
+    check(
+      !!scopeWrite && !!scopeWrite.lhs1 && !!scopeWrite.lhs1.type && scopeWrite.lhs1.type.kind === "CLASS",
+      "the scope's owner must be typed as a class, because the engine keys the field on it",
+    );
+
+    // The function's read of the name finds the same slot.
+    const scopeRead = (reaches.instructions ?? []).find(
+      (i) => i.kind === "FIELDLOAD" && i.fieldName === "value",
+    );
+    check(!!scopeRead, "a `global` name must be read out of the scope");
+    check(
+      !!scopeRead && !!scopeWrite && !!scopeRead.lhs1 && !!scopeWrite.lhs1
+        && scopeRead.lhs1.name === scopeWrite.lhs1.name,
+      "the read and the write must name the same scope",
+    );
+    check(
+      !!scopeRead &&
+        !!scopeRead.lhs1 &&
+        !!scopeRead.lhs1.type &&
+        !!scopeWrite &&
+        !!scopeWrite.lhs1 &&
+        !!scopeWrite.lhs1.type &&
+        scopeRead.lhs1.type.name === scopeWrite.lhs1.type.name,
+      "the read and the write must name the same scope the same way",
+    );
+
+    // A name NO function reaches for is the module's own local variable: it
+    // is not a slot, and the module keeps it as a plain variable.
+    check(
+      !(moduleFunction.instructions ?? []).some(
+        (i) => (i.kind === "FIELDSTORE" || i.kind === "FIELDLOAD") && i.fieldName === "plain",
+      ),
+      "a name no inner scope reaches for must not become a slot",
+    );
+    check(
+      (moduleFunction.instructions ?? []).some(
+        (i) => i.kind === "MOVE" && i.dest && i.dest.name === "plain",
+      ),
+      "a name no inner scope reaches for must stay the module's own variable",
+    );
+
+    // A function that does NOT declare the name `global` has a name of its
+    // own: PHP does not let a function see the module's variables.
+    check(
+      !(own.instructions ?? []).some((i) => i.kind === "FIELDLOAD" || i.kind === "FIELDSTORE"),
+      "a function that does not declare `global` must keep its own name",
+    );
+
     // ---- the throw ---------------------------------------------------------------------------
 
     const throwFile = join(dir, "throw.php");

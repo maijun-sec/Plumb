@@ -496,6 +496,56 @@ resolve stands for every key.
 is `name`, so that a later `$o->name` finds the value that was written. A
 write that is dropped is a taint that stops halfway.
 
+## The global scope: a name that lives in a scope
+
+PHP has **one global scope per request**, and the module's own code runs in it.
+A function does **not** see it: a name the function reads is its own, unless a
+`global` statement binds it -- and then it is the global scope's name, and the
+value that lives there is what the function reads.
+
+```php
+$value = $_GET["cmd"];
+
+function reachesGlobal() {
+    global $value;
+    system($value);      // the module's $value
+}
+```
+
+So a name that lives in the global scope is a **slot**: a named location in a
+scope. The TAC has no scope of its own, so a slot is a field access on a
+synthetic owner:
+
+```
+FIELDSTORE Scope_php_module_app.value <- t_t1     // the module writes it
+FIELDLOAD  t_t2 <- Scope_php_module_app.value     // the function reads it
+```
+
+**Why this is a field and not a keyed container access.** The rule above says a
+property is a container access, because a property is an entry of an object.
+A scope is not an object and has no instance: it is the place a name lives.
+The engine's cross-function field tracker is keyed on the pair (the owner's
+type, the field's name), and that is the fact that carries a value from one
+function to another -- which is exactly what the global scope does.
+
+**The owner.** The owner's name is `Scope_php_<the module's name>`, and it
+starts with an uppercase letter because the engine records a field write at
+the class level only when the receiver looks like a class name. Its type is
+`CLASS` and names the scope: `module:<the module's name>`. The engine keys the
+field on the type, so two files with the same name in them are two scopes.
+
+**Which names become slots.** Only the names an inner scope reaches for. A
+module-level name that no function declares `global` is the module's own
+local variable, and it stays one: nothing else can see it, and turning it into
+a slot would make every read of it a fresh temporary -- so a guard on the
+value and the use of the value would be two values, and the guard would say
+nothing about the use.
+
+**A function that does not declare `global` keeps its own name.** PHP does not
+let a function see the module's variables, and neither does this: a name the
+function binds for itself is a local variable of the function, whatever the
+module calls it.
+
 ## The operators
 
 A binary operator is a `BINOP`, and the operator table is keyed by the

@@ -313,6 +313,23 @@ const SUPERGLOBALS = new Set([
 ]);
 
 /**
+ * The node kinds that are a FUNCTION of their own: a named function, a
+ * method, a closure, and an arrow function.
+ *
+ * Each of them has a scope of its own, so a `global` statement inside one of
+ * them binds the MODULE's scope and not the scope around it.
+ */
+const FUNCTION_LIKE_KINDS = new Set(["function", "method", "closure", "arrowfunc"]);
+
+/**
+ * The name of the function that holds the MODULE's own code.
+ *
+ * The module's code runs in the global scope, so the function that holds it
+ * is the one whose names live in that scope.
+ */
+const MODULE_FUNCTION_NAME = "<module>";
+
+/**
  * The precision a function carries, given its drops.
  *
  * A drop says what was lost. A drop that cost the function its SEMANTICS
@@ -702,6 +719,10 @@ class FunctionState {
     this.finallyStack = [];
     // Whether the function returns by reference.
     this.byRef = false;
+    // The names this function binds in the MODULE's scope with a `global`
+    // statement. A name in here is not the function's own: it is the global
+    // scope's, and the value that lives there is what the function reads.
+    this.globalNames = new Set();
   }
 
   newTemp(type) {
@@ -800,6 +821,15 @@ export class Translator {
     // variable that holds a closure object is a call of the closure's own
     // function, and the call has to say so.
     this.closureByObject = new Map();
+    // The names the file's inner scopes bind in the MODULE's scope with a
+    // `global` statement. PHP has one global scope per request, and the
+    // module's own code runs in it, so a name in here is that scope's: the
+    // module and every function that declares it `global` see one value.
+    this.moduleScopeNames = new Set();
+    // The synthetic variable that stands for the module's scope. It is built
+    // when the first slot needs it, and it is the same variable in every
+    // function of the file.
+    this.moduleScopeOwnerVar = null;
   }
 
   /**
@@ -810,9 +840,14 @@ export class Translator {
    */
   translateProgram(program) {
     this.collectBindings(program.children ?? [], "");
+    // The scope slots are read BEFORE the file is lowered: the module's own
+    // code is lowered first, and it has to know which of its names live in
+    // the global scope -- and the `global` statements that say so live in
+    // functions further down the file.
+    this.collectScopeSlots(program);
     const functions = [];
     const outer = this.state;
-    const state = this.beginFunction("<module>", this.moduleName, null);
+    const state = this.beginFunction(MODULE_FUNCTION_NAME, this.moduleName, null);
     state.memberKind = MEMBER_KIND.MODULE;
     state.synthetic = true;
     this.guard(program, () => this.lowerBody(program.children ?? []));
@@ -1093,6 +1128,7 @@ export class Translator {
     const state = this.beginFunction(name, "", enclosingClass);
     state.signature = this.functionSignature(node, qualified);
     state.byRef = node.byref === true;
+    state.globalNames = this.globalNamesOf(node);
     if (name === "__destruct") state.memberKind = MEMBER_KIND.DESTRUCTOR;
     this.annotate(state, node, "method");
     try {
@@ -1128,6 +1164,7 @@ export class Translator {
     state.signature = this.functionSignature(node, qualified);
     state.memberKind = MEMBER_KIND.CONSTRUCTOR;
     state.byRef = node.byref === true;
+    state.globalNames = this.globalNamesOf(node);
     this.annotate(state, node, "method");
     try {
       this.lowerParameters(node);
@@ -1567,6 +1604,166 @@ export class Translator {
       if (!name) continue;
       this.state.scopeBindings.push({ name, kind: SCOPE_KIND.GLOBAL, byRef: false });
     }
+  }
+
+  // ---- the scope slots -------------------------------------------------------------------
+
+  /**
+   * Read the scopes that outlive the code that writes into them.
+   *
+   * <p>PHP has one GLOBAL scope per request, and the module's own code runs
+   * in it. A function does NOT see it: a name the function reads is its own,
+   * unless a `global` statement binds it -- and then it is the global scope's
+   * name, and the value that lives there is what the function reads.
+   *
+   * <p>So a name that lives in the global scope is a SLOT: a named location in
+   * a scope. The TAC has no scope of its own, so a slot is a field access on
+   * a synthetic owner, and the engine's cross-function field tracker is the
+   * fact that carries a value from one function to another.
+   *
+   * <p>The pass is done BEFORE the file is lowered, because the module's code
+   * is lowered first and it has to know which of its names are slots: a
+   * `global` statement lives in a function that comes later in the file.
+   *
+   * @param {object} program the parsed file
+   */
+  collectScopeSlots(program) {
+    this.moduleScopeNames = new Set();
+    this.collectGlobalScopeNames(program.children ?? []);
+  }
+
+  /**
+   * Collect the names the file's functions bind in the global scope.
+   *
+   * <p>Every function of the file is looked at, and the `global` statements
+   * in its OWN body are its own: a `global` in a nested function belongs to
+   * that function, not to the one around it.
+   *
+   * @param {object[]} children the statements of the file
+   */
+  collectGlobalScopeNames(children) {
+    const visit = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const item of node) visit(item);
+        return;
+      }
+      if (typeof node.kind === "string" && FUNCTION_LIKE_KINDS.has(node.kind)) {
+        for (const name of this.globalNamesOf(node)) this.moduleScopeNames.add(name);
+      }
+      for (const [key, value] of Object.entries(node)) {
+        if (key === "loc") continue;
+        if (value && typeof value === "object") visit(value);
+      }
+    };
+    visit(children);
+  }
+
+  /**
+   * The names one function binds in the global scope.
+   *
+   * <p>A `global` statement binds a name in the scope around the function --
+   * which in PHP is the global scope, the one the module's own code runs in.
+   *
+   * @param {object} node the function, method, closure or arrow function
+   * @return {Set<string>} the names it binds
+   */
+  globalNamesOf(node) {
+    const names = new Set();
+    const visit = (current) => {
+      if (!current || typeof current !== "object") return;
+      if (Array.isArray(current)) {
+        for (const item of current) visit(item);
+        return;
+      }
+      if (typeof current.kind === "string") {
+        if (current.kind === "global") {
+          for (const item of current.items ?? []) {
+            const name = this.nameText(item);
+            if (name) names.add(name);
+          }
+          return;
+        }
+        // A nested function has a scope of its own: its `global` statement
+        // binds the same global scope, but it is not this function's binding.
+        if (FUNCTION_LIKE_KINDS.has(current.kind)) return;
+      }
+      for (const [key, value] of Object.entries(current)) {
+        if (key === "loc") continue;
+        if (value && typeof value === "object") visit(value);
+      }
+    };
+    visit(node?.body);
+    return names;
+  }
+
+  /**
+   * The identity of the module's scope.
+   *
+   * @return {string} the identity
+   */
+  moduleScopeIdentity() {
+    return `module:${this.moduleName}`;
+  }
+
+  /**
+   * The synthetic variable that stands for the module's scope.
+   *
+   * <p>The engine keys a field access on "<the owner's type>.<the field's
+   * name>", so the owner's TYPE carries the scope's identity: two files with
+   * the same name in them are two scopes.
+   *
+   * <p>The owner's NAME starts with an uppercase letter: the engine records a
+   * field write at the class level only when the receiver looks like a class
+   * name, and a scope owner is exactly that -- the thing that owns the name.
+   *
+   * @return {object} the variable operand
+   */
+  moduleScopeOwner() {
+    if (!this.moduleScopeOwnerVar) {
+      const identity = this.moduleScopeIdentity();
+      const name = `Scope_php_${identity.replace(/[^A-Za-z0-9_]/g, "_")}`;
+      this.moduleScopeOwnerVar = varOp(name, { kind: TYPE.CLASS, name: identity });
+    }
+    this.declareLocal(this.moduleScopeOwnerVar);
+    return this.moduleScopeOwnerVar;
+  }
+
+  /**
+   * Whether a name's value lives in the module's scope.
+   *
+   * <p>A name belongs to exactly ONE scope. A function binds a name in the
+   * global scope when it declares it `global`, and the module's own code
+   * binds the same name when some function reaches for it -- because the
+   * module's code IS the global scope.
+   *
+   * @param {string} name the variable's name
+   * @return {boolean} whether the name is a slot
+   */
+  slotOf(name) {
+    if (!name || !this.state) return false;
+    if (this.state.globalNames && this.state.globalNames.has(name)) return true;
+    if (this.state.name === MODULE_FUNCTION_NAME && this.moduleScopeNames.has(name)) return true;
+    return false;
+  }
+
+  /**
+   * A read of a slot: a name that lives in the module's scope.
+   *
+   * @param {string} name the variable's name
+   * @param {object} node the node the read is at, for the position
+   * @return {object} the operand the read produced
+   */
+  readScopeSlot(name, node) {
+    const dest = this.state.newTemp(this.tacTypeOfVariable(name));
+    this.emit({
+      kind: KIND.FIELDLOAD,
+      dest,
+      lhs1: this.moduleScopeOwner(),
+      fieldName: name,
+      ...this.position(node),
+    });
+    return dest;
   }
 
   /**
@@ -2630,6 +2827,12 @@ export class Translator {
         if (typeof node.name !== "string") {
           return this.lowerVariableVariableRead(node);
         }
+        // A name that lives in the MODULE's scope is not this function's
+        // own: it is the global scope's, and the value that lives there is
+        // what the read finds.
+        if (this.slotOf(node.name)) {
+          return this.readScopeSlot(node.name, node);
+        }
         return varOp(node.name, this.tacTypeOfVariable(node.name));
       }
       case "identifier": {
@@ -2953,6 +3156,7 @@ export class Translator {
     state.signature = this.closureSignature(node, qualified, captureNames);
     state.synthetic = true;
     state.memberKind = MEMBER_KIND.METHOD;
+    state.globalNames = this.globalNamesOf(node);
     try {
       // The captured values are the LEADING PARAMETERS of the closure's own
       // function, and the declared ones follow them. The engine binds a
@@ -3805,6 +4009,20 @@ export class Translator {
         return;
       }
       const variable = varOp(target.name, this.tacTypeOfVariable(target.name));
+      // A name that lives in the MODULE's scope is not this function's own:
+      // the write lands in the global scope, and every function that reaches
+      // for the name with `global` finds it there.
+      if (this.slotOf(target.name)) {
+        this.emit({
+          kind: KIND.FIELDSTORE,
+          lhs1: this.moduleScopeOwner(),
+          fieldName: target.name,
+          dest: value,
+          ...this.position(target),
+        });
+        this.inferTypeOf(target.name, node?.right);
+        return;
+      }
       this.declareLocal(variable);
       this.emit({
         kind: KIND.MOVE,
