@@ -21,9 +21,9 @@
 | Scala | 14 | 8 | 0 | 2 | 24 |
 | Python | 22 | 0 | 2 | 0 | 24 |
 | PHP | 22 | 0 | 2 | 0 | 24 |
-| TypeScript | 22 | 1 | 1 | 0 | 24 |
-| JavaScript | 22 | 1 | 1 | 0 | 24 |
-| ArkTS | 22 | 1 | 1 | 0 | 24 |
+| TypeScript | 23 | 0 | 1 | 0 | 24 |
+| JavaScript | 23 | 0 | 1 | 0 | 24 |
+| ArkTS | 23 | 0 | 1 | 0 | 24 |
 | Go | 22 | 0 | 2 | 0 | 24 |
 | C# | 22 | 0 | 2 | 0 | 24 |
 
@@ -93,30 +93,21 @@
 
 ### TypeScript
 
-22/1 例命中，1 例漏报，0 例不适用，24 例没分析。
+23/0 例命中，1 例漏报，0 例不适用，24 例没分析。
 
-缺口：
-
-- **c21** (a callback passed as a value carries the taint into the sink) -- the callback's body is not in the analysis: a function passed as a value is not lowered into the program
-  - the same shape is a gap in the JavaScript, the TypeScript and the ArkTS side cars alike
+无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### JavaScript
 
-22/1 例命中，1 例漏报，0 例不适用，24 例没分析。
+23/0 例命中，1 例漏报，0 例不适用，24 例没分析。
 
-缺口：
-
-- **c21** (a callback passed as a value carries the taint into the sink) -- the same missing callback body
-  - the same measurement as the TypeScript side car
+无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### ArkTS
 
-22/1 例命中，1 例漏报，0 例不适用，24 例没分析。
+23/0 例命中，1 例漏报，0 例不适用，24 例没分析。
 
-缺口：
-
-- **c21** (a callback passed as a value carries the taint into the sink) -- the same missing callback body
-  - the same measurement as the TypeScript side car
+无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Go
 
@@ -146,6 +137,14 @@
 - **Kotlin** -- every entry that names a constructor, e.g. `^java\.lang\.ProcessBuilder\.<init>`
   - the Kotlin front end does not resolve the OWNER of a constructor call, so the callee it writes carries no owner and matches no entry
   - the front end has to name the constructor's owner, or the entries have to be written for the bare name
+
+## 已经补上的缺口
+
+这些形状在第一次测量时是缺口，现在不是了。每一条都写明是什么补上的，以及补上这件事是怎么量的。
+
+- **TypeScript, JavaScript, ArkTS** (c21) -- a callback passed as a value carries the taint into the sink
+  - the callback's body is lifted into a function of its own, and the values it captures travel in a closure object that is passed as the argument
+  - the OLD side car and the NEW one were run over the whole corpus: the twenty-two other cases came out the same, and c21 went from no finding to `dfa-taint-command-injection`
 
 ## 真实样本
 

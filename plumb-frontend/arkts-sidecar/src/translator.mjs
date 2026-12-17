@@ -1484,6 +1484,158 @@ export class Translator {
   }
 
   /**
+   * An argument of a call that is a function literal.
+   *
+   * <p>{@code items.forEach((item) => { sink(item); })} passes a callback as
+   * a value. The callback's body is CODE, so it is lifted into a function of
+   * its own -- otherwise the body is not in the TAC at all and the sink inside
+   * it is never seen.
+   *
+   * <p><b>How the captured values reach the body.</b> A callback is called by
+   * the callee -- {@code forEach} calls it, once per element -- and not by a
+   * call the TAC can see. So there is no call site at which the captured
+   * values could be handed over as arguments. Instead they travel in a
+   * CLOSURE OBJECT: a container that holds them, which is passed as the
+   * argument. The body's own leading parameters read the captured values out
+   * of that object.
+   *
+   * @param {object} argument the argument node
+   * @returns {object} the value of the argument
+   */
+  lowerCallbackArgument(argument) {
+    let literal = argument;
+    while (literal && ts.isParenthesizedExpression(literal)) {
+      literal = literal.expression;
+    }
+    if (!literal) {
+      return this.lowerExpression(argument);
+    }
+    if (!ts.isArrowFunction(literal) && !ts.isFunctionExpression(literal)) {
+      return this.lowerExpression(argument);
+    }
+    const objectName = `closure$object$${this.inlineCounter + 1}`;
+    const captures = this.capturesOf(literal);
+    const lifted = this.liftCallbackArgument(literal, objectName);
+    if (!lifted) {
+      return this.lowerExpression(argument);
+    }
+    // The CLOSURE OBJECT: a container that holds the captured values. The
+    // argument is the object, so the value that reaches the body is the one
+    // the body reads out of it. The name is the CALLBACK's own name, so two
+    // callbacks of one file do not share one slot.
+    //
+    // The array's LENGTH is the number of captured values: the object holds
+    // exactly those, and a length of zero would say that writing the first
+    // one is out of bounds.
+    const objectType = { kind: TYPE.ARRAY, component: { kind: TYPE.UNKNOWN } };
+    const object = varOp(objectName, objectType);
+    this.emit({
+      kind: KIND.NEWARRAY,
+      dest: object,
+      ctorType: objectType,
+      lhs1: constOp(CONST.INT, captures.length),
+      ...this.position(argument),
+    });
+    captures.forEach((capture, index) => {
+      this.emit({
+        kind: KIND.ARRAYSTORE,
+        lhs1: object,
+        lhs2: constOp(CONST.INT, index),
+        dest: varOp(capture.name, capture.type),
+        ...this.position(argument),
+      });
+    });
+    return object;
+  }
+
+  /**
+   * A function literal that is an ARGUMENT of a call, lifted into a function
+   * of its own.
+   *
+   * <p>The callback's body is CODE, and a sink in it is a sink: the engine
+   * analyses every function of the TAC on its own, so the body has to BE a
+   * function of the TAC.
+   *
+   * <p>The captured values travel in the closure object, which is the
+   * function's own first parameter, and the body reads each of them out of it.
+   *
+   * @param {object} literal the function literal
+   * @param {string} objectName the name of the closure object the captured
+   *     values travel in
+   * @returns {{name: string, arity: number, leading: object[]}|null} the lifted
+   *     function's name, arity and leading parameters
+   */
+  liftCallbackArgument(literal, objectName) {
+    if (!literal) {
+      return null;
+    }
+    if (!ts.isArrowFunction(literal) && !ts.isFunctionExpression(literal)) {
+      return null;
+    }
+    const name = `closure$${this.inlineCounter += 1}`;
+    const captures = this.capturesOf(literal);
+    const previous = this.state;
+    const state = this.beginFunction(
+      name,
+      this.closureSignature(literal, name, captures),
+      null,
+      true,
+    );
+    this.guard(literal, () => {
+      // The captured values travel in the CLOSURE OBJECT, which is the
+      // function's own first parameter. The body reads each captured value out
+      // of the object, so the taint of the value the scope held reaches the
+      // body -- which is the whole point of lifting it.
+      const objectType = { kind: TYPE.ARRAY, component: { kind: TYPE.UNKNOWN } };
+      const object = varOp(objectName, objectType);
+      state.params.push(object);
+      captures.forEach((capture, index) => {
+        const read = this.state.newTemp(capture.type);
+        this.emit({
+          kind: KIND.ARRAYLOAD,
+          dest: read,
+          lhs1: object,
+          lhs2: constOp(CONST.INT, index),
+          ...this.position(literal),
+        });
+        this.emit({
+          kind: KIND.MOVE,
+          dest: varOp(capture.name, capture.type),
+          lhs1: read,
+          ...this.position(literal),
+        });
+      });
+      this.lowerParameters(literal.parameters);
+      this.lowerFunctionBody(literal.body);
+    });
+    if (captures.length > 0) {
+      this.emitDrop(
+        "closure-capture",
+        "the closure shares the variable it captures, and the TAC hands the captured value over"
+          + " by copy, so a write inside the closure does not reach the outer variable",
+        IMPACT.SEMANTICS,
+        literal,
+      );
+    }
+    const finished = this.finishFunction(state);
+    this.state = previous;
+    this.pendingFunctions.push(finished);
+    this.emitDrop(
+      "callback-body",
+      "the body of a callback passed as a value runs in a function of its own, so what it does"
+        + " to the scope around it does not reach this scope",
+      IMPACT.STRUCTURE,
+      literal,
+    );
+    return {
+      name,
+      arity:
+        captures.length + (literal.parameters ?? []).filter((p) => !isThisParameter(p)).length,
+      leading: [],
+    };
+  }
+
+  /**
    * The body of an immediately invoked function, lifted into a function of its own.
    *
    * <p>An IIFE -- {@code (() => { ... })()} -- calls a function literal, and the
@@ -3317,7 +3469,7 @@ export class Translator {
       wireArgs.push(capture);
     }
     for (const argument of args) {
-      wireArgs.push(this.lowerExpression(argument));
+      wireArgs.push(this.lowerCallbackArgument(argument));
     }
     const method = inline ? inline.name : this.methodNameOf(node);
     const arity = inline ? inline.arity : closure ? closure.arity : this.arityOf(signature, args);

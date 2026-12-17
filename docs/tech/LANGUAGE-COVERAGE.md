@@ -21,9 +21,9 @@ The bench reads the scan's findings and the scan's own report of what it could n
 | Scala | 14 | 8 | 0 | 2 | 24 |
 | Python | 22 | 0 | 2 | 0 | 24 |
 | PHP | 22 | 0 | 2 | 0 | 24 |
-| TypeScript | 22 | 1 | 1 | 0 | 24 |
-| JavaScript | 22 | 1 | 1 | 0 | 24 |
-| ArkTS | 22 | 1 | 1 | 0 | 24 |
+| TypeScript | 23 | 0 | 1 | 0 | 24 |
+| JavaScript | 23 | 0 | 1 | 0 | 24 |
+| ArkTS | 23 | 0 | 1 | 0 | 24 |
 | Go | 22 | 0 | 2 | 0 | 24 |
 | C# | 22 | 0 | 2 | 0 | 24 |
 
@@ -93,30 +93,21 @@ No gap: every case of this language reached its expected rule.
 
 ### TypeScript
 
-22 of 1 cases hit, 1 missed, 0 not applicable, 24 not analysed.
+23 of 0 cases hit, 1 missed, 0 not applicable, 24 not analysed.
 
-Gaps:
-
-- **c21** (a callback passed as a value carries the taint into the sink) -- the callback's body is not in the analysis: a function passed as a value is not lowered into the program
-  - the same shape is a gap in the JavaScript, the TypeScript and the ArkTS side cars alike
+No gap: every case of this language reached its expected rule.
 
 ### JavaScript
 
-22 of 1 cases hit, 1 missed, 0 not applicable, 24 not analysed.
+23 of 0 cases hit, 1 missed, 0 not applicable, 24 not analysed.
 
-Gaps:
-
-- **c21** (a callback passed as a value carries the taint into the sink) -- the same missing callback body
-  - the same measurement as the TypeScript side car
+No gap: every case of this language reached its expected rule.
 
 ### ArkTS
 
-22 of 1 cases hit, 1 missed, 0 not applicable, 24 not analysed.
+23 of 0 cases hit, 1 missed, 0 not applicable, 24 not analysed.
 
-Gaps:
-
-- **c21** (a callback passed as a value carries the taint into the sink) -- the same missing callback body
-  - the same measurement as the TypeScript side car
+No gap: every case of this language reached its expected rule.
 
 ### Go
 
@@ -146,6 +137,14 @@ These are entries of `sink-families.yaml` that name a shape the language does no
 - **Kotlin** -- every entry that names a constructor, e.g. `^java\.lang\.ProcessBuilder\.<init>`
   - the Kotlin front end does not resolve the OWNER of a constructor call, so the callee it writes carries no owner and matches no entry
   - the front end has to name the constructor's owner, or the entries have to be written for the bare name
+
+## Gaps that were closed
+
+These shapes were gaps when this measurement was first made, and they are not gaps now. Each one says what closed it and how the closing was measured.
+
+- **TypeScript, JavaScript, ArkTS** (c21) -- a callback passed as a value carries the taint into the sink
+  - the callback's body is lifted into a function of its own, and the values it captures travel in a closure object that is passed as the argument
+  - the OLD side car and the NEW one were run over the whole corpus: the twenty-two other cases came out the same, and c21 went from no finding to `dfa-taint-command-injection`
 
 ## Real-world samples
 
