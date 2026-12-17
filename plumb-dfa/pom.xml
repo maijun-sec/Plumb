@@ -813,6 +813,14 @@
                              program wrote, the receiver the program made, and the Java
                              receiver that was reported already. -->
                         <include>org/plumb/dfa/checkers/taint/BlackBoxReceiverNullDerefTest.java</include>
+                        <!-- CWE-129: a set has no subscript at all. The rule asks the
+                             CONTAINER's kind, and a set is neither a mapping nor a
+                             sequence: it has no __getitem__, so a subscript on it is a
+                             TypeError and not an index that can leave anything. The test pins
+                             the set the constructor makes, the set literal, the frozen set and
+                             the set that is read, and the controls: the list, the tuple, the
+                             text and the dictionary. -->
+                        <include>org/plumb/dfa/checkers/taint/SetHasNoSubscriptTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds

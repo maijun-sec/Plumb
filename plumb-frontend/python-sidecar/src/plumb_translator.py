@@ -2708,6 +2708,11 @@ class Translator:
             # says whether a subscript names an entry or a position, so the
             # literal's kind is recorded like every other name's kind.
             self.state.types[name] = "dict"
+        elif isinstance(value, ast.Set):
+            # A set literal: not a sequence either, and not a mapping. The kind
+            # of the container is what says whether a subscript names a
+            # position, and a set has no subscript at all.
+            self.state.types[name] = "set"
 
     def lowered_type_is(self, lowered, kind):
         """Whether a lowered value carries the given type kind.
@@ -5908,7 +5913,7 @@ class Translator:
             return {"kind": Type.STRING}
         if simple in ("None", "NoneType"):
             return {"kind": Type.NULL}
-        if simple in ("list", "tuple", "set", "frozenset"):
+        if simple in ("list", "tuple"):
             return {"kind": Type.ARRAY, "component": {"kind": Type.UNKNOWN}}
         # A DICTIONARY is not in that list on purpose. A dict is a MAPPING and
         # not a SEQUENCE: its subscript names an ENTRY and not a POSITION, so
@@ -5916,4 +5921,9 @@ class Translator:
         # kind, and adding one would mean changing the wire protocol and every
         # side car, so a dict is a CLASS -- which is what it IS: a reference to
         # an object, and not an array.
+        #
+        # A SET is not in that list either, and for a stronger reason than a
+        # dictionary is: a set has no __getitem__ at all, so `s[0]` is a
+        # TypeError and not an index that can leave anything. A set is an
+        # object too -- a reference to one -- so it carries the same kind.
         return {"kind": Type.CLASS, "name": name}

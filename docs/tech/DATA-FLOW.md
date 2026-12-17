@@ -371,8 +371,15 @@ The TAC has no MAPPING kind, and adding one would mean changing the wire protoco
 car. A dictionary is a CLASS instead: a reference to an object, and not an array. That is what a
 dictionary IS, and it is the kind the rule reads. The Python front end records that kind -- for a
 dictionary literal and for the result of `dict()` -- and the rule asks the container: in Python only
-a SEQUENCE is indexed by position (a list, a tuple, a text, a bytes object), while everything else
-is subscripted through `__getitem__`, so there is no position that can leave it.
+a SEQUENCE is indexed by position (a list, a tuple, a text, a bytes object), while a MAPPING names
+an entry, so there is no position that can leave it.
+
+**A SET has no subscript at all.** A set is neither a mapping nor a sequence: it has no
+`__getitem__`, so `items[index]` is a TypeError and not an index that can leave anything. The front
+end records a set's kind as the kind of an OBJECT -- the same kind a dictionary carries, and for the
+same reason: the container is not indexed by position. So the rule asks the container and finds that
+there is no position to leave. The set the constructor makes, the set literal and the frozen set are
+all read that way, and CWE-129 says nothing about any of them.
 
 **What this does NOT claim.** A key whose kind the analysis cannot work out is still a position: the
 rule cannot rule out that it is an integer, and a position it cannot rule out is a position. A
