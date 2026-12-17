@@ -2379,6 +2379,50 @@ it never removes any.
 controls: a container of clean values, the resolved call that already asked the right question, and
 the element read out of a container without any call.
 
+### 6.25 A nested function declaration hands over what it captures
+
+**What the defect was.** A TypeScript program that declared a function inside another function, and
+read the outer function's value inside it, lost the finding:
+
+```ts
+export function nestedDecl(request: any): void {
+  const value = request.cmd;
+  function inner(): void { exec(value); }
+  inner();
+}
+```
+
+The sink was in the program -- `inner` is a function of its own -- but the value it read was not in
+`inner`'s scope, so the taint could not reach it. **Measured: no finding.** The same program with
+the nested function written as a closure held in a variable was reported.
+
+**Why it stopped there.** The TAC has no nested function and no function value, so a nested function
+becomes a function of its own, and the values it reads from the scope around it are CAPTURES. A
+closure held in a variable already handed its captures over: the call passes them as the closure's
+LEADING parameters. A nested function DECLARATION did not. It was lowered with no parameters at
+all, and the name it read was a free variable in the TAC.
+
+**What the front end does now.** The TypeScript side car asks the compiler which names the nested
+declaration reads, keeps the ones the function around it binds, and lowers the declaration with those
+names as its leading parameters. The call that reaches it hands them over, in the same order,
+before the arguments the source wrote.
+
+**What it does not change.** A function declared at the top level of the module is not a closure:
+there is no scope to take a value from, and its parameters are the ones the source wrote. A name the
+MODULE binds is not in scope inside the function that declares the nested one, so it is not handed
+over. A capture that is CLEAN stays clean when the call reaches it: the call passes the value, and
+the engine binds what the call passed.
+
+**What it costs.** A nested function that is never called is analysed with its captured values as
+parameters, and a parameter is a source -- so a CLEAN capture is reported there. That is the same
+price a closure held in a variable already pays. A call made from a scope where the captured values
+are not in scope cannot hand them over at all: that call becomes a black box, and the loss is
+recorded as a `closure-out-of-scope` drop.
+
+**Where it is pinned.** The TypeScript side car's own smoke test pins the shape: the captured values
+are the leading parameters, the call hands them over, the arity counts them, a module level function
+is not a closure, and the call from outside the scope is a black box with a drop.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:

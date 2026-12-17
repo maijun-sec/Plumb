@@ -499,6 +499,15 @@ export class Translator {
      * on the list, or the call hands over values the closure does not expect.
      */
     this.capturesByPos = new Map();
+    /**
+     * The captures asked for WITH a scope: the names a nested function reads
+     * from the function it is written inside.
+     *
+     * <p>Kept apart from the unscoped answer on purpose: the same literal
+     * asked with a scope and asked without one has two different answers, and
+     * the cache that holds one of them must not answer for the other.
+     */
+    this.scopedCapturesByPos = new Map();
   }
 
   /** The functions declared in a source file, in source order. */
@@ -781,11 +790,22 @@ export class Translator {
 
   // ---- functions ----------------------------------------------------------------------------
 
-  lowerFunctionDeclaration(node, enclosingClass, memberKind = MEMBER_KIND.METHOD) {
+  lowerFunctionDeclaration(node, enclosingClass, memberKind = MEMBER_KIND.METHOD, captures = []) {
     const name = node.name ? node.name.text : "<anonymous>";
-    const state = this.beginFunction(name, this.functionSignature(node, enclosingClass), enclosingClass);
+    const state = this.beginFunction(
+      name,
+      this.functionSignature(node, enclosingClass, null, captures),
+      enclosingClass,
+    );
     state.memberKind = memberKind;
     this.guard(node, () => {
+      // The captured values are the LEADING parameters of the function: the
+      // call that reaches it hands them over before the arguments the source
+      // wrote. A parameter is a source, so the body is analysed with the
+      // captured value already untrusted.
+      for (const capture of captures) {
+        state.params.push(varOp(capture.name, capture.type));
+      }
       this.lowerParameters(node.parameters);
       if (node.body) {
         this.lowerBlock(node.body);
@@ -1165,19 +1185,30 @@ export class Translator {
    * values a caller hands over: a call that reaches one is resolved by name,
    * and the body reads it through that name.
    *
+   * <p><b>What a SCOPE does.</b> A scope narrows the answer to the names that
+   * scope binds. A nested function declaration captures the values of the
+   * function it is written inside, and only those: a name the module binds is
+   * not in scope inside that function, so the call has no value to hand over.
+   *
    * @param {object} literal the function literal
+   * @param {object|null} scope the function the captures must come from
    * @return {{name: string, type: object}[]} the captures, by name
    */
-  capturesOf(literal) {
+  capturesOf(literal, scope = null) {
     if (!literal || !this.checker) return [];
     // The same literal is asked about twice: once where it is lifted, and
     // once at every call that reaches it. The answer is the same both times,
     // and it is not cheap to work out, so it is kept.
-    const cached = this.capturesByPos.get(literal.pos);
+    //
+    // A SCOPED answer is kept in a cache of its own: the same literal asked
+    // with a scope and asked without one has two different answers, and one
+    // cache must not answer for the other.
+    const cache = scope ? this.scopedCapturesByPos : this.capturesByPos;
+    const cached = cache.get(literal.pos);
     if (cached) return cached;
     const mentions = this.mentionsOf(literal);
     if (mentions.length === 0) {
-      this.capturesByPos.set(literal.pos, []);
+      cache.set(literal.pos, []);
       return [];
     }
     let symbols;
@@ -1203,6 +1234,13 @@ export class Translator {
       if (declarations.some((declaration) => this.isInside(declaration, literal))) continue;
       // A name another file declares is not this scope's.
       if (!declarations.some((declaration) => this.isInThisFile(declaration))) continue;
+      // A name the SCOPE does not bind is not a capture of it. The scope is
+      // the function around the closure, and a name it does not bind is not
+      // in scope where the call is made -- so the call has no value to hand
+      // over.
+      if (scope && !declarations.some((declaration) => this.isInside(declaration, scope))) {
+        continue;
+      }
       // Only a variable is a value that can be handed over.
       const isValue = declarations.some(
         (declaration) =>
@@ -1217,7 +1255,7 @@ export class Translator {
     // captured values over in this order, and the closure's own leading
     // parameters are in this order.
     captures.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
-    this.capturesByPos.set(literal.pos, captures);
+    cache.set(literal.pos, captures);
     return captures;
   }
 
@@ -1305,6 +1343,25 @@ export class Translator {
   }
 
   /**
+   * The function a node is written inside.
+   *
+   * <p>A nested function declaration reads the values of the scope around it,
+   * and that scope is the function it is written inside. A node at the top
+   * level of the module is inside no function.
+   *
+   * @param {object} node the node
+   * @return {object|null} the function, or null when there is none
+   */
+  enclosingFunctionOf(node) {
+    let current = node?.parent;
+    while (current) {
+      if (isFunctionLike(current)) return current;
+      current = current.parent;
+    }
+    return null;
+  }
+
+  /**
    * The signature of a closure's own function.
    *
    * <p>The captured values are the LEADING parameters of the function, so the
@@ -1331,22 +1388,70 @@ export class Translator {
   }
 
   /**
-   * The closure a call reaches, when the callee is a function literal.
+   * The closure a call reaches, when the callee is a function literal or a
+   * nested function declaration.
    *
    * <p>The compiler's resolved signature says which function the call
    * reaches, and a function literal is a closure: the values it captures are
    * the ones the call has to hand over.
    *
    * @param {object} node the call
+   * @param {object} signature the resolved signature
    * @return {{captures: {name: string, type: object}[], arity: number}|null} the
-   *     closure, or null when the callee is not a literal
+   *     closure, or null when the callee is not a closure
    */
   closureCalledAt(node, signature) {
     const declaration = this.declarationOfSignature(signature);
     if (!declaration) return null;
-    if (!isArrowFunction(declaration) && !isFunctionExpression(declaration)) return null;
+    if (!isArrowFunction(declaration) && !isFunctionExpression(declaration)) {
+      return this.nestedDeclarationCalledAt(node, declaration);
+    }
     const captures = this.capturesOf(declaration);
     const declared = (declaration.parameters ?? []).filter((p) => !isThisParameter(p)).length;
+    return {
+      captures,
+      arity: captures.length + declared,
+      leading: captures.map((capture) => varOp(capture.name, capture.type)),
+    };
+  }
+
+  /**
+   * The closure a call reaches, when the callee is a nested function
+   * DECLARATION.
+   *
+   * <p>A nested function declaration reads the values of the function it is
+   * written inside, and the call that reaches it is made in that same scope.
+   * So the call hands those values over: they are the declaration's LEADING
+   * parameters, and they come before the arguments the source wrote.
+   *
+   * <p>A declaration at the top level of the module reads the module's names,
+   * and a call to it is made from anywhere: there is no scope to take a value
+   * from, so it is not a closure.
+   *
+   * <p>A call made from OUTSIDE the scope that created the closure cannot hand
+   * the values over -- they are not in scope there. The call becomes a black
+   * box: the engine keeps the taint of the arguments, and the body of the
+   * closure is analysed on its own.
+   *
+   * @param {object} node the call
+   * @param {object} declaration the declaration the call reaches
+   * @return {{captures: {name: string, type: object}[], arity: number}|null} the
+   *     closure, or null when the callee is not a nested declaration
+   */
+  nestedDeclarationCalledAt(node, declaration) {
+    if (!isFunctionDeclaration(declaration)) return null;
+    const scope = this.enclosingFunctionOf(declaration);
+    if (!scope) return null;
+    const captures = this.capturesOf(declaration, scope);
+    if (captures.length === 0) return null;
+    const declared = (declaration.parameters ?? []).filter((p) => !isThisParameter(p)).length;
+    // The call must be made where the captured values are in scope: in the
+    // function the declaration is written in, or in the declaration itself --
+    // a recursive call -- where they are its own leading parameters.
+    const caller = this.enclosingFunctionOf(node);
+    if (caller !== scope && caller !== declaration) {
+      return { captures, arity: declared, leading: [], blackBox: true };
+    }
     return {
       captures,
       arity: captures.length + declared,
@@ -1709,10 +1814,14 @@ export class Translator {
   }
 
   /** The signature string: `owner.name(ParamTypes):Return`. */
-  functionSignature(node, enclosingClass, nameOverride) {
+  functionSignature(node, enclosingClass, nameOverride, captures = []) {
     const owner = enclosingClass ? this.classIdentity(enclosingClass) : this.moduleName;
     const parameters = (node.parameters ?? []).filter((p) => !isThisParameter(p));
-    const types = parameters.map((p) => this.typeTextOf(p));
+    // The captured values come FIRST: they are the LEADING parameters of the
+    // function, and the call site hands them over before the arguments the
+    // source wrote.
+    const types = captures.map((capture) => (capture.type ? typeText(capture.type) : "any"));
+    types.push(...parameters.map((p) => this.typeTextOf(p)));
     const returnType = this.returnTypeTextOf(node);
     // A name OVERRIDE is for a function literal that has no name of its own.
     // Two of them would otherwise share the name "<anonymous>", and the
@@ -2020,8 +2129,19 @@ export class Translator {
       // REPLACES that array when it takes the functions it has lifted so far.
       // The push would land in the array nobody reads any more, and the nested
       // function would vanish without a word.
+      // The values the nested function reads from the function around it are
+      // its LEADING parameters, and the call that reaches it hands them over.
+      // A function declared at the top level of the module has no such scope,
+      // and its free names are the module's own.
+      const scope = this.enclosingFunctionOf(node);
+      const captures = scope ? this.capturesOf(node, scope) : [];
       const nested = this.lowerNested(node, () =>
-        this.lowerFunctionDeclaration(node, this.simpleClassName(this.state?.enclosingClass) ?? null),
+        this.lowerFunctionDeclaration(
+          node,
+          this.simpleClassName(this.state?.enclosingClass) ?? null,
+          MEMBER_KIND.METHOD,
+          captures,
+        ),
       );
       this.pendingFunctions.push(...nested);
       return;
@@ -3124,6 +3244,10 @@ export class Translator {
     // closure's LEADING parameters, so they come before the arguments the
     // source wrote.
     const closure = inline ? null : this.closureCalledAt(node, signature);
+    // A closure that is called from OUTSIDE the scope that created it cannot
+    // hand its captured values over: they are not in scope where the call is
+    // made. The call becomes a black box.
+    const blackBox = closure ? closure.blackBox === true : false;
     const leading = inline ? inline.leading : (closure ? closure.leading : []);
     for (const capture of leading) {
       wireArgs.push(capture);
@@ -3138,8 +3262,15 @@ export class Translator {
         ? closure.arity
         : this.arityOf(signature, args);
     const dest = this.state.newTemp(this.typeOf(node));
-    const kind = inline || signature ? KIND.CALL : KIND.UNINTERPRETED;
-    if (!signature && !inline && !isSuperExpression(node.expression)) {
+    const kind = inline || (signature && !blackBox) ? KIND.CALL : KIND.UNINTERPRETED;
+    if (blackBox) {
+      this.emitDrop(
+        "closure-out-of-scope",
+        "this closure is called from outside the scope that created it, so the values it captured cannot be passed to it",
+        IMPACT.SEMANTICS,
+        node,
+      );
+    } else if (!signature && !inline && !isSuperExpression(node.expression)) {
       this.emitDrop(
         "unknown-callee",
         "the callee could not be resolved, so the call is modelled as a black box",
@@ -5380,6 +5511,24 @@ function calleeSigOf(owner, method, arity) {
 /** The guard of a branch on a value's truthiness. */
 function truthiness(operand) {
   return { kind: "Truthiness", operand };
+}
+
+/**
+ * Whether a node is a function body of its own.
+ *
+ * <p>The scope around a nested function is the function it is written inside,
+ * and this is the question that finds it.
+ */
+function isFunctionLike(node) {
+  return (
+    isFunctionDeclaration(node) ||
+    isFunctionExpression(node) ||
+    isArrowFunction(node) ||
+    isMethodDeclaration(node) ||
+    isConstructorDeclaration(node) ||
+    isGetAccessorDeclaration(node) ||
+    isSetAccessorDeclaration(node)
+  );
 }
 
 /**

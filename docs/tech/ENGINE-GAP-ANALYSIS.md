@@ -467,8 +467,12 @@ precise path.
 
 **What is done and what is not.** The Python side car is done: a nested `def`, a lambda and a
 generator are lowered with their captures as leading parameters, and the call site passes them --
-including the call of a variable that holds a lambda, which is what the Go side car does. What is
-left is the TypeScript, ArkTS and PHP side cars, which still lower a function value to a `HAVOC`.
+including the call of a variable that holds a lambda, which is what the Go side car does. The
+TypeScript side car lowers a closure held in a variable the same way, and it lowers a **nested
+function declaration** the same way too: the values it reads from the function around it are its
+leading parameters, and the call that reaches it hands them over. What is left is a function used
+as a **value** -- an argument, an element of an array -- in the TypeScript, ArkTS and PHP side
+cars, which still lower it to a `HAVOC`.
 
 **How to measure it.**
 

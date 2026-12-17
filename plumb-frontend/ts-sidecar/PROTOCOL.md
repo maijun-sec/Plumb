@@ -414,12 +414,11 @@ closure. The value is also handed over by copy, while the source shares ONE
 binding between the scope and the closure, so a write inside the closure does
 not reach the outer variable; that is recorded as a `closure-capture` drop.
 
-**A CLOSURE counts its captured values first.** A closure body runs in a scope
-of its own, so the names it reads from the scope around it are not in it --
-and the engine binds a call's arguments to the callee's parameters, never the
-receiver. So a captured value is the closure's **leading parameter**, and the
-call that reaches the closure hands it over **before** the arguments the
-source wrote:
+**A NESTED FUNCTION DECLARATION counts its captured values first, too.** A
+declaration inside a function body is a function of its own, and it reads the
+values of the function it is written inside -- the same captures a closure
+reads. So the call that reaches it hands them over in the same way, and the
+declaration's signature counts them:
 
 ```
 args[0]            = the receiver slot
@@ -427,21 +426,14 @@ args[1..captures]  = the captured values
 args[..]           = the arguments the source wrote
 ```
 
-The arity counts them too: a closure with one capture and one declared
-parameter is `helper/2`. The two ends have to agree on the order, or the
-engine binds the arguments to the wrong parameters.
+A declaration at the **top level of the module** is not a closure: there is no
+scope to take a value from, and its parameters are the ones the source wrote.
+A name the **module** binds is not in scope inside the function that declares
+the nested one, so it is not handed over.
 
-**Which names are captures is the compiler's own answer.** A name the closure
-declares itself is not one; a name another file declares -- an import, the
-standard library -- is not one; and neither is a function or a class, because
-a call that reaches one is resolved by name rather than handed over. What is
-left is a variable of the scope around the closure.
-
-**What the shape costs.** The engine seeds every parameter with a source, so
-a **clean** captured value still reaches the sink as a taint inside the
-closure. The value is also handed over by copy, while the source shares ONE
-binding between the scope and the closure, so a write inside the closure does
-not reach the outer variable; that is recorded as a `closure-capture` drop.
+A call made from a scope where the captured values are **not** in scope cannot
+hand them over: the call is emitted as `UNINTERPRETED` -- a black box -- and
+the loss is recorded as a `closure-out-of-scope` drop.
 
 **Why this is worth stating so loudly.** A sidecar that emits
 `args = [tainted]` produces TAC that looks perfectly reasonable and matches
@@ -603,7 +595,9 @@ thing the source wrote.
 |---|---|
 | `implements` | A `TYPE` drop. The interface names are in `interfaces`; the relation itself has no run-time behaviour. |
 | `import type` / `export type` | A `TYPE` drop. The module edge is erased at compile time. |
-| A function used as a **value** (`arr.map(x => ...)`) | A `STRUCTURE` drop; the value becomes a `HAVOC`, and its body is not in the TAC. |\n| A closure that **captures** a variable | A `SEMANTICS` drop: the value is handed over by copy, while the source shares one binding, so a write inside the closure does not reach the outer variable. |
+| A function used as a **value** (`arr.map(x => ...)`) | A `STRUCTURE` drop; the value becomes a `HAVOC`, and its body is not in the TAC. |
+| A closure that **captures** a variable | A `SEMANTICS` drop: the value is handed over by copy, while the source shares one binding, so a write inside the closure does not reach the outer variable. |
+| A closure called from **outside** the scope that created it | A `SEMANTICS` drop: the values it captured are not in scope where the call is made, so the call is emitted as `UNINTERPRETED`. |
 | `eval(x)` and `new Function(...)` | A `VALUE` drop: the result is whatever the run-time string says. |
 | `import.meta` | A `VALUE` drop: the property values are filled in per environment. |
 | A dynamic `import(x)` | A `SEMANTICS` drop: the module it names is decided at run time. |
