@@ -187,17 +187,22 @@ function writeFrame(stream, payload) {
 function readFrame(stream) {
   return new Promise((resolve, reject) => {
     let buffer = Buffer.alloc(0);
+    const onEnd = () => reject(new Error("the sidecar closed its output"));
     const onData = (chunk) => {
       buffer = Buffer.concat([buffer, chunk]);
       if (buffer.length < 4) return;
       const length = buffer.readUInt32BE(0);
       if (buffer.length < 4 + length) return;
+      // The listeners go off with the frame: a frame that leaves an "end"
+      // listener behind is a listener per frame, and the stream warns about
+      // the leak long before the test is over.
       stream.off("data", onData);
+      stream.off("end", onEnd);
       resolve(buffer.subarray(4, 4 + length).toString("utf8"));
     };
     stream.on("data", onData);
     stream.on("error", reject);
-    stream.on("end", () => reject(new Error("the sidecar closed its output")));
+    stream.on("end", onEnd);
   });
 }
 
@@ -251,6 +256,39 @@ export function plain(input: string): string {
 }
 `;
 
+/**
+ * A probe program: a nested function declaration.
+ *
+ * <p>A nested function is a function of its own, and the values it reads from
+ * the function it is written inside are its LEADING parameters: the call that
+ * reaches it hands them over. A name the nested function reads and the scope
+ * around it does not bind is a free variable in the TAC, and a taint cannot
+ * reach a free variable.
+ */
+const NESTED_SOURCE = `
+import { exec } from "child_process";
+
+export function holdsNested(request: any): void {
+  const value = request.cmd;
+  function inner(): void { exec(value); }
+  inner();
+}
+
+export function callsFromDeeper(request: any): void {
+  const value = request.cmd;
+  function deepInner(): void { exec(value); }
+  function deeper(): void { deepInner(); }
+  deeper();
+}
+
+function moduleLevel(cmd: string): void { exec(cmd); }
+
+export function callsModuleLevel(request: any): void {
+  const value = request.cmd;
+  moduleLevel(value);
+}
+`;
+
 async function main() {
   const dir = mkdtempSync(join(tmpdir(), "plumb-arkts-smoke-"));
   const file = join(dir, "Page.ets");
@@ -265,6 +303,8 @@ async function main() {
   writeFileSync(iifeFile, IIFE_SOURCE, "utf8");
   const throwFile = join(dir, "Throw.ets");
   writeFileSync(throwFile, THROW_SOURCE, "utf8");
+  const nestedFile = join(dir, "Nested.ets");
+  writeFileSync(nestedFile, NESTED_SOURCE, "utf8");
 
   const child = spawn(process.execPath, [join(here, "src", "main.mjs")], {
     stdio: ["pipe", "pipe", "inherit"],
@@ -308,6 +348,7 @@ async function main() {
       { path: shapesFile },
       { path: iifeFile },
       { path: throwFile },
+      { path: nestedFile },
     ],
       }),
     );
@@ -922,6 +963,86 @@ async function main() {
     check(
       (iifeOuter.drops ?? []).some((d) => d.construct === "iife-body"),
       "the capture the lifting cannot model must be recorded as a drop",
+    );
+
+    // ---- a nested function declaration --------------------------------------------------------
+
+    // A nested function is a function of its own, and the values it reads
+    // from the function around it are its LEADING parameters: the call that
+    // reaches it hands them over. A name the nested function reads and the
+    // scope around it does not bind is a free variable in the TAC, and a
+    // taint cannot reach a free variable -- so the finding is lost.
+    writeFrame(
+      child.stdin,
+      JSON.stringify({
+        op: OP.TRANSLATE,
+        protocolVersion: PROTOCOL_VERSION,
+        irVersion: IR_VERSION,
+        path: nestedFile,
+        language: "ARKTS",
+      }),
+    );
+    response = JSON.parse(await readFrame(child.stdout));
+    check(response.ok === true, `the nested file must translate: ${response.error ?? ""}`);
+
+    const nestedFunctions = response.functions ?? [];
+    const nested = nestedFunctions.find((f) => f.name === "inner");
+    check(!!nested, "a nested function declaration must be a function of its own");
+    const nestedParamNames = (nested?.params ?? []).map((p) => p.name);
+    check(
+      nestedParamNames.length === 1 && nestedParamNames[0] === "value",
+      `a nested function's captured values are its leading parameters: ${JSON.stringify(
+        nestedParamNames,
+      )}`,
+    );
+
+    // The call hands the captured value over, and the arity counts it.
+    const holder = nestedFunctions.find((f) => f.name === "holdsNested");
+    const nestedCall = (holder?.instructions ?? []).find(
+      (i) => i.kind === "CALL" && (i.calleeSig ?? "").startsWith("inner/"),
+    );
+    check(
+      !!nestedCall,
+      `the call must reach the nested function: ${JSON.stringify(
+        (holder?.instructions ?? []).map((i) => i.calleeSig),
+      )}`,
+    );
+    check(
+      (nestedCall?.calleeSig ?? "") === "inner/1",
+      `the arity must count the captured value: ${nestedCall?.calleeSig}`,
+    );
+    check(
+      (nestedCall?.args ?? []).some((a) => a.name === "value"),
+      `the call must hand the captured value over: ${JSON.stringify(nestedCall?.args ?? [])}`,
+    );
+
+    // A call made from a scope where the captured values are not in scope
+    // cannot hand them over: the call becomes a black box, and the loss is
+    // recorded.
+    const deeper = nestedFunctions.find((f) => f.name === "deeper");
+    const deepCall = (deeper?.instructions ?? []).find(
+      (i) => i.kind === "UNINTERPRETED" && (i.calleeSig ?? "").startsWith("deepInner/"),
+    );
+    check(
+      !!deepCall,
+      `a call from outside the closure's scope must be a black box: ${JSON.stringify(
+        (deeper?.instructions ?? []).map((i) => `${i.kind} ${i.calleeSig}`),
+      )}`,
+    );
+    check(
+      (deeper?.drops ?? []).some((d) => d.construct === "closure-out-of-scope"),
+      "a closure called from outside its scope must record the loss as a drop",
+    );
+
+    // A function declared at the TOP LEVEL of the module reads the module's
+    // names, and there is no scope to take a value from: it is not a
+    // closure, and its parameters are the ones the source wrote.
+    const moduleLevel = nestedFunctions.find((f) => f.name === "moduleLevel");
+    check(!!moduleLevel, "a module level function must be in the stream");
+    const moduleParams = (moduleLevel?.params ?? []).map((p) => p.name);
+    check(
+      moduleParams.length === 1 && moduleParams[0] === "cmd",
+      `a module level function is not a closure: ${JSON.stringify(moduleParams)}`,
     );
 
     // ---- the throw ---------------------------------------------------------------------------

@@ -445,6 +445,27 @@ closure. The value is also handed over by copy, while the source shares ONE
 binding between the scope and the closure, so a write inside the closure does
 not reach the outer variable; that is recorded as a `closure-capture` drop.
 
+**A NESTED FUNCTION DECLARATION counts its captured values first, too.** A
+declaration inside a function body is a function of its own, and it reads the
+values of the function it is written inside -- the same captures a closure
+reads. So the call that reaches it hands them over in the same way, and the
+declaration's signature counts them:
+
+```
+args[0]            = the receiver slot
+args[1..captures]  = the captured values
+args[..]           = the arguments the source wrote
+```
+
+A declaration at the **top level of the module** is not a closure: there is no
+scope to take a value from, and its parameters are the ones the source wrote.
+A name the **module** binds is not in scope inside the function that declares
+the nested one, so it is not handed over.
+
+A call made from a scope where the captured values are **not** in scope cannot
+hand them over: the call is emitted as `UNINTERPRETED` -- a black box -- and
+the loss is recorded as a `closure-out-of-scope` drop.
+
 **Why this is worth stating so loudly.** A sidecar that emits
 `args = [tainted]` produces TAC that looks perfectly reasonable and matches
 the sink catalogue -- and then the engine reads `args[0]`, finds the
@@ -575,7 +596,9 @@ thing the source wrote.
 | `implements` | A `TYPE` drop. The interface names are in `interfaces`; the relation itself has no run-time behaviour. |
 | `import type` / `export type` | A `TYPE` drop. The module edge is erased at compile time. |
 | `abilityContext` | A `VALUE` drop: the framework fills the object's properties in at run time. |
-| A function used as a **value** (`arr.map(x => ...)`) | A `STRUCTURE` drop; the value becomes a `HAVOC`, and its body is not in the TAC. |\n| A closure that **captures** a variable | A `SEMANTICS` drop: the value is handed over by copy, while the source shares one binding, so a write inside the closure does not reach the outer variable. |
+| A function used as a **value** (`arr.map(x => ...)`) | A `STRUCTURE` drop; the value becomes a `HAVOC`, and its body is not in the TAC. |
+| A closure that **captures** a variable | A `SEMANTICS` drop: the value is handed over by copy, while the source shares one binding, so a write inside the closure does not reach the outer variable. |
+| A closure called from **outside** the scope that created it | A `SEMANTICS` drop: the values it captured are not in scope where the call is made, so the call is emitted as `UNINTERPRETED`. |
 | `new Function(...)` | A `VALUE` drop: the body is decided at run time. |
 | `import.meta` | A `VALUE` drop: the property values are filled in per environment. |
 | A dynamic `import(x)` | A `SEMANTICS` drop: the module it names is decided at run time. |

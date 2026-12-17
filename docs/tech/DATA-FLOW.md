@@ -2381,8 +2381,8 @@ the element read out of a container without any call.
 
 ### 6.25 A nested function declaration hands over what it captures
 
-**What the defect was.** A TypeScript program that declared a function inside another function, and
-read the outer function's value inside it, lost the finding:
+**What the defect was.** A TypeScript or an ArkTS program that declared a function inside another
+function, and read the outer function's value inside it, lost the finding:
 
 ```ts
 export function nestedDecl(request: any): void {
@@ -2402,10 +2402,10 @@ closure held in a variable already handed its captures over: the call passes the
 LEADING parameters. A nested function DECLARATION did not. It was lowered with no parameters at
 all, and the name it read was a free variable in the TAC.
 
-**What the front end does now.** The TypeScript side car asks the compiler which names the nested
-declaration reads, keeps the ones the function around it binds, and lowers the declaration with those
-names as its leading parameters. The call that reaches it hands them over, in the same order,
-before the arguments the source wrote.
+**What the front end does now.** The TypeScript and the ArkTS side cars ask the compiler which
+names the nested declaration reads, keep the ones the function around it binds, and lower the
+declaration with those names as its leading parameters. The call that reaches it hands them over, in
+the same order, before the arguments the source wrote.
 
 **What it does not change.** A function declared at the top level of the module is not a closure:
 there is no scope to take a value from, and its parameters are the ones the source wrote. A name the
@@ -2419,9 +2419,10 @@ price a closure held in a variable already pays. A call made from a scope where 
 are not in scope cannot hand them over at all: that call becomes a black box, and the loss is
 recorded as a `closure-out-of-scope` drop.
 
-**Where it is pinned.** The TypeScript side car's own smoke test pins the shape: the captured values
-are the leading parameters, the call hands them over, the arity counts them, a module level function
-is not a closure, and the call from outside the scope is a black box with a drop.
+**Where it is pinned.** The TypeScript side car's own smoke test pins the shape, and the ArkTS one
+pins the same shape in its own side car: the captured values are the leading parameters, the call
+hands them over, the arity counts them, a module level function is not a closure, and the call from
+outside the scope is a black box with a drop.
 
 ## 7. Number of rules
 
