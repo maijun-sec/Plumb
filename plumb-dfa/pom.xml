@@ -821,6 +821,15 @@
                              the controls: the absent value itself, a declared return type, a
                              built-in the program takes the name of, and a Java string. -->
                         <include>org/plumb/dfa/checkers/taint/PythonValueTypeIsNotNullTest.java</include>
+                        <!-- CWE-476: a method of a Python value type returns a value. The rule
+                             doubts the result of a call because the callee is unknown, but no
+                             method of str, bytes, int, bool or float returns None: those types
+                             are values. The test pins the result of a method of a str, and the
+                             controls: the absent value itself, a free call of the program, a
+                             method of the program's own class, a class named after a value
+                             type, a method of a list, a declared return type and a Java
+                             string. -->
+                        <include>org/plumb/dfa/checkers/taint/PythonMethodOfAValueTypeTest.java</include>
                         <!-- CWE-129: a set has no subscript at all. The rule asks the
                              CONTAINER's kind, and a set is neither a mapping nor a
                              sequence: it has no __getitem__, so a subscript on it is a

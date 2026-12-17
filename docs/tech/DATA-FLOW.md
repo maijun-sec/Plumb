@@ -2234,6 +2234,53 @@ program takes the name of, and a Java string from a call. The first four are sil
 four are reported. `PythonValueTypeIsNotNullE2ETest` (in `plumb-main`) runs the same claim as a
 real scan: the text is silent, and the absent value and the shadowed built-in are reported.
 
+### 6.21 A method of a Python value type returns a value
+
+The null-dereference-from-return rule doubts every value that arrives from a call: the callee is
+unknown, and a caller cannot assume otherwise. That premise is wrong for a method of one of
+Python's VALUE types: no method of `str`, `bytes`, `int`, `bool` or `float` returns None, because
+those types are VALUES and `None` is a value of its own type.
+
+So `cleaned = text.strip()` hands back a str, `cleaned.upper()` dereferences a str, and there is
+nothing absent about it.
+
+**Three questions decide it.** The OWNER in the callee key says WHICH method this is: a method of
+`str` is named after `str`, and a method of the program's own class is named after that class -- and
+it may return anything, including None. The RECEIVER slot tells a METHOD call from a FREE one: a
+free call passes the module it calls in that slot, and that is a CONSTANT, while a method call
+passes the RECEIVER, and that is a VARIABLE. A free call of the program's own function may return
+None too, so it keeps the doubt. The receiver's KIND is the third: it says what the front end made
+of the value the method was called on, and a value type's kind is a value kind.
+
+**The program may VETO the owner.** A program may take a built-in type's name for its own -- a
+class called `str` -- and then the name means the PROGRAM's class and not the built-in type. The
+owner alone cannot tell the two apart, because the front end spells the owner the way the source
+spells it; so the engine asks the PROGRAM instead, and a class the program declares is the class its
+own functions are declared in. The doubt then stays, because the program's method may return None.
+
+**A protocol method is not one of these.** Python's own `__init__` returns None, and the protocol
+methods are the ones that may: `text.__init__()` hands back None. So a method whose name begins with
+two underscores keeps the doubt.
+
+**What it does not change.** The absent value itself is still reported -- `text = None;
+text.strip()` is a dereference of nothing. A free call of the program is still doubted, and so is a
+method of the program's own class, a class named after a value type, and a method of a list. A
+declared return type is still doubted, because the program claims it and the language does not
+enforce it. A string in every other language is still a reference and is still doubted.
+
+**What it does not claim.** The front end's kind of the receiver is trusted, so a program that
+declares a value where it puts something else -- a parameter annotated `str` that holds another
+object -- is taken at its word. That is the front end's own type inference, which trusts
+annotations, and it is recorded as a known limit rather than papered over.
+
+**Where it is pinned.** `PythonMethodOfAValueTypeTest` (in `plumb-dfa`) pins the rule over eight
+shapes: the result of a method of a str, the absent value itself, a free call of the program, a
+method of the program's own class, a class named after a value type, a method of a list, a declared
+return type, and a Java string from a call. The first is silent and the rest are reported.
+`PythonMethodOfAValueTypeE2ETest` (in `plumb-main`) runs the same claim as a real scan: the result
+is silent, the absent value is reported, the class named after a value type is reported, and the
+taint still flows through the method call.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:

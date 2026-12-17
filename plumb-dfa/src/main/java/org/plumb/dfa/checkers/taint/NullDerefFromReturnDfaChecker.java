@@ -38,6 +38,7 @@ import org.plumb.tac.ir.SourceLanguage;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
+import org.plumb.tac.ir.TacProgram;
 import org.plumb.tac.ir.TacType;
 
 /**
@@ -106,6 +107,18 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
    * the same reason.
    */
   private final Map<TacOperand.TacVar, String> nullableVars = new LinkedHashMap<>();
+
+  /**
+   * The program whose class names are cached here, and the names themselves.
+   *
+   * <p>The cache is keyed by the program, because a checker instance lives across the functions of
+   * a run and the program is not rebuilt in the middle of one. The names are the SHORT names: the
+   * class of a Python function is named by its module and its class path, and it is the last
+   * segment that the source spells.
+   */
+  private TacProgram classNamesProgram;
+
+  private final Set<String> programClassNames = new java.util.HashSet<>();
 
   /**
    * References that may currently be ABSENT, when the absence is false rather than null.
@@ -293,14 +306,16 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
             this.nullableVars.remove(iterator);
             this.falseableVars.remove(iterator);
           }
-        } else if (!constructsAnObject(ins) && !cannotBeAbsent(ins, fn)) {
+        } else if (!constructsAnObject(ins)
+            && !cannotBeAbsent(ins, fn)
+            && !methodOfAValueType(ins, fn, ctx)) {
           // A call that CONSTRUCTS an object: the front end named the class it
           // built, and an object is MADE -- so it is not the absent value this
           // rule doubts. A call that built nothing keeps the doubt.
           //
           // A call whose result CANNOT be absent keeps the doubt off as well,
           // and the front end's own answer is what says so: see
-          // cannotBeAbsent.
+          // cannotBeAbsent and methodOfAValueType.
           markCallResult(asVar(ins.dest), ins.calleeSig);
         }
         // The receiver of a call is dereferenced by the call itself, so check it before falling
@@ -527,6 +542,96 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
    * @param fn the function it belongs to
    * @return true when the call's result cannot be absent
    */
+  /**
+   * Whether the call is a METHOD of a Python value type, and so returns a value.
+   *
+   * <p>No method of Python's {@code str}, {@code bytes}, {@code int}, {@code bool} or {@code float}
+   * returns None: those types are VALUES, {@code None} is a value of its own type, and a method of
+   * a value type hands back a value. So {@code text.strip()} gives back a str, {@code
+   * cleaned.upper()} dereferences a str, and there is nothing absent about it.
+   *
+   * <p><b>Why the receiver has to be a variable.</b> The receiver slot tells a METHOD call from a
+   * FREE one: a free call passes the module it calls in that slot, and that is a CONSTANT, while a
+   * method call passes the RECEIVER, and that is a VARIABLE. A free call may return None -- the
+   * program's own function does exactly that -- so the free call keeps the doubt.
+   *
+   * <p><b>Why the receiver's kind is checked as well.</b> The kind says what the front end made of
+   * the value the method was called on, and a value type's kind is a value kind.
+   *
+   * <p><b>Why the program may VETO the owner.</b> A program may take a built-in type's name for its
+   * own ({@code class str:}), and then the name means the PROGRAM's class and not the built-in
+   * type. The owner alone cannot tell the two apart, so the engine asks the program itself: a class
+   * the program declares is the class the program's own functions are declared in, and that is what
+   * says the owner is the program's own. The doubt then stays, because the program's method may
+   * return None.
+   *
+   * <p><b>Why a PROTOCOL method is not one of these.</b> Python's own {@code __init__} returns
+   * None, and the protocol methods are the ones that may: {@code text.__init__()} hands back None.
+   * So a method whose name begins with two underscores keeps the doubt.
+   *
+   * @param ins the instruction
+   * @param fn the function it belongs to
+   * @param ctx the analysis context
+   * @return true when the call is a method of a value type
+   */
+  private boolean methodOfAValueType(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
+    if (ins == null || fn == null) return false;
+    if (fn.sourceLanguage() != SourceLanguage.PYTHON3) return false;
+    if (ins.args == null || ins.args.isEmpty()) return false;
+    if (!(ins.args.get(0) instanceof TacOperand.TacVar receiver)) return false;
+    TacType type = receiver.type();
+    if (type == null) return false;
+    boolean aValueKind =
+        switch (type.kind()) {
+          case STRING, INT, BOOLEAN, DOUBLE -> true;
+          default -> false;
+        };
+    if (!aValueKind) return false;
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(ins.calleeSig);
+    if (parts == null || !parts.hasOwner()) return false;
+    String owner = parts.owner();
+    boolean aValueType =
+        switch (owner) {
+          case "str", "bytes", "int", "bool", "float" -> true;
+          default -> false;
+        };
+    if (!aValueType) return false;
+    String method = parts.method();
+    if (method != null && method.startsWith("__")) return false;
+    return !programDeclaresClassNamed(ctx, owner);
+  }
+
+  /**
+   * Whether the program declares a class of the given name.
+   *
+   * <p>A program may take a built-in type's name for its own: {@code class str:} declares a class
+   * called {@code str}, and every use of that name in the module then means the program's class.
+   * The front end spells the owner the way the source spells it, so the owner alone cannot say
+   * which of the two it is; but the PROGRAM can, because a class the program declares is the class
+   * its own functions are declared in.
+   *
+   * @param ctx the analysis context
+   * @param name the class name to look for
+   * @return true when the program declares a class of that name
+   */
+  private boolean programDeclaresClassNamed(AnalysisContext ctx, String name) {
+    if (ctx == null || name == null) return false;
+    TacProgram program = ctx.program();
+    if (program == null) return false;
+    if (program != this.classNamesProgram) {
+      this.classNamesProgram = program;
+      this.programClassNames.clear();
+      for (TacFunction other : program.functions()) {
+        if (other == null || other.sourceLanguage() != SourceLanguage.PYTHON3) continue;
+        String enclosing = other.enclosingClass();
+        if (enclosing == null || enclosing.isEmpty()) continue;
+        int dot = enclosing.lastIndexOf('.');
+        this.programClassNames.add(dot < 0 ? enclosing : enclosing.substring(dot + 1));
+      }
+    }
+    return this.programClassNames.contains(name);
+  }
+
   private static boolean cannotBeAbsent(TacInstruction ins, TacFunction fn) {
     if (ins == null || fn == null) return false;
     if (fn.sourceLanguage() != SourceLanguage.PYTHON3) return false;
