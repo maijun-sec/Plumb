@@ -2329,6 +2329,32 @@ program's own `input` is silent and the built-in `input` still carries the flow.
 keeps it, a name the program binds nowhere does not, and the built-in nobody took for its own makes
 an object.
 
+### 6.23 The result of a call keeps its type
+
+A call's key is named after the type that owns it: `str.strip/0` is a method of the string type, and
+`os.path.join/2` is a function of a module. A key whose owner is the placeholder `<unknown>` names
+nothing: it addresses every method of that name in every class, so no catalogue may claim it and the
+summary cache cannot resolve it.
+
+**What the defect was.** The front end knew the KIND of a call's result -- a str, an int, a bool, a
+float -- but it did not write the NAME down, and it could not answer for a receiver that was itself a
+call. So `len(text).bit_length()` was lowered as `<unknown>.bit_length/0`, and so was
+`input().strip()`.
+
+**What the front end does now.** A call's result carries the name of its type: the kind the lowering
+worked out names it, and the language's table says what a built-in function returns whatever the
+argument is -- `input()` is a str, `len()` is an int. The name is what the owner of the next call is
+named after, so `len(text).bit_length()` is `int.bit_length/0` and `input().strip()` is `str.strip/0`.
+
+**What it does not change.** A call of the program's own function may return anything, so the type of
+its result stays unknown and the key stays a placeholder: `<unknown>.strip/0`. A name the program takes
+for its own says nothing about what it returns either. A method of a value type still says nothing
+about what IT returns, so a call on the result of a method is still a placeholder.
+
+**Where it is pinned.** `PythonResultTypeOwnerTest` (in `plumb-frontend`) pins the four shapes: a
+method called on the result of a built-in function, a name that holds such a result, the result of the
+program's own call, and a built-in the program takes for its own.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:

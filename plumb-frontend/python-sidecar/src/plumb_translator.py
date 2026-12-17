@@ -2679,6 +2679,15 @@ class Translator:
                     # function was really called, so the answer comes from there
                     # and not from the spelling in the source.
                     self.state.types[name] = self.lowered_builtin_type(lowered)
+                else:
+                    # A call's result whose KIND the lowering worked out: an int
+                    # is an int, and the NAME is what the owner of the NEXT call
+                    # is named after. Without it the name that holds the value
+                    # has no type, the call on it has no owner, and the key
+                    # becomes a placeholder that no catalogue may claim.
+                    kind_name = self.type_name_of_kind(lowered)
+                    if kind_name:
+                        self.state.types[name] = kind_name
         elif isinstance(value, ast.Name):
             source = self.state.types.get(value.id)
             if source:
@@ -2728,6 +2737,36 @@ class Translator:
         if not isinstance(type_, dict):
             return False
         return type_.get("kind") == kind
+
+    def type_name_of_kind(self, lowered):
+        """The Python type a lowered value's KIND names, when the kind says one.
+
+        <p>The lowering worked out what KIND a call's result has, and a kind says
+        a Python type: a STRING is a str, an INT is an int, a BOOLEAN is a bool,
+        a DOUBLE is a float. The NAME is what the rest of the side car records
+        -- ``state.types`` holds names -- and it is what the owner of the next
+        call is named after.
+
+        <p><b>What this does not claim.</b> An ARRAY is not one type: a list, a
+        tuple, a dict and a set are all arrays on the wire, so no name is stated
+        for an array here. A CLASS is not one either -- the name of the class is
+        what a construction says, and that is answered where the construction is.
+        """
+        if not isinstance(lowered, dict):
+            return None
+        type_ = lowered.get("type")
+        if not isinstance(type_, dict):
+            return None
+        kind = type_.get("kind")
+        if kind == Type.STRING:
+            return "str"
+        if kind in (Type.INT, Type.LONG):
+            return "int"
+        if kind == Type.BOOLEAN:
+            return "bool"
+        if kind in (Type.DOUBLE, Type.FLOAT):
+            return "float"
+        return None
 
     def lowered_builtin_type(self, lowered):
         """The built-in type a lowered value is an instance of, when it says so.
@@ -5279,8 +5318,36 @@ class Translator:
         if isinstance(node, ast.Attribute):
             return self.type_of_attribute(node)
         if isinstance(node, ast.Call):
-            return self.constructed_class_name(node)
+            constructed = self.constructed_class_name(node)
+            if constructed is not None:
+                return constructed
+            return self.builtin_result_type_name(node)
         return None
+
+    def builtin_result_type_name(self, node):
+        """The type a call of a BUILT-IN function hands back, when the language says.
+
+        <p><b>Why the receiver's type matters here.</b> The owner of a method call
+        is the type of the receiver, and the receiver is often a call: ``input().strip()``.
+        Without the type the call had no owner at all, and its key became the
+        placeholder ``<unknown>.strip/0`` -- a key no catalogue may claim and the
+        summary cache cannot resolve, because a key without an owner addresses
+        every method of that name in every class.
+
+        <p><b>Why the language's table and not the lowering.</b> The table says
+        what a built-in function returns whatever the argument is: ``input()`` is a
+        str and ``len()`` is an int. A name the PROGRAM binds is not a call of that
+        built-in, so the table says nothing about it and the type stays unknown.
+        """
+        function = node.func
+        if not isinstance(function, ast.Name):
+            return None
+        name = function.id
+        if name not in BUILTIN_NAMES:
+            return None
+        if self.shadows_builtin(name):
+            return None
+        return BUILTIN_RETURN_TYPES.get(name)
 
     def type_of_attribute(self, node):
         """The type of an attribute, when the class body says so.
