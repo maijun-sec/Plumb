@@ -2524,16 +2524,21 @@ public abstract class TaintedCheckerBase implements DfaChecker {
           if (semantics.preservesTaint(ins.calleeSig)) {
             for (int argIdx : passthroughArgIndices(ins)) {
               if (argIdx >= ins.args.size()) continue;
-              if (ins.args.get(argIdx) instanceof TacOperand.TacVar av
-                  && taintedVars.containsKey(av)) {
-                markSource(
-                    unDv,
-                    "uninterpreted:" + ins.calleeSig,
-                    ins,
-                    fn.signature(),
-                    "uninterpreted call " + ins.calleeSig);
-                break;
-              }
+              if (!(ins.args.get(argIdx) instanceof TacOperand.TacVar av)) continue;
+              // The argument may be CLEAN and still carry the taint: a container
+              // holds it in its ELEMENTS, and the callee receives the elements.
+              // The question is asked the same way everywhere else -- the
+              // argument passthrough of a RESOLVED call asks it with
+              // elementTaintOf -- and asking it twice with two answers is how a
+              // taint stops at a call and a finding goes missing.
+              if (labelOf(av) == null && elementTaintOf(av, fn, ctx) == null) continue;
+              markSource(
+                  unDv,
+                  "uninterpreted:" + ins.calleeSig,
+                  ins,
+                  fn.signature(),
+                  "uninterpreted call " + ins.calleeSig);
+              break;
             }
           }
         }

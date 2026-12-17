@@ -146,7 +146,7 @@ their own independent mechanisms (see below).
 repository, the other two being `BoundaryConstraintChecker` and the base class itself).
 
 - State: `taintedVars: Map<TacVar, String>` (`:290`) and `taintPaths` (`:931`)
-- Propagation: `propagateMOVE` (`:3374`) and friends, dispatched by instruction kind
+- Propagation: `propagateMOVE` (`:3378`) and friends, dispatched by instruction kind
 - Sink decision: looks up `SinkFamilyRegistry` by `sinkFamilyKey` (`config/SinkFamilyRegistry.java:22`, in the
   `org.plumb.dfa.config` package), **not** an IFDS framework
 - Cross-function: `FunctionSummary` + `Operation.TaintPropagate`
@@ -1008,7 +1008,7 @@ Two further restrictions keep the check from suppressing a real finding:
   signature. The call completes normally when ANY of the variants does, so the disjunction is the
   sound reading and a vacuous one is refused.
 
-- `pathConditionForSink` (`:8017`) has a base-class implementation: the conflicting pair as a
+- `pathConditionForSink` (`:8021`) has a base-class implementation: the conflicting pair as a
   predicate, so the reader of a finding can see why it was suppressed. A subclass may override it
   with a predicate the solver can evaluate.
 - The semantics are unambiguous: the check is **only used to suppress false positives, never to
@@ -2354,6 +2354,30 @@ about what IT returns, so a call on the result of a method is still a placeholde
 **Where it is pinned.** `PythonResultTypeOwnerTest` (in `plumb-frontend`) pins the four shapes: a
 method called on the result of a built-in function, a name that holds such a result, the result of the
 program's own call, and a built-in the program takes for its own.
+
+### 6.24 A black box carries the taint that sits inside a container
+
+**What the defect was.** A program that put the user's input into a list and joined the list into a
+string was not reported: `exec(",".join([value]))` builds a string out of the user's data, and that
+string is what reaches the sink. The taint stopped at the join.
+
+**Why it stopped there.** The taint of a container lives in its ELEMENTS: the container itself is
+clean, and the element holds the taint. A call the catalogue says passes its argument on asks the
+container what it yields, and the taint crosses. A BLACK BOX asked a different question -- is the
+argument ITSELF tainted -- and the answer was no. The same question asked twice, with two answers, is
+how a taint stops at a call and a finding goes missing.
+
+**What the engine does now.** Both paths ask the same question: does the argument carry the taint, or
+does it hold something that does? A black box that receives a container of tainted data hands that
+taint on, exactly as a resolved call does.
+
+**What it does not change.** A container of clean data carries nothing, and the taint inside a
+container is still found when the program reads an element out of it. The change can only ADD taint:
+it never removes any.
+
+**Where it is pinned.** `PythonContainerTaintTest` (in `plumb-dfa`) pins the black box, and the
+controls: a container of clean values, the resolved call that already asked the right question, and
+the element read out of a container without any call.
 
 ## 7. Number of rules
 

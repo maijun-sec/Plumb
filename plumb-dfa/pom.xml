@@ -845,6 +845,14 @@
                              pins the doubt, and the controls: a name the program binds nowhere,
                              and the built-in nobody took for its own. -->
                         <include>org/plumb/dfa/checkers/taint/PythonShadowedBuiltinDoubtTest.java</include>
+                        <!-- CWE-94: a black box carries the taint that sits inside a
+                             container. The taint of a container lives in its ELEMENTS, and
+                             a black box used to ask whether the argument ITSELF was
+                             tainted, so the taint stopped at the call. The test pins the
+                             black box, and the controls: a container of clean values, the
+                             resolved call that already asked the right question, and the
+                             element read out of a container without any call. -->
+                        <include>org/plumb/dfa/checkers/taint/PythonContainerTaintTest.java</include>
                         <!-- CWE-129: a set has no subscript at all. The rule asks the
                              CONTAINER's kind, and a set is neither a mapping nor a
                              sequence: it has no __getitem__, so a subscript on it is a

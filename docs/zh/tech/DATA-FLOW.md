@@ -147,7 +147,7 @@ checker** 自己实现 —— 污点传播在 `taint/TaintedCheckerBase.propagat
 另外两个是 `BoundaryConstraintChecker` 和基类自身）。
 
 - 状态：`taintedVars: Map<TacVar, String>`（`:290`）与 `taintPaths`（`:931`）
-- 传播：`propagateMOVE`（`:3374`）等按指令种类分派
+- 传播：`propagateMOVE`（`:3378`）等按指令种类分派
 - sink 判定：按 `sinkFamilyKey` 查 `SinkFamilyRegistry`（`config/SinkFamilyRegistry.java:22`，在
   `org.plumb.dfa.config` 包），**不是** IFDS 框架
 - 跨函数：`FunctionSummary` + `Operation.TaintPropagate`
@@ -873,7 +873,7 @@ static String check(String s, int lim) {
   而一个代码库里有很多函数共用同一个签名。任意一个变体能正常返回，这次调用就能正常返回，
   所以析取才是可靠的读法；空析取会被拒绝。
 
-- `pathConditionForSink`（`:8017`）在基类里就有实现：把那对冲突的守卫作为谓词返回，
+- `pathConditionForSink`（`:8021`）在基类里就有实现：把那对冲突的守卫作为谓词返回，
   这样读 finding 的人能看出它为什么被抑制。子类可以覆写它，提供求解器能求值的谓词。
 - 语义明确：这个判定**只用于抑制误报，绝不用于发现缺陷**（`:3237`）
 - 调用链：`CachedZ3Bridge`（LRU 4096 项，`solver/CachedZ3Bridge.java:41-66`）→
@@ -1975,6 +1975,24 @@ Python 在函数编译时就决定了名字的作用域，所以这样一个局�
 
 **它被钉在哪里。** `PythonResultTypeOwnerTest`（在 `plumb-frontend`）把四个形状钉住：内建函数的结果上的
 方法调用、装着这样一个结果的名字、程序自己调用的结果，以及程序占掉的内建函数。
+
+### 6.24 黑盒调用也要带上容器里的污点
+
+**缺陷是什么。** 程序把用户的输入放进一个列表、再把列表 join 成一个字符串时，没有被报出来：
+`exec(",".join([value]))` 用用户的数据拼出一个字符串，而到达 sink 的正是那个字符串。污点停在 join 上。
+
+**为什么停在那里。** 容器的污点住在它的**元素**里：容器本身是干净的，污点在元素上。目录说「这个调用把参数
+传下去」的那种调用会问容器「你吐出什么」，污点于是穿过去了。而**黑盒**问的是另一个问题 —— 参数**本身**是否
+带污点 —— 答案是没有。同一个问题问两遍、两个答案，污点就停在调用上了，发现也就漏了。
+
+**引擎现在怎么做。** 两条路问同一个问题：参数是带着污点，还是装着带污点的东西？收到装着污点数据的容器的黑盒
+于是把那份污点传下去，和解析后的调用一模一样。
+
+**它不改变什么。** 干净数据的容器什么也不带；程序从容器里读出元素时，元素里的污点照样找得到。这个改动**只会
+增加**污点，不会去掉任何污点。
+
+**它被钉在哪里。** `PythonContainerTaintTest`（在 `plumb-dfa`）把黑盒钉住，以及三个对照：干净数据的容器、
+本来就问对了问题的解析后调用，以及不经调用、从容器里读出元素。
 
 ## 7. 规则数量
 
