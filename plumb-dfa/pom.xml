@@ -813,6 +813,14 @@
                              program wrote, the receiver the program made, and the Java
                              receiver that was reported already. -->
                         <include>org/plumb/dfa/checkers/taint/BlackBoxReceiverNullDerefTest.java</include>
+                        <!-- CWE-476: a Python value type cannot be absent. The rule doubts the
+                             result of a call because the callee is unknown, but a call of one of
+                             Python's own built-ins that returns a str or an int hands back a value
+                             that cannot be None: None is a value of its own type. The test pins
+                             the text, the number, the count and the list a built-in returns, and
+                             the controls: the absent value itself, a declared return type, a
+                             built-in the program takes the name of, and a Java string. -->
+                        <include>org/plumb/dfa/checkers/taint/PythonValueTypeIsNotNullTest.java</include>
                         <!-- CWE-129: a set has no subscript at all. The rule asks the
                              CONTAINER's kind, and a set is neither a mapping nor a
                              sequence: it has no __getitem__, so a subscript on it is a

@@ -2184,6 +2184,56 @@ reported already. The first is reported and the rest are not. `BlackBoxReceiverN
 (in `plumb-main`) runs the same claim as a real scan: the Python member call is reported, the free
 call's argument is not, and the Java receiver still is.
 
+### 6.20 A Python value type cannot be absent
+
+The null-dereference-from-return rule doubts every value that arrives from a call: the callee is
+unknown, and a caller cannot assume otherwise. In Python that premise is wrong for a value the
+LANGUAGE says is a str or an int, because Python's `str`, `bytes`, `int`, `bool` and `float` are
+VALUES -- `None` is a value of its own type, so a value of one of these kinds cannot be it. A list
+is a value too.
+
+**What the front end states.** The side car types the destination of a call: `input()` produces a
+str, `int(x)` an int, `len(x)` an int, `sorted(xs)` a list. The kind is on the instruction, so the
+engine reads it rather than guesses it.
+
+**Why only the built-ins answer.** The type of a call of the PROGRAM's own function comes from an
+annotation, and Python does not enforce its annotations: a function declared `-> str` may return
+None all the same. The built-ins are the ones the language itself states, so only they answer for
+their result. The owner tells the two apart, because a call of the program's own function is named
+after the module it is declared in: `builtins.input/0` is a built-in, and `app.fetch/0` is the
+program's own.
+
+**What the change does.** The rule does not doubt the result of such a call, so a method call on it
+is not reported: `text = input(); text.strip()` is a method call on a str, and there is nothing
+absent about it.
+
+**What it does not change.** The absent value itself is still reported -- `text = None;
+text.strip()` is a dereference of nothing. A declared return type is still doubted, because the
+program claims it and the language does not enforce it. A string in every other language is still a
+reference and is still doubted: a Java String may be null.
+
+**The built-in's answer is only read for the built-in.** A program can take a built-in's name: the
+module may declare a function of that name, or the scope being lowered may bind it to a value of
+its own -- a local, a parameter, an import. Python decides the scope of a name when the function is
+compiled, so such a local shadows the built-in for the WHOLE body. The call is then a call of the
+PROGRAM's own value, and what it returns is the program's business: `def input(): return None`
+returns None, and the language's table of the built-in says nothing about it. So the side car does
+not state a built-in's return type for a name the program binds itself, and the engine's doubt
+stays where it was. The side car already took this view on the construction side -- it does not
+name a built-in class for a shadowed name either -- so both sides of a built-in call now read the
+program's own binding first.
+
+**What it does not claim.** The side car still NAMES such a call after the built-in it shadows
+(`builtins.input/0`), so which body the engine reaches for it is unchanged by this round; what this
+round stops is the TYPE the side car states for it.
+
+**Where it is pinned.** `PythonValueTypeIsNotNullTest` (in `plumb-dfa`) pins the rule over eight
+shapes: the text a built-in returns, the number a built-in returns, the count a built-in returns,
+the list a built-in returns, the absent value itself, a declared return type, a built-in the
+program takes the name of, and a Java string from a call. The first four are silent and the last
+four are reported. `PythonValueTypeIsNotNullE2ETest` (in `plumb-main`) runs the same claim as a
+real scan: the text is silent, and the absent value and the shadowed built-in are reported.
+
 ## 7. Number of rules
 
 There are two different measures of "how many rules", and the early documentation mixed them up:

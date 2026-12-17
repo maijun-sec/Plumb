@@ -32,6 +32,8 @@ import org.plumb.dfa.taint.TaintRule;
 import org.plumb.dfa.taint.TaintedCheckerBase;
 import org.plumb.dfa.taint.TruthinessGuards;
 import org.plumb.reporter.Finding;
+import org.plumb.tac.ir.CalleeKeyNormalizer;
+import org.plumb.tac.ir.CalleeKeyParts;
 import org.plumb.tac.ir.SourceLanguage;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
@@ -291,10 +293,14 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
             this.nullableVars.remove(iterator);
             this.falseableVars.remove(iterator);
           }
-        } else if (!constructsAnObject(ins)) {
+        } else if (!constructsAnObject(ins) && !cannotBeAbsent(ins, fn)) {
           // A call that CONSTRUCTS an object: the front end named the class it
           // built, and an object is MADE -- so it is not the absent value this
           // rule doubts. A call that built nothing keeps the doubt.
+          //
+          // A call whose result CANNOT be absent keeps the doubt off as well,
+          // and the front end's own answer is what says so: see
+          // cannotBeAbsent.
           markCallResult(asVar(ins.dest), ins.calleeSig);
         }
         // The receiver of a call is dereferenced by the call itself, so check it before falling
@@ -487,6 +493,50 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
    */
   private static boolean constructsAnObject(TacInstruction ins) {
     return ins.ctorType != null && ins.ctorType.kind() == TacType.Kind.CLASS;
+  }
+
+  /**
+   * Whether the call's result cannot be absent.
+   *
+   * <p>The premise this rule doubts a call's result on is "the callee is unknown". A call to one of
+   * the LANGUAGE's own built-ins is not unknown: the front end resolved it, and it stated the kind
+   * of the value the call produced. In Python that kind says the value cannot be absent, because
+   * Python's {@code str}, {@code bytes}, {@code int}, {@code bool}, {@code float}, {@code list} and
+   * {@code tuple} are VALUES -- {@code None} is a value of its own type, so a value of one of these
+   * kinds cannot be it.
+   *
+   * <p>So {@code text = input()} hands back a str, {@code text.strip()} dereferences a str, and
+   * there is nothing absent about it. The finding the rule reported there was a false positive: a
+   * method call on a value that cannot be None.
+   *
+   * <p><b>Why the call has to be a built-in.</b> The type of a call of the PROGRAM's own function
+   * comes from an annotation, and Python does not enforce its annotations -- a function declared
+   * {@code -> str} may return None all the same. The built-ins are the ones the language itself
+   * states, so only they answer for their result. A call of the program's own function is named
+   * after the module it is declared in, so the owner tells the two apart.
+   *
+   * <p><b>What this does not claim.</b> The front end's kind is trusted, so this gate is only as
+   * good as the front end's answer. The side car does not state a built-in's return type for a name
+   * the program binds itself -- a function of the module's own of that name, or a local, a
+   * parameter or an import that shadows it -- so a shadowed built-in never reaches this gate. What
+   * is left is the side car's own NAMING: such a call is still named after the built-in it shadows,
+   * so which body the engine reaches for it is unchanged. That is recorded as a known limit rather
+   * than papered over.
+   *
+   * @param ins the instruction
+   * @param fn the function it belongs to
+   * @return true when the call's result cannot be absent
+   */
+  private static boolean cannotBeAbsent(TacInstruction ins, TacFunction fn) {
+    if (ins == null || fn == null) return false;
+    if (fn.sourceLanguage() != SourceLanguage.PYTHON3) return false;
+    CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(ins.calleeSig);
+    if (parts == null || !parts.hasOwner() || !"builtins".equals(parts.owner())) return false;
+    if (!(ins.dest instanceof TacOperand.TacVar dest) || dest.type() == null) return false;
+    return switch (dest.type().kind()) {
+      case STRING, INT, BOOLEAN, DOUBLE, ARRAY -> true;
+      default -> false;
+    };
   }
 
   /**

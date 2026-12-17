@@ -4744,21 +4744,34 @@ class Translator:
         method = callee.get("method")
         if method not in BUILTIN_TYPE_NAMES:
             return None
-        if method in self.defined_functions:
-            # The MODULE declares a function of this name, so the name alone
-            # cannot say that the call is a call of the built-in -- and a
-            # function of the module's own makes whatever it likes.
-            return None
-        if self.state is not None and method in self.state.shadowed_names:
-            # The scope being lowered binds this name to a value of its own --
-            # a local, a parameter, an import. Python decides the scope of a
-            # name when the function is compiled, so the local shadows the
-            # built-in for the WHOLE body, and the call is a call of a value
-            # and not a construction.
+        if self.shadows_builtin(method):
+            # The name belongs to the PROGRAM: a function of the module's own,
+            # or a value of the scope being lowered. Either way the name alone
+            # cannot say that the call is a call of the built-in -- and a value
+            # of the program's own makes whatever it likes.
             return None
         if result_type.get("kind") not in (Type.ARRAY, Type.CLASS, Type.STRING):
             return None
         return {"kind": Type.CLASS, "name": "builtins." + method}
+
+    def shadows_builtin(self, name):
+        """Whether the PROGRAM binds this name, so the built-in is not the one meant.
+
+        <p>Two ways the program can take a built-in's name. The module may
+        declare a function of that name, or the scope being lowered may bind it
+        to a value of its own -- a local, a parameter, an import. Python decides
+        the scope of a name when the function is compiled, so a local shadows
+        the built-in for the WHOLE body.
+
+        <p>Either way the call is a call of the program's own value, and what it
+        returns is the program's own business: the language's table of the
+        built-in says nothing about it. So the table is not read for such a name.
+        """
+        if name in self.defined_functions:
+            return True
+        if self.state is not None and name in self.state.shadowed_names:
+            return True
+        return False
 
     def return_type_of_callee(self, callee):
         """The type the callee returns, when the source says so.
@@ -4777,6 +4790,11 @@ class Translator:
         owner = callee.get("owner")
         method = callee.get("method")
         if owner == "builtins":
+            if self.shadows_builtin(method):
+                # The name belongs to the PROGRAM, so the language's table says
+                # nothing about what this call returns. The table is a fact
+                # about the built-in, and this call is not a call of it.
+                return None
             return BUILTIN_RETURN_TYPES.get(method)
         if owner == self.module_name:
             definition = self.defined_functions.get(method)
