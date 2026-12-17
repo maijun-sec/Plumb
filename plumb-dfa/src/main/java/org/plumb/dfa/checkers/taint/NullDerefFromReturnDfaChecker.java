@@ -36,6 +36,7 @@ import org.plumb.tac.ir.SourceLanguage;
 import org.plumb.tac.ir.TacFunction;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
+import org.plumb.tac.ir.TacType;
 
 /**
  * null-dereference of a value that came from a call, decided with alias knowledge.
@@ -290,7 +291,10 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
             this.nullableVars.remove(iterator);
             this.falseableVars.remove(iterator);
           }
-        } else {
+        } else if (!constructsAnObject(ins)) {
+          // A call that CONSTRUCTS an object: the front end named the class it
+          // built, and an object is MADE -- so it is not the absent value this
+          // rule doubts. A call that built nothing keeps the doubt.
           markCallResult(asVar(ins.dest), ins.calleeSig);
         }
         // The receiver of a call is dereferenced by the call itself, so check it before falling
@@ -457,6 +461,24 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
 
   /** The catalogue family that names the calls whose result may be absent as false. */
   private static final String FALSEABLE_RETURN_FAMILY = "nullable-return.false-calls";
+
+  /**
+   * Whether the call MADE an object.
+   *
+   * <p>A call to a built-in TYPE makes an object: {@code dict()} makes a dictionary. The front end
+   * says so by naming the class the call built, and the instruction carries that class as its
+   * {@code ctorType}. An object that is made is not the absent value this rule doubts.
+   *
+   * <p>The class is read by its KIND, and not by the field being there: the wire has no {@code
+   * null} for a type it did not carry, so an instruction that says nothing about a class carries
+   * the UNKNOWN type instead -- and UNKNOWN is not a class.
+   *
+   * @param ins the instruction
+   * @return true when the call built an object
+   */
+  private static boolean constructsAnObject(TacInstruction ins) {
+    return ins.ctorType != null && ins.ctorType.kind() == TacType.Kind.CLASS;
+  }
 
   /**
    * Mark the result of a call as possibly null.

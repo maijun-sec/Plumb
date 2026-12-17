@@ -794,6 +794,15 @@
                              written with an integer, the container whose kind is
                              unknown, the text, and the Java array. -->
                         <include>org/plumb/dfa/checkers/taint/MappingIsNotASequenceTest.java</include>
+                        <!-- CWE-476: a call that MAKES an object cannot hand back an absent
+                             one. The rule doubts every value that arrives from a call, and a
+                             call to a BUILT-IN TYPE breaks that premise: dict() makes a
+                             dictionary, and an object that is made is not absent. The front end
+                             says what the call made, and the rule reads that. The test pins the
+                             dictionary the constructor makes, the list it makes, the object used
+                             as a receiver, the call the analysis knows nothing about, the call of
+                             a name the module declares itself, and the Java method. -->
+                        <include>org/plumb/dfa/checkers/taint/ConstructedObjectIsNotNullTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds

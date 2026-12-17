@@ -4691,7 +4691,8 @@ class Translator:
         for name in callee.get("leading") or []:
             leading.append(self.capture_value(name, node))
         args = [callee["receiver"]] + leading + arguments
-        dest = self.state.new_temp(self.tac_type_of_name(self.return_type_of_callee(callee)))
+        result_type = self.tac_type_of_name(self.return_type_of_callee(callee))
+        dest = self.state.new_temp(result_type)
         kind = Kind.CALL if callee["resolved"] else Kind.UNINTERPRETED
         if not callee["resolved"]:
             self.report(
@@ -4700,17 +4701,59 @@ class Translator:
                 "the callee could not be resolved, so the call is modelled as a black box: %s"
                 % callee["reason"],
             )
-        self.emit(
-            {
-                "kind": kind,
-                "dest": dest,
-                "calleeSig": "%s.%s/%d" % (callee["owner"], callee["method"], callee["arity"]),
-                "args": args,
-                **({"namedArgs": named_args} if named_args else {}),
-                **self.position(node),
-            }
-        )
+        instruction = {
+            "kind": kind,
+            "dest": dest,
+            "calleeSig": "%s.%s/%d" % (callee["owner"], callee["method"], callee["arity"]),
+            "args": args,
+            **({"namedArgs": named_args} if named_args else {}),
+            **self.position(node),
+        }
+        constructed = self.constructed_type_of(callee, result_type)
+        if constructed is not None:
+            # The call MADE an object of this type. The engine has to be told
+            # so: an object is made, and an object is not the absent value a
+            # caller has to doubt -- and a call looks the same whatever it made.
+            instruction["ctorType"] = constructed
+        self.emit(instruction)
         return dest
+
+    def constructed_type_of(self, callee, result_type):
+        """The class a call CONSTRUCTS, when the call is a construction.
+
+        A call to a built-in TYPE makes an object: `dict()` makes a dictionary
+        and `list()` makes a list. The object is MADE by the call, so it is
+        not the absent value a caller has to doubt -- and the engine cannot
+        work that out on its own, because a call looks the same whatever it
+        made.
+
+        Only a result that is a REFERENCE is one: a primitive cannot be
+        absent, so there is nothing to say about it.
+
+        @param callee the resolved callee
+        @param result_type the type of the value the call produced
+        @return the class the call constructed, or None when it constructed none
+        """
+        if callee.get("owner") != "builtins":
+            return None
+        method = callee.get("method")
+        if method not in BUILTIN_TYPE_NAMES:
+            return None
+        if method in self.defined_functions:
+            # The MODULE declares a function of this name, so the name alone
+            # cannot say that the call is a call of the built-in -- and a
+            # function of the module's own makes whatever it likes.
+            return None
+        if self.state is not None and method in self.state.shadowed_names:
+            # The scope being lowered binds this name to a value of its own --
+            # a local, a parameter, an import. Python decides the scope of a
+            # name when the function is compiled, so the local shadows the
+            # built-in for the WHOLE body, and the call is a call of a value
+            # and not a construction.
+            return None
+        if result_type.get("kind") not in (Type.ARRAY, Type.CLASS, Type.STRING):
+            return None
+        return {"kind": Type.CLASS, "name": "builtins." + method}
 
     def return_type_of_callee(self, callee):
         """The type the callee returns, when the source says so.

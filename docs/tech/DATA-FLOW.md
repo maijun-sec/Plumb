@@ -1817,9 +1817,9 @@ nothing declares leaves the receiver untyped.
 
 The null-dereference rule rests on one premise: a value that came from a call may be absent, because
 the callee is unknown and a caller cannot assume otherwise. That premise holds for every call but
-one.
+the ones that MADE the value -- the iterator factory below, and the constructor of §6.18.
 
-**The one call whose result is present by construction.** An iterator is MADE by the call, not looked
+**The ITERATOR factory, whose result is present by construction.** An iterator is MADE by the call, not looked
 up: `items.iterator()` hands back an iterator, and a method that returned nothing would not be an
 iterator at all. The rule had no way to say so, so it applied its premise to the one value in the
 loop that could not be absent. Measured on a Python corpus: the null-dereference findings landed on
@@ -2098,6 +2098,48 @@ receiver's static type is the class, and the controls say that it also runs when
 the interface, that it runs when the class has no base class, that the base class's method wins
 when the base implements the interface, and the Python cases say the same for a class whose second
 base declares the method.
+
+### 6.18 A call that makes an object cannot hand back an absent one
+
+The null-dereference rule rests on one premise (§6.11): a value that came from a call may be absent,
+because the callee is unknown and a caller cannot assume otherwise. That premise holds for every call
+but the ones that MADE the value. §6.11 is one of those; this one is the other.
+
+**The call that BUILDS.** `dict()` makes a dictionary and `list()` makes a list. The object is not
+looked up, it is made -- the call that returns it is the call that created it, so there is nothing
+that could have failed to be there. The rule had no way to say so, so it applied its premise to the
+one value in the program that cannot be absent: the dictionary the program had just made was
+reported as a value that might be null.
+
+**The front end is the one that knows.** A call looks the same whatever it made, so the engine cannot
+work this out on its own. The front end says so instead: an instruction may carry the class it built,
+in its `ctorType` -- the field the `NEW` and the `THROW` instructions already use. No side car filled
+that field in on a CALL before, so its meaning there was empty; the Python side car fills it in now,
+and `Translator.constructed_type_of` asks whether the callee is a BUILT-IN TYPE and, when the result
+is a REFERENCE, writes the class it built (`builtins.dict`, `builtins.list`) on the instruction.
+
+**The engine reads the KIND, and not the field.** The wire has no `null` for a type it did not carry:
+an instruction that says nothing about a class carries the UNKNOWN type, and UNKNOWN is not a class.
+So `NullDerefFromReturnDfaChecker.constructsAnObject` asks for the kind. Asking whether the field is
+there at all would have been wrong in the other direction -- it would have made every call's result out
+of doubt, and the rule would have gone quiet on the findings it is there to report.
+
+**What it does not touch.** A call whose result the front end could not place in a class keeps the
+doubt: the value may still be absent, because the callee is still unknown. Only a call that named the
+class it made is out of doubt, and it says so by naming it.
+
+**The claim is about the BUILT-IN, and not about a name.** A module that declares a function of that
+name -- `def dict()` -- and a scope that binds the name to a value of its own -- a local, a
+parameter, an import -- both keep the doubt: the built-in is not the one being called, and a function
+of the module's own makes whatever it likes.
+
+**Where it is pinned.** `ConstructedObjectIsNotNullTest` (in `plumb-dfa`) pins the rule over six
+shapes: the dictionary the constructor makes, the list it makes, the object used as a receiver, a
+call the analysis knows nothing about, a call of a name the MODULE declares itself, and a Java
+method's result. The first three are silent and the last three are not. `ConstructedObjectE2ETest`
+(in `plumb-main`) runs the same claim as a real scan: the dictionary a Python program made is not
+reported, while a call the analysis knows nothing about, a call of a name the module declares
+itself, and a Java method's result still are.
 
 ## 7. Number of rules
 
