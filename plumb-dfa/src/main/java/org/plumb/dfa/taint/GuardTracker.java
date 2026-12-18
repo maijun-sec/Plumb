@@ -189,6 +189,31 @@ public final class GuardTracker {
   private final Map<TacOperand.TacVar, java.util.List<Guard>> lastCompare = new HashMap<>();
 
   /**
+   * The guards that were in force when each comparison was COMPUTED, keyed by the temporary the
+   * comparison wrote.
+   *
+   * <p><b>Why the context travels with the comparison.</b> A comparison is evaluated where it
+   * stands, and the guards that hold there hold for its RESULT. Python's chained comparison and
+   * TypeScript's {@code &&} both accumulate onto one temporary, and the branch that gates the body
+   * tests that temporary -- so the branch sees the LAST comparison only, and the earlier bound is
+   * lost:
+   *
+   * <pre>{@code
+   * if 0 <= n <= 2:      # t_t1 = (0 <= n); t_t3 = (n <= 2); acc = t_t3; if acc:
+   *     idx = n          # the branch sees `n <= 2` and not `n >= 0`
+   * }</pre>
+   *
+   * <p>But the earlier comparison was evaluated INSIDE the arm the first comparison opened, so
+   * {@code n >= 0} holds wherever that result is true. Carrying the context with the comparison
+   * puts the bound back: the branch that gates the body then pushes both.
+   *
+   * <p>The context is captured where the comparison is computed, not where the result is copied:
+   * the copy may sit on a path the comparison's own context does not hold on, and then the bound
+   * would not be a fact about that path.
+   */
+  private final Map<TacOperand.TacVar, java.util.List<Guard>> comparisonContext = new HashMap<>();
+
+  /**
    * The arms of a DISJUNCTION, keyed by the temporary that holds its result.
    *
    * <p>A disjunction's TRUE edge proves almost nothing (only a guard both arms establish), but its
@@ -462,6 +487,12 @@ public final class GuardTracker {
    */
   private void recordConstantFoldIfApplicable(TacInstruction ins) {
     if (ins.dest == null || !(ins.dest instanceof TacOperand.TacVar dest)) return;
+    if (ins.kind == TacInstruction.Kind.UNARYOP) {
+      Folded folded = foldUnaryConstant(ins);
+      if (folded == null) return;
+      knownFoldedConstants.put(dest, folded);
+      return;
+    }
     if (ins.binop == null) return;
     Folded left = foldedValueOf(ins.lhs1);
     Folded right = foldedValueOf(ins.lhs2);
@@ -469,6 +500,42 @@ public final class GuardTracker {
     Folded folded = foldConstants(ins.binop, left, right);
     if (folded == null) return;
     knownFoldedConstants.put(dest, folded);
+  }
+
+  /**
+   * The value of a unary operation over a constant, or {@code null} when it is not one.
+   *
+   * <p><b>Why the negation of a literal has to fold.</b> The translator lowers a negative literal
+   * into a negation of a positive one:
+   *
+   * <pre>{@code
+   * while (index > -5) { ... }     // t_t1 = NEG 5;  t_t2 = GT index, t_t1
+   * }</pre>
+   *
+   * <p>The comparison's right-hand side is then a VARIABLE, and a comparison against a variable is
+   * only a guard when the variable holds a constant the tracker knows. Without the fold there is no
+   * guard at all: the loop's condition says nothing, and every bound the condition states is lost
+   * -- the index a loop counts down looks like it cannot go below zero.
+   */
+  private Folded foldUnaryConstant(TacInstruction ins) {
+    if (ins.unop == null) return null;
+    Folded operand = foldedValueOf(ins.lhs1);
+    if (operand == null) return null;
+    switch (ins.unop) {
+      case NEG -> {
+        try {
+          return new Folded(Math.negateExact(operand.value()), operand.isLong());
+        } catch (ArithmeticException ae) {
+          return null;
+        }
+      }
+      case BITNOT -> {
+        return new Folded(~operand.value(), operand.isLong());
+      }
+      default -> {
+        return null;
+      }
+    }
   }
 
   /**
@@ -567,6 +634,7 @@ public final class GuardTracker {
   /** Per-function reset. Called from the checker's {@code initFunction}. */
   public void clear() {
     lastCompare.clear();
+    comparisonContext.clear();
     activeGuards.clear();
     frameMarkers.clear();
     guardedVars.clear();
@@ -612,6 +680,12 @@ public final class GuardTracker {
           recordArithIfApplicable(ins);
         }
       }
+      case UNARYOP -> {
+        // The negation of a literal is a constant, and a comparison against a constant is a
+        // guard. Without the fold the comparison's right-hand side is an ordinary variable and
+        // the guard is lost.
+        recordConstantFoldIfApplicable(ins);
+      }
       case BRANCH -> onBranch(ins);
       case JUMP -> onJump(ins.label);
       case LABEL -> onLabel(ins);
@@ -646,6 +720,26 @@ public final class GuardTracker {
             && ins.lhs1 instanceof TacOperand.TacVar source
             && rebound != source) {
           retireGuardsFor(rebound);
+        }
+        // A temporary that holds a comparison result keeps it when it is copied, and keeps the
+        // context the comparison was computed in.
+        //
+        // The comparison's result is what the branch will test, so a copy that loses the
+        // comparison leaves the branch with nothing to push -- and the bound the comparison
+        // proved is lost with it. The context is the bound that held where the comparison was
+        // computed, so the copy carries that too.
+        if (ins.dest instanceof TacOperand.TacVar moveDest
+            && ins.lhs1 instanceof TacOperand.TacVar moveSrc) {
+          java.util.List<Guard> srcCompare = lastCompare.get(moveSrc);
+          if (srcCompare != null) {
+            java.util.List<Guard> combined = new java.util.ArrayList<>(srcCompare);
+            for (Guard g : comparisonContext.getOrDefault(moveSrc, java.util.List.of())) {
+              if (!containsGuard(combined, g)) combined.add(g);
+            }
+            lastCompare.put(moveDest, combined);
+            comparisonContext.put(
+                moveDest, comparisonContext.getOrDefault(moveSrc, java.util.List.of()));
+          }
         }
         if (!propagatableSources.isEmpty()) {
           recordMoveIfApplicable(ins);
@@ -901,6 +995,7 @@ public final class GuardTracker {
             boundArray,
             boundArray == null ? GuardKind.NUMERIC : GuardKind.ARRAY_LENGTH);
     lastCompare.put(dest, java.util.List.of(g));
+    comparisonContext.put(dest, new java.util.ArrayList<>(activeGuards));
   }
 
   /**
@@ -983,6 +1078,31 @@ public final class GuardTracker {
       if (combined.isEmpty()) return;
     }
     lastCompare.put(dest, combined);
+    // The conjunction was evaluated where its operands were evaluated, so the context of the
+    // operands is the context of the conjunction.
+    java.util.List<Guard> context = new java.util.ArrayList<>();
+    context.addAll(comparisonContext.getOrDefault(lhs1, java.util.List.of()));
+    context.addAll(comparisonContext.getOrDefault(lhs2, java.util.List.of()));
+    comparisonContext.put(dest, context);
+  }
+
+  /**
+   * Is this guard already in the list?
+   *
+   * <p>Two guards are the same when they constrain the same variable with the same operator and the
+   * same bound -- the array identity counts, because a length bound against one array says nothing
+   * about another.
+   */
+  private static boolean containsGuard(java.util.List<Guard> guards, Guard g) {
+    for (Guard other : guards) {
+      if (other.boundedVar().equals(g.boundedVar())
+          && other.op() == g.op()
+          && other.literalDescription().equals(g.literalDescription())
+          && java.util.Objects.equals(other.boundArray(), g.boundArray())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -1214,6 +1334,7 @@ public final class GuardTracker {
     guardedVars.remove(v);
     propagatableSources.remove(v);
     lastCompare.remove(v);
+    comparisonContext.remove(v);
     java.util.Iterator<java.util.Map.Entry<String, java.util.List<Guard>>> it =
         activeFalseEdgeGuards.entrySet().iterator();
     while (it.hasNext()) {
