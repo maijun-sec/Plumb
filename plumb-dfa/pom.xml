@@ -597,6 +597,12 @@
                              the writer as its first argument, and the writer is
                              not written to. -->
                         <include>org/plumb/dfa/taint/R1113EveryArgumentSinkCatalogueTest.java</include>
+                        <!-- A taint LABEL names where the taint came from, but it was
+                             built by joining the labels of the parts a value was made
+                             of, and a join copies both sides, so the label doubled
+                             at every level. One finding carried 17.8 MB of label and
+                             the report for one file was 425 MB. -->
+                        <include>org/plumb/dfa/taint/R1114TaintLabelBoundTest.java</include>
                         <!-- The catalogue names the ARGUMENT POSITION that
                              carries the tainted value. A position no call of
                              that API can supply is a silent failure: the
