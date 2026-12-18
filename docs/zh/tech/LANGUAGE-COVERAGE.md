@@ -33,91 +33,64 @@
 
 ### Java
 
-24/0 例命中，0 例漏报，0 例不适用，24 例没分析。
+24/24 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Kotlin
 
-24/0 例命中，0 例漏报，0 例不适用，24 例没分析。
+24/24 例命中，0 例漏报，0 例不适用，0 例没分析。
 
-缺口：
-
-- **c03** (a field written by a setter reaches the sink) -- the taint does not cross from the setter to the other method of the class
-  - probe5: the same field written and read inside ONE method fires; the setter/reader pair does not
-- **c11** (the value is tainted on one branch and the sink is on that branch) -- a `val` declared first and assigned in each branch loses the taint
-  - probe5: the same branch with a `var` fires; the `val` form does not
-- **c18** (a constant index is one past the end of the array) -- the front end does not record the length of an array literal
-  - probe5: neither `intArrayOf(1,2,3)` nor `arrayOf(1,2,3)` carries a length
-- **c21** (a callback passed as a value carries the taint into the sink) -- the taint does not reach the body of a lambda that is a SAM conversion
-  - probe5: neither `Consumer<String> { ... }` nor the explicit lambda type fires
+无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Scala
 
-23/1 例命中，0 例漏报，0 例不适用，24 例没分析。
+23/24 例命中，1 例漏报，0 例不适用，0 例没分析。
 
 缺口：
 
-- **c03** (a field written by a setter reaches the sink) -- the taint does not cross from the setter to the other method of the class
-  - probe6 SP5/SP6: written and read inside ONE method fires; the setter/reader pair does not
-- **c04** (a list element reaches the sink) -- the taint of a list does not reach the element that is read out of it
-  - probe6 SP4: `items(0)` of a tainted list reaches no sink
-- **c05** (a map value reaches the sink) -- the taint of a map does not reach the value that is read out of it
-  - the same shape as c04 with a map
-- **c07** (a helper in another file reaches the sink) -- NOT COVERABLE: the Scala front end compiles one file at a time, so a sibling Scala file of the same package is not visible
-  - the compiler reports "Not found: C07HelperFile" for the sibling file
-- **c08** (a field set in another file reaches the sink) -- NOT COVERABLE: the same one-file-at-a-time compilation
-  - the compiler reports "Not found: type C08Holder"
-- **c11** (the value is tainted on one branch and the sink is on that branch) -- the ENVIRONMENT SOURCE does not exist in Scala 3, so the case has no taint to carry (the branch itself is fine: probe6 SP3 fires)
-  - probe6 SP1/SP2: neither `System.getenv` nor `java.lang.System.getenv` is a source; SP3 with a parameter as the source fires
-- **c13** (the value is tainted inside a loop and used after the loop) -- the same missing environment source
-  - the same probe as c11
-- **c14** (the value is tainted in a try and used in the catch) -- the same missing environment source
-  - the same probe as c11
-- **c17** (an index derived from a tainted length reaches the array access) -- the array bounds rule does not fire in Scala
-  - probe6 SP8: a tainted index into an array produces no finding at all
-- **c18** (a constant index is one past the end of the array) -- the front end does not record the length of an array literal
-  - probe6 SP7: `Array(1,2,3)` then `data(5)` produces no bounds finding
+- **c13** (the value is tainted inside a loop and used after the loop) -- the taint does not cross from a closure to the method that declared the variable the closure writes
+  - the TAC of the case: the write inside the closure is a field store on the capture holder, while the read after the loop reads the method's own local, so the two never meet
 
 ### Python
 
-22/0 例命中，2 例漏报，0 例不适用，24 例没分析。
+22/24 例命中，0 例漏报，2 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### PHP
 
-22/0 例命中，2 例漏报，0 例不适用，24 例没分析。
+22/24 例命中，0 例漏报，2 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### TypeScript
 
-23/0 例命中，1 例漏报，0 例不适用，24 例没分析。
+23/24 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### JavaScript
 
-23/0 例命中，1 例漏报，0 例不适用，24 例没分析。
+23/24 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### ArkTS
 
-23/0 例命中，1 例漏报，0 例不适用，24 例没分析。
+23/24 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Go
 
-22/0 例命中，2 例漏报，0 例不适用，24 例没分析。
+22/24 例命中，0 例漏报，2 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### C#
 
-22/0 例命中，2 例漏报，0 例不适用，24 例没分析。
+22/24 例命中，0 例漏报，2 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
@@ -145,6 +118,12 @@
 - **TypeScript, JavaScript, ArkTS** (c21) -- a callback passed as a value carries the taint into the sink
   - the callback's body is lifted into a function of its own, and the values it captures travel in a closure object that is passed as the argument
   - the OLD side car and the NEW one were run over the whole corpus: the twenty-two other cases came out the same, and c21 went from no finding to `dfa-taint-command-injection`
+- **Kotlin** (c03, c11, c18, c21) -- the shapes the Kotlin front end used to drop
+  - the front end lowers the return in expression position, the elvis operator, the `when`, the parameter of a lambda, the join of the branches of an `if`, the owner of a field and the length of an array
+  - the Kotlin corpus: 24 of 24 cases reach their expected rule, against 20 of 24 before, and no case is left unanalysed
+- **Scala** (c03, c04, c05, c07, c08, c11, c14, c17, c18) -- the shapes the Scala front end used to drop
+  - the front end stages the sibling sources of the package, names the class of a receiver the same way everywhere, lowers the elements of a collection and the length of an array, and reads the environment the way Scala 3 spells it
+  - the Scala corpus: 23 of 24 cases reach their expected rule, against 14 of 24 before, and no case is left unanalysed
 
 ## 真实样本
 

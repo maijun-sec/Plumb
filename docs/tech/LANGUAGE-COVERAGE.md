@@ -33,91 +33,64 @@ Each gap below was isolated with a probe that separates the cause from the sympt
 
 ### Java
 
-24 of 0 cases hit, 0 missed, 0 not applicable, 24 not analysed.
+24 of 24 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-24 of 0 cases hit, 0 missed, 0 not applicable, 24 not analysed.
+24 of 24 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
-Gaps:
-
-- **c03** (a field written by a setter reaches the sink) -- the taint does not cross from the setter to the other method of the class
-  - probe5: the same field written and read inside ONE method fires; the setter/reader pair does not
-- **c11** (the value is tainted on one branch and the sink is on that branch) -- a `val` declared first and assigned in each branch loses the taint
-  - probe5: the same branch with a `var` fires; the `val` form does not
-- **c18** (a constant index is one past the end of the array) -- the front end does not record the length of an array literal
-  - probe5: neither `intArrayOf(1,2,3)` nor `arrayOf(1,2,3)` carries a length
-- **c21** (a callback passed as a value carries the taint into the sink) -- the taint does not reach the body of a lambda that is a SAM conversion
-  - probe5: neither `Consumer<String> { ... }` nor the explicit lambda type fires
+No gap: every case of this language reached its expected rule.
 
 ### Scala
 
-23 of 1 cases hit, 0 missed, 0 not applicable, 24 not analysed.
+23 of 24 cases hit, 1 missed, 0 not applicable, 0 not analysed.
 
 Gaps:
 
-- **c03** (a field written by a setter reaches the sink) -- the taint does not cross from the setter to the other method of the class
-  - probe6 SP5/SP6: written and read inside ONE method fires; the setter/reader pair does not
-- **c04** (a list element reaches the sink) -- the taint of a list does not reach the element that is read out of it
-  - probe6 SP4: `items(0)` of a tainted list reaches no sink
-- **c05** (a map value reaches the sink) -- the taint of a map does not reach the value that is read out of it
-  - the same shape as c04 with a map
-- **c07** (a helper in another file reaches the sink) -- NOT COVERABLE: the Scala front end compiles one file at a time, so a sibling Scala file of the same package is not visible
-  - the compiler reports "Not found: C07HelperFile" for the sibling file
-- **c08** (a field set in another file reaches the sink) -- NOT COVERABLE: the same one-file-at-a-time compilation
-  - the compiler reports "Not found: type C08Holder"
-- **c11** (the value is tainted on one branch and the sink is on that branch) -- the ENVIRONMENT SOURCE does not exist in Scala 3, so the case has no taint to carry (the branch itself is fine: probe6 SP3 fires)
-  - probe6 SP1/SP2: neither `System.getenv` nor `java.lang.System.getenv` is a source; SP3 with a parameter as the source fires
-- **c13** (the value is tainted inside a loop and used after the loop) -- the same missing environment source
-  - the same probe as c11
-- **c14** (the value is tainted in a try and used in the catch) -- the same missing environment source
-  - the same probe as c11
-- **c17** (an index derived from a tainted length reaches the array access) -- the array bounds rule does not fire in Scala
-  - probe6 SP8: a tainted index into an array produces no finding at all
-- **c18** (a constant index is one past the end of the array) -- the front end does not record the length of an array literal
-  - probe6 SP7: `Array(1,2,3)` then `data(5)` produces no bounds finding
+- **c13** (the value is tainted inside a loop and used after the loop) -- the taint does not cross from a closure to the method that declared the variable the closure writes
+  - the TAC of the case: the write inside the closure is a field store on the capture holder, while the read after the loop reads the method's own local, so the two never meet
 
 ### Python
 
-22 of 0 cases hit, 2 missed, 0 not applicable, 24 not analysed.
+22 of 24 cases hit, 0 missed, 2 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### PHP
 
-22 of 0 cases hit, 2 missed, 0 not applicable, 24 not analysed.
+22 of 24 cases hit, 0 missed, 2 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### TypeScript
 
-23 of 0 cases hit, 1 missed, 0 not applicable, 24 not analysed.
+23 of 24 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### JavaScript
 
-23 of 0 cases hit, 1 missed, 0 not applicable, 24 not analysed.
+23 of 24 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### ArkTS
 
-23 of 0 cases hit, 1 missed, 0 not applicable, 24 not analysed.
+23 of 24 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Go
 
-22 of 0 cases hit, 2 missed, 0 not applicable, 24 not analysed.
+22 of 24 cases hit, 0 missed, 2 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### C#
 
-22 of 0 cases hit, 2 missed, 0 not applicable, 24 not analysed.
+22 of 24 cases hit, 0 missed, 2 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
@@ -145,6 +118,12 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **TypeScript, JavaScript, ArkTS** (c21) -- a callback passed as a value carries the taint into the sink
   - the callback's body is lifted into a function of its own, and the values it captures travel in a closure object that is passed as the argument
   - the OLD side car and the NEW one were run over the whole corpus: the twenty-two other cases came out the same, and c21 went from no finding to `dfa-taint-command-injection`
+- **Kotlin** (c03, c11, c18, c21) -- the shapes the Kotlin front end used to drop
+  - the front end lowers the return in expression position, the elvis operator, the `when`, the parameter of a lambda, the join of the branches of an `if`, the owner of a field and the length of an array
+  - the Kotlin corpus: 24 of 24 cases reach their expected rule, against 20 of 24 before, and no case is left unanalysed
+- **Scala** (c03, c04, c05, c07, c08, c11, c14, c17, c18) -- the shapes the Scala front end used to drop
+  - the front end stages the sibling sources of the package, names the class of a receiver the same way everywhere, lowers the elements of a collection and the length of an array, and reads the environment the way Scala 3 spells it
+  - the Scala corpus: 23 of 24 cases reach their expected rule, against 14 of 24 before, and no case is left unanalysed
 
 ## Real-world samples
 

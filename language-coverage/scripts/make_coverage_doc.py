@@ -52,53 +52,12 @@ CASES_ROWS = load_cases()
 # guess, and a guess in a coverage report is worse than a gap.
 GAPS = [
     # (language, case, shape, root cause, evidence)
-    ("kotlin", "c03", "a field written by a setter reaches the sink",
-     "the taint does not cross from the setter to the other method of the class",
-     "probe5: the same field written and read inside ONE method fires; the "
-     "setter/reader pair does not"),
-    ("kotlin", "c11", "the value is tainted on one branch and the sink is on that branch",
-     "a `val` declared first and assigned in each branch loses the taint",
-     "probe5: the same branch with a `var` fires; the `val` form does not"),
-    ("kotlin", "c18", "a constant index is one past the end of the array",
-     "the front end does not record the length of an array literal",
-     "probe5: neither `intArrayOf(1,2,3)` nor `arrayOf(1,2,3)` carries a length"),
-    ("kotlin", "c21", "a callback passed as a value carries the taint into the sink",
-     "the taint does not reach the body of a lambda that is a SAM conversion",
-     "probe5: neither `Consumer<String> { ... }` nor the explicit lambda type fires"),
-    ("scala", "c03", "a field written by a setter reaches the sink",
-     "the taint does not cross from the setter to the other method of the class",
-     "probe6 SP5/SP6: written and read inside ONE method fires; the "
-     "setter/reader pair does not"),
-    ("scala", "c04", "a list element reaches the sink",
-     "the taint of a list does not reach the element that is read out of it",
-     "probe6 SP4: `items(0)` of a tainted list reaches no sink"),
-    ("scala", "c05", "a map value reaches the sink",
-     "the taint of a map does not reach the value that is read out of it",
-     "the same shape as c04 with a map"),
-    ("scala", "c07", "a helper in another file reaches the sink",
-     "NOT COVERABLE: the Scala front end compiles one file at a time, so a "
-     "sibling Scala file of the same package is not visible",
-     "the compiler reports \"Not found: C07HelperFile\" for the sibling file"),
-    ("scala", "c08", "a field set in another file reaches the sink",
-     "NOT COVERABLE: the same one-file-at-a-time compilation",
-     "the compiler reports \"Not found: type C08Holder\""),
-    ("scala", "c11", "the value is tainted on one branch and the sink is on that branch",
-     "the ENVIRONMENT SOURCE does not exist in Scala 3, so the case has no "
-     "taint to carry (the branch itself is fine: probe6 SP3 fires)",
-     "probe6 SP1/SP2: neither `System.getenv` nor `java.lang.System.getenv` "
-     "is a source; SP3 with a parameter as the source fires"),
     ("scala", "c13", "the value is tainted inside a loop and used after the loop",
-     "the same missing environment source",
-     "the same probe as c11"),
-    ("scala", "c14", "the value is tainted in a try and used in the catch",
-     "the same missing environment source",
-     "the same probe as c11"),
-    ("scala", "c17", "an index derived from a tainted length reaches the array access",
-     "the array bounds rule does not fire in Scala",
-     "probe6 SP8: a tainted index into an array produces no finding at all"),
-    ("scala", "c18", "a constant index is one past the end of the array",
-     "the front end does not record the length of an array literal",
-     "probe6 SP7: `Array(1,2,3)` then `data(5)` produces no bounds finding"),
+     "the taint does not cross from a closure to the method that declared the "
+     "variable the closure writes",
+     "the TAC of the case: the write inside the closure is a field store on "
+     "the capture holder, while the read after the loop reads the method's own "
+     "local, so the two never meet"),
 ]
 
 # The gaps that were closed, with the measurement behind each one.  A closed
@@ -114,6 +73,21 @@ FIXED = [
      "the OLD side car and the NEW one were run over the whole corpus: the "
      "twenty-two other cases came out the same, and c21 went from no finding "
      "to `dfa-taint-command-injection`"),
+    (["kotlin"], "c03, c11, c18, c21",
+     "the shapes the Kotlin front end used to drop",
+     "the front end lowers the return in expression position, the elvis "
+     "operator, the `when`, the parameter of a lambda, the join of the "
+     "branches of an `if`, the owner of a field and the length of an array",
+     "the Kotlin corpus: 24 of 24 cases reach their expected rule, against "
+     "20 of 24 before, and no case is left unanalysed"),
+    (["scala"], "c03, c04, c05, c07, c08, c11, c14, c17, c18",
+     "the shapes the Scala front end used to drop",
+     "the front end stages the sibling sources of the package, names the class "
+     "of a receiver the same way everywhere, lowers the elements of a "
+     "collection and the length of an array, and reads the environment the "
+     "way Scala 3 spells it",
+     "the Scala corpus: 23 of 24 cases reach their expected rule, against "
+     "14 of 24 before, and no case is left unanalysed"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -684,13 +658,10 @@ def build(language_text):
         if not row:
             continue
         gaps = [g for g in GAPS if g[0] == language]
-        na_cases = [case_id for case_id, row2 in
-                    sorted((c[0], c) for c in CASES_ROWS)
-                    if row2 is not None]
         add("### %s" % language_label(language))
         add("")
         add(language_text["per_language_summary"] % (
-            row["hits"], row["misses"], row["na"], row["broken"], len(CASES_ROWS)))
+            row["hits"], len(CASES_ROWS), row["misses"], row["na"], row["broken"]))
         add("")
         if gaps:
             add(language_text["gaps_head"])
