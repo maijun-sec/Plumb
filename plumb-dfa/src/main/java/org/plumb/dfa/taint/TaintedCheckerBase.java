@@ -1548,13 +1548,6 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   }
 
   /**
-   * tracking the sink-role node ids that terminate each taint path. Cleared per function. Used by
-   * {@link #buildV2TraceForSink(TacOperand.TacVar)} to construct the {@link Trace}'s {@code
-   * sinkOrViolationIds} list.
-   */
-  private final List<Integer> v2SinkHandles = new ArrayList<>();
-
-  /**
    * Per-function map from {@link TacOperand.TacVar} to its "effective class name" for the
    * static-field chain.
    *
@@ -2074,7 +2067,6 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // from fn N is used as a parent in fn N+1).
     v2TraceHandle.clear();
     v2Builder = new TraceBuilder();
-    v2SinkHandles.clear();
     for (int paramIndex = 0; paramIndex < fn.params().size(); paramIndex++) {
       TacOperand.TacVar p = fn.params().get(paramIndex);
       // ins=null means "no specific call site : the function entry
@@ -7024,14 +7016,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
               ins.line,
               ins.column,
               calleeSig);
-      v2SinkHandles.add(sinkHandle);
-      v2Trace = v2Builder.build(v2SinkHandles, Trace.CompressionLevel.FULL);
-      // Don't pop — sinks can be shared
-      // across multiple findings within
-      // the same function (same sink
-      // signature, different lines). The
-      // v2Builder is reset per function
-      // so the leak is bounded.
+      // The trace of a finding is ITS path: the sink it reached and the nodes it was reached
+      // through. Handing the builder the sinks of the whole function would put the other
+      // findings' paths into this finding's trace.
+      v2Trace = v2Builder.build(List.of(sinkHandle), Trace.CompressionLevel.FULL);
     } else {
       // Fallback: source handle not found
       // (e.g. v2 handle map was reset by
@@ -8035,8 +8023,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
               ins.line,
               ins.column,
               calleeSig);
-      v2SinkHandles.add(sinkHandle);
-      v2Trace = v2Builder.build(v2SinkHandles, Trace.CompressionLevel.FULL);
+      // The trace of a finding is ITS path (see the constructor-sink path above).
+      v2Trace = v2Builder.build(List.of(sinkHandle), Trace.CompressionLevel.FULL);
     } else {
       // Fallback: source handle not found.
       v2Trace = Trace.fromFlowSteps(fullPath);

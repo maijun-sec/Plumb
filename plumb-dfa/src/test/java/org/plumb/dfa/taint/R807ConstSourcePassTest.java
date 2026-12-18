@@ -88,7 +88,9 @@ class R807ConstSourcePassTest {
             -1 /* column */,
             "" /* functionSig */);
     assertThat(handle).as("const-source emission produces a handle").isGreaterThanOrEqualTo(0);
-    Trace v2 = tb.build(List.of(), Trace.CompressionLevel.FULL);
+    // A trace holds the path to the nodes it names -- so the source
+    // itself has to be named for the trace to carry it.
+    Trace v2 = tb.build(List.of(handle), Trace.CompressionLevel.FULL);
     // The single MARK_SOURCE node carries a ConstStr
     // operand with the literal "" string value.
     assertThat(v2.nodes()).as("one MARK_SOURCE node for the const-source " + "emission").hasSize(1);
@@ -126,7 +128,9 @@ class R807ConstSourcePassTest {
             -1 /* column */,
             "" /* functionSig */);
     assertThat(handle).isGreaterThanOrEqualTo(0);
-    Trace v2 = tb.build(List.of(), Trace.CompressionLevel.FULL);
+    // A trace holds the path to the nodes it names -- so the source
+    // itself has to be named for the trace to carry it.
+    Trace v2 = tb.build(List.of(handle), Trace.CompressionLevel.FULL);
     TraceNode node = v2.nodes().get(0);
     assertThat(node.operands()).hasSize(1);
     OperandRef rendered = node.operands().get(0);
@@ -162,7 +166,8 @@ class R807ConstSourcePassTest {
             -1 /* column */,
             "" /* functionSig */);
     assertThat(intHandle).isNotEqualTo(floatHandle);
-    Trace v2 = tb.build(List.of(), Trace.CompressionLevel.FULL);
+    // Both const-sources have to be named for the trace to carry them.
+    Trace v2 = tb.build(List.of(intHandle, floatHandle), Trace.CompressionLevel.FULL);
     assertThat(v2.nodes()).hasSize(2);
     boolean intFound = false;
     boolean floatFound = false;
@@ -319,7 +324,9 @@ class R807ConstSourcePassTest {
             7,
             0,
             "");
-    Trace v2 = tb.build(List.of(sink), Trace.CompressionLevel.FULL);
+    // A trace holds the path to the nodes it names -- so every const
+    // source has to be named for the trace to carry it.
+    Trace v2 = tb.build(List.of(s1, s2, s3, s4, sink), Trace.CompressionLevel.FULL);
     long unknownOpCount = v2.nodes().stream().filter(n -> n.op() == TraceNode.Op.UNKNOWN).count();
     assertThat(unknownOpCount)
         .as(
