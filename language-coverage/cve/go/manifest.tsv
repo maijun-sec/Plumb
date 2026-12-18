@@ -1,6 +1,6 @@
 cve_id	project	fix_commit	tag	files	cwe	summary
 CVE-2024-24786	protocolbuffers/protobuf-go	f01a588e5810b90996452eec4a28f22a0afae023	2024-03-06	encoding/protojson/well_known_types.go,go.mod,internal/encoding/json/decode.go	CWE-835	protojson.Unmarshal enters an infinite loop on certain malformed JSON
-CVE-2024-29902	sigstore/cosign	629f5f8fa672973503edde75f84dcd984637629e	2024-04-11	go.mod	CWE-770	cosign: malicious OCI attachments cause unbounded memory allocation (DoS)
+CVE-2024-29902	sigstore/cosign	629f5f8fa672973503edde75f84dcd984637629e	2024-04-11	cmd/cosign/cli/verify/verify_blob_attestation.go,go.mod,pkg/cosign/env/env.go,pkg/oci/internal/signature/layer.go,pkg/oci/layout/signatures.go,pkg/oci/mutate/signatures.go,pkg/oci/remote/remote.go,pkg/oci/remote/signatures.go,pkg/oci/signature/layer.go,pkg/oci/static/file.go	CWE-770	cosign: malicious OCI attachments cause unbounded memory allocation (DoS)
 CVE-2024-45337	golang/crypto	b4f1988a35dee11ec3e05d6bf3e90b695fbd8909	2024-12-11	go.mod,ssh/server.go	CWE-863	x/crypto/ssh: misuse of ServerConfig.PublicKeyCallback lets a client bypass per-user authorization
 CVE-2025-22869	golang/crypto	7292932d45d55c7199324ab0027cc86e8198aa22	2025-04-12	go.mod,ssh/handshake.go	CWE-400	x/crypto/ssh: slow or incomplete handshake lets a client exhaust server resources (DoS)
 CVE-2025-58058	ulikunitz/xz	88ddf1d0d98d688db65de034f48960b2760d2ae2	2025-08-28	go.mod,lzma/reader.go	CWE-401	xz/lzma leaks memory when decoding a corrupted multi-stream LZMA archive
