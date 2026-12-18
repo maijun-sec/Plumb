@@ -532,6 +532,17 @@
                              branch does not protect a sink on a sibling branch, and a guard about a
                              value stops applying once the variable is assigned a new one. -->
                         <include>org/plumb/dfa/checkers/boundary/GuardPositionScopeTest.java</include>
+                        <!-- A guard belongs to the arm the branch tested: the sibling arm does not
+                             have it, so the divide by zero it performs is a certain defect and has
+                             to be reported. The branch family reads the engine's position-indexed
+                             guard snapshot for that, because the engine walks the blocks in reverse
+                             post-order and a tracker fed in walk order still holds the true arm's
+                             guard while the false arm is analysed. -->
+                        <include>org/plumb/dfa/checkers/boundary/DivZeroBranchGuardScopeTest.java</include>
+                        <!-- The same scope, on the index of an array: the bounds that prove the index
+                             is inside the array belong to the arm the branch tested, so the access
+                             in the sibling arm is an access that can leave the array. -->
+                        <include>org/plumb/dfa/checkers/taint/ArrayIndexBranchGuardScopeTest.java</include>
                         <!-- The arm of a constant branch that cannot run decides nothing: the value
                              it assigns is not the value the program has, and a sink inside it is
                              not a sink that can fire. -->
