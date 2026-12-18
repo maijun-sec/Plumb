@@ -141,6 +141,32 @@ final class ScalaTacPhase extends dotty.tools.dotc.transform.MegaPhase.MiniPhase
   }
 
   /**
+   * Whether this phase runs.
+   *
+   * <p><b>Always.</b> The compiler's own rule is that a phase runs only while the reporter holds no
+   * errors, and that rule is right for a phase that writes class files: writing a class file for a
+   * tree the compiler rejected would produce a class nobody can use. It is wrong for this phase.
+   *
+   * <p>This phase READS the tree. A file that names a type from the rest of its project cannot be
+   * type-checked on its own, so the compiler reports the missing member and stops: the phase never
+   * runs, the file contributes no function at all, and the scanner records it as a file it could
+   * not read. A file that produces no findings and a file that was never read look the same, so the
+   * scan said "not analysed" about a file whose code was perfectly readable.
+   *
+   * <p>The tree the typer produced is still there, with the unresolved names typed as errors.
+   * Lowering it yields the functions that could be read, with the unresolved names degraded. The
+   * compile errors are still reported to the caller, so the file is not silently clean either -- it
+   * is analysed at a lower precision, and it says so.
+   *
+   * @param ctx the compiler context the phase would run in
+   * @return always {@code true}
+   */
+  @Override
+  public boolean isRunnable(Context ctx) {
+    return true;
+  }
+
+  /**
    * Lowers one compilation unit.
    *
    * <p>The tree is returned unchanged -- the lowering reads it, it does not rewrite it.
