@@ -336,6 +336,57 @@ GAPLIST = [
                "那个读数说的是采集，不是分析",
                "对样本目录的盘点：那个样本只有一个 `go.mod`，没有 `.go` 文件"),
     },
+    {
+        "id": "L17",
+        "layer": "front end",
+        "where": "Scala",
+        "en": ("the compiler's type checker reported an error, and the phase that "
+               "lowers the file does not run when there are errors",
+               "the file contributed no function at all, and the scan reported it "
+               "as not analysed",
+               "a probe on a file with six type errors: zero functions before, "
+               "forty-eight after"),
+        "zh": ("编译器的类型检查报了错，于是负责降级这个文件的相位在有错时不运行",
+               "那个文件一个函数都不贡献，扫描把它报成「未分析」",
+               "一个带六个类型错误的文件的探针：改之前零个函数，改之后四十八个"),
+    },
+    {
+        "id": "L18",
+        "layer": "front end",
+        "where": "C#",
+        "en": ("the file's code sits behind a conditional-compilation region, and "
+               "the project's preprocessor symbols are unknown, so the region is "
+               "never compiled",
+               "the file contributed no function, and the scan reported it as not "
+               "analysed -- although the compiler reported no error at all",
+               "a real sample: `Signature.cs` is entirely inside "
+               "`#if IS_SIGNING_SUPPORTED`, and an inactive region is not a "
+               "mistake, so nothing says the file was not read"),
+        "zh": ("文件的代码整个待在条件编译区域后面，而工程的预处理符号是未知的，"
+               "于是那个区域根本没有被编译",
+               "那个文件不贡献任何函数，扫描把它报成「未分析」——而且编译器一个错"
+               "都没报",
+               "一个真实样本：`Signature.cs` 整个在 `#if IS_SIGNING_SUPPORTED` "
+               "里面，而没被激活的区域不算错误，所以没有任何东西说这个文件没被读"),
+    },
+    {
+        "id": "L19",
+        "layer": "front end",
+        "where": "Kotlin",
+        "en": ("the front end put a property's annotations into a map it is not "
+               "allowed to write to, and the exception that raised took the whole "
+               "file with it",
+               "the file contributed no function, and the scan reported it as not "
+               "analysed",
+               "a real sample and the exception's stack: the accessor builder "
+               "writes into an unmodifiable map, and the catch-all threw away "
+               "everything it had read"),
+        "zh": ("前端把属性的注解写进了一个不允许写的 map 里，抛出来的异常把整个"
+               "文件一起带走了",
+               "那个文件不贡献任何函数，扫描把它报成「未分析」",
+               "一个真实样本与那个异常的栈：访问器构造器往一个不可变的 map 里写，"
+               "而兜底分支把它已经读到的东西全丢了"),
+    },
 ]
 
 
@@ -398,6 +449,21 @@ PRIORITIES = [
                     "非 JVM 语言里都没有被看着——它排在最后，是因为补它要按家族逐个写"
                     "模式，而不是一次形状上的改动。"),
         "ids": ["L13", "L14", "L15"],
+    },
+    {
+        "en_title": "#### Closed after those -- a file the compiler could not read",
+        "zh_title": "#### 在那之后关掉的 —— 编译器读不了的文件",
+        "en_note": ("Three items, and they came last because each one had to be "
+                    "found in a different place: one in the compiler's phase, one "
+                    "in the side car's parse options, one in a map that cannot be "
+                    "written to. What the three share is the cost: a file that "
+                    "contributes no function looks exactly like a file with "
+                    "nothing in it."),
+        "zh_note": ("三条，排在后面是因为每一条都得在不同地方找：一条在编译器的相位"
+                    "里，一条在侧车的解析选项里，一条在一个写不进去的 map 里。"
+                    "三条共同的是代价：什么函数都不贡献的文件，和一个空文件看起来"
+                    "一模一样。"),
+        "ids": ["L17", "L18", "L19"],
     },
 ]
 
@@ -562,6 +628,29 @@ FIX = {
         "样本从修复提交的父提交重新采集，带上那次提交改动的非测试源码。Go 的样本行"
         "读作 5 / 5",
     ),
+    "L17": (
+        "the Scala phase overrides `isRunnable` and runs even when the compiler "
+        "reported errors, so a file that does not compile is still lowered: the "
+        "errors still travel as problems, and what could be read is what the file "
+        "contributes",
+        "Scala 的相位覆写了 `isRunnable`，即使编译器报了错也照跑，于是编译不过的"
+        "文件仍然被降级：错仍然作为问题上报，而能读出来的部分就是文件贡献的东西",
+    ),
+    "L18": (
+        "the C# side car re-analyses a file that contributed nothing under the "
+        "conditional-compilation configuration the file's own directives name, "
+        "and records that assumption as a drop, so the analysis says what it does "
+        "not know",
+        "C# 侧车对什么函数都没贡献的文件，按文件自己的条件编译指令所命名的配置"
+        "重新分析一次，并把那个假设记成一条 drop，于是分析会说出自己不知道什么",
+    ),
+    "L19": (
+        "the property's annotations go through the builder instead of into a "
+        "finished function, and the one place that decided to discard the file "
+        "now returns what was read and records the loss as a program-scope drop",
+        "属性的注解改走构造器，而不是写进一个已经建好的函数；那个决定丢弃文件的"
+        "地方现在返回已经读到的东西，并把这次丢失记成一条程序作用域的 drop",
+    ),
 }
 
 
@@ -592,6 +681,9 @@ WHERE_ZH = {
     "L14": "PHP",
     "L15": "PHP",
     "L16": "Go",
+    "L17": "Scala",
+    "L18": "C#",
+    "L19": "Kotlin",
 }
 
 
@@ -836,14 +928,20 @@ EN = {
     "uncoverable_note": ("These are not gaps in the analysis but limits of "
                           "what the corpus can express in a language."),
     "uncoverable": [
-        "A file that does not compile on its own is dropped whole. Each real-world "
-        "sample holds one file, so a file that names a type from the rest of its "
-        "project cannot be type-checked: the Scala compiler reports the missing "
-        "member and the front end contributes no function at all, the C# front end "
-        "reports the missing namespace the same way, and the Kotlin analysis API "
-        "throws. All three drop the file instead of analysing it in a degraded "
-        "form, which is why every Scala sample, two of the C# files and two of the "
-        "Kotlin files are reported as \"not analysed\" rather than as clean.",
+        "A file that does not compile on its own is now analysed in a degraded "
+        "form. Each real-world sample holds one file, so a file that names a type "
+        "from the rest of its project cannot be type-checked: the Scala compiler "
+        "reports the missing member, the C# front end reports the missing "
+        "namespace, and the Kotlin analysis API throws. All three used to drop the "
+        "file whole, which is why every Scala sample, two of the C# files and two "
+        "of the Kotlin files were reported as \"not analysed\" rather than as "
+        "clean. The Scala phase now lowers the file even when the compiler "
+        "reported errors, the C# side car re-analyses a file whose code sits "
+        "behind a conditional-compilation region, and the Kotlin front end hands "
+        "back the functions it read before it failed. The Scala samples produce "
+        "findings where they produced none, the Kotlin samples produce twice as "
+        "many, and the one file still reported as \"not analysed\" is a C# file "
+        "that declares an enum and no code at all.",
         "The SQL family outside the JVM and .NET: the catalogue has no SQL "
         "sink for the script languages, the Go language or Scala, so those "
         "cases are not applicable rather than missed.",
@@ -964,11 +1062,14 @@ ZH = {
     "uncoverable_title": "## 覆盖不了的部分，以及原因",
     "uncoverable_note": ("这些不是分析的缺口，而是语料在某语言里表达不出来的限制。"),
     "uncoverable": [
-        "编译不过的文件被整份丢弃。真实样本每个只放一个文件，于是点到自己工程里"
-        "别的类型的文件过不了类型检查：Scala 编译器报「不是成员」，前端一个函数都"
-        "不产出；C# 前端报「命名空间不存在」，同样一个函数都不产出；Kotlin 的分析"
-        "API 直接抛异常。三种语言都是把文件丢掉，而不是降级分析——所以每个 Scala "
-        "样本、C# 的两个文件和 Kotlin 的两个文件都被记成「没分析」，而不是「干净」。",
+        "编译不过的文件现在会以降级的形式被分析。真实样本每个只放一个文件，于是点到自己工程里"
+        "别的类型的文件过不了类型检查：Scala 编译器报「不是成员」，C# 前端报「命名空间不存在」，"
+        "而 Kotlin 的分析 API 直接抛异常。三种语言过去都是把文件整份丢掉，于是每个 Scala "
+        "样本、C# 的两个文件和 Kotlin 的两个文件都被记成「没分析」，而不是「干净」。现在 Scala "
+        "的相位在编译器报了错的情况下照样降级文件，C# 侧车会按文件自己的条件编译指令重新分析那些"
+        "代码待在条件编译区域后面的文件，Kotlin 前端则交回它在失败之前读到的函数。Scala 样本"
+        "从没有发现变成有发现，Kotlin 样本的发现翻了一倍，而仍然被记成「没分析」的只剩一个 C# "
+        "文件——它只声明了一个枚举，没有任何代码。",
         "JVM 与 .NET 之外的 SQL 家族：目录里没有给脚本语言、Go、Scala 的 SQL sink，所以这些"
         "用例是不适用，不是漏报。",
         "PHP、Go、C# 的 XSS 家族：同样，目录里没有给它们的响应写出 sink。",

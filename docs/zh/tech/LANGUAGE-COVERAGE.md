@@ -136,11 +136,11 @@
 | ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-49223 | 1 | 0 | - |
+| ArkTS | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | ArkTS | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2025-66456 | 1 | 98 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
-| C# | CVE-2024-0057 | 6 | 31 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-null-deref-from-return |
+| C# | CVE-2024-0057 | 6 | 49 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | C# | CVE-2024-29857 | 1 | 174 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | C# | CVE-2024-32035 | 8 | 166 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | C# | CVE-2024-32655 | 3 | 160 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
@@ -172,10 +172,10 @@
 | JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-7783 | 1 | 1 | dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2026-107723 | 1 | 15 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| Kotlin | CVE-2024-49580 | 1 | 0 | - |
+| Kotlin | CVE-2024-49580 | 1 | 25 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Kotlin | CVE-2025-29904 | 1 | 43 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Kotlin | CVE-2026-108714 | 2 | 12 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
-| Kotlin | CVE-2026-129482 | 1 | 0 | - |
+| Kotlin | CVE-2026-129482 | 1 | 44 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-assignment-in-conditional |
 | Kotlin | CVE-2026-68762 | 1 | 16 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
@@ -204,15 +204,15 @@
 | Python | CVE-2025-8869 | 1 | 53 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | Scala | CVE-2025-66518 | 1 | 0 | - |
 | Scala | CVE-2026-23904 | 1 | 0 | - |
-| Scala | CVE-2026-46682 | 1 | 0 | - |
-| Scala | CVE-2026-52680 | 1 | 0 | - |
+| Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Scala | CVE-2026-52680 | 1 | 32 | dfa-taint-null-deref-from-return, dfa-taint-path-traversal, dfa-taint-uncontrolled-recursion |
 | Scala | CVE-2026-62391 | 2 | 0 | - |
 | TypeScript | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | TypeScript | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-13437 | 1 | 27 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | TypeScript | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| TypeScript | CVE-2025-49223 | 1 | 0 | - |
+| TypeScript | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-66456 | 1 | 105 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
@@ -221,7 +221,7 @@
 
 这些不是分析的缺口，而是语料在某语言里表达不出来的限制。
 
-- 编译不过的文件被整份丢弃。真实样本每个只放一个文件，于是点到自己工程里别的类型的文件过不了类型检查：Scala 编译器报「不是成员」，前端一个函数都不产出；C# 前端报「命名空间不存在」，同样一个函数都不产出；Kotlin 的分析API 直接抛异常。三种语言都是把文件丢掉，而不是降级分析——所以每个 Scala 样本、C# 的两个文件和 Kotlin 的两个文件都被记成「没分析」，而不是「干净」。
+- 编译不过的文件现在会以降级的形式被分析。真实样本每个只放一个文件，于是点到自己工程里别的类型的文件过不了类型检查：Scala 编译器报「不是成员」，C# 前端报「命名空间不存在」，而 Kotlin 的分析 API 直接抛异常。三种语言过去都是把文件整份丢掉，于是每个 Scala 样本、C# 的两个文件和 Kotlin 的两个文件都被记成「没分析」，而不是「干净」。现在 Scala 的相位在编译器报了错的情况下照样降级文件，C# 侧车会按文件自己的条件编译指令重新分析那些代码待在条件编译区域后面的文件，Kotlin 前端则交回它在失败之前读到的函数。Scala 样本从没有发现变成有发现，Kotlin 样本的发现翻了一倍，而仍然被记成「没分析」的只剩一个 C# 文件——它只声明了一个枚举，没有任何代码。
 - JVM 与 .NET 之外的 SQL 家族：目录里没有给脚本语言、Go、Scala 的 SQL sink，所以这些用例是不适用，不是漏报。
 - PHP、Go、C# 的 XSS 家族：同样，目录里没有给它们的响应写出 sink。
 - C# 里只声明类型、一个方法都没有的文件不产生任何函数，于是被记成「没分析」而不是「干净」；所以 C# 的 holder 用例声明了一个方法。
@@ -255,6 +255,9 @@
 | **L14** | 前端 | PHP | 接收者的类型解析不出来，于是被调方的 owner 退化成「代码所在的类」 | 调用被归到错的 owner 上，文件被标成降级 | 两个真实样本：每一个都把这条降级记在好几个调用点上 |
 | **L15** | 前端 | PHP | PHP 侧车解析不了一个九百 KB 的文件 | 那个文件不被分析 | 两个真实样本：侧车在文件内部报了一个语法错误 |
 | **L16** | 语料 | Go | 有一个样本采集时没有带上源文件 | 那个读数说的是采集，不是分析 | 对样本目录的盘点：那个样本只有一个 `go.mod`，没有 `.go` 文件 |
+| **L17** | 前端 | Scala | 编译器的类型检查报了错，于是负责降级这个文件的相位在有错时不运行 | 那个文件一个函数都不贡献，扫描把它报成「未分析」 | 一个带六个类型错误的文件的探针：改之前零个函数，改之后四十八个 |
+| **L18** | 前端 | C# | 文件的代码整个待在条件编译区域后面，而工程的预处理符号是未知的，于是那个区域根本没有被编译 | 那个文件不贡献任何函数，扫描把它报成「未分析」——而且编译器一个错都没报 | 一个真实样本：`Signature.cs` 整个在 `#if IS_SIGNING_SUPPORTED` 里面，而没被激活的区域不算错误，所以没有任何东西说这个文件没被读 |
+| **L19** | 前端 | Kotlin | 前端把属性的注解写进了一个不允许写的 map 里，抛出来的异常把整个文件一起带走了 | 那个文件不贡献任何函数，扫描把它报成「未分析」 | 一个真实样本与那个异常的栈：访问器构造器往一个不可变的 map 里写，而兜底分支把它已经读到的东西全丢了 |
 
 ### 关闭的顺序
 
@@ -327,6 +330,20 @@
 - **L15** -- PHP 侧车解析不了一个九百 KB 的文件
   - 那个文件不被分析
   - 是什么关掉了它： 侧车的预处理器现在会跳过注释——它的引号扫描器把 `// the user's rights` 里的撇号当成字符串开头，之后的一切都被改写成了一个作者没写过的文件——而文件仍然解析不了时，解析器会被要求恢复。那个九百 KB 的文件给出 422 个函数，而不是被丢掉
+
+#### 在那之后关掉的 —— 编译器读不了的文件
+
+三条，排在后面是因为每一条都得在不同地方找：一条在编译器的相位里，一条在侧车的解析选项里，一条在一个写不进去的 map 里。三条共同的是代价：什么函数都不贡献的文件，和一个空文件看起来一模一样。
+
+- **L17** -- 编译器的类型检查报了错，于是负责降级这个文件的相位在有错时不运行
+  - 那个文件一个函数都不贡献，扫描把它报成「未分析」
+  - 是什么关掉了它： Scala 的相位覆写了 `isRunnable`，即使编译器报了错也照跑，于是编译不过的文件仍然被降级：错仍然作为问题上报，而能读出来的部分就是文件贡献的东西
+- **L18** -- 文件的代码整个待在条件编译区域后面，而工程的预处理符号是未知的，于是那个区域根本没有被编译
+  - 那个文件不贡献任何函数，扫描把它报成「未分析」——而且编译器一个错都没报
+  - 是什么关掉了它： C# 侧车对什么函数都没贡献的文件，按文件自己的条件编译指令所命名的配置重新分析一次，并把那个假设记成一条 drop，于是分析会说出自己不知道什么
+- **L19** -- 前端把属性的注解写进了一个不允许写的 map 里，抛出来的异常把整个文件一起带走了
+  - 那个文件不贡献任何函数，扫描把它报成「未分析」
+  - 是什么关掉了它： 属性的注解改走构造器，而不是写进一个已经建好的函数；那个决定丢弃文件的地方现在返回已经读到的东西，并把这次丢失记成一条程序作用域的 drop
 
 ### 这份清单不声称什么
 

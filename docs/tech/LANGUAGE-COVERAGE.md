@@ -136,11 +136,11 @@ Each sample is the upstream file as it was BEFORE the fix commit that closed the
 | ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-49223 | 1 | 0 | - |
+| ArkTS | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | ArkTS | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2025-66456 | 1 | 98 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
-| C# | CVE-2024-0057 | 6 | 31 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-null-deref-from-return |
+| C# | CVE-2024-0057 | 6 | 49 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | C# | CVE-2024-29857 | 1 | 174 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | C# | CVE-2024-32035 | 8 | 166 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | C# | CVE-2024-32655 | 3 | 160 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
@@ -172,10 +172,10 @@ Each sample is the upstream file as it was BEFORE the fix commit that closed the
 | JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-7783 | 1 | 1 | dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2026-107723 | 1 | 15 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| Kotlin | CVE-2024-49580 | 1 | 0 | - |
+| Kotlin | CVE-2024-49580 | 1 | 25 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Kotlin | CVE-2025-29904 | 1 | 43 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Kotlin | CVE-2026-108714 | 2 | 12 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
-| Kotlin | CVE-2026-129482 | 1 | 0 | - |
+| Kotlin | CVE-2026-129482 | 1 | 44 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-assignment-in-conditional |
 | Kotlin | CVE-2026-68762 | 1 | 16 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
@@ -204,15 +204,15 @@ Each sample is the upstream file as it was BEFORE the fix commit that closed the
 | Python | CVE-2025-8869 | 1 | 53 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | Scala | CVE-2025-66518 | 1 | 0 | - |
 | Scala | CVE-2026-23904 | 1 | 0 | - |
-| Scala | CVE-2026-46682 | 1 | 0 | - |
-| Scala | CVE-2026-52680 | 1 | 0 | - |
+| Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Scala | CVE-2026-52680 | 1 | 32 | dfa-taint-null-deref-from-return, dfa-taint-path-traversal, dfa-taint-uncontrolled-recursion |
 | Scala | CVE-2026-62391 | 2 | 0 | - |
 | TypeScript | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | TypeScript | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-13437 | 1 | 27 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | TypeScript | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| TypeScript | CVE-2025-49223 | 1 | 0 | - |
+| TypeScript | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-66456 | 1 | 105 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
@@ -221,7 +221,7 @@ Each sample is the upstream file as it was BEFORE the fix commit that closed the
 
 These are not gaps in the analysis but limits of what the corpus can express in a language.
 
-- A file that does not compile on its own is dropped whole. Each real-world sample holds one file, so a file that names a type from the rest of its project cannot be type-checked: the Scala compiler reports the missing member and the front end contributes no function at all, the C# front end reports the missing namespace the same way, and the Kotlin analysis API throws. All three drop the file instead of analysing it in a degraded form, which is why every Scala sample, two of the C# files and two of the Kotlin files are reported as "not analysed" rather than as clean.
+- A file that does not compile on its own is now analysed in a degraded form. Each real-world sample holds one file, so a file that names a type from the rest of its project cannot be type-checked: the Scala compiler reports the missing member, the C# front end reports the missing namespace, and the Kotlin analysis API throws. All three used to drop the file whole, which is why every Scala sample, two of the C# files and two of the Kotlin files were reported as "not analysed" rather than as clean. The Scala phase now lowers the file even when the compiler reported errors, the C# side car re-analyses a file whose code sits behind a conditional-compilation region, and the Kotlin front end hands back the functions it read before it failed. The Scala samples produce findings where they produced none, the Kotlin samples produce twice as many, and the one file still reported as "not analysed" is a C# file that declares an enum and no code at all.
 - The SQL family outside the JVM and .NET: the catalogue has no SQL sink for the script languages, the Go language or Scala, so those cases are not applicable rather than missed.
 - The XSS family for PHP, Go and C#: the same, the catalogue has no response-write sink of that shape for them.
 - A C# file that declares a type and no method at all yields no function, and is reported as "not analysed" rather than as clean; the C# holder case therefore declares a method.
@@ -255,6 +255,9 @@ Three kinds are kept apart on purpose. An **analysis gap** is a shape the analys
 | **L14** | front end | PHP | the receiver's type could not be resolved, so the callee's owner fell back to the class the code is in | calls were attributed to the wrong owner, and the file was reported as degraded | two real samples: each of them logs the degradation for several call sites |
 | **L15** | front end | PHP | the PHP side car could not parse a nine hundred kilobyte file | the file was not analysed | two real samples: the side car reports a syntax error inside the file |
 | **L16** | corpus | Go | one sample was collected without a source file | the reading was about the collection, not about the analysis | an inventory of the sample directories: the sample holds a `go.mod` and no `.go` file |
+| **L17** | front end | Scala | the compiler's type checker reported an error, and the phase that lowers the file does not run when there are errors | the file contributed no function at all, and the scan reported it as not analysed | a probe on a file with six type errors: zero functions before, forty-eight after |
+| **L18** | front end | C# | the file's code sits behind a conditional-compilation region, and the project's preprocessor symbols are unknown, so the region is never compiled | the file contributed no function, and the scan reported it as not analysed -- although the compiler reported no error at all | a real sample: `Signature.cs` is entirely inside `#if IS_SIGNING_SUPPORTED`, and an inactive region is not a mistake, so nothing says the file was not read |
+| **L19** | front end | Kotlin | the front end put a property's annotations into a map it is not allowed to write to, and the exception that raised took the whole file with it | the file contributed no function, and the scan reported it as not analysed | a real sample and the exception's stack: the accessor builder writes into an unmodifiable map, and the catch-all threw away everything it had read |
 
 ### The order they were closed in
 
@@ -327,6 +330,20 @@ Three items. The catalogue skew was the largest hole in the whole measurement --
 - **L15** -- the PHP side car could not parse a nine hundred kilobyte file
   - the file was not analysed
   - what closed it: the side car's preprocessor now skips comments -- its quote scanner read the apostrophe in `// the user's rights` as the opening of a string, and everything after it was rewritten into a file the author never wrote -- and the parser is asked to recover when a file still does not parse. The nine hundred kilobyte file yields 422 functions instead of being lost
+
+#### Closed after those -- a file the compiler could not read
+
+Three items, and they came last because each one had to be found in a different place: one in the compiler's phase, one in the side car's parse options, one in a map that cannot be written to. What the three share is the cost: a file that contributes no function looks exactly like a file with nothing in it.
+
+- **L17** -- the compiler's type checker reported an error, and the phase that lowers the file does not run when there are errors
+  - the file contributed no function at all, and the scan reported it as not analysed
+  - what closed it: the Scala phase overrides `isRunnable` and runs even when the compiler reported errors, so a file that does not compile is still lowered: the errors still travel as problems, and what could be read is what the file contributes
+- **L18** -- the file's code sits behind a conditional-compilation region, and the project's preprocessor symbols are unknown, so the region is never compiled
+  - the file contributed no function, and the scan reported it as not analysed -- although the compiler reported no error at all
+  - what closed it: the C# side car re-analyses a file that contributed nothing under the conditional-compilation configuration the file's own directives name, and records that assumption as a drop, so the analysis says what it does not know
+- **L19** -- the front end put a property's annotations into a map it is not allowed to write to, and the exception that raised took the whole file with it
+  - the file contributed no function, and the scan reported it as not analysed
+  - what closed it: the property's annotations go through the builder instead of into a finished function, and the one place that decided to discard the file now returns what was read and records the loss as a program-scope drop
 
 ### What this list does not claim
 
