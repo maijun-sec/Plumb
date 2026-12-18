@@ -364,8 +364,16 @@ public final class KotlinTacFrontend implements TacFrontend {
               -1));
       return new ParseResult(List.of(), problems, defaultPrecision());
     }
+    // The functions the file yields.
+    //
+    // WHY THE LIST IS CREATED HERE AND NOT DEEPER DOWN. The catch-all below is the
+    // ONE place that decides what a file that could not be fully analysed
+    // contributes, and it can only hand back what was read if it owns the list the
+    // analysis fills: a list created further down dies with the stack frame that
+    // threw, and the functions it held with it.
+    List<TacFunction> functions = new ArrayList<>();
     try {
-      return parseInSession(source, path, ctx, problems);
+      return parseInSession(source, path, ctx, problems, functions);
     } catch (RuntimeException | LinkageError ex) {
       // A frontend must be TOTAL. A malformed file reports a problem and yields whatever
       // could be parsed; an exception escaping here would abort the whole scan for one
@@ -385,7 +393,32 @@ public final class KotlinTacFrontend implements TacFrontend {
               ex.getClass().getSimpleName(),
               -1,
               -1));
-      return new ParseResult(List.of(), problems, defaultPrecision());
+      // THE FILE IS DEGRADED, NOT DISCARDED.
+      //
+      // WHY. The declarations that were read before the failure are real functions of
+      // the program, and a finding in one of them is a finding. A file that is thrown
+      // away whole because ONE declaration could not be read contributes NOTHING --
+      // and "nothing" reads exactly like "there was nothing here", which is the worst
+      // thing a security tool can say about a file it did not understand.
+      //
+      // WHAT IS LOST, AND HOW THAT IS RECORDED. What comes after the failure is not
+      // in the analysis, so the analysis is a lower bound of the file. The problem
+      // above names the file and the cause; the drop below is the receipt the engine
+      // reads, and it is a PROGRAM-scope one: the loss belongs to the file, not to
+      // any of the functions that were read -- those are complete, and saying
+      // otherwise would make their precision a lie.
+      return new ParseResult(
+          functions,
+          problems,
+          TacFunction.aggregatePrecision(defaultPrecision(), functions),
+          List.of(
+              new org.plumb.tac.ir.TacDrop(
+                  "kotlin.file.incomplete",
+                  "the file was only partly analysed: " + message,
+                  org.plumb.tac.ir.TacDrop.Impact.SEMANTICS,
+                  0,
+                  0,
+                  org.plumb.tac.ir.TacDrop.Scope.PROGRAM)));
     }
   }
 
@@ -393,12 +426,19 @@ public final class KotlinTacFrontend implements TacFrontend {
   public StructuredParseResult parseStructured(String source, Path path, CompileContext ctx) {
     ParseResult plain = parse(source, path, ctx);
     return new StructuredParseResult(
-        plain.functions(), List.copyOf(structuredProblems), plain.precision());
+        plain.functions(),
+        List.copyOf(structuredProblems),
+        plain.precision(),
+        plain.programDrops());
   }
 
   /** The body of {@link #parse}, run with the session available. */
   private ParseResult parseInSession(
-      String source, Path path, CompileContext ctx, List<String> problems) {
+      String source,
+      Path path,
+      CompileContext ctx,
+      List<String> problems,
+      List<TacFunction> functions) {
     // The Analysis API resolves a file that is on disk, under the session's content
     // scope. The source text is therefore written to a scratch file under the first
     // source root, analysed, and removed again.
@@ -433,7 +473,6 @@ public final class KotlinTacFrontend implements TacFrontend {
       KaSession kaSession =
           KaSessionProvider.Companion.getInstance(session.getProject()).getAnalysisSession(ktFile);
 
-      List<TacFunction> functions = new ArrayList<>();
       translateFile(
           ktFile, kaSession, functions, problems, ctx == null ? null : ctx.moduleOf(path));
 
@@ -920,10 +959,8 @@ public final class KotlinTacFrontend implements TacFrontend {
             module,
             classAnnotations,
             List.of(),
-            Map.of());
-    if (!fieldAnnotations.isEmpty()) {
-      getterFunction.fieldAnnotations().put(propertyName, fieldAnnotations);
-    }
+            Map.of(),
+            fieldAnnotations);
     functions.add(getterFunction);
     functions.addAll(getterTranslator.nestedFunctions());
     problems.addAll(getterTranslator.problems());
@@ -953,7 +990,8 @@ public final class KotlinTacFrontend implements TacFrontend {
             module,
             classAnnotations,
             List.of(),
-            Map.of());
+            Map.of(),
+            List.of());
     functions.add(setterFunction);
     functions.addAll(setterTranslator.nestedFunctions());
     problems.addAll(setterTranslator.problems());

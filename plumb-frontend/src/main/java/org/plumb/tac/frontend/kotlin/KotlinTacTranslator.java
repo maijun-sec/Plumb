@@ -2745,6 +2745,7 @@ final class KotlinTacTranslator {
    * @param classAnnotations the class's annotations
    * @param methodAnnotations the accessor's annotations
    * @param paramAnnotations the parameters' annotations, by name
+   * @param fieldAnnotations the annotations on the property's backing field
    * @return the lowered accessor
    */
   TacFunction translateAccessor(
@@ -2759,7 +2760,8 @@ final class KotlinTacTranslator {
       String module,
       List<String> classAnnotations,
       List<String> methodAnnotations,
-      Map<String, List<String>> paramAnnotations) {
+      Map<String, List<String>> paramAnnotations,
+      List<String> fieldAnnotations) {
 
     this.currentFunction = name;
     this.locals.clear();
@@ -2799,6 +2801,12 @@ final class KotlinTacTranslator {
       for (Map.Entry<String, List<String>> entry : paramAnnotations.entrySet()) {
         b.addParamAnnotations(entry.getKey(), entry.getValue());
       }
+    }
+    // THE PROPERTY'S OWN FIELD ANNOTATIONS. They are recorded on the BUILDER, and not
+    // on the finished function, because a function's annotation maps are unmodifiable:
+    // putting into one throws, and a throw here cost the WHOLE FILE.
+    if (fieldAnnotations != null && !fieldAnnotations.isEmpty()) {
+      b.addFieldAnnotations(fieldName, fieldAnnotations);
     }
     b.setMemberKind(
         setter ? org.plumb.tac.ir.TacMemberKind.SETTER : org.plumb.tac.ir.TacMemberKind.GETTER);
