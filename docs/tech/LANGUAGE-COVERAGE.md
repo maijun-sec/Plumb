@@ -251,6 +251,109 @@ These are not gaps in the analysis but limits of what the corpus can express in 
 - A whole-language directory scan is not a usable measurement: the same samples scanned one at a time report findings where the directory scan reports none, so the directory scan's zero is a property of the scan, not of the code.
 - One Django sample (`CVE-2024-42005`, a 116 KB file) does not finish inside the time budget even when the budget is raised to 420 seconds per sample; it is reported as timed out rather than as clean.
 
+## The gap list, and the order to fix it in
+
+The sections above say what each language does with the twenty-four shapes. This section is the other half of that measurement: everything the analysis cannot do yet, each item with the measurement that found it, and the order in which they should be closed.
+
+Three kinds are kept apart on purpose. An **analysis gap** is a shape the analysis reads and still reports nothing for. A **catalogue gap** is a defect class the catalogue has no rule for in that language, so the rule cannot fire however well the file is read. A **corpus gap** is a hole in what was measured: the sample or the case does not express the shape, and closing it changes the numbers rather than the engine. The worst of the three is a file the front end could not read at all, because that file contributes nothing and looks clean.
+
+### The list
+
+| id | layer | where | gap | what it costs | how it was found |
+|---|---|---|---|---|---|
+| **L1** | engine | every language | the points-to solver's container facts grow without bound | the scan never finishes, or dies with `OutOfMemoryError` | a thread dump of a stuck scan, and fourteen probes that narrow the trigger down to a recursive function that allocates an array and writes into an object at a dynamic key: with the array branch alone it finishes in under ten seconds, with the dynamic-key write alone it finishes in under ten seconds, and with both it does not finish at all |
+| **L2** | front end | Kotlin | a `return` in expression position makes the front end drop the file | the file is not analysed at all, so it contributes nothing | a twenty-four line probe, and a real sample whose only file is dropped for this reason |
+| **L3** | front end | Scala | a sibling Scala file is not compiled together with the file being analysed | the file does not compile, so it is not analysed: every Scala sample and both cross-file cases are lost | the five Scala samples and the two cross-file cases |
+| **L4** | front end | C# | the project's compilation inputs are not captured | a file that names a sibling namespace is not analysed | a real sample, and the engine's own warning about the reference assemblies, the preprocessor symbols, the language version and the nullable context |
+| **L5** | front end | Kotlin | a lambda's own parameters are not bound where it is called | a callback passed as a value reports nothing | the case and three probes; TypeScript and ArkTS already have this shape, so the recipe exists |
+| **L6** | front end | Kotlin | a `val` declared first and assigned in a branch loses the taint | the branch shape reports nothing | the case, and a probe that uses a `var` and does fire |
+| **L7** | front end | Kotlin, Scala | a property of the enclosing class, written in one method and read in another, does not carry the taint | the setter/reader pair reports nothing | the two cases and four probes: the same method fires, a local object fires, the pair across two methods does not |
+| **L8** | front end | Kotlin, Scala | the length of an array literal is not recorded | the constant out-of-bounds rule reports nothing | the two cases and two probes: neither `intArrayOf(1,2,3)` nor `arrayOf(1,2,3)` carries a length |
+| **L9** | front end | Scala | the taint of a collection does not reach the element read out of it | the list-element and map-value shapes report nothing | the two cases and a probe: `items(0)` of a tainted list reaches no sink |
+| **L10** | engine | TypeScript, ArkTS | a checker aborts on a call whose receiver type is unknown | the whole check is skipped for that function, silently | a real sample: the engine logs the exception and the file reports nothing; the same sample through the ArkTS side car reports nothing either |
+| **L11** | catalogue | Scala | the environment taint source has no shape that a Scala file reaches | three domain cases have no taint to carry, so the branch itself is never tested | the three cases and two probes: neither `System.getenv` nor `sys.env.get` is a source |
+| **L12** | engine | Scala | the array bounds rule does not fire on Scala's array access | the tainted-index shape reports nothing | the case and a probe: a tainted index into an array produces no finding of any kind |
+| **L13** | catalogue | seven languages | the sink catalogue is JVM-shaped | twenty defect families are not watched in ANY of the seven non-JVM languages, and C# misses twenty-nine of the seventy | a count of the `languages:` lists in the catalogue: the JVM trio gets sixty-six of the seventy families, the others get forty-four to forty-six, and C# gets forty-one |
+| **L14** | front end | PHP | the receiver's type cannot be resolved, so the callee's owner falls back to the class the code is in | calls are attributed to the wrong owner, and the file is reported as degraded | two real samples: each of them logs the degradation for several call sites |
+| **L15** | front end | PHP | the PHP side car cannot parse a nine hundred kilobyte file | the file is not analysed | two real samples: the side car reports a syntax error inside the file |
+| **L16** | corpus | Go | one sample was collected without a source file | the reading is about the collection, not about the analysis | an inventory of the sample directories: the sample holds a `go.mod` and no `.go` file |
+
+### The order
+
+Three criteria decide the order: how much is lost, how many languages it touches, and what it costs to close. A gap that loses a whole file outranks a gap that loses one shape; a gap that touches every language outranks one that touches one; and a gap whose fix is a few lines in one place outranks one that is a new mechanism. The tiers are not a difficulty ranking -- Priority 3 holds the largest hole, and it is last because closing it is writing patterns family by family.
+
+#### Priority 0 -- the measurement itself is wrong
+
+One item. It costs minutes, and until it is fixed one of the five Go readings is about how the sample was collected rather than about the analysis. Everything below it is ordered on the analysis's own behaviour, so this one comes first only because it is cheap and it makes the numbers true.
+
+- **L16** -- one sample was collected without a source file
+  - the reading is about the collection, not about the analysis
+  - where to look: the sample has to be collected again, with the file that the fix commit touched
+
+#### Priority 1 -- whole files are lost, or the scan does not finish
+
+Four items, and they are first because a file the front end dropped contributes nothing: it is not a clean file, it is an absent one, and the report cannot tell the difference.
+
+- **L1** -- the points-to solver's container facts grow without bound
+  - the scan never finishes, or dies with `OutOfMemoryError`
+  - where to look: `AbstractArrayIndex` hashes the index but not the array, so every array's catch-all cell lands in one bucket and the bucket treeifies; the container fact space also needs a bound, and exceeding it has to be reported as an incomplete analysis instead of being worked on forever
+- **L2** -- a `return` in expression position makes the front end drop the file
+  - the file is not analysed at all, so it contributes nothing
+  - where to look: the expression path has no `KtReturnExpression` branch, so the elvis operator and the `when` branch fall through to the unhandled node report and the file is abandoned
+- **L3** -- a sibling Scala file is not compiled together with the file being analysed
+  - the file does not compile, so it is not analysed: every Scala sample and both cross-file cases are lost
+  - where to look: the Scala front end already stages the sibling Java sources; the sibling Scala sources need the same treatment
+- **L4** -- the project's compilation inputs are not captured
+  - a file that names a sibling namespace is not analysed
+  - where to look: the C# front end has to capture the reference assemblies, the preprocessor symbols, the language version and the nullable context -- the engine already names all four
+
+#### Priority 2 -- a shape reports nothing
+
+Eight items. The file is read and the rule does not fire, so the finding that should exist is missing while the scan looks healthy. The order inside the tier puts the cheap catalogue entry first and the shapes that need a new mechanism last.
+
+- **L11** -- the environment taint source has no shape that a Scala file reaches
+  - three domain cases have no taint to carry, so the branch itself is never tested
+  - where to look: the environment source needs the shape a Scala 3 file actually reaches
+- **L5** -- a lambda's own parameters are not bound where it is called
+  - a callback passed as a value reports nothing
+  - where to look: the lambda's own parameters have to be bound at the call site, and the call site has to recognise the SAM conversion; the TypeScript side car has a recipe for the first half
+- **L7** -- a property of the enclosing class, written in one method and read in another, does not carry the taint
+  - the setter/reader pair reports nothing
+  - where to look: the write and the read of a property of the enclosing class have to agree on the owner, and the explicit `this` receiver has to be lowered at all -- today `this` is an unsupported expression
+- **L6** -- a `val` declared first and assigned in a branch loses the taint
+  - the branch shape reports nothing
+  - where to look: a `val` declared without an initializer has to be the same storage the branch assignments write to
+- **L8** -- the length of an array literal is not recorded
+  - the constant out-of-bounds rule reports nothing
+  - where to look: the array factory calls have to carry the length of the literal into the TAC
+- **L9** -- the taint of a collection does not reach the element read out of it
+  - the list-element and map-value shapes report nothing
+  - where to look: the taint of a collection has to reach the element that is read out of it
+- **L10** -- a checker aborts on a call whose receiver type is unknown
+  - the whole check is skipped for that function, silently
+  - where to look: a checker that meets an unknown receiver type has to skip that call, not abort the whole function
+- **L12** -- the array bounds rule does not fire on Scala's array access
+  - the tainted-index shape reports nothing
+  - where to look: the array bounds rule has to reach Scala's array access at all
+
+#### Priority 3 -- precision, and the catalogue's language skew
+
+Three items. The catalogue skew is the largest hole in the whole measurement -- twenty defect families are unwatched in every non-JVM language -- and it is last because closing it is writing patterns family by family, not a change with one shape.
+
+- **L13** -- the sink catalogue is JVM-shaped
+  - twenty defect families are not watched in ANY of the seven non-JVM languages, and C# misses twenty-nine of the seventy
+  - where to look: one family at a time, starting with the ones that have no pattern at all for those languages; each family needs the shapes of the languages it is missing
+- **L14** -- the receiver's type cannot be resolved, so the callee's owner falls back to the class the code is in
+  - calls are attributed to the wrong owner, and the file is reported as degraded
+  - where to look: the PHP side car has to resolve the receiver's type, or the owner fallback has to be reported as the loss it is
+- **L15** -- the PHP side car cannot parse a nine hundred kilobyte file
+  - the file is not analysed
+  - where to look: the PHP side car's parser has to survive a file of that size
+
+### What this list does not claim
+
+It does not claim that the fix is cheap. "A few lines" is a guess until somebody tries it, and the order says which gap to try first, not which one will be finished first. It does not claim anything about the languages that were not re-measured: the matrix is one measurement, and a gap can appear in a language whose row looks clean. The engine-level gaps (G1 to G13) are not repeated here; they live in [`ENGINE-GAP-ANALYSIS.md`](ENGINE-GAP-ANALYSIS.md), which is where the worklist of the engine itself is.
+
 ## Reproducing the measurement
 
-The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the twenty-four cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.
+The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the twenty-four cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.
