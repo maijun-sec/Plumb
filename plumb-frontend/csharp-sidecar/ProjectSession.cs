@@ -32,6 +32,28 @@ internal sealed class ProjectSession
     private readonly Dictionary<string, SyntaxTree> _treesByPath = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The parse options the project was compiled with.
+    /// </summary>
+    /// <remarks>
+    /// They are kept so that a file can be re-parsed under a DIFFERENT
+    /// conditional-compilation configuration without changing anything else
+    /// about it: the language version and the documentation mode have to stay
+    /// the same, or the re-parsed tree is not the project's tree any more.
+    /// </remarks>
+    private readonly CSharpParseOptions _parseOptions;
+
+    /// <summary>
+    /// The preprocessor symbols the project was compiled with.
+    /// </summary>
+    /// <remarks>
+    /// They are the symbols the BUILD decided. When they are unknown -- a scan
+    /// of a source tree with no build capture -- they are empty, and a file
+    /// whose code sits behind a conditional region then contributes nothing at
+    /// all. See <see cref="TranslateUnderAssumedConfiguration"/>.
+    /// </remarks>
+    private readonly IReadOnlyCollection<string> _symbols;
+
+    /// <summary>
     /// The counter that names the closures of the project.
     /// </summary>
     /// <remarks>
@@ -42,10 +64,16 @@ internal sealed class ProjectSession
     /// </remarks>
     private readonly ClosureCounter _closureCounter = new();
 
-    private ProjectSession(string projectId, CSharpCompilation compilation)
+    private ProjectSession(
+        string projectId,
+        CSharpCompilation compilation,
+        CSharpParseOptions parseOptions,
+        IReadOnlyCollection<string> symbols)
     {
         _projectId = projectId;
         _compilation = compilation;
+        _parseOptions = parseOptions;
+        _symbols = symbols;
     }
 
     /// <summary>The project id this session serves.</summary>
@@ -61,16 +89,20 @@ internal sealed class ProjectSession
         var trees = new List<SyntaxTree>();
         var treesByPath = new Dictionary<string, SyntaxTree>(StringComparer.OrdinalIgnoreCase);
 
+        // The parse options are built ONCE and shared by every file: the
+        // language version and the documentation mode have to be the same for
+        // every tree of a compilation, and the symbols are what decide which
+        // parts of a file are compiled at all.
+        var symbols = request.PreprocessorSymbols ?? new List<string>();
+        var parseOptions = new CSharpParseOptions(
+            languageVersion: ResolveLanguageVersion(request.LangVersion),
+            documentationMode: DocumentationMode.None,
+            preprocessorSymbols: symbols);
+
         foreach (var source in request.Sources ?? new List<SourceFile>())
         {
             var text = SourceText.From(source.Text, System.Text.Encoding.UTF8);
-            var tree = CSharpSyntaxTree.ParseText(
-                text,
-                new CSharpParseOptions(
-                    languageVersion: ResolveLanguageVersion(request.LangVersion),
-                    documentationMode: DocumentationMode.None,
-                    preprocessorSymbols: request.PreprocessorSymbols ?? new List<string>()),
-                path: source.Path);
+            var tree = CSharpSyntaxTree.ParseText(text, parseOptions, path: source.Path);
             trees.Add(tree);
             treesByPath[source.Path] = tree;
         }
@@ -132,7 +164,7 @@ internal sealed class ProjectSession
             references: metadataReferences,
             options: options);
 
-        var session = new ProjectSession(request.ProjectId ?? "project", compilation);
+        var session = new ProjectSession(request.ProjectId ?? "project", compilation, parseOptions, symbols);
         foreach (var pair in treesByPath)
         {
             session._treesByPath[pair.Key] = pair.Value;
@@ -354,6 +386,27 @@ internal sealed class ProjectSession
     /// </summary>
     /// <param name="path">the file's path</param>
     /// <returns>the functions declared in the file</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>Why a file that contributes nothing is analysed again.</b> A file
+    /// whose whole body sits behind a conditional-compilation region yields
+    /// NO function when the build's symbols do not define that region's
+    /// symbol -- and a scan of a source tree has no build capture, so the
+    /// symbols are unknown and the region is not compiled. The file then
+    /// contributes nothing to the analysis, and the scan reports it as "not
+    /// analysed": the whole file is invisible, and a vulnerability in it is
+    /// invisible with it.
+    /// </para>
+    /// <para>
+    /// So a file that contributes NOTHING is analysed a second time, under
+    /// the conditional-compilation configuration its own directives name. The
+    /// second analysis is an ASSUMPTION, and it is recorded as one -- see
+    /// <see cref="TranslateUnderAssumedConfiguration"/>. A file that
+    /// contributes something is NOT re-analysed: the project's own
+    /// configuration is the truth for it, and a second analysis would only
+    /// mix two configurations into one TAC.
+    /// </para>
+    /// </remarks>
     public List<Function> Translate(string path)
     {
         var functions = new List<Function>();
@@ -380,6 +433,24 @@ internal sealed class ProjectSession
         }
 
         var model = _compilation.GetSemanticModel(tree);
+        var translated = TranslateTree(tree, model);
+        if (translated.Count > 0)
+        {
+            return translated;
+        }
+
+        return TranslateUnderAssumedConfiguration(tree);
+    }
+
+    /// <summary>
+    /// The functions one file declares, under the compilation it belongs to.
+    /// </summary>
+    /// <param name="tree">the file's syntax tree</param>
+    /// <param name="model">the semantic model of that tree</param>
+    /// <returns>the functions the file declares</returns>
+    private List<Function> TranslateTree(SyntaxTree tree, SemanticModel model)
+    {
+        var functions = new List<Function>();
         var root = tree.GetRoot();
 
         // The TOP-LEVEL STATEMENTS of the file. They are the body of the
@@ -429,6 +500,165 @@ internal sealed class ProjectSession
 
         return functions;
     }
+
+    /// <summary>
+    /// The functions a file declares under an ASSUMED conditional-compilation
+    /// configuration.
+    /// </summary>
+    /// <param name="tree">the file's syntax tree</param>
+    /// <returns>the functions, or none when the assumption yields none</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>WHY THE ASSUMPTION EXISTS.</b> The conditional-compilation symbols
+    /// are a fact about the BUILD, and a scan of a source tree has no build
+    /// capture. With no symbols, a region guarded by a symbol the project
+    /// defines is not compiled at all, and the compiler reports NO error --
+    /// an inactive region is not a mistake. The file is therefore analysed as
+    /// if it were empty, and the analysis of a file with a vulnerability in it
+    /// is empty too.
+    /// </para>
+    /// <para>
+    /// <b>WHY THE ASSUMPTION IS THE FILE'S OWN SYMBOLS.</b> The file names
+    /// the symbol it is guarded by, and the project's symbol set is unknown,
+    /// so the file's own name is the only evidence there is about which
+    /// configuration it ships. Defining it makes the guarded region part of
+    /// the compilation, which is what turns the file from an empty file into
+    /// a file with functions.
+    /// </para>
+    /// <para>
+    /// <b>WHY THE ASSUMPTION IS RECORDED.</b> The analysis does not know
+    /// whether the project compiles that region, so it does not know what the
+    /// code it analysed DOES. That is a loss of meaning, so every function
+    /// carries a drop saying so, and the precision follows from the drop.
+    /// </para>
+    /// </remarks>
+    private List<Function> TranslateUnderAssumedConfiguration(SyntaxTree tree)
+    {
+        var assumed = new HashSet<string>(_symbols, StringComparer.Ordinal);
+        assumed.UnionWith(SymbolsOf(tree));
+        if (assumed.Count == _symbols.Count)
+        {
+            // The file names no symbol of its own, so there is no assumption
+            // to make: it is empty because it has no code, and re-analysing it
+            // would produce the same nothing.
+            return new List<Function>();
+        }
+
+        var options = _parseOptions.WithPreprocessorSymbols(assumed);
+        var assumedTree = CSharpSyntaxTree.ParseText(tree.GetText(), options, path: tree.FilePath);
+        var compilation = _compilation.ReplaceSyntaxTree(tree, assumedTree);
+        var functions = TranslateTree(assumedTree, compilation.GetSemanticModel(assumedTree));
+        if (functions.Count == 0)
+        {
+            return functions;
+        }
+
+        foreach (var function in functions)
+        {
+            function.Drops ??= new List<Drop>();
+            function.Drops.Add(AssumedConfigurationDrop());
+            // The assumption costs the analysis its certainty about what the
+            // code does, which is the strongest loss there is: a degraded
+            // function may not be reasoned about at all.
+            function.Precision = "SOURCE_DEGRADED";
+        }
+
+        return functions;
+    }
+
+    /// <summary>
+    /// The symbols the file's own conditional-compilation directives name.
+    /// </summary>
+    /// <param name="tree">the file's syntax tree</param>
+    /// <returns>the symbols the file's regions are guarded by</returns>
+    /// <remarks>
+    /// Only the symbols that have to be TRUE for a region to be compiled are
+    /// collected. A negated one has to be FALSE, and defining it would take
+    /// the region OUT of the compilation -- which is the opposite of what is
+    /// wanted here.
+    /// </remarks>
+    private static IReadOnlyCollection<string> SymbolsOf(SyntaxTree tree)
+    {
+        var symbols = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var trivia in tree.GetRoot().DescendantTrivia())
+        {
+            switch (trivia.GetStructure())
+            {
+                case IfDirectiveTriviaSyntax ifDirective:
+                    CollectConditionSymbols(ifDirective.Condition, negated: false, symbols);
+                    break;
+                case ElifDirectiveTriviaSyntax elifDirective:
+                    CollectConditionSymbols(elifDirective.Condition, negated: false, symbols);
+                    break;
+            }
+        }
+        return symbols;
+    }
+
+    /// <summary>
+    /// The symbols a conditional-compilation condition names.
+    /// </summary>
+    /// <param name="condition">the condition</param>
+    /// <param name="negated">whether the condition is under a negation</param>
+    /// <param name="into">the set the symbols are collected into</param>
+    private static void CollectConditionSymbols(
+        ExpressionSyntax condition,
+        bool negated,
+        HashSet<string> into)
+    {
+        switch (condition)
+        {
+            case PrefixUnaryExpressionSyntax unary when unary.IsKind(SyntaxKind.LogicalNotExpression):
+                CollectConditionSymbols(unary.Operand, !negated, into);
+                return;
+            case ParenthesizedExpressionSyntax parenthesized:
+                CollectConditionSymbols(parenthesized.Expression, negated, into);
+                return;
+            case BinaryExpressionSyntax binary:
+                CollectConditionSymbols(binary.Left, negated, into);
+                CollectConditionSymbols(binary.Right, negated, into);
+                return;
+            case IdentifierNameSyntax identifier:
+                if (!negated)
+                {
+                    into.Add(identifier.Identifier.ValueText);
+                }
+                return;
+            default:
+                // A condition that is not a symbol -- a comparison, a call --
+                // names nothing that could be defined.
+                return;
+        }
+    }
+
+    /// <summary>
+    /// The drop that records the assumed conditional-compilation configuration.
+    /// </summary>
+    /// <returns>the drop</returns>
+    private static Drop AssumedConfigurationDrop()
+    {
+        return new Drop
+        {
+            Construct = AssumedConfigurationConstruct,
+            Detail =
+                "the file was analysed under the conditional-compilation configuration its own "
+                + "directives name, because the project's symbols are unknown: the analysis does "
+                + "not know whether the project compiles this code",
+            Impact = DropImpact.Semantics,
+            Scope = DropScope.Function,
+            Line = -1,
+            Column = -1,
+        };
+    }
+
+    /// <summary>
+    /// The construct id of the assumed-configuration drop.
+    /// </summary>
+    /// <remarks>
+    /// It belongs to the drop vocabulary that <c>DropIds</c> holds, so it is
+    /// read from there rather than spelled out again here.
+    /// </remarks>
+    private const string AssumedConfigurationConstruct = DropIds.AssumedConfiguration;
 
     /// <summary>
     /// Lower the top-level statements of a file.

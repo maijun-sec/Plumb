@@ -129,6 +129,18 @@ public static class DropIds
 
     /// <summary>A 'goto case' targets a label the switch generates.</summary>
     public const string GotoCaseTarget = "csharp.goto.caseTarget";
+
+    /// <summary>
+    /// The file was analysed under an ASSUMED conditional-compilation configuration.
+    /// </summary>
+    /// <remarks>
+    /// The preprocessor symbols are a fact about the BUILD, and a scan of a source
+    /// tree has no build capture. A file whose body sits behind a symbol the
+    /// project defines then contributes nothing, so it is analysed a second time
+    /// under the configuration its own directives name. The analysis does not know
+    /// whether the project compiles that code, and this is the receipt saying so.
+    /// </remarks>
+    public const string AssumedConfiguration = "csharp.conditional.assumedConfiguration";
 }
 
 /// <summary>
