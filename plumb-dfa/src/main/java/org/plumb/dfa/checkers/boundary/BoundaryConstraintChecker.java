@@ -192,6 +192,27 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   private int currentInstructionIndex = -1;
 
   /**
+   * The guards in force on the path that reaches the instruction being checked.
+   *
+   * <p><b>Why this is not the checker's own tracker.</b> The engine walks a function's blocks in
+   * reverse post-order, and that order visits a branch's FALSE arm before the TRUE arm's
+   * terminator. A tracker fed in walk order therefore still holds the true arm's guard while the
+   * false arm is analysed, and the guard refutes a sink on a path it does not hold — which hides
+   * real findings. The engine's own snapshot is built in the translator's LINEAR layout and indexed
+   * by instruction position, so it answers "what was true HERE?" instead of "what was true
+   * somewhere in this function".
+   */
+  private java.util.List<GuardTracker.Guard> pathGuards = java.util.List.of();
+
+  /**
+   * The false-edge facts in force on the path that reaches the instruction being checked.
+   *
+   * <p>A false-edge fact says what the branch's condition does NOT hold on that edge. It belongs to
+   * the code the branch falls through to, not to the arm the branch tested.
+   */
+  private java.util.List<GuardTracker.Guard> pathFalseEdgeGuards = java.util.List.of();
+
+  /**
    * BRANCH/JUMP-aware literal comparison tracker (same machinery the strict taint checkers use).
    */
   private final GuardTracker guardTracker = new GuardTracker();
@@ -833,6 +854,34 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
 
   // ─────────── Forward pass ───────────
 
+  /**
+   * Read the guards and the false-edge facts that are in force at the instruction being checked.
+   *
+   * <p>The engine installs a position-indexed guard snapshot for the current function before the
+   * checkers walk it. That snapshot is built in the translator's LINEAR layout, so it answers "what
+   * was true at instruction N" — which is the path that reaches the instruction — and not "what was
+   * true somewhere in this function".
+   *
+   * <p>The checker's OWN tracker cannot answer that question: the engine walks a function's blocks
+   * in reverse post-order, and that order visits a branch's false arm before the true arm's
+   * terminator, so a tracker fed in walk order still holds the true arm's guard while the false arm
+   * is analysed. The tracker stays as the fallback for a run that has no snapshot (the engine skips
+   * the guard pre-pass when path verification is off), which is the behaviour this checker had
+   * before the snapshot existed.
+   *
+   * @param ctx the analysis context
+   */
+  private void refreshPathScope(AnalysisContext ctx) {
+    GuardTracker shared = ctx == null ? null : ctx.functionGuards();
+    if (shared != null && shared.hasRecordedPositions() && currentInstructionIndex >= 0) {
+      pathGuards = shared.guardsAt(currentInstructionIndex);
+      pathFalseEdgeGuards = shared.falseEdgeGuardsAt(currentInstructionIndex);
+      return;
+    }
+    pathGuards = guardTracker.activeGuards();
+    pathFalseEdgeGuards = guardTracker.falseEdgeGuards();
+  }
+
   @Override
   public void checkInstruction(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
     super.checkInstruction(ins, fn, ctx);
@@ -844,6 +893,9 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // behaviour is not changed here -- but the boundary rules must not read a value the dead
     // code assigns, nor report a sink inside it.
     if (deadInstructions.contains(currentInstructionIndex)) return;
+    // What was true HERE. The engine's snapshot is indexed by instruction position, so this is
+    // the path that reaches this instruction and not the path the walk happens to be on.
+    refreshPathScope(ctx);
     guardTracker.track(ins);
     // Note what the instruction holds, before the sink test below reads it: a
     // concatenation is not arithmetic, and the value it produces is a string
@@ -1717,15 +1769,19 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     if ("==".equals(sinkOp) && adjustedLit == 0 && isProvenNonZeroByAbsGuard(ctx, sinkVar)) {
       return true;
     }
-    // Scan the active guard stack for a
-    // matching NE on the same var against
+    // Scan the guards that are in force HERE for a matching NE on the same var against
     // the same adjusted literal. We match
     // `var != 0` specially (the most
     // common form) and `var != <lit>` in
     // general. We do NOT match `var !=
     // <different-literal>` — that wouldn't
     // refute the sink.
-    for (GuardTracker.Guard g : guardTracker.activeGuards()) {
+    //
+    // The set read here is the PATH-scoped one. The guard that proves `value != 0` belongs to
+    // the arm the branch tested; reading the function-wide union instead would refute the
+    // division in the sibling arm, where the guard does not hold — and the division there is
+    // real.
+    for (GuardTracker.Guard g : pathGuards) {
       if (g.op() != BinaryOperator.NE) continue;
       if (!g.boundedVar().name().equals(sinkVar)) continue;
       String litDesc = g.literalDescription();
@@ -1759,8 +1815,17 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // fall-through fact (an EQ guard excludes its literal from here on), which is what
     // this consults. Without it the classic CWE-369 safe idiom is a false positive
     // while the symmetric `if (data != 0) { ... }` form was already suppressed.
-    if (guardTracker.isRefutedBy(sinkVar, String.valueOf(adjustedLit))) {
-      return true;
+    //
+    // The fact is read from the PATH-scoped table for the same reason as the guard above: the
+    // arm the branch tested does not get the branch's false-edge fact. `if (data == 0) { a /
+    // data; }` divides by zero for certain, and the fact that would suppress that report
+    // belongs to the code AFTER the branch.
+    for (GuardTracker.Guard g : pathFalseEdgeGuards) {
+      if (g.boundedVar() == null) continue;
+      if (!g.boundedVar().name().equals(sinkVar)) continue;
+      String litDesc = g.literalDescription();
+      if (litDesc == null) continue;
+      if (litDesc.trim().equals(String.valueOf(adjustedLit))) return true;
     }
     return false;
   }
@@ -1814,7 +1879,8 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       Range r = entry.getValue();
       if (r == null || r.isBottom) continue;
       Range narrowed = r;
-      for (GuardTracker.Guard g : guardTracker.falseEdgeBounds(v)) {
+      for (GuardTracker.Guard g : pathFalseEdgeGuards) {
+        if (g.boundedVar() == null || !g.boundedVar().equals(v)) continue;
         if (!g.isNumeric()) continue;
         Long lit = parseGuardLiteral(g.literalDescription());
         if (lit == null) continue;

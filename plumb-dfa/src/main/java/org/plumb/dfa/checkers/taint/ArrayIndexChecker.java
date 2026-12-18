@@ -89,6 +89,21 @@ public final class ArrayIndexChecker extends TaintedCheckerBase {
   private final GuardTracker guards = new GuardTracker();
   private AnalysisContext currentCtx;
 
+  /**
+   * The guards in force on the path that reaches the instruction being checked.
+   *
+   * <p><b>Why this is not the checker's own tracker.</b> The engine walks a function's blocks in
+   * reverse post-order, and that order visits a branch's FALSE arm before the TRUE arm's
+   * terminator. A tracker fed in walk order therefore still holds the true arm's guard while the
+   * false arm is analysed, and the guard refutes a sink on a path it does not hold — which hides a
+   * real finding. The engine's own snapshot is built in the translator's LINEAR layout and indexed
+   * by instruction position, so it answers "what was true HERE?".
+   */
+  private java.util.List<GuardTracker.Guard> pathGuards = java.util.List.of();
+
+  /** The false-edge facts in force on the path that reaches the instruction being checked. */
+  private java.util.List<GuardTracker.Guard> pathFalseEdgeGuards = java.util.List.of();
+
   public ArrayIndexChecker() {
     super(
         new TaintRule(
@@ -106,6 +121,23 @@ public final class ArrayIndexChecker extends TaintedCheckerBase {
     this.currentCtx = ctx;
   }
 
+  /**
+   * Read the guards that are in force at the instruction being checked.
+   *
+   * @param ctx the analysis context
+   */
+  private void refreshPathScope(AnalysisContext ctx) {
+    GuardTracker shared = ctx == null ? null : ctx.functionGuards();
+    int index = ctx == null ? -1 : ctx.currentInstructionIndex();
+    if (shared != null && shared.hasRecordedPositions() && index >= 0) {
+      pathGuards = shared.guardsAt(index);
+      pathFalseEdgeGuards = shared.falseEdgeGuardsAt(index);
+      return;
+    }
+    pathGuards = this.guards.activeGuards();
+    pathFalseEdgeGuards = this.guards.falseEdgeGuards();
+  }
+
   public void checkInstruction(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
     super.checkInstruction(ins, fn, ctx);
     // The base class owns the "input source" label: it marks an input-source
@@ -115,6 +147,8 @@ public final class ArrayIndexChecker extends TaintedCheckerBase {
     // format would have left this checker writing the old one, so the same
     // source would carry two labels depending on which rule reported it.
     this.guards.track(ins);
+    // What was true HERE: the guards the path to this instruction establishes.
+    refreshPathScope(ctx);
     // also handle NEWARRAY (`new T[size]`) — the
     // canonical CWE-129 array-allocation sink. The size
     // operand lives in lhs1 (per TacInstruction.NEWARRAY
@@ -125,8 +159,8 @@ public final class ArrayIndexChecker extends TaintedCheckerBase {
           (ins.lhs1 instanceof TacOperand.TacVar) ? (TacOperand.TacVar) ins.lhs1 : null;
       if (size == null) return;
       if (!this.taintedVars.containsKey(size)) return;
-      if (this.guards.isGuardedByIncludingDerived(size, BinaryOperator.GE)
-          || this.guards.isGuardedByIncludingDerived(size, BinaryOperator.GT)) {
+      if (this.guards.isGuardedByIncludingDerived(pathGuards, size, BinaryOperator.GE)
+          || this.guards.isGuardedByIncludingDerived(pathGuards, size, BinaryOperator.GT)) {
         return;
       }
       String src = this.labelOf(size);
@@ -195,7 +229,7 @@ public final class ArrayIndexChecker extends TaintedCheckerBase {
     if (isPython(ctx) && isNotASequence(array)) {
       return;
     }
-    if (this.guards.isIndexProvenInRange(index, array)) {
+    if (this.guards.isIndexProvenInRange(pathGuards, pathFalseEdgeGuards, index, array)) {
       return;
     }
     String src = this.labelOf(index);
