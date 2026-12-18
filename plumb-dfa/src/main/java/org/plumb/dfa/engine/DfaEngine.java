@@ -658,20 +658,24 @@ public final class DfaEngine {
         fnCount++;
         if (!analysedOrigins.contains(fn.origin())) continue;
         ctx.beginFunction();
-        analyseOneFunction(ctx, fn);
-        FunctionSummary merged2 = summariseOneFunction(ctx, fn);
-        if (!merged2.isTrivial() || merged2.hasBody()) {
-          publishSummary(ctx, fn, fn.signature(), merged2);
-          summaryCount++;
+        // A function that ran out of memory is not summarised: the summary would
+        // carry the observations of a walk that did not finish, and a caller that
+        // read it would take the callee for clean.
+        if (analyseOneFunction(ctx, fn)) {
+          FunctionSummary merged2 = summariseOneFunction(ctx, fn);
+          if (!merged2.isTrivial() || merged2.hasBody()) {
+            publishSummary(ctx, fn, fn.signature(), merged2);
+            summaryCount++;
+          }
+          // qualified-alias put. Juliet's cross-TU
+          // scan goes through {@code runWithGlobalStore}
+          // (this code path). Without this helper call the
+          // bare {@code method/arity} alias collides across
+          // the 60+ Variant 42/45 files that share
+          // {@code badSource/0} and last-write-wins returns
+          // the wrong Variant's summary.
+          r716putQualifiedAliasSummary(ctx, fn, merged2);
         }
-        // qualified-alias put. Juliet's cross-TU
-        // scan goes through {@code runWithGlobalStore}
-        // (this code path). Without this helper call the
-        // bare {@code method/arity} alias collides across
-        // the 60+ Variant 42/45 files that share
-        // {@code badSource/0} and last-write-wins returns
-        // the wrong Variant's summary.
-        r716putQualifiedAliasSummary(ctx, fn, merged2);
       }
     }
     // drain any functions that need re-analysis because
@@ -1004,25 +1008,30 @@ public final class DfaEngine {
                     analysed.incrementAndGet();
                     List<DfaChecker> mine = workerCheckers.get();
                     ctx.beginFunction();
-                    analyseOneFunction(ctx, fn, mine);
-                    FunctionSummary m = summariseOneFunction(ctx, fn, mine);
-                    if (!m.isTrivial() || m.hasBody()) {
-                      // The summary is stored under the SIGNATURE, because that is what a call
-                      // site resolves to. When two functions share a signature, the summary is
-                      // merged with the one already there rather than overwriting it: an
-                      // overwrite would make the result depend on which variant the scheduler
-                      // happened to finish last.
-                      ctx.summaryCache().merge(fn.signature(), m);
+                    // A function that ran out of memory is not summarised: the
+                    // summary would carry the observations of a walk that did not
+                    // finish, and a caller that read it would take the callee for
+                    // clean.
+                    if (analyseOneFunction(ctx, fn, mine)) {
+                      FunctionSummary m = summariseOneFunction(ctx, fn, mine);
+                      if (!m.isTrivial() || m.hasBody()) {
+                        // The summary is stored under the SIGNATURE, because that is what a call
+                        // site resolves to. When two functions share a signature, the summary is
+                        // merged with the one already there rather than overwriting it: an
+                        // overwrite would make the result depend on which variant the scheduler
+                        // happened to finish last.
+                        ctx.summaryCache().merge(fn.signature(), m);
+                      }
+                      // qualified-alias put
+                      // for the parallel global worklist.
+                      // ConcurrentHashMap.put is
+                      // last-writer-wins per key, but
+                      // different functions in different
+                      // files have different enclosing
+                      // classes and thus different
+                      // qualified keys : no race.
+                      r716putQualifiedAliasSummary(ctx, fn, m);
                     }
-                    // qualified-alias put
-                    // for the parallel global worklist.
-                    // ConcurrentHashMap.put is
-                    // last-writer-wins per key, but
-                    // different functions in different
-                    // files have different enclosing
-                    // classes and thus different
-                    // qualified keys : no race.
-                    r716putQualifiedAliasSummary(ctx, fn, m);
                     // The callers wait for EVERY variant that shares this signature.
                     //
                     // The summary is written ABOVE, before this notification, so a caller that
@@ -1044,6 +1053,13 @@ public final class DfaEngine {
                       }
                     }
                   }
+                } catch (OutOfMemoryError oom) {
+                  // A worker thread must not die on an out-of-memory: the worklist
+                  // waits for every registered party, so a dead worker stalls the
+                  // scan. The function is abandoned and the scan continues.
+                  LOG.warn(
+                      "out of memory while analysing {}; the function was abandoned", (Object) sig);
+                  System.gc();
                 } catch (RuntimeException ex) {
                   LOG.warn("Global analysis of {} failed: {}", sig, ex.toString());
                 } finally {
@@ -1095,12 +1111,16 @@ public final class DfaEngine {
       if (!processedKeys.add(key)) continue;
       List<DfaChecker> mine = workerCheckers.get();
       ctx.beginFunction();
-      analyseOneFunction(ctx, fn, mine);
-      FunctionSummary m = summariseOneFunction(ctx, fn, mine);
-      if (!m.isTrivial() || m.hasBody()) {
-        ctx.summaryCache().merge(fn.signature(), m);
+      // A function that ran out of memory is not summarised: the summary would
+      // carry the observations of a walk that did not finish, and a caller that
+      // read it would take the callee for clean.
+      if (analyseOneFunction(ctx, fn, mine)) {
+        FunctionSummary m = summariseOneFunction(ctx, fn, mine);
+        if (!m.isTrivial() || m.hasBody()) {
+          ctx.summaryCache().merge(fn.signature(), m);
+        }
+        r716putQualifiedAliasSummary(ctx, fn, m);
       }
-      r716putQualifiedAliasSummary(ctx, fn, m);
       analysed.incrementAndGet();
       processed.incrementAndGet();
       // The callers of this signature are released, so the functions that were waiting on it are
@@ -2663,13 +2683,17 @@ public final class DfaEngine {
       ++fnCount;
       if (!analysedOrigins.contains(fn.origin())) continue;
       ctx.beginFunction();
-      this.analyseOneFunction(ctx, fn);
-      FunctionSummary merged = this.summariseOneFunction(ctx, fn);
-      if (!merged.isTrivial() || merged.hasBody()) {
-        publishSummary(ctx, fn, fn.signature(), merged);
-        ++summaryCount;
+      // A function that ran out of memory is not summarised: the summary would
+      // carry the observations of a walk that did not finish, and a caller that
+      // read it would take the callee for clean.
+      if (this.analyseOneFunction(ctx, fn)) {
+        FunctionSummary merged = this.summariseOneFunction(ctx, fn);
+        if (!merged.isTrivial() || merged.hasBody()) {
+          publishSummary(ctx, fn, fn.signature(), merged);
+          ++summaryCount;
+        }
+        this.r716putQualifiedAliasSummary(ctx, fn, merged);
       }
-      this.r716putQualifiedAliasSummary(ctx, fn, merged);
     }
     for (DfaChecker c : this.checkers) {
       try {
@@ -2775,12 +2799,17 @@ public final class DfaEngine {
                     analysed.incrementAndGet();
                     List<DfaChecker> mine = workerCheckers.get();
                     ctx.beginFunction();
-                    this.analyseOneFunction(ctx, fn, mine);
-                    FunctionSummary merged = this.summariseOneFunction(ctx, fn, mine);
-                    if (!merged.isTrivial() || merged.hasBody()) {
-                      publishSummary(ctx, fn, sig, merged);
+                    // A function that ran out of memory is not summarised: the
+                    // summary would carry the observations of a walk that did not
+                    // finish, and a caller that read it would take the callee for
+                    // clean.
+                    if (this.analyseOneFunction(ctx, fn, mine)) {
+                      FunctionSummary merged = this.summariseOneFunction(ctx, fn, mine);
+                      if (!merged.isTrivial() || merged.hasBody()) {
+                        publishSummary(ctx, fn, sig, merged);
+                      }
+                      this.r716putQualifiedAliasSummary(ctx, fn, merged);
                     }
-                    this.r716putQualifiedAliasSummary(ctx, fn, merged);
                   }
                   List<String> callerSigs = callersOf.get(sig);
                   if (callerSigs != null) {
@@ -2790,6 +2819,13 @@ public final class DfaEngine {
                       readyQ.add(callerSig);
                     }
                   }
+                } catch (OutOfMemoryError oom) {
+                  // A worker thread must not die on an out-of-memory: the worklist
+                  // waits for every registered party, so a dead worker stalls the
+                  // scan. The function is abandoned and the scan continues.
+                  LOG.warn(
+                      "out of memory while analysing {}; the function was abandoned", (Object) sig);
+                  System.gc();
                 } catch (RuntimeException ex) {
                   LOG.warn(
                       "Parallel analysis of {} failed: {}", (Object) sig, (Object) ex.toString());
@@ -2832,19 +2868,23 @@ public final class DfaEngine {
 
   private void rerunOneFn(TacFunction fn2, AnalysisContext ctx) {
     ctx.beginFunction();
-    this.analyseOneFunction(ctx, fn2);
-    FunctionSummary merged = this.summariseOneFunction(ctx, fn2);
-    if (!merged.isTrivial() || merged.hasBody()) {
-      publishSummary(ctx, fn2, fn2.signature(), merged);
+    // A function that ran out of memory is not summarised: the summary would
+    // carry the observations of a walk that did not finish, and a caller that
+    // read it would take the callee for clean.
+    if (this.analyseOneFunction(ctx, fn2)) {
+      FunctionSummary merged = this.summariseOneFunction(ctx, fn2);
+      if (!merged.isTrivial() || merged.hasBody()) {
+        publishSummary(ctx, fn2, fn2.signature(), merged);
+      }
+      this.r716putQualifiedAliasSummary(ctx, fn2, merged);
     }
-    this.r716putQualifiedAliasSummary(ctx, fn2, merged);
   }
 
   /*
    * WARNING - Removed try catching itself - possible behaviour change.
    */
-  private void analyseOneFunction(AnalysisContext ctx, TacFunction fn) {
-    analyseOneFunction(ctx, fn, this.checkers);
+  private boolean analyseOneFunction(AnalysisContext ctx, TacFunction fn) {
+    return analyseOneFunction(ctx, fn, this.checkers);
   }
 
   /**
@@ -2939,34 +2979,52 @@ public final class DfaEngine {
     return tracker;
   }
 
-  private void analyseOneFunction(AnalysisContext ctx, TacFunction fn, List<DfaChecker> checkers) {
+  /**
+   * Analyse one function with the given checkers.
+   *
+   * <p>The checkers share the analysis order, the block map, the control-flow graph and the guard
+   * facts -- each of those is a property of the FUNCTION, so it is computed once and handed to
+   * every checker.
+   *
+   * <p><b>What an out-of-memory does to the FUNCTION.</b> It gives the whole function up, not just
+   * the checker that hit the limit. The next checker walks the same instructions and allocates the
+   * same way, so it runs out of memory the same way -- and the heap is already nearly full when it
+   * starts, so the retry is what actually kills the scan. See {@link #abandonAfterOutOfMemory}.
+   *
+   * @param ctx the analysis context
+   * @param fn the function under analysis
+   * @param checkers the checkers to run
+   * @return true when the function was analysed, false when it was abandoned
+   */
+  private boolean analyseOneFunction(
+      AnalysisContext ctx, TacFunction fn, List<DfaChecker> checkers) {
     ctx.setCurrentFunction(fn);
     // Start the per-function clock. The budget's time checks compare against this, so a
     // per-function timeout means "this function took too long" rather than "the whole run
     // took too long".
     ctx.startFunctionTimer();
-    // The analysis order is computed once per function and shared by every checker.
-    // analysisOrder() walks the CFG, detects back edges, computes natural loops and
-    // reorders successors -- it is not cheap, and it used to be recomputed for every
-    // checker on every function. With 78 registered checkers that was 78 identical
-    // CFG walks per function. It is cached per function below and reused.
-    List<Integer> order = orderCacheFor(ctx).analysisOrder(fn);
-    // The block each instruction belongs to. The engine walks the function block by block, so it
-    // knows where the boundaries are -- and a checker that wanted them would have to build the
-    // same graph again. The map comes from the cached CFG, so it is one projection of one graph.
-    int[] blockOfIndex = orderCacheFor(ctx).blockOfIndex(fn);
-    // The control-flow graph itself. The engine already has it (the block map above is a
-    // projection of it), and a checker that reasons about joins needs the edges -- so the
-    // graph is published rather than rebuilt per checker.
-    ctx.setCurrentFunctionCfg(orderCacheFor(ctx).cfg(fn));
-    // The guard facts are a property of the FUNCTION, so they are collected once here and
-    // shared by every checker, rather than each checker deriving its own. Two checkers
-    // deriving their own is how they end up disagreeing about whether a value was guarded.
-    //
-    // The walk is skipped when no checker will consult the solver: the tracker does real work
-    // per instruction, and a run with path verification off should not pay for it.
-    ctx.setFunctionGuards(pathVerificationEnabled(ctx) ? collectFunctionGuards(fn) : null);
     try {
+      // The analysis order is computed once per function and shared by every checker.
+      // analysisOrder() walks the CFG, detects back edges, computes natural loops and
+      // reorders successors -- it is not cheap, and it used to be recomputed for every
+      // checker on every function. With 78 registered checkers that was 78 identical
+      // CFG walks per function. It is cached per function below and reused.
+      List<Integer> order = orderCacheFor(ctx).analysisOrder(fn);
+      // The block each instruction belongs to. The engine walks the function block by block, so it
+      // knows where the boundaries are -- and a checker that wanted them would have to build the
+      // same graph again. The map comes from the cached CFG, so it is one projection of one graph.
+      int[] blockOfIndex = orderCacheFor(ctx).blockOfIndex(fn);
+      // The control-flow graph itself. The engine already has it (the block map above is a
+      // projection of it), and a checker that reasons about joins needs the edges -- so the
+      // graph is published rather than rebuilt per checker.
+      ctx.setCurrentFunctionCfg(orderCacheFor(ctx).cfg(fn));
+      // The guard facts are a property of the FUNCTION, so they are collected once here and
+      // shared by every checker, rather than each checker deriving its own. Two checkers
+      // deriving their own is how they end up disagreeing about whether a value was guarded.
+      //
+      // The walk is skipped when no checker will consult the solver: the tracker does real work
+      // per instruction, and a run with path verification off should not pay for it.
+      ctx.setFunctionGuards(pathVerificationEnabled(ctx) ? collectFunctionGuards(fn) : null);
       for (DfaChecker c : checkers) {
         if (!DfaEngine.isEnabled(c.config(ctx))) continue;
         // Language gate. A checker that declares it does not handle this function's language is
@@ -3018,31 +3076,67 @@ public final class DfaEngine {
           }
           c.finishFunction(ctx, fn);
         } catch (OutOfMemoryError oom) {
-          // An out-of-memory in ONE function must not take the whole scan down. The function
-          // is reported as unanalysed and the scan continues with the rest: a scan that dies
-          // produces no report at all, which is worse than a report that says "this function
-          // was not analysed".
-          //
-          // The stack trace is NOT logged: printing it allocates, and the allocation is
-          // what failed. The message is enough to say which function ran out.
-          LOG.warn(
-              "out of memory while analysing {}; the function was not analysed", fn.signature());
-          if (budget != null) {
-            budget.record(
-                AnalysisBudget.Dimension.WORKLIST_SIZE,
-                Integer.MAX_VALUE,
-                fn.signature() + " (out of memory)");
-          }
+          // The FUNCTION is given up, not just this checker: the next one walks the
+          // same instructions and allocates the same way.
+          abandonAfterOutOfMemory(ctx, fn, "analysing");
+          return false;
         } catch (RuntimeException ex) {
           LOG.warn(
               "Checker {} failed on {}: {}",
               new Object[] {c.name(), fn.signature(), ex.toString()});
         }
       }
+    } catch (OutOfMemoryError oom) {
+      // The same limit, reached before the checkers started -- in the analysis order,
+      // the block map, the control-flow graph or the guard collection. Those are
+      // computed once per function and shared, so an out-of-memory there is the
+      // function's own, not one checker's.
+      abandonAfterOutOfMemory(ctx, fn, "analysing");
+      return false;
     } finally {
       ctx.setCurrentFunction(null);
       ctx.setCurrentFunctionCfg(null);
     }
+    return true;
+  }
+
+  /**
+   * Give up on a function that ran out of memory, and reclaim what it left behind.
+   *
+   * <p>Two things have to happen here, and both of them matter.
+   *
+   * <p>The FUNCTION is given up, not just the checker that hit the limit. The next checker walks
+   * the same instructions and allocates the same way, so it runs out of memory the same way -- and
+   * the heap is already nearly full when it starts, so the retry is what actually kills the scan. A
+   * scan that dies produces no report at all, which is worse than a report that says "this function
+   * was not analysed".
+   *
+   * <p>The garbage the failed analysis left behind is reclaimed. Without that, the heap stays
+   * nearly full and the NEXT function fails the same way: the symptom moves one function along and
+   * the scan dies there instead.
+   *
+   * <p>The findings the checkers made before the limit was reached are NOT withdrawn: they are
+   * real, and the report says which function was not analysed.
+   *
+   * @param ctx the analysis context
+   * @param fn the function that ran out of memory
+   * @param phase what was being done: {@code analysing} or {@code summarising}
+   */
+  private void abandonAfterOutOfMemory(AnalysisContext ctx, TacFunction fn, String phase) {
+    // The stack trace is NOT logged: printing it allocates, and the allocation is
+    // what failed. The message is enough to say which function ran out.
+    LOG.warn(
+        "out of memory while {} {}; the function was abandoned",
+        new Object[] {phase, fn.signature()});
+    if (budget != null) {
+      budget.record(
+          AnalysisBudget.Dimension.WORKLIST_SIZE,
+          Integer.MAX_VALUE,
+          fn.signature() + " (out of memory)");
+    }
+    // The failed analysis's state is garbage now. Reclaiming it is what lets the scan
+    // continue instead of dying on the next function.
+    System.gc();
   }
 
   /**
@@ -3141,6 +3235,28 @@ public final class DfaEngine {
   private FunctionSummary summariseOneFunction(
       AnalysisContext ctx, TacFunction fn, List<DfaChecker> checkers) {
     ctx.setCurrentFunction(fn);
+    try {
+      return summariseOneFunctionBody(ctx, fn, checkers);
+    } catch (OutOfMemoryError oom) {
+      // The summary is built from the checkers' state, and building it allocates.
+      // An out-of-memory here must not take the scan down either: the function is
+      // abandoned, so no summary is published and a caller that needs one finds
+      // none -- which is the conservative answer, not a clean callee.
+      abandonAfterOutOfMemory(ctx, fn, "summarising");
+      return FunctionSummary.empty();
+    }
+  }
+
+  /**
+   * The body of {@link #summariseOneFunction(AnalysisContext, TacFunction, List)}.
+   *
+   * @param ctx the analysis context
+   * @param fn the function to summarise
+   * @param checkers the checkers whose state the summary is built from
+   * @return the merged summary
+   */
+  private FunctionSummary summariseOneFunctionBody(
+      AnalysisContext ctx, TacFunction fn, List<DfaChecker> checkers) {
     FunctionSummary merged = FunctionSummary.empty();
     for (DfaChecker c : checkers) {
       FunctionSummary s;
