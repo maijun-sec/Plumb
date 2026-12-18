@@ -263,6 +263,12 @@
                              be the ones the catalogue names, and the Go
                              accumulators must carry the taint both ways. -->
                         <include>org/plumb/dfa/taint/GoSinkCatalogTest.java</include>
+                        <!-- A Go slice expression is a VIEW of the collection, so
+                             the taint in the collection has to cross it. Without
+                             the rule the slice result is a variable nothing
+                             wrote, and a sink that reads the slice is never
+                             reported. -->
+                        <include>org/plumb/dfa/taint/GoSliceViewTaintTest.java</include>
 
                         <!-- The TypeScript and JavaScript rule layer. The script
                              catalogue names the MODULE a function came from, so a

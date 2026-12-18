@@ -984,6 +984,27 @@ families:
       - '^google\.golang\.org/grpc/metadata\.(Join|Pairs)(/\d+)?'
       - '^google\.golang\.org/grpc/metadata\.(AppendToOutgoingContext|NewOutgoingContext|NewIncomingContext)(/\d+)?'
       - '^google\.golang\.org/grpc/metadata\.(FromIncomingContext|FromOutgoingContext|FromOutgoingContextRaw)(/\d+)?'
+      # -- the SYNTHETIC calls the Go front end makes for a language construct
+      #    that has no callee of its own.
+      #
+      # A slice expression `s[lo:hi]` is a VIEW of `s`: the result holds the
+      # collection's elements, so the collection's taint has to reach it. The
+      # front end lowers the construct to a call whose owner is the side car's
+      # placeholder for "no owner at all" -- `<go>` -- and whose RECEIVER SLOT
+      # holds the collection, because the TAC reserves args[0] for the
+      # receiver. So this is the receiver's rule, and it is scoped to Go: the
+      # placeholder is the Go side car's own spelling, and nothing else emits
+      # it.
+      #
+      # WITHOUT the rule the taint stops at the slice: `exec.Command("sh", "-c",
+      # string(userBytes[:]))` reports nothing, because the slice result is a
+      # variable nothing wrote, and a variable nothing wrote is
+      # indistinguishable from a clean one.
+      #
+      # The word boundary says `slice` and not `sliced`: the patterns are
+      # matched with `find()`, so without it the rule would also say a call
+      # whose name merely STARTS with `slice` hands the collection on.
+      - '^<go>\.slice\b(/\d+)?'
 
   # ===== the script languages =====
 
