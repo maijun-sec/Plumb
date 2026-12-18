@@ -95,6 +95,32 @@ public final class SinkFamily {
   public static final int LAST_ARG_INDEX = -3;
 
   /**
+   * Sentinel {@code argIndex} meaning "EVERY user argument can carry the taint".
+   *
+   * <p>Distinct from {@code -1} ("use the family default"), from {@link #RECEIVER_ARG_INDEX}
+   * ({@code -2}, "the receiver"), from {@link #LAST_ARG_INDEX} ({@code -3}, "the last user
+   * argument") and from any explicit user-arg index ({@code >= 0}).
+   *
+   * <h2>why a sink needs it</h2>
+   *
+   * <p>Some sinks write EVERY value they are given, so the tainted one can sit at any position.
+   * PHP's {@code printf} is the motivating case: {@code printf("%s %s", $tainted, "safe")} writes
+   * both values to the response, and the tainted one is neither the first argument (the format) nor
+   * the last. A fixed index cannot name it -- the number of values is the caller's choice -- and
+   * the last-argument sentinel names the wrong one whenever the tainted value is not the last.
+   *
+   * <p>The same holds for the other format functions: {@code sprintf("%s %s", $a, $b)} hands both
+   * values to the caller, so either of them can be the tainted one.
+   *
+   * <h2>where it is resolved</h2>
+   *
+   * <p>Like the last-argument sentinel, it can only be resolved where the argument list is known:
+   * the engine's sink check, against the call's own arguments. A family is asked for the positions
+   * of a callee SIGNATURE, and a signature does not say how many arguments the call site passed.
+   */
+  public static final int ALL_USER_ARGS_ARG_INDEX = -4;
+
+  /**
    * Resolve a position the catalogue declares against a call's own argument list.
    *
    * <p>This is the ONE place the sentinels are turned into an argument slot, because the two places
@@ -120,11 +146,57 @@ public final class SinkFamily {
   }
 
   /**
+   * Resolve EVERY declared position into the concrete slots it names.
+   *
+   * <p>This is the multi-position counterpart of {@link #resolveUserArgIndex}: a pattern may name
+   * several positions, and one of them may be the all-arguments sentinel, whose expansion depends
+   * on how many arguments the call passed.
+   *
+   * <p>The positions come out in the order they were declared, with the all-arguments sentinel
+   * expanded in place. A position that does not exist in this call -- the last-argument sentinel on
+   * a call with no arguments -- is dropped, because there is nothing to check there.
+   *
+   * @param declaredIndexes the positions the catalogue declares
+   * @param argCount how many argument slots the call has
+   * @param receiverSlot true when the first slot holds the receiver (a CALL), false when the slots
+   *     ARE the user arguments (a constructor)
+   * @return the user-visible argument positions; {@link #RECEIVER_ARG_INDEX} when a declared
+   *     position is the receiver, because the receiver is not in the argument list
+   */
+  public static int[] resolveUserArgIndexes(
+      int[] declaredIndexes, int argCount, boolean receiverSlot) {
+    if (declaredIndexes == null || declaredIndexes.length == 0) return new int[0];
+    // A LinkedHashSet keeps the declared order and drops the duplicates in one step: the
+    // all-arguments sentinel overlaps the explicit positions a pattern may also declare.
+    java.util.LinkedHashSet<Integer> out = new java.util.LinkedHashSet<>();
+    // The receiver slot is not a user argument, so it does not count as one.
+    int userArgCount = argCount - (receiverSlot ? 1 : 0);
+    for (int declared : declaredIndexes) {
+      if (declared == ALL_USER_ARGS_ARG_INDEX) {
+        for (int i = 0; i < userArgCount; i++) out.add(i);
+        continue;
+      }
+      int resolved = resolveUserArgIndex(declared, argCount, receiverSlot);
+      if (resolved == RECEIVER_ARG_INDEX) {
+        out.add(resolved);
+        continue;
+      }
+      if (resolved < 0) continue;
+      out.add(resolved);
+    }
+    int[] arr = new int[out.size()];
+    int i = 0;
+    for (int v : out) arr[i++] = v;
+    return arr;
+  }
+
+  /**
    * One pattern in a {@link SinkFamily}. The regex matches as a substring (via {@link
    * java.util.regex.Matcher#find()}) of the callee signature. {@code argIndex} names the
    * user-visible Java argument index that carries the tainted value: {@code -1} means "use the
-   * family default", {@link #RECEIVER_ARG_INDEX} ({@code -2}) means "the receiver", and {@link
-   * #LAST_ARG_INDEX} ({@code -3}) means "the last user argument".
+   * family default", {@link #RECEIVER_ARG_INDEX} ({@code -2}) means "the receiver", {@link
+   * #LAST_ARG_INDEX} ({@code -3}) means "the last user argument", and {@link
+   * #ALL_USER_ARGS_ARG_INDEX} ({@code -4}) means "every user argument".
    *
    * <h2>several tainted argument positions</h2>
    *
@@ -150,7 +222,7 @@ public final class SinkFamily {
    */
   public static final class SinkPattern {
     private final String pattern;
-    private final int argIndex; // -1 = use family default, -2 = receiver, -3 = last argument
+    private final int argIndex; // -1 = family default, -2 = receiver, -3 = last, -4 = all
 
     /**
      * Every argument position this pattern names as carrying the taint.
@@ -456,8 +528,9 @@ public final class SinkFamily {
 
     /**
      * Returns the user-arg index this pattern uses, {@link #RECEIVER_ARG_INDEX} when the tainted
-     * value is the receiver, {@link #LAST_ARG_INDEX} when it is the last argument, or {@code -1} if
-     * it falls back to the family default.
+     * value is the receiver, {@link #LAST_ARG_INDEX} when it is the last argument, {@link
+     * #ALL_USER_ARGS_ARG_INDEX} when it is every argument, or {@code -1} if it falls back to the
+     * family default.
      */
     public int argIndex() {
       return argIndex;
@@ -477,7 +550,10 @@ public final class SinkFamily {
      * the last argument names the parameter instead of the body.
      */
     public boolean hasExplicitArgIndex() {
-      return argIndex >= 0 || argIndex == RECEIVER_ARG_INDEX || argIndex == LAST_ARG_INDEX;
+      return argIndex >= 0
+          || argIndex == RECEIVER_ARG_INDEX
+          || argIndex == LAST_ARG_INDEX
+          || argIndex == ALL_USER_ARGS_ARG_INDEX;
     }
 
     public Pattern compiled() {
@@ -1184,9 +1260,10 @@ public final class SinkFamily {
    * different indices, and taking only the first one is what broke the framework sinks.
    *
    * <p>A position of {@code -1} means "the family default" and is resolved to {@link
-   * #defaultArgIndex()} here, so the returned array never contains {@code -1}. The receiver
-   * sentinel ({@code -2}) is returned as-is: the caller has to check the receiver separately,
-   * because the receiver is not in the argument list.
+   * #defaultArgIndex()} here, so the returned array never contains {@code -1}. The sentinels that
+   * name a position rather than a slot -- the receiver ({@code -2}), the last argument ({@code -3})
+   * and every argument ({@code -4}) -- are returned as-is: the caller resolves them against the
+   * call's own argument list, because only there is that list known.
    *
    * @param calleeSignature the callee signature at the call site
    * @param language the analysed language

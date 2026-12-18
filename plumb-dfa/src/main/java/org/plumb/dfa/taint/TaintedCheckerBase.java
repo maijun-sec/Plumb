@@ -6827,13 +6827,12 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // (no receiver), so the Java arg index
     // maps 1:1 to the TAC arg index. No
     // +1 receiver offset.
-    for (int javaArgIdx : javaArgIndexes) {
+    for (int javaArgIdx :
+        SinkFamily.resolveUserArgIndexes(javaArgIndexes, ins.args.size(), false)) {
       if (javaArgIdx == SinkFamily.RECEIVER_ARG_INDEX) continue;
       // The NEW args ARE the constructor argument list, so there is no receiver
       // slot to skip: the declared position resolves straight onto the slots.
-      int userArgIdx = SinkFamily.resolveUserArgIndex(javaArgIdx, ins.args.size(), false);
-      if (userArgIdx < 0) continue;
-      checkSinkForCtorAtArg(ins, fn, ctx, family, calleeSig, userArgIdx);
+      checkSinkForCtorAtArg(ins, fn, ctx, family, calleeSig, javaArgIdx);
     }
   }
 
@@ -7650,12 +7649,12 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // stream. Before this, such a pattern fell back to defaultArgIndex (0)
     // and indexed past the end of the argument list, so the CWE-502 rule
     // was registered but structurally unreachable.
-    for (int javaArgIdx : javaArgIndexes) {
+    for (int javaArgIdx : SinkFamily.resolveUserArgIndexes(javaArgIndexes, ins.args.size(), true)) {
       boolean receiverTainted = javaArgIdx == SinkFamily.RECEIVER_ARG_INDEX;
-      // The declared position is resolved against the call's OWN argument list: the
-      // LAST_ARG sentinel names the last user argument, and the receiver slot is
-      // not a user argument.
-      int userArgIdx = SinkFamily.resolveUserArgIndex(javaArgIdx, ins.args.size(), true);
+      // The declared positions are resolved against the call's OWN argument list: the
+      // LAST_ARG sentinel names the last user argument, the ALL_ARGS sentinel names
+      // every one of them, and the receiver slot is not a user argument.
+      int userArgIdx = javaArgIdx;
       if (!receiverTainted && userArgIdx < 0) continue;
       int argIdx = receiverTainted ? 0 : userArgIdx + 1;
       if (argIdx < 0 || argIdx >= ins.args.size()) continue;
@@ -10040,7 +10039,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // Accept the sentinel explicitly.
     if (fromFamily >= 0
         || fromFamily == SinkFamily.RECEIVER_ARG_INDEX
-        || fromFamily == SinkFamily.LAST_ARG_INDEX) {
+        || fromFamily == SinkFamily.LAST_ARG_INDEX
+        || fromFamily == SinkFamily.ALL_USER_ARGS_ARG_INDEX) {
       return fromFamily;
     }
     // Family doesn't know about this callee, OR
@@ -10066,7 +10066,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     int fromFamily = family.argIndexFor(calleeSig, language);
     if (fromFamily >= 0
         || fromFamily == SinkFamily.RECEIVER_ARG_INDEX
-        || fromFamily == SinkFamily.LAST_ARG_INDEX) {
+        || fromFamily == SinkFamily.LAST_ARG_INDEX
+        || fromFamily == SinkFamily.ALL_USER_ARGS_ARG_INDEX) {
       return fromFamily;
     }
     return sinkArgumentIndex(family, call);
