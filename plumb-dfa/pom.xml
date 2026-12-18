@@ -591,6 +591,12 @@
                              format functions are the shape: the tainted value
                              can be the second of three. -->
                         <include>org/plumb/dfa/taint/R1111AllUserArgsSinkIndexTest.java</include>
+                        <!-- A sink that writes EVERY value it is given names every
+                             argument: the logging and printing functions of Go,
+                             TypeScript and Python. The F family of Go's fmt takes
+                             the writer as its first argument, and the writer is
+                             not written to. -->
+                        <include>org/plumb/dfa/taint/R1113EveryArgumentSinkCatalogueTest.java</include>
                         <!-- The catalogue names the ARGUMENT POSITION that
                              carries the tainted value. A position no call of
                              that API can supply is a silent failure: the
