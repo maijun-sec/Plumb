@@ -366,7 +366,7 @@ public final class OrmEvidence {
   private static String typeNameOf(TacOperand operand) {
     if (!(operand instanceof TacOperand.TacVar var)) return null;
     if (var.type() == null) return null;
-    return var.type().className();
+    return var.type().classNameOrNull();
   }
 
   /**

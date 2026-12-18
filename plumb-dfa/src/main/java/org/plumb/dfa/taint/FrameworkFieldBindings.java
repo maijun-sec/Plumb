@@ -165,10 +165,10 @@ public final class FrameworkFieldBindings {
     if (!(scope instanceof TacOperand.TacVar v)) {
       return null;
     }
-    if (v.type() == null || v.type().className() == null) {
+    if (v.type() == null || v.type().classNameOrNull() == null) {
       return null;
     }
-    String className = v.type().className();
+    String className = v.type().classNameOrNull();
     if (className.isEmpty()) {
       return null;
     }

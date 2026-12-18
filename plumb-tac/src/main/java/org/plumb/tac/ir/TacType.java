@@ -252,6 +252,25 @@ public final class TacType implements java.io.Serializable {
   }
 
   /**
+   * The class name, or {@code null} when this type is not a class type.
+   *
+   * <p>{@link #className()} throws for any other kind, and that is the right behaviour for a caller
+   * that KNOWS the type is a class -- the throw is a bug report. It is the wrong behaviour for a
+   * caller that is asking a question ("what class is this?") about a type it did not choose: a
+   * dynamic front end (TypeScript, ArkTS, PHP, Python) leaves a variable's type UNKNOWN or ARRAY
+   * whenever it could not work the type out, and a question that throws takes the whole CHECKER
+   * down with it -- the engine then abandons that checker for that function and reports nothing for
+   * it, so a question about an unknown type silently costs every other finding the checker would
+   * have made.
+   *
+   * <p>So: use {@link #className()} where a non-class type is a bug, and this one where a non-class
+   * type is an ordinary answer of "I do not know".
+   */
+  public String classNameOrNull() {
+    return kind == Kind.CLASS ? (String) payload : null;
+  }
+
+  /**
    * The type's name, without the nullability marker.
    *
    * <p>{@link #toString()} is a <i>display</i> form: it appends {@code " (non-null)"} to a

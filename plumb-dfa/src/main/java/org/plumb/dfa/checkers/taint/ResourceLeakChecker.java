@@ -116,7 +116,15 @@ public final class ResourceLeakChecker extends PathSensitiveCheckerBase {
       // A `new X(...)` is a resource only when X can be closed. The class name decides, and
       // the SAME list that names the closeable resources names the allocatable ones -- so a
       // `new String(...)` or a `new Object()` is not reported.
-      return isCloseableType(ins.dest instanceof TacOperand.TacVar v ? v.type().className() : null);
+      //
+      // The type is asked with a kind-safe accessor: a dynamic front end leaves the type of a
+      // `new WeakMap()` UNKNOWN, and asking such a type for its class name by the throwing
+      // accessor took the whole checker down for that function -- every leak finding the checker
+      // would have made in that function was lost, and only a WARN in the log said so.
+      return isCloseableType(
+          ins.dest instanceof TacOperand.TacVar v && v.type() != null
+              ? v.type().classNameOrNull()
+              : null);
     }
     if (ins.kind == TacInstruction.Kind.CALL) {
       String callee = ins.calleeSig;
