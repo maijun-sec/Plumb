@@ -75,6 +75,20 @@ import org.plumb.tac.ir.TacType;
  *
  * <p>Nothing else is language-specific. The DFA engine needs no change for C#.
  *
+ * <h2>Where the compilation inputs come from</h2>
+ *
+ * <p>A C# compilation is not a list of files: Roslyn also needs the reference assemblies, the
+ * preprocessor symbols, the language version and the nullable context, and the <b>build</b> decides
+ * them. A build capture records what the build did -- see {@link CSharpProjectProfile}. A scan of a
+ * source tree has no build capture, and the front end used to invent the four values then. An
+ * invented value is a silent defect: a function behind a conditional compilation block is simply
+ * missing from the TAC, and a type that lives in another assembly does not bind, so the file that
+ * names it is not analysed at all.
+ *
+ * <p>So the front end captures them from the project itself when there is no build capture: the
+ * project file above the source, and the framework the sidecar runs on. See {@link
+ * CSharpProjectDiscovery}.
+ *
  * <h2>Nullability</h2>
  *
  * <p>C#'s nullable reference annotations are a compile-time <b>warning</b>, not an error: a program
@@ -355,7 +369,27 @@ public final class CSharpTacFrontend implements TacFrontend, AutoCloseable {
     // project was compiled with its own references, symbols, language version and nullable
     // context -- so the inputs are looked up per module, not once for the whole scan.
     String moduleName = ctx == null || path == null ? null : ctx.moduleOf(path);
-    CSharpProjectProfile profile = profileFor(moduleName);
+    CSharpProjectProfile captured = profileFor(moduleName);
+
+    // The compilation inputs.
+    //
+    // A BUILD CAPTURE is authoritative: it is what the build actually did, and the
+    // profile it produced names the reference assemblies, the preprocessor symbols, the
+    // language version and the nullable context the project was compiled with.
+    //
+    // A scan of a source tree has no build capture, and the four inputs used to be
+    // INVENTED then: no symbols, the newest language version, no nullable context, and
+    // the JVM's classpath handed to Roslyn as if it were a set of .NET assemblies. An
+    // invented value is a silent defect rather than a loud one -- a function behind a
+    // conditional compilation block is simply missing from the TAC, and a type that lives
+    // in a sibling assembly does not bind, so the file that names it is not analysed at
+    // all. So the inputs are CAPTURED from the project itself instead.
+    CSharpProjectDiscovery.Project project = null;
+    CSharpProjectProfile profile = captured;
+    if (profile == null) {
+      project = CSharpProjectDiscovery.discover(path, sidecarExecutable);
+      profile = project.profile();
+    }
 
     String projectId = projectIdOf(ctx, path);
     boolean stale =
@@ -386,43 +420,37 @@ public final class CSharpTacFrontend implements TacFrontend, AutoCloseable {
     // solution: a walk would put every project's files into every project's
     // compilation, so each project would be compiled against the others'
     // sources.
-    List<Json.Value> sources = new ArrayList<>();
+    //
+    // Without a capture, the file set is the PROJECT's own: the files its
+    // project file names, plus the files under the scan's source roots. The
+    // project's files are what make a file that names a sibling namespace bind
+    // at all: the sibling's source has to be in the compilation, or the
+    // namespace does not exist and the file does not compile.
     Map<String, String> sourceTexts = new LinkedHashMap<>();
-    if (profile != null) {
+    if (captured != null) {
       CompileContext.Module module = moduleOf(ctx, path);
       if (module != null) {
         for (Path file : module.sourceFiles()) {
-          if (file == null || !file.getFileName().toString().endsWith(".cs")) {
-            continue;
-          }
-          String text = readTextQuietly(file);
-          if (text == null) {
-            continue;
-          }
-          String key = pathKey(file);
-          sources.add(new Json.JsonObject().put("path", key).put("text", text));
-          sourceTexts.put(key, text);
+          addSource(sourceTexts, file);
         }
       }
-    } else if (ctx != null && ctx.modules() != null) {
-      for (CompileContext.Module module : ctx.modules()) {
-        Path root = module.sourceRoot();
-        if (root == null || !Files.isDirectory(root)) {
-          continue;
-        }
-        try (var walk = Files.walk(root)) {
-          for (Path file : walk.filter(Files::isRegularFile).toList()) {
-            if (!file.getFileName().toString().endsWith(".cs")) {
-              continue;
-            }
-            String text = readTextQuietly(file);
-            if (text == null) {
-              continue;
-            }
-            String key = file.toAbsolutePath().normalize().toString();
-            sources.add(new Json.JsonObject().put("path", key).put("text", text));
-            sourceTexts.put(key, text);
+    } else {
+      if (ctx != null && ctx.modules() != null) {
+        for (CompileContext.Module module : ctx.modules()) {
+          Path root = module.sourceRoot();
+          if (root == null || !Files.isDirectory(root)) {
+            continue;
           }
+          try (var walk = Files.walk(root)) {
+            for (Path file : walk.filter(Files::isRegularFile).toList()) {
+              addSource(sourceTexts, file);
+            }
+          }
+        }
+      }
+      if (project != null) {
+        for (Path file : project.sources()) {
+          addSource(sourceTexts, file);
         }
       }
     }
@@ -433,24 +461,19 @@ public final class CSharpTacFrontend implements TacFrontend, AutoCloseable {
     // may be parsing an unsaved buffer, and the sidecar must analyse the same
     // text the caller has.
     if (path != null) {
-      String pathKey = pathKey(path);
-      boolean present = false;
-      for (Json.Value value : sources) {
-        if (value instanceof Json.JsonObject object && pathKey.equals(object.getString("path"))) {
-          present = true;
-          break;
-        }
-      }
-      if (!present) {
-        sources.add(new Json.JsonObject().put("path", pathKey).put("text", source));
-      }
-      sourceTexts.put(pathKey, source);
+      sourceTexts.put(pathKey(path), source);
+    }
+
+    List<Json.Value> sources = new ArrayList<>();
+    for (Map.Entry<String, String> entry : sourceTexts.entrySet()) {
+      sources.add(new Json.JsonObject().put("path", entry.getKey()).put("text", entry.getValue()));
     }
 
     // The reference assemblies.
     //
     // A C# project references .NET assemblies, not jars, so the classpath is
-    // read as a list of assembly paths -- but ONLY when there is no capture.
+    // read as a list of assembly paths -- but ONLY when no profile could be
+    // built at all.
     //
     // The CAPTURED references are authoritative. The compile context's
     // classpath is the JVM's, and handing a jar to Roslyn as a reference
@@ -470,14 +493,16 @@ public final class CSharpTacFrontend implements TacFrontend, AutoCloseable {
     }
 
     // The preprocessor symbols, the language version, the nullable context and
-    // the unsafe flag: the captured values, or the defaults the sidecar would
-    // use anyway.
+    // the unsafe flag: the CAPTURED values.
     //
-    // The DEFAULTS ARE NOT NEUTRAL. An empty symbol set means every function
-    // behind a conditional compilation block is missing from the TAC, with no
-    // diagnostic to say so; and the latest language version means code the
-    // project itself would reject is compiled anyway. So when the values were
-    // not captured, the frontend says so -- see reportMissingCompilationInputs.
+    // They come from the build when there was a build capture, and from the
+    // project itself when there was not -- see CSharpProjectDiscovery. What
+    // they are NOT is a set of invented defaults: an empty symbol set means
+    // every function behind a conditional compilation block is missing from
+    // the TAC, with no diagnostic to say so, and the latest language version
+    // means code the project itself would reject is compiled anyway. So when
+    // the values were not captured at all, the frontend says so -- see
+    // reportMissingCompilationInputs.
     List<String> defines = profile == null ? List.of() : profile.defines();
     String langVersion = profile == null ? null : profile.langVersion();
     String nullableContext = profile == null ? null : profile.nullableContext();
@@ -638,6 +663,27 @@ public final class CSharpTacFrontend implements TacFrontend, AutoCloseable {
 
   private static String pathKey(Path path) {
     return path.toAbsolutePath().normalize().toString();
+  }
+
+  /**
+   * Add a file to the compilation.
+   *
+   * <p>The file's text is read from disk and keyed by its path, so a file that is reached twice --
+   * once through the scan's source root and once through the project's own file list -- is added
+   * once.
+   *
+   * @param sourceTexts the compilation's files, keyed by path
+   * @param file the file to add
+   */
+  private static void addSource(Map<String, String> sourceTexts, Path file) {
+    if (file == null || !file.getFileName().toString().endsWith(".cs")) {
+      return;
+    }
+    String text = readTextQuietly(file);
+    if (text == null) {
+      return;
+    }
+    sourceTexts.putIfAbsent(pathKey(file), text);
   }
 
   private static String readTextQuietly(Path file) {
