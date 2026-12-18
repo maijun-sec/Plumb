@@ -582,6 +582,92 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   }
 
   /**
+   * The longest a taint label may be.
+   *
+   * <p><b>Why a label needs a bound at all.</b> A label names where a taint came from, but it is
+   * also built by JOINING the labels of the parts a value was made of, and a join copies both
+   * sides. A value that is assembled from other tainted values therefore doubles the label at every
+   * level: the label of a value built from two tainted halves is twice the length of one half, and
+   * the label of a value built from two of THOSE is twice that again. The growth is exponential in
+   * the number of joins, not linear.
+   *
+   * <p><b>What that costs.</b> The label is carried by the taint fact, by the flow summary and by
+   * the flow steps, so an unbounded label is an unbounded finding: the report of ONE finding grew
+   * to 17.8 MB of label (814,347 components, of which six were distinct), and the report of one PHP
+   * file grew to 425 MB. The same growth is paid in the heap while the scan runs, because every
+   * tainted variable holds its own copy of the label it was given.
+   *
+   * <p><b>What the bound keeps.</b> The HEAD of the label, because the head is the origin: it is
+   * what {@link #taintOriginOf} unwraps and what {@link #resolveUpstreamOrigin} reads to answer
+   * "did this come from the caller?". And the TAIL, because the tail is the most recent hop: it
+   * says where the value was last seen. The middle says the same thing over and over -- a hop the
+   * program took twice is listed twice -- so it is the part that can go.
+   */
+  static final int MAX_TAINT_LABEL_LENGTH = 256;
+
+  /**
+   * Join two taint labels, keeping the result within {@link #MAX_TAINT_LABEL_LENGTH}.
+   *
+   * <p>The two sides are joined with the same {@code "+"} the labels have always used, so a label
+   * that fits is byte-for-byte what it was before the bound existed. Only a label that does not fit
+   * changes, and it keeps its head and its tail with the elision spelled out -- a reader can see
+   * that something was left out rather than believe the label was short.
+   *
+   * @param left the label of the left side; may be {@code null}
+   * @param right the label of the right side; may be {@code null}
+   * @return the joined label, bounded
+   */
+  static String joinTaintLabels(String left, String right) {
+    if (left == null) return right;
+    if (right == null) return left;
+    long joined = (long) left.length() + 1L + right.length();
+    if (joined <= MAX_TAINT_LABEL_LENGTH) {
+      return left + "+" + right;
+    }
+    int keep = (MAX_TAINT_LABEL_LENGTH - ELISION_ROOM) / 2;
+    String head = left.length() > keep ? left.substring(0, keep) : left;
+    String tail = right.length() > keep ? right.substring(right.length() - keep) : right;
+    return head + elisionMarker(joined - head.length() - tail.length()) + tail;
+  }
+
+  /**
+   * Keep a taint label within {@link #MAX_TAINT_LABEL_LENGTH}.
+   *
+   * <p>The same rule as {@link #joinTaintLabels}, applied to a label that was assembled some other
+   * way: the head and the tail stay, and the middle says how much of it was left out.
+   *
+   * @param label the label; may be {@code null}
+   * @return the label, bounded
+   */
+  static String capTaintLabel(String label) {
+    if (label == null || label.length() <= MAX_TAINT_LABEL_LENGTH) {
+      return label;
+    }
+    int keep = (MAX_TAINT_LABEL_LENGTH - ELISION_ROOM) / 2;
+    String head = label.substring(0, keep);
+    String tail = label.substring(label.length() - keep);
+    return head + elisionMarker(label.length() - head.length() - tail.length()) + tail;
+  }
+
+  /**
+   * The room the elision marker needs inside the bound.
+   *
+   * <p>The marker carries the number of characters left out, and that number has no fixed width, so
+   * the room is reserved for the widest one that can occur: a {@code long} in decimal.
+   */
+  private static final int ELISION_ROOM = 48;
+
+  /**
+   * The marker that says how much of a label was left out.
+   *
+   * @param elided how many characters were left out
+   * @return the marker
+   */
+  private static String elisionMarker(long elided) {
+    return "…(" + elided + " chars elided)…";
+  }
+
+  /**
    * A taint fact for a variable, with the kind derived from that variable's type.
    *
    * <p>The kind of a value is what the DESTINATION variable's type says it is, so deriving it here
@@ -590,12 +676,16 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * the kind is {@link TaintDomain.MixedTaint}, which flows into every sink -- an unknown kind
    * never suppresses a finding.
    *
+   * <p>The label is bounded here, which is the ONE place every taint fact passes through: a label
+   * that grew without bound would otherwise be carried by the fact, by the summary and by the flow
+   * steps, and would end up in the report.
+   *
    * @param v the variable the fact is attached to; may be {@code null}
    * @param label the label the fact carries
    * @return the fact
    */
   protected static TaintFact factFor(TacOperand.TacVar v, String label) {
-    return TaintFact.of(label, TaintDomain.of(v == null ? null : v.type()));
+    return TaintFact.of(capTaintLabel(label), TaintDomain.of(v == null ? null : v.type()));
   }
 
   /**
@@ -651,7 +741,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // the same thing, and says it for the same reason: the program put the value into text.
     if (TaintDomain.NumericTaint.INSTANCE.equals(sourceDomain)
         && (isCastToString(ins) || isStringRendering(ins) || declaresNoKind(v) || holdsText(v))) {
-      fact = TaintFact.of(label, TaintDomain.NumericTaint.INSTANCE);
+      fact = TaintFact.of(capTaintLabel(label), TaintDomain.NumericTaint.INSTANCE);
     } else {
       fact = factFor(v, label);
     }
@@ -1847,7 +1937,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       String fnSig,
       String expr,
       TaintDomain domain) {
-    taintedVars.put(v, domain == null ? factFor(v, label) : TaintFact.of(label, domain));
+    taintedVars.put(
+        v, domain == null ? factFor(v, label) : TaintFact.of(capTaintLabel(label), domain));
     // The fact was established BY THIS INSTRUCTION. A kill in the same instruction must not
     // remove it: the script languages read their input out of a container, and the read is an
     // ARRAYLOAD whose own handler marks the destination as the source. The MOVE propagation of
@@ -3715,18 +3806,18 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (l1Label != null && l2Label != null) {
       // Two tainted parts in one value: the value carries both, so it admits the characters of
       // either. A part with no bound makes the whole thing unbounded.
+      String joinedLabel = joinTaintLabels(l1Label, l2Label);
       taintedVars.put(
           dv,
           factFor(
               dv,
-              l1Label + "+" + l2Label,
+              joinedLabel,
               TaintDomain.join(domainOf(ins.lhs1), domainOf(ins.lhs2)),
               ins,
               CharsetRestriction.merge(restrictionOf(ins.lhs1), restrictionOf(ins.lhs2))));
       // The combined label is provable by whichever side is nearer, so it takes the shallower
       // of the two depths.
-      recordLabelDepth(
-          l1Label + "+" + l2Label, Math.min(depthOfLabel(l1Label), depthOfLabel(l2Label)));
+      recordLabelDepth(joinedLabel, Math.min(depthOfLabel(l1Label), depthOfLabel(l2Label)));
       List<FlowStep> newPath = new ArrayList<>();
       (l1Path != null ? l1Path : List.<FlowStep>of()).forEach(newPath::add);
       newPath.add(
@@ -4323,11 +4414,12 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     }
     if (sources.isEmpty()) return;
     // Compose a single label + path.
-    StringBuilder label = new StringBuilder();
+    String composedLabel = null;
     java.util.List<FlowStep> path = new java.util.ArrayList<>();
     for (TacOperand s : sources) {
-      if (label.length() > 0) label.append('+');
-      label.append(labelOf((TacOperand.TacVar) s));
+      // The same join as everywhere else, so the composed label cannot outgrow the bound.
+      composedLabel =
+          joinTaintLabels(composedLabel, String.valueOf(labelOf((TacOperand.TacVar) s)));
       java.util.List<FlowStep> p = taintPaths.get((TacOperand.TacVar) s);
       if (p != null) path.addAll(p);
     }
@@ -4362,7 +4454,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       if (sourceFact == null) continue;
       sourceDomain = TaintDomain.join(sourceDomain, sourceFact.domain());
     }
-    taintedVars.put(dv, factFor(dv, label.toString(), sourceDomain, ins).withRestriction(rendered));
+    taintedVars.put(dv, factFor(dv, composedLabel, sourceDomain, ins).withRestriction(rendered));
     taintPaths.put(dv, java.util.Collections.unmodifiableList(path));
     // dual-write v2 SUMMARY_FOLD node
     // (op=SUMMARY_PASS_THROUGH) for the
@@ -4524,9 +4616,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
                     calleeSig + " accumulates into " + recv.name()));
             taintPaths.put(recv, java.util.Collections.unmodifiableList(path));
           } else if (!existing.equals(label)) {
-            taintedVars.put(recv, factFor(recv, existing + "+" + label));
-            recordLabelDepth(
-                existing + "+" + label, Math.min(depthOfLabel(existing), depthOfLabel(label)));
+            String joinedLabel = joinTaintLabels(existing, label);
+            taintedVars.put(recv, factFor(recv, joinedLabel));
+            recordLabelDepth(joinedLabel, Math.min(depthOfLabel(existing), depthOfLabel(label)));
           }
           break;
         }
