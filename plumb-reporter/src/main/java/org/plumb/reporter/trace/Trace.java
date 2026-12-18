@@ -24,7 +24,7 @@
  * attached to a {@link org.plumb.reporter.Finding} for
  * v2-aware checkers.
  *
- * <p>A {@code Trace} holds the full DAG of {@link
+ * <p>A {@code Trace} holds the DAG of {@link
  * TraceNode}s plus the canonical {@code rootId} (the
  * SOURCE node) and the {@code sinkOrViolationIds}
  * (one or more SINK / VIOLATION nodes -- a single finding
@@ -33,6 +33,11 @@
  * Reporters iterate the DAG from {@code rootId} down to
  * {@code sinkOrViolationIds} following {@link
  * TraceNode#parentIds()}.</p>
+ *
+ * <p>The trace holds the PATH to those sinks -- the sinks
+ * and the nodes they were reached through -- and not every
+ * node the builder that produced it holds. A node's {@code
+ * id} is a handle, not its position in {@link #nodes()}.</p>
  *
  * <h2>Compression</h2>
  *
@@ -108,12 +113,34 @@ public final class Trace {
   private final List<Integer> sinkOrViolationIds;
   private final CompressionLevel level;
 
+  /**
+   * How many SOURCE nodes of the builder this trace was cut from carry a typed constant operand.
+   *
+   * <p>The count is over the whole builder (the function), not over {@link #nodes()}: it is the
+   * "this function is full of {@code data = ""} initialisers" signal, and it has to survive the
+   * trace being cut down to the path of its own finding.
+   */
+  private final int contextConstSourceCount;
+
+  /**
+   * How many SOURCE nodes of the builder this trace was cut from have no parent -- the
+   * trust-boundary markers whose source handle the engine could not recover.
+   */
+  private final int contextOrphanSourceCount;
+
   Trace(
-      List<TraceNode> nodes, int rootId, List<Integer> sinkOrViolationIds, CompressionLevel level) {
+      List<TraceNode> nodes,
+      int rootId,
+      List<Integer> sinkOrViolationIds,
+      CompressionLevel level,
+      int contextConstSourceCount,
+      int contextOrphanSourceCount) {
     this.nodes = Objects.requireNonNull(nodes, "nodes");
     this.rootId = rootId;
     this.sinkOrViolationIds = Objects.requireNonNull(sinkOrViolationIds, "sinkOrViolationIds");
     this.level = Objects.requireNonNull(level, "level");
+    this.contextConstSourceCount = contextConstSourceCount;
+    this.contextOrphanSourceCount = contextOrphanSourceCount;
   }
 
   public List<TraceNode> nodes() {
@@ -130,6 +157,24 @@ public final class Trace {
 
   public CompressionLevel compressionLevel() {
     return level;
+  }
+
+  /**
+   * How many SOURCE nodes of the function this trace was cut from carry a typed constant operand.
+   *
+   * @return the count
+   */
+  public int contextConstSourceCount() {
+    return contextConstSourceCount;
+  }
+
+  /**
+   * How many SOURCE nodes of the function this trace was cut from have no parent.
+   *
+   * @return the count
+   */
+  public int contextOrphanSourceCount() {
+    return contextOrphanSourceCount;
   }
 
   /**
@@ -257,15 +302,39 @@ public final class Trace {
     // when multiple exist; the others are dropped
     // because HEADER_ONLY is a coarse "what's the
     // bug, where, from where" view.
-    if (rootId >= 0 && rootId < nodes.size()) {
-      out.add(toFlowStep(nodes.get(rootId)));
+    //
+    // The anchors are looked up BY ID. A node's id is
+    // the handle the builder handed out, and the trace
+    // keeps only the nodes of its path -- so the id is
+    // not the node's position in the list.
+    TraceNode root = nodeById(rootId);
+    if (root != null) {
+      out.add(toFlowStep(root));
     }
     if (!sinkOrViolationIds.isEmpty()) {
-      int sinkId = sinkOrViolationIds.get(0);
-      if (sinkId >= 0 && sinkId < nodes.size()) {
-        out.add(toFlowStep(nodes.get(sinkId)));
+      TraceNode sink = nodeById(sinkOrViolationIds.get(0));
+      if (sink != null) {
+        out.add(toFlowStep(sink));
       }
     }
+  }
+
+  /**
+   * The node with this id, or {@code null} when the trace does not carry it.
+   *
+   * @param id the node id to look for
+   * @return the node, or {@code null}
+   */
+  private TraceNode nodeById(int id) {
+    if (id < 0) {
+      return null;
+    }
+    for (TraceNode n : nodes) {
+      if (n.id() == id) {
+        return n;
+      }
+    }
+    return null;
   }
 
   private static org.plumb.reporter.FlowStep toFlowStep(TraceNode n) {
@@ -314,7 +383,7 @@ public final class Trace {
    */
   public static Trace fromFlowSteps(List<org.plumb.reporter.FlowStep> steps) {
     if (steps == null || steps.isEmpty()) {
-      return new Trace(List.of(), -1, List.of(), CompressionLevel.FULL);
+      return new Trace(List.of(), -1, List.of(), CompressionLevel.FULL, 0, 0);
     }
     TraceBuilder tb = new TraceBuilder();
     int previousId = -1;

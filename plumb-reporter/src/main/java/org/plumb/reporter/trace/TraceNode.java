@@ -348,6 +348,41 @@ public final class TraceNode {
     return new TraceNode(b);
   }
 
+  /**
+   * A copy of this node that owns its own list of children.
+   *
+   * <p><b>Why the copy.</b> The nodes of a builder are shared by every trace that builder produces,
+   * and a trace that wired its edges into them would change under the traces that came before it:
+   * the edges would be wired again for the next finding, and every earlier finding's trace would
+   * grow a second copy of them. The copy keeps each trace's edges its own.
+   *
+   * @param children the ids of the children this copy should carry
+   * @param pruneTargetId the id of the SUMMARIZER node that represents this node, or {@code -1}
+   *     when this node is not part of a compressed segment (or when the summarizer is not part of
+   *     this trace)
+   * @return the copy
+   */
+  TraceNode copyWithEdges(List<Integer> children, int pruneTargetId) {
+    Builder b = new Builder(id);
+    b.role = role;
+    b.op = op;
+    b.operands = operands;
+    b.note = note;
+    b.filePath = filePath;
+    b.line = line;
+    b.column = column;
+    b.functionSig = functionSig;
+    b.parentIds = parentIds;
+    b.pruneTargetId = pruneTargetId;
+    TraceNode copy = build(b);
+    if (children != null) {
+      for (int child : children) {
+        copy.addChildIdInternal(child);
+      }
+    }
+    return copy;
+  }
+
   public int id() {
     return id;
   }
@@ -394,6 +429,29 @@ public final class TraceNode {
 
   public int pruneTargetId() {
     return pruneTargetId;
+  }
+
+  /**
+   * Whether any of these operands is a typed constant.
+   *
+   * <p>A SOURCE node with a typed constant operand is a "const initialiser" -- the {@code data =
+   * ""} / {@code socket = null} shape. The AI summarizer counts those as a fixture signal, and the
+   * trace builder counts them over the whole function so that the count survives the trace being
+   * cut down to a path.
+   *
+   * @param operands the operands to test, may be {@code null}
+   * @return whether one of them is a typed constant
+   */
+  public static boolean hasTypedConstOperand(List<OperandRef> operands) {
+    if (operands == null) {
+      return false;
+    }
+    for (OperandRef op : operands) {
+      if (OperandRef.isTypedConst(op)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

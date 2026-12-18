@@ -37,6 +37,8 @@
  *   "level": "FULL" | "SUMMARIZED" | "HEADER_ONLY" | "NONE",
  *   "rootId": int,
  *   "sinkOrViolationIds": [int, ...],
+ *   "contextConstSourceCount": int,
+ *   "contextOrphanSourceCount": int,
  *   "nodes": [
  *     {
  *       "id": int,
@@ -100,6 +102,15 @@ public final class TraceJsonSerializer {
       sb.append(sinks.get(i));
     }
     sb.append(']');
+    sb.append(',');
+    // The function-level counts travel with the trace: the nodes it keeps
+    // are the path of its own finding, but the const-initialiser and the
+    // trust-boundary counts describe the function the finding is in.
+    kv(sb, "contextConstSourceCount");
+    sb.append(trace.contextConstSourceCount());
+    sb.append(',');
+    kv(sb, "contextOrphanSourceCount");
+    sb.append(trace.contextOrphanSourceCount());
     sb.append(',');
     kv(sb, "nodes");
     sb.append('[');

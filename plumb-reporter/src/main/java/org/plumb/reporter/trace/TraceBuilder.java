@@ -88,6 +88,36 @@ public final class TraceBuilder {
   private final List<TraceNode> nodes = new ArrayList<>();
   private int nextId = 0;
 
+  /**
+   * The children of every node, maintained as the nodes are added.
+   *
+   * <p>The edges are a map from a parent to its children, and the children are distinct: a node
+   * that names the same parent twice has ONE edge to it, not two.
+   *
+   * <p>The map lives here rather than in the nodes because the nodes are shared by every trace this
+   * builder produces. An edge written into a shared node would be wired again for the next finding,
+   * and every earlier finding's trace would grow a second copy of it.
+   */
+  private final java.util.Map<Integer, java.util.Set<Integer>> childrenByParent =
+      new java.util.LinkedHashMap<>();
+
+  /**
+   * How many of the builder's SOURCE nodes carry a typed constant operand.
+   *
+   * <p>The count is over the WHOLE builder (the function), not over the path a trace keeps: it is
+   * the "this function is full of {@code data = ""} initialisers" signal, and a trace that is cut
+   * down to its path would otherwise lose it.
+   */
+  private int contextConstSourceCount = 0;
+
+  /**
+   * How many of the builder's SOURCE nodes have no parent -- the trust-boundary markers whose
+   * source handle the engine could not recover.
+   *
+   * <p>Counted over the whole builder, for the same reason as {@link #contextConstSourceCount}.
+   */
+  private int contextOrphanSourceCount = 0;
+
   /** How many parent ids this builder had to drop. See {@link #parentsThisBuilderIssued(List)}. */
   private int droppedForeignParents = 0;
 
@@ -390,44 +420,67 @@ public final class TraceBuilder {
    * many intermediate nodes are kept in the flattened {@code List<FlowStep>} view ({@link
    * Trace#toFlowSteps()}).
    *
-   * <p>All parent/child edges are wired up by this method; before {@code build} is called the
-   * {@link TraceNode#childIds()} lists are empty.
+   * <p><b>The trace is the path to the sinks, not the whole builder.</b> The builder accumulates
+   * the whole function, so its node list holds every step of every finding of that function. A
+   * trace that carried all of it would make each finding carry the other findings' paths: measured
+   * on one PHP file, a finding's trace held 3,749 nodes of which FOUR were on its own path, and the
+   * structured trace was 93% of the whole report.
+   *
+   * <p>So the trace keeps the sinks and their ANCESTORS -- the nodes the sinks were reached through
+   * -- and nothing else. A node that is not on the path to a sink says nothing about this finding:
+   * it is another value's history.
+   *
+   * <p>The edges belong to the trace as well: every trace gets its own copy of the nodes it keeps,
+   * so building another trace cannot change this one.
+   *
+   * @param sinkOrViolationIds the sinks (or violations) the trace ends at
+   * @param level how much detail the flattened view keeps
+   * @return the trace
    */
   public Trace build(List<Integer> sinkOrViolationIds, Trace.CompressionLevel level) {
     Objects.requireNonNull(sinkOrViolationIds, "sinkOrViolationIds");
     Objects.requireNonNull(level, "level");
-    // Wire up parent -> child edges. The DAG is acyclic
-    // by construction (a node's id is strictly greater
-    // than any parent's id because we never look back
-    // when adding a node), so a single forward pass
-    // suffices.
-    for (TraceNode n : nodes) {
-      for (int parentId : n.parentIds()) {
-        // Sentinel: parentId == -1 means
-        // "no parent / orphan root" — used
-        // by eager dual-write when
-        // a cross-fn summary fold is
-        // added without a recovered
-        // source handle. The node stands
-        // alone in the DAG; the SARIF
-        // / Plumb-UI consumer renders
-        // it as a standalone trust
-        // boundary. We silently drop
-        // the orphan edge rather than
-        // throwing.
-        if (parentId == -1) continue;
-        if (parentId < 0 || parentId >= nodes.size()) {
-          // A parent this builder does not have. addNode() already drops
-          // these, so this is a backstop for a path that sets a parent some
-          // other way. Dropping the edge is what the "-1" sentinel does, and
-          // it is what a trace can live with: the node stands alone.
-          // Throwing here is what a checker cannot live with -- the
-          // exception leaves the checker that was building the trace, and
-          // the finding it was about to report is never reported.
-          continue;
-        }
-        nodes.get(parentId).addChildIdInternal(n.id());
+    // The path a finding took: its sinks and the nodes they were reached through.
+    //
+    // The closure is computed over the PARENT edges (a node is kept because a sink was reached
+    // through it), and the CHILD edges of the kept nodes are then restricted to the kept ones --
+    // a child that is not on the path is another finding's step.
+    java.util.Set<Integer> kept = new java.util.LinkedHashSet<>();
+    java.util.ArrayDeque<Integer> pending = new java.util.ArrayDeque<>();
+    for (int sinkId : sinkOrViolationIds) {
+      if (sinkId >= 0 && sinkId < nodes.size()) {
+        pending.push(sinkId);
       }
+    }
+    while (!pending.isEmpty()) {
+      int id = pending.pop();
+      if (!kept.add(id)) continue;
+      for (int parentId : nodes.get(id).parentIds()) {
+        if (parentId >= 0 && parentId < nodes.size()) {
+          pending.push(parentId);
+        }
+      }
+    }
+    // The trace's own copies of the kept nodes. The node list stays in id order, and the ids are
+    // the builder's ids: the caller named the sinks by those ids, so the trace has to answer to
+    // them.
+    java.util.List<TraceNode> keptNodes = new java.util.ArrayList<>(kept.size());
+    for (int i = 0; i < nodes.size(); i++) {
+      if (!kept.contains(i)) continue;
+      TraceNode n = nodes.get(i);
+      java.util.List<Integer> keptChildren = new java.util.ArrayList<>();
+      for (int child : childrenByParent.getOrDefault(i, java.util.Set.of())) {
+        if (kept.contains(child)) {
+          keptChildren.add(child);
+        }
+      }
+      // A summarizer that is not part of this trace cannot represent a node of it: the link would
+      // point at a node the consumer cannot see.
+      int pruneTarget = n.pruneTargetId();
+      if (pruneTarget >= 0 && !kept.contains(pruneTarget)) {
+        pruneTarget = -1;
+      }
+      keptNodes.add(n.copyWithEdges(keptChildren, pruneTarget));
     }
     // The "root" of the trace is the SOURCE-role node
     // reachable from any of the sink/violation ids.
@@ -435,20 +488,38 @@ public final class TraceBuilder {
     // (deepest source) as the canonical root; this
     // matches the v1 behaviour where the SOURCE was
     // the first FlowStep appended.
-    int rootId = findRootId(sinkOrViolationIds);
-    return new Trace(List.copyOf(nodes), rootId, List.copyOf(sinkOrViolationIds), level);
+    int rootId = findRootId(sinkOrViolationIds, kept);
+    java.util.List<Integer> keptSinks = new java.util.ArrayList<>(sinkOrViolationIds.size());
+    for (int sinkId : sinkOrViolationIds) {
+      if (kept.contains(sinkId)) {
+        keptSinks.add(sinkId);
+      }
+    }
+    return new Trace(
+        List.copyOf(keptNodes),
+        rootId,
+        List.copyOf(keptSinks),
+        level,
+        contextConstSourceCount,
+        contextOrphanSourceCount);
   }
 
-  private int findRootId(List<Integer> sinkOrViolationIds) {
-    // Defensive: if no sinks were passed, return the
-    // first node in the trace (if any) so the result
-    // is still a valid (degenerate) Trace.
-    if (sinkOrViolationIds.isEmpty()) {
-      return nodes.isEmpty() ? -1 : 0;
-    }
+  /**
+   * The SOURCE node the trace starts at.
+   *
+   * <p>Only the nodes the trace keeps are considered: a SOURCE that is not on the path belongs to
+   * another finding, and naming it as this trace's root would point the consumer at a node the
+   * trace does not carry.
+   *
+   * @param sinkOrViolationIds the sinks the trace ends at
+   * @param kept the ids the trace keeps
+   * @return the id of the root, or {@code -1} when the trace keeps nothing
+   */
+  private int findRootId(List<Integer> sinkOrViolationIds, java.util.Set<Integer> kept) {
     int bestRoot = -1;
     int bestDepth = -1;
     for (int sinkId : sinkOrViolationIds) {
+      if (!kept.contains(sinkId)) continue;
       int depth = 0;
       int cursor = sinkId;
       // The cursor has to stay inside the node list: a parent id that names
@@ -474,14 +545,18 @@ public final class TraceBuilder {
         bestRoot = cursor;
       }
     }
-    if (bestRoot < 0 && !nodes.isEmpty()) {
-      // Fallback: any SOURCE we can find, else node 0.
+    if (bestRoot < 0) {
+      // Fallback: the first SOURCE of the path, else the first node of the path.
       for (int i = 0; i < nodes.size(); i++) {
-        if (nodes.get(i).role() == TraceNode.Role.SOURCE) {
+        if (kept.contains(i) && nodes.get(i).role() == TraceNode.Role.SOURCE) {
           return i;
         }
       }
-      return 0;
+      for (int i = 0; i < nodes.size(); i++) {
+        if (kept.contains(i)) {
+          return i;
+        }
+      }
     }
     return bestRoot;
   }
@@ -510,6 +585,31 @@ public final class TraceBuilder {
     b.functionSig = functionSig;
     b.parentIds = parentsThisBuilderIssued(parents);
     nodes.add(TraceNode.build(b));
+    // The edge is recorded here, on the builder, and NOT written into the node: the nodes are
+    // shared by every trace this builder produces, and an edge written into them would be wired
+    // again for the next finding -- so every earlier finding's trace would grow a second copy of
+    // it.
+    //
+    // The "-1" sentinel means "no parent / orphan root" (a cross-function summary fold added
+    // without a recovered source handle). The node stands alone in the DAG and is rendered as a
+    // trust boundary of its own, so there is no edge to record.
+    for (int parentId : b.parentIds) {
+      if (parentId < 0) {
+        continue;
+      }
+      childrenByParent.computeIfAbsent(parentId, k -> new java.util.LinkedHashSet<>()).add(id);
+    }
+    // The function-level counts are kept here so that a trace cut down to its path still carries
+    // them: the AI summarizer reports them as the "const initialisers" and "trust boundaries"
+    // signals, and both describe the function the finding is in.
+    if (role == TraceNode.Role.SOURCE) {
+      if (b.parentIds.isEmpty()) {
+        contextOrphanSourceCount++;
+      }
+      if (TraceNode.hasTypedConstOperand(operands)) {
+        contextConstSourceCount++;
+      }
+    }
     return id;
   }
 

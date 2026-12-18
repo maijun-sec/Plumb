@@ -618,13 +618,30 @@ class TraceBuilderTest {
     Trace t = tb.build(List.of(viol), Trace.CompressionLevel.FULL);
 
     // The foreign parent is gone, so the node stands alone.
-    assertThat(t.nodes().get(prop).parentIds()).isEmpty();
-    // The source did not grow a child edge to a node it does not own.
-    assertThat(t.nodes().get(src).childIds()).doesNotContain(prop);
+    assertThat(nodeById(t, prop).parentIds()).isEmpty();
+    // The trace holds the path to the violation: the node that stands
+    // alone and the violation. The source is not on that path -- the
+    // edge that would have led to it was the one that was dropped.
+    assertThat(t.nodes()).hasSize(2);
+    assertThat(t.nodes()).extracting(TraceNode::id).containsExactly(prop, viol);
+    assertThat(t.nodes()).extracting(TraceNode::id).doesNotContain(src);
     // The node itself is still in the trace: dropping the edge does not
     // drop the finding.
-    assertThat(t.nodes()).hasSize(3);
     assertThat(t.sinkOrViolationIds()).contains(viol);
+  }
+
+  /**
+   * The node with this id in the trace.
+   *
+   * @param trace the trace to read
+   * @param id the node id to look for
+   * @return the node
+   */
+  private static TraceNode nodeById(Trace trace, int id) {
+    return trace.nodes().stream()
+        .filter(n -> n.id() == id)
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no node with id " + id));
   }
 
   @Test

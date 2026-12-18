@@ -398,7 +398,7 @@ class V2TraceSummarizerTest {
         tb.addSink(
             TraceNode.Op.SINK_SQL,
             List.of(new OperandRef.CallRef("execute/1")),
-            src,
+            List.of(src, orphanSrc),
             "execute/1",
             "Foo.java",
             3,
@@ -410,7 +410,9 @@ class V2TraceSummarizerTest {
         .isEqualTo(1);
     // Both `src` (const) and `orphanSrc` (FIELDLOAD
     // with no parents) are SOURCE-role with empty
-    // parents. So orphan count is 2.
+    // parents, and both are on the path to the sink --
+    // so the trace carries them and the orphan count
+    // is 2.
     assertThat(V2TraceSummarizer.countOrphanSources(v2.nodes()))
         .as(
             "R-808: 2 orphan SOURCE-role nodes (the "

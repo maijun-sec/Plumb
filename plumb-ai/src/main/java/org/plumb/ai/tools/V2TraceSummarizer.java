@@ -86,7 +86,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import org.plumb.reporter.trace.OperandRef;
 import org.plumb.reporter.trace.Trace;
 import org.plumb.reporter.trace.TraceNode;
 
@@ -126,11 +125,21 @@ public final class V2TraceSummarizer {
     List<TraceNode> nodes = trace.nodes();
 
     // ---- (1) root source role / op ----
+    // The root is looked up BY ID: a node's id is the
+    // handle the builder handed out, and a trace keeps
+    // only the nodes of its path -- so the id is not the
+    // node's position in the list.
     int rootId = trace.rootId();
     String rootRole = "(no-root)";
     String rootOp = "(no-root)";
-    if (rootId >= 0 && rootId < nodes.size()) {
-      TraceNode root = nodes.get(rootId);
+    TraceNode root = null;
+    for (TraceNode n : nodes) {
+      if (n.id() == rootId) {
+        root = n;
+        break;
+      }
+    }
+    if (root != null) {
       rootRole = root.role().name();
       rootOp = root.op().name();
     }
@@ -158,17 +167,12 @@ public final class V2TraceSummarizer {
     sinks.append(']');
 
     // ---- (4) typed const-source count + orphan count ----
-    int constSourceCount = 0;
-    int orphanSourceCount = 0;
-    for (TraceNode n : nodes) {
-      if (n.role() != TraceNode.Role.SOURCE) continue;
-      if (hasTypedConstOperand(n)) {
-        constSourceCount++;
-      }
-      if (n.parentIds().isEmpty()) {
-        orphanSourceCount++;
-      }
-    }
+    // The counts describe the FUNCTION the finding is in, not the path
+    // the trace carries: the trace holds its own path, and the const
+    // initialisers of the other values in the function are not on it.
+    // The trace carries the function-level counts for exactly that reason.
+    int constSourceCount = trace.contextConstSourceCount();
+    int orphanSourceCount = trace.contextOrphanSourceCount();
 
     // ---- assemble ----
     String summary =
@@ -204,21 +208,11 @@ public final class V2TraceSummarizer {
   }
 
   /**
-   * True when {@code n} carries a typed {@link OperandRef.Const*} operand. We use this to count
-   * "data = \"\"" / "data = null" style initialisers that propagateMOVE emitted as v2 SOURCE nodes
-   * .
+   * True when {@code n} carries a typed {@code Const*} operand. We use this to count "data = \"\""
+   * / "data = null" style initialisers that propagateMOVE emitted as v2 SOURCE nodes.
    */
   private static boolean hasTypedConstOperand(TraceNode n) {
-    if (n.operands() == null) return false;
-    for (OperandRef op : n.operands()) {
-      if (op instanceof OperandRef.ConstStr
-          || op instanceof OperandRef.ConstInt
-          || op instanceof OperandRef.ConstFloat
-          || op instanceof OperandRef.ConstNull) {
-        return true;
-      }
-    }
-    return false;
+    return TraceNode.hasTypedConstOperand(n.operands());
   }
 
   // Test-only entry points (package-private for the

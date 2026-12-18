@@ -135,7 +135,10 @@ class R810StaticFieldDeclTest {
             38,
             -1,
             "bad():void");
-    Trace trace = tb.build(java.util.List.of(), Trace.CompressionLevel.FULL);
+    // A trace holds the path to the nodes it names -- the
+    // FIELDLOAD is reached through the declaration, so
+    // naming it carries both.
+    Trace trace = tb.build(java.util.List.of(fl), Trace.CompressionLevel.FULL);
     // Two nodes: decl (SOURCE) + fl (PROPAGATE).
     assertThat(trace.nodes())
         .as("R-810 hero path: 1 STATIC_FIELD_DECL " + "+ 1 FIELDLOAD PROPAGATE = 2 nodes")
@@ -175,7 +178,8 @@ class R810StaticFieldDeclTest {
             10,
             -1,
             "init():void");
-    TraceNode declNode = tb.build(java.util.List.of(), Trace.CompressionLevel.FULL).nodes().get(0);
+    TraceNode declNode =
+        tb.build(java.util.List.of(decl), Trace.CompressionLevel.FULL).nodes().get(0);
     assertThat(declNode.operands().get(0)).isInstanceOf(OperandRef.StaticFieldRef.class);
     assertThat(declNode.operands().get(1)).isInstanceOf(OperandRef.ConstStr.class);
     assertThat(declNode.operands().get(1).render()).isEqualTo("\"anonymous\"");
@@ -232,7 +236,9 @@ class R810StaticFieldDeclTest {
             38,
             -1,
             "bad():void");
-    Trace trace = tb.build(java.util.List.of(), Trace.CompressionLevel.FULL);
+    // A trace holds the path to the nodes it names -- so the
+    // bind has to be named for the trace to carry it.
+    Trace trace = tb.build(java.util.List.of(bind), Trace.CompressionLevel.FULL);
     assertThat(trace.nodes()).as("class identity bind = 1 MARK_SOURCE").hasSize(1);
     TraceNode bindNode = trace.nodes().get(0);
     assertThat(bindNode.op())
@@ -315,7 +321,9 @@ class R810StaticFieldDeclTest {
     // trace node, even though the chained
     // load doesn't reach it" contract.
     assertThat(bind).isGreaterThanOrEqualTo(0);
-    Trace trace = tb.build(java.util.List.of(), Trace.CompressionLevel.FULL);
+    // The bind is not on the path to the chained load, so it
+    // has to be named for the trace to carry it.
+    Trace trace = tb.build(java.util.List.of(bind, decl, chained), Trace.CompressionLevel.FULL);
     assertThat(trace.nodes()).as("3 nodes: bind + decl + chained").hasSize(3);
     TraceNode chainedNode = trace.nodes().get(2);
     assertThat(chainedNode.op()).isEqualTo(TraceNode.Op.FIELDLOAD);
@@ -341,25 +349,28 @@ class R810StaticFieldDeclTest {
     // STATIC_FIELD_DECL carries a
     // StaticFieldRef + a typed Const.
     TraceBuilder tb = new TraceBuilder();
-    tb.addSource(
-        TraceNode.Op.MARK_SOURCE,
-        java.util.List.of(new OperandRef.Var("this", 0), new OperandRef.Var("IO", 0)),
-        "class identity bind: IO",
-        "",
-        38,
-        -1,
-        "bad():void");
-    tb.addSource(
-        TraceNode.Op.STATIC_FIELD_DECL,
-        java.util.List.of(
-            new OperandRef.StaticFieldRef("testcasesupport.IO", "STATIC_FINAL_FIVE", true),
-            new OperandRef.ConstInt(5L)),
-        "static field declaration " + "testcasesupport.IO.STATIC_FINAL_FIVE = INT:5",
-        "",
-        38,
-        -1,
-        "bad():void");
-    Trace trace = tb.build(java.util.List.of(), Trace.CompressionLevel.FULL);
+    int bindId =
+        tb.addSource(
+            TraceNode.Op.MARK_SOURCE,
+            java.util.List.of(new OperandRef.Var("this", 0), new OperandRef.Var("IO", 0)),
+            "class identity bind: IO",
+            "",
+            38,
+            -1,
+            "bad():void");
+    int declId =
+        tb.addSource(
+            TraceNode.Op.STATIC_FIELD_DECL,
+            java.util.List.of(
+                new OperandRef.StaticFieldRef("testcasesupport.IO", "STATIC_FINAL_FIVE", true),
+                new OperandRef.ConstInt(5L)),
+            "static field declaration " + "testcasesupport.IO.STATIC_FINAL_FIVE = INT:5",
+            "",
+            38,
+            -1,
+            "bad():void");
+    // Both sources have to be named for the trace to carry them.
+    Trace trace = tb.build(java.util.List.of(bindId, declId), Trace.CompressionLevel.FULL);
     TraceNode bind = trace.nodes().get(0);
     TraceNode decl = trace.nodes().get(1);
     assertThat(bind.op())

@@ -48,6 +48,27 @@ import java.util.Objects;
 public sealed interface OperandRef {
 
   /**
+   * Whether this operand is a typed constant.
+   *
+   * <p>The typed constants are the ones a source-level literal lowers to: {@code "x"} (string),
+   * {@code 42} (int / long), {@code null} and {@code 3.14} (float / double). A {@link Free} operand
+   * is text the engine could not type, so it does not count.
+   *
+   * <p>The rule lives here so that every consumer counts the same literals: the trace builder
+   * (which counts the const-source nodes of a function) and the AI summarizer (which reports that
+   * count).
+   *
+   * @param op the operand to test, may be {@code null}
+   * @return whether it is a typed constant
+   */
+  static boolean isTypedConst(OperandRef op) {
+    return op instanceof ConstStr
+        || op instanceof ConstInt
+        || op instanceof ConstFloat
+        || op instanceof ConstNull;
+  }
+
+  /**
    * A local / SSA / param variable. {@code ssaVersion} is the post-increment suffix the TAC IR
    * appends (e.g. {@code "x:1"} for the second SSA version of {@code x}). Use {@code ssaVersion=0}
    * when the SSA version is not tracked (legacy / cross-fn summary-fold cases).
