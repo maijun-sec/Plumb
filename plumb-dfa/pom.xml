@@ -121,6 +121,10 @@
                              scripts/check_test_coverage.py: every non-disabled test file
                              must be named here. -->
                         <include>org/plumb/dfa/engine/FindingReporterAliasTest.java</include>
+                        <!-- A function that runs out of memory is given up as a WHOLE:
+                             the other checkers do not walk it again, no summary is
+                             published for it, and the scan continues with the rest. -->
+                        <include>org/plumb/dfa/engine/OutOfMemoryAbandonsTheFunctionTest.java</include>
                         <!-- The parallel worklist shares ONE analysis context between its
                              workers, so the state that is about ONE function (its graph, its
                              clock) has to be per worker. The test states the contract and
