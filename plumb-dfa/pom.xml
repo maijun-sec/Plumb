@@ -607,6 +607,14 @@
                              policy asserted to answer the opposite way
                              as a negative control. -->
                         <include>org/plumb/dfa/points/R1107ContextSensitivityTest.java</include>
+                        <!-- A recursive call must reach ONE context, not one per
+                             level of the recursion. The context of a callee is a
+                             function of the CALL SITE; when it also inherited the
+                             caller's context, every level of a recursion was a new
+                             context, every allocation in it was a new abstract
+                             object, and the fact space grew without limit, so a
+                             37-line TypeScript function never finished. -->
+                        <include>org/plumb/dfa/points/RecursiveCallContextBoundTest.java</include>
                         <!-- A call that hands its argument back (`Object.freeze(o)`
                              returns `o`) must make the destination point at that
                              argument's object. Without it the object a program
@@ -1021,6 +1029,14 @@
                              back by another and the finding names the wrong SOURCE. -->
                         <include>org/plumb/dfa/checkers/taint/CrossFileTaintSourceIsolationTest.java</include>
                         <include>org/plumb/dfa/checkers/taint/ResourceLeakAliasTest.java</include>
+                        <!-- A checker must survive a type it could not work out.
+                             The class name accessor THROWS for a type that is not
+                             a class, and a dynamic front end leaves a variable's
+                             type UNKNOWN whenever it could not resolve one. The
+                             throw cost the whole checker for the whole function:
+                             every finding it would have made in that function
+                             was lost. -->
+                        <include>org/plumb/dfa/checkers/taint/ResourceLeakUnknownTypeTest.java</include>
                         <include>org/plumb/dfa/config/MigratedModelFamilyTest.java</include>
                         <!-- A family that is folded into the family that owns its
                              defect class must not take its content with it: the
@@ -1849,6 +1865,16 @@
                              produces, and pins that they are not blamed for a Java
                              call. -->
                         <include>org/plumb/dfa/config/SinkCatalogueTypeScriptTest.java</include>
+                        <!-- The catalogue's LANGUAGE COVERAGE must not be JVM-shaped:
+                             twenty families used to be reachable from a JVM program
+                             and from nothing else, including the ones whose defect
+                             class exists in every language. The test pins that no
+                             family is restricted to the JVM unless its API belongs
+                             to one platform and says so, that none is PHP-only
+                             unless it is PHP-specific by nature, and that every
+                             shape a non-JVM language added is claimed in that
+                             language. -->
+                        <include>org/plumb/dfa/config/SinkCatalogueLanguageCoverageTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

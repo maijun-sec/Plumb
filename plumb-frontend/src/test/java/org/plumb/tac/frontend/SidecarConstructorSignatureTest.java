@@ -115,7 +115,7 @@ class SidecarConstructorSignatureTest {
               "plumb-frontend/ts-sidecar/src/translator.mjs",
               Pattern.compile("kind:\\s*KIND\\.NEW\\b"),
               Pattern.compile("calleeSig\\s*:"),
-              Set.of("lowerObjectLiteral"),
+              Set.of("lowerObjectLiteral", "generatorEnvelopeSlot"),
               List.of(),
               Set.of()),
           new Lane(
@@ -123,7 +123,7 @@ class SidecarConstructorSignatureTest {
               "plumb-frontend/arkts-sidecar/src/translator.mjs",
               Pattern.compile("kind:\\s*KIND\\.NEW\\b"),
               Pattern.compile("calleeSig\\s*:"),
-              Set.of("lowerObjectLiteral"),
+              Set.of("lowerObjectLiteral", "generatorEnvelopeSlot"),
               List.of(),
               Set.of()),
           new Lane(

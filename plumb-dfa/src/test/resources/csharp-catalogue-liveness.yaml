@@ -18233,3 +18233,87 @@ cases:
       - "CsvHelper.CsvReader.GetRecord/0"
       - "CsvHelper.CsvReader.GetRecord/1"
       - "CsvHelper.CsvReader.GetRecords/0"
+  - table: sink-families
+    family: dns.sources
+    pattern: "^System\\.Net\\.Dns\\.(GetHostAddresses|GetHostEntry)\\b(/\\d+)?"
+    state: alive
+    user_args: 2
+    signatures:
+      - "System.Net.Dns.GetHostAddresses/1"
+      - "System.Net.Dns.GetHostAddresses/2"
+      - "System.Net.Dns.GetHostEntry/1"
+      - "System.Net.Dns.GetHostEntry/2"
+  - table: sink-families
+    family: ip-address.sources
+    pattern: "^System\\.Net\\.Dns\\.GetHostName(/\\d+)?"
+    state: alive
+    user_args: 0
+    signatures:
+      - "System.Net.Dns.GetHostName/0"
+  - table: sink-families
+    family: login.sources
+    pattern: "^System\\.Console\\.ReadKey(/\\d+)?"
+    state: alive
+    user_args: 1
+    signatures:
+      - "System.Console.ReadKey/0"
+      - "System.Console.ReadKey/1"
+  - table: sink-families
+    family: mem-alloc.sinks
+    pattern: "^System\\.Text\\.StringBuilder\\.\\<init>(/\\d+)?"
+    state: alive
+    user_args: 4
+    signatures:
+      - "System.Text.StringBuilder.<init>/0"
+      - "System.Text.StringBuilder.<init>/1"
+      - "System.Text.StringBuilder.<init>/2"
+      - "System.Text.StringBuilder.<init>/4"
+  - table: sink-families
+    family: pii.exfil.sinks
+    pattern: "^System\\.Console\\.(Write|WriteLine)\\b(/\\d+)?"
+    state: alive
+    user_args: 5
+    signatures:
+      - "System.Console.Write/1"
+      - "System.Console.Write/2"
+      - "System.Console.Write/3"
+      - "System.Console.Write/4"
+      - "System.Console.Write/5"
+      - "System.Console.WriteLine/0"
+      - "System.Console.WriteLine/1"
+      - "System.Console.WriteLine/2"
+      - "System.Console.WriteLine/3"
+      - "System.Console.WriteLine/4"
+      - "System.Console.WriteLine/5"
+  - table: sink-families
+    family: principal.sources
+    pattern: "^System\\.Security\\.Principal\\.WindowsIdentity\\.GetCurrent(/\\d+)?"
+    state: alive
+    user_args: 1
+    signatures:
+      - "System.Security.Principal.WindowsIdentity.GetCurrent/0"
+      - "System.Security.Principal.WindowsIdentity.GetCurrent/1"
+  - table: sink-families
+    family: sensitive.exfil.sinks
+    pattern: "^System\\.Console\\.(Write|WriteLine)\\b(/\\d+)?"
+    state: alive
+    user_args: 5
+    signatures:
+      - "System.Console.Write/1"
+      - "System.Console.Write/2"
+      - "System.Console.Write/3"
+      - "System.Console.Write/4"
+      - "System.Console.Write/5"
+      - "System.Console.WriteLine/0"
+      - "System.Console.WriteLine/1"
+      - "System.Console.WriteLine/2"
+      - "System.Console.WriteLine/3"
+      - "System.Console.WriteLine/4"
+      - "System.Console.WriteLine/5"
+  - table: sink-families
+    family: ssl.sinks
+    pattern: "^System\\.Net\\.ServicePointManager\\.set_ServerCertificateValidationCallback(/\\d+)?"
+    state: alive
+    user_args: 1
+    signatures:
+      - "System.Net.ServicePointManager.set_ServerCertificateValidationCallback/1"

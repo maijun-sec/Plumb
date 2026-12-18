@@ -126,12 +126,25 @@ class ArkTsSinkCatalogTest {
     }
   }
 
+  /**
+   * The console is claimed by the log family and by the two exfil families, and by nothing else.
+   *
+   * <p>The JVM's logger call is claimed by all three: the log rule (CWE-117), the sensitive rule
+   * (CWE-200) and the PII rule (CWE-359). The console is the script languages' logger, so it is
+   * claimed by the same three -- that is what it means for the catalogue to cover a defect class in
+   * every language: the same call, the same rules.
+   *
+   * <p>The assertion still pins the EXACT set. A console that a fourth family claimed would fail
+   * here, so the guard against a catalogue that claims everything is still in place.
+   */
   @Test
-  @DisplayName("one API belongs to one family")
-  void oneApiBelongsToOneFamily() {
+  @DisplayName("the console is claimed by the log family and the two exfil families")
+  void theConsoleIsClaimedByTheLogFamilyAndTheTwoExfilFamilies() {
     assertThat(familiesFor("Console.log/1", SourceLanguage.ARKTS))
-        .as("the console is a log sink and nothing else")
-        .containsExactly("log.sinks");
+        .as(
+            "the console is the script languages' logger, and the logger is claimed by three"
+                + " families")
+        .containsExactlyInAnyOrder("log.sinks", "pii.exfil.sinks", "sensitive.exfil.sinks");
   }
 
   @Test

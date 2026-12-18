@@ -121,7 +121,7 @@ families:
   sensitive.exfil.sinks:
     cwe: CWE-200
     severity: HIGH
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'go', 'typescript', 'javascript', 'arkts', 'python3', 'php', 'csharp']
     patterns:
       - '^java\.util\.logging\.Logger\.info(/\d+)?'
       - '^java\.util\.logging\.Logger\.warn(/\d+)?'
@@ -145,10 +145,40 @@ families:
       - pattern: '^java\.sql\.DriverManager\.getConnection(/\d+)?'
         arg_index: 1
 
+    by_language:
+      # The same defect class outside the JVM: a value that must not leave
+      # the process is written to a log, to the console or to the standard
+      # output. These are the calls the log family already names for these
+      # languages, because they are the same calls.
+      go:
+        - pattern: '^log\.(Print|Printf|Println)\b(/\d+)?'
+          arg_index: [0, 1]
+        - pattern: '^log\.Logger\.(Print|Printf|Println)\b(/\d+)?'
+          arg_index: [0, 1]
+        - pattern: '^fmt\.Print(f|ln)?\b(/\d+)?'
+          arg_index: [0, 1]
+      typescript,javascript,arkts:
+        - pattern: '^Console\.(log|info|warn|error|debug|trace)\b(/\d+)?'
+          arg_index: [0, 1]
+      python3:
+        - pattern: '^builtins\.print\b(/\d+)?'
+          arg_index: 0
+        - pattern: '^logging\.(debug|info|warning|error|critical|exception)\b(/\d+)?'
+          arg_index: 0
+        # logging.log(level, message): the message is the SECOND argument.
+        - pattern: '^logging\.log\b(/\d+)?'
+          arg_index: 1
+      php:
+        - pattern: '^\\error_log\b(/\d+)?'
+          arg_index: 0
+      csharp:
+        - pattern: '^System\.Console\.(Write|WriteLine)\b(/\d+)?'
+          arg_index: 0
+
   pii.exfil.sinks:
     cwe: CWE-359
     severity: HIGH
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'go', 'typescript', 'javascript', 'arkts', 'python3', 'php', 'csharp']
     patterns:
       - '^java\.util\.logging\.Logger\.info(/\d+)?'
       - '^java\.util\.logging\.Logger\.warn(/\d+)?'
@@ -166,6 +196,36 @@ families:
       - '^org\.slf4j\.Logger\.error(/\d+)?'
       - '^org\.slf4j\.Logger\.debug(/\d+)?'
       - '^java\.lang\.reflect\.Constructor\.newInstance(/\d+)?'
+
+    by_language:
+      # The same defect class outside the JVM: a value that must not leave
+      # the process is written to a log, to the console or to the standard
+      # output. These are the calls the log family already names for these
+      # languages, because they are the same calls.
+      go:
+        - pattern: '^log\.(Print|Printf|Println)\b(/\d+)?'
+          arg_index: [0, 1]
+        - pattern: '^log\.Logger\.(Print|Printf|Println)\b(/\d+)?'
+          arg_index: [0, 1]
+        - pattern: '^fmt\.Print(f|ln)?\b(/\d+)?'
+          arg_index: [0, 1]
+      typescript,javascript,arkts:
+        - pattern: '^Console\.(log|info|warn|error|debug|trace)\b(/\d+)?'
+          arg_index: [0, 1]
+      python3:
+        - pattern: '^builtins\.print\b(/\d+)?'
+          arg_index: 0
+        - pattern: '^logging\.(debug|info|warning|error|critical|exception)\b(/\d+)?'
+          arg_index: 0
+        # logging.log(level, message): the message is the SECOND argument.
+        - pattern: '^logging\.log\b(/\d+)?'
+          arg_index: 1
+      php:
+        - pattern: '^\\error_log\b(/\d+)?'
+          arg_index: 0
+      csharp:
+        - pattern: '^System\.Console\.(Write|WriteLine)\b(/\d+)?'
+          arg_index: 0
 
   format-string.sinks:
     cwe: CWE-134
@@ -350,7 +410,7 @@ families:
   mem-alloc.sinks:
     cwe: CWE-789
     severity: HIGH
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'go', 'typescript', 'javascript', 'arkts', 'python3', 'php', 'csharp']
     patterns:
       - '^java\.lang\.StringBuffer\.<init>/\d+'
       - '^java\.lang\.StringBuilder\.<init>/\d+'
@@ -366,10 +426,40 @@ families:
       - '^java\.lang\.String\.<init>/\d+'
       - '^java\.lang\.reflect\.Array\.newInstance(/\d+)?'
 
+    by_language:
+      # The same defect class outside the JVM: a buffer whose SIZE the program
+      # was told to make. The tainted value is the size, not the content.
+      go:
+        # The count is the SECOND argument of Repeat.
+        - pattern: '^strings\.Repeat\b(/\d+)?'
+          arg_index: 1
+        - pattern: '^bytes\.Repeat\b(/\d+)?'
+          arg_index: 1
+      python3:
+        # The size is the FIRST argument of the two constructors. A Python
+        # class instantiation has no __init__ spelling: the constructor is an
+        # ordinary call named after the class.
+        - pattern: '^builtins\.(bytearray|bytes)\b(/\d+)?'
+          arg_index: 0
+      typescript,javascript,arkts:
+        # The size is the FIRST argument of the two Buffer factories.
+        - pattern: '^Buffer\.alloc(Unsafe)?\b(/\d+)?'
+          arg_index: 0
+      php:
+        # The count is the SECOND argument of both.
+        - pattern: '^\\str_repeat\b(/\d+)?'
+          arg_index: 1
+        - pattern: '^\\str_pad\b(/\d+)?'
+          arg_index: 1
+      csharp:
+        # The capacity is the FIRST argument of the constructor.
+        - pattern: '^System\.Text\.StringBuilder\.\<init>(/\d+)?'
+          arg_index: 0
+
   ssl.sinks:
     cwe: CWE-295
     severity: CRITICAL
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'python3', 'csharp']
     patterns:
       - '^javax\.net\.ssl\.HttpsURLConnection\.setDefaultHostnameVerifier(/\d+)?'
       - '^HttpsURLConnection\.setDefaultHostnameVerifier(/\d+)?'
@@ -384,6 +474,25 @@ families:
       - '^org\.apache\.http\.ssl\.SSLContexts\.custom(/\d+)?'
       - '^SSLContexts\.custom(/\d+)?'
 
+    by_language:
+      # The same defect class outside the JVM: a TLS configuration that does
+      # not check what it should. The tainted value is the argument that
+      # SELECTS the configuration -- the protocol name, the callback -- so the
+      # rule has a position to read.
+      python3:
+        # The context is built with the protocol the program names.
+        - pattern: '^ssl\.SSLContext\b(/\d+)?'
+          arg_index: 0
+      csharp:
+        # The callback that decides whether a certificate is accepted. The
+        # property setter is an ordinary call in the callee key space, and
+        # the callback is its argument.
+        - pattern: '^System\.Net\.ServicePointManager\.set_ServerCertificateValidationCallback(/\d+)?'
+          arg_index: 0
+
+  # JVM-ONLY BY NATURE. The Java Native Interface is the JVM's own: there
+  # is no JNI outside it, so this family has no non-JVM shape and says so
+  # rather than naming one that cannot exist.
   jni.sinks:
     cwe: CWE-114
     severity: CRITICAL
@@ -398,6 +507,9 @@ families:
       - '^java\.lang\.Runtime\.loadLibrary(/\d+)?'
       - '^Runtime\.loadLibrary(/\d+)?'
 
+  # JVM-ONLY BY NATURE. The Java Content Repository is the JVM's own API,
+  # so this family has no non-JVM shape and says so rather than naming one
+  # that cannot exist.
   jcr.sinks:
     cwe: CWE-94
     severity: HIGH
@@ -416,6 +528,8 @@ families:
       - '^javax\.jcr\.Item\.remove(/\d+)?'
       - '^Item\.remove(/\d+)?'
 
+  # JVM-ONLY BY NATURE. A JSP page is served by the JVM, so this family has
+  # no non-JVM shape and says so rather than naming one that cannot exist.
   jsp-include.sinks:
     cwe: CWE-829
     severity: CRITICAL
@@ -432,7 +546,7 @@ families:
   session.sinks:
     cwe: CWE-384
     severity: HIGH
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'php']
     patterns:
       - '^javax\.servlet\.http\.HttpServletRequest\.changeSessionId(/\d+)?'
       - '^HttpServletRequest\.changeSessionId(/\d+)?'
@@ -446,6 +560,13 @@ families:
       - '^Session\.setId(/\d+)?'
       - '^org\.apache\.shiro\.web\.session\.HttpServletSession\.setId(/\d+)?'
       - '^HttpServletSession\.setId(/\d+)?'
+
+    by_language:
+      php:
+        # session_id() SETS the identifier of the session when it is given
+        # one, and the identifier is the FIRST argument.
+        - pattern: '^\\session_id\b(/\d+)?'
+          arg_index: 0
 
   random.sinks:
     cwe: CWE-330
@@ -503,7 +624,7 @@ families:
   code-execution.sinks:
     cwe: CWE-94
     severity: CRITICAL
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'python3', 'typescript', 'javascript', 'arkts']
     patterns:
       - '^javax\.script\.ScriptEngine\.eval(/\d+)?'
       - '^ScriptEngine\.eval(/\d+)?'
@@ -532,11 +653,30 @@ families:
         arg_index: -2
       - '^java\.beans\.XMLDecoder\.<init>(/\d+)?'
       - '^XMLDecoder\.<init>(/\d+)?'
+      # The evaluators of the other languages. Their callee keys cannot
+      # occur in a JVM program -- a Python builtin and a Node module are
+      # spelled the way their own language spells them -- so one list
+      # carries them for every language of the family.
+      #
+      # Each of them is also named by the family that owns the SAME
+      # defect class: `builtins.exec` is the script engine of Python and
+      # `vm.runInNewContext` is the script engine of Node, so they are
+      # claimed by the code-injection family as well. That is the same
+      # overlap the JVM has, where `javax.script.ScriptEngine.eval` is
+      # named by both this family and the code-injection one.
+      #
+      # A program that RUNS another program is not in this family: that
+      # is what the command family is for, and it is where the JVM's own
+      # `ProcessBuilder` lives.
+      - pattern: '^builtins\.exec\b(/\d+)?'
+        arg_index: 0
+      - pattern: '^(?:node:)?vm\.(runInNewContext|runInThisContext|compileFunction)\b(/\d+)?'
+        arg_index: 0
 
   db.credential.sinks:
     cwe: CWE-256
     severity: CRITICAL
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'php', 'python3']
     default_arg_index: 2
     patterns:
       - '^java\.sql\.DriverManager\.getConnection(/\d+)?'
@@ -562,6 +702,20 @@ families:
         arg_index: 1
       - pattern: '^KerberosKey\.<init>(/\d+)?'
         arg_index: 1
+
+    by_language:
+      # The same defect class outside the JVM: the database is opened with a
+      # password the program was told in the clear.
+      php:
+        # mysqli_connect(host, user, password): the password is the THIRD
+        # argument.
+        - pattern: '^\\mysqli_connect\b(/\d+)?'
+          arg_index: 2
+      python3:
+        # The MySQL driver of the ecosystem: connect(host, user, password),
+        # so the password is the THIRD argument.
+        - pattern: '^pymysql\.connect\b(/\d+)?'
+          arg_index: 2
 
   external.config.sinks:
     cwe: CWE-15
@@ -674,7 +828,7 @@ families:
   unencrypted-credential.sinks:
     cwe: CWE-311
     severity: CRITICAL
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'python3', 'php']
     patterns:
       - pattern: '^org\.glassfish\.jersey\.server\.oauth1\.DefaultOAuth1Provider\.registerConsumer(/\d+)?'
         arg_index: 2
@@ -685,38 +839,118 @@ families:
       - pattern: '^org\.glassfish\.jersey\.server\.oauth1\.OAuth1Provider\.addAccessToken(/\d+)?'
         arg_index: 1
 
+    by_language:
+      # The same defect class outside the JVM: a credential that crosses the
+      # wire without a channel that protects it.
+      python3:
+        # FTP sends the password in the clear, and it is the SECOND argument
+        # of the login call.
+        - pattern: '^ftplib\.FTP\.login\b(/\d+)?'
+          arg_index: 1
+      php:
+        # ftp_login($ftp, $username, $password): the password is the THIRD
+        # argument, and FTP sends it in the clear.
+        - pattern: '^\\ftp_login\b(/\d+)?'
+          arg_index: 2
+
   ip-address.sources:
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'go', 'python3', 'php', 'typescript', 'javascript', 'arkts', 'csharp']
     patterns:
       - '^java\.net\.URL\.getHost(/\d+)?'
       - '^java\.net\.URL\.getAuthority(/\d+)?'
       - '^java\.net\.InetAddress\.getHostAddress(/\d+)?'
       - '^java\.net\.InetSocketAddress\.getAddress(/\d+)?'
 
+    by_language:
+      # The same source outside the JVM: the address of the machine the
+      # program runs on. The value the call RETURNS is the address, so the
+      # call is the source and the tainted value is its result.
+      go:
+        - pattern: '^net\.InterfaceAddrs(/\d+)?'
+      python3:
+        - pattern: '^socket\.gethostname(/\d+)?'
+      php:
+        - pattern: '^\\gethostname(/\d+)?'
+      typescript,javascript,arkts:
+        - pattern: '^os\.networkInterfaces(/\d+)?'
+      csharp:
+        - pattern: '^System\.Net\.Dns\.GetHostName(/\d+)?'
+
   dns.sources:
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'go', 'python3', 'php', 'typescript', 'javascript', 'arkts', 'csharp']
     patterns:
       - '^java\.net\.InetAddress\.getByName(/\d+)?'
       - '^java\.net\.InetAddress\.getAllByName(/\d+)?'
 
+    by_language:
+      # The same source outside the JVM: a name the program resolves. The
+      # name is the FIRST argument, and the addresses the call RETURNS are
+      # what the program was told to trust.
+      go:
+        - pattern: '^net\.(LookupHost|LookupIP|ResolveIPAddr)\b(/\d+)?'
+      python3:
+        - pattern: '^socket\.(gethostbyname|getaddrinfo)\b(/\d+)?'
+      php:
+        - pattern: '^\\(gethostbyname|dns_get_record)\b(/\d+)?'
+      typescript,javascript,arkts:
+        - pattern: '^(?:node:)?dns\.(lookup|resolve|resolve4|resolve6)\b(/\d+)?'
+        - pattern: '^(?:node:)?dns\.promises\.(lookup|resolve)\b(/\d+)?'
+      csharp:
+        - pattern: '^System\.Net\.Dns\.(GetHostAddresses|GetHostEntry)\b(/\d+)?'
+
   principal.sources:
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'go', 'python3', 'php', 'typescript', 'javascript', 'arkts', 'csharp']
     patterns:
       - '^java\.security\.Principal\.getName(/\d+)?'
       - '^javax\.servlet\.request\.getUserPrincipal(/\d+)?'
 
+    by_language:
+      # The same source outside the JVM: the identity of the user the
+      # program runs as. The value the call RETURNS is the identity.
+      go:
+        - pattern: '^os/user\.Current(/\d+)?'
+      python3:
+        - pattern: '^getpass\.getuser(/\d+)?'
+        - pattern: '^os\.getlogin(/\d+)?'
+      php:
+        - pattern: '^\\get_current_user(/\d+)?'
+      typescript,javascript,arkts:
+        - pattern: '^os\.userInfo(/\d+)?'
+      csharp:
+        - pattern: '^System\.Security\.Principal\.WindowsIdentity\.GetCurrent(/\d+)?'
+
   rpc.sources:
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'go']
     patterns:
       - '^org\.apache\.dubbo\.rpc\.RpcContext\.getAttachment(/\d+)?'
       - '^org\.apache\.dubbo\.rpc\.RpcContext\.getAttachments(/\d+)?'
 
+    by_language:
+      # The same source outside the JVM: data that arrived over an RPC
+      # connection. The answer the call RETURNS came from the other side.
+      go:
+        - pattern: '^net/rpc\.Client\.(Call|Go)\b(/\d+)?'
+
   login.sources:
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'python3', 'csharp']
     patterns:
       - pattern: '^java\.lang\.System\.getProperty(/\d+)?'
         arg_index: 0
 
+    by_language:
+      # The same source outside the JVM: a credential the program READS, so
+      # that it can log in with it.
+      python3:
+        # The password prompt of the standard library.
+        - pattern: '^getpass\.getpass\b(/\d+)?'
+      csharp:
+        # The key the console reads without echoing it, which is how a
+        # program asks for a password.
+        - pattern: '^System\.Console\.ReadKey(/\d+)?'
+
+  # GROOVY-ONLY BY NATURE. The Groovy console is the Groovy shell's own
+  # reader, so this family has no non-JVM shape and says so rather than
+  # naming one that cannot exist.
   taint.sources.groovy.console:
     languages: ['groovy']
     patterns:
@@ -2412,7 +2646,7 @@ families:
   expression-injection.sinks:
     cwe: CWE-94,CWE-95,CWE-917
     severity: CRITICAL
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'python3', 'php', 'typescript', 'javascript', 'arkts']
     patterns:
       - pattern: '^org\.springframework\.web\.util\.ExpressionEvaluationUtils\.(evaluate|evaluateExpression|doEvaluate|evaluateBoolean|evaluateInteger)(/\d+)?'
         arg_index: 0
@@ -2487,6 +2721,28 @@ families:
       - '^Expression\.setValue(/\d+)?'
       - '^ognl\.Ognl\.getValue(/\d+)?'
       - '^com\.opensymphony\.xwork2\.util\.OgnlUtil\.getValue(/\d+)?'
+
+    by_language:
+      # The same defect class outside the JVM: an expression the program
+      # evaluates is code the program was given.
+      #
+      # Each of these shapes is named by the code-injection family as well,
+      # which is the same overlap the JVM has: `javax.el.ELProcessor.eval`
+      # is named by the code-injection family and by this one.
+      python3:
+        # The builtin evaluator. The expression is the FIRST argument.
+        - pattern: '^builtins\.eval\b(/\d+)?'
+          arg_index: 0
+      php:
+        # eval is a language construct, so the TAC has no counterpart for
+        # it: its owner is the stand-in the language constructs use.
+        - pattern: '^<php>\.eval\b(/\d+)?'
+          arg_index: 0
+      typescript,javascript,arkts:
+        # The global eval. A free function belongs to the global it came
+        # from, and that global's own name is its owner: `eval.eval/1`.
+        - pattern: '^eval\.eval\b(/\d+)?'
+          arg_index: 0
 
   file-inclusion.sinks:
     cwe: CWE-94,CWE-98,CWE-494
@@ -7634,7 +7890,31 @@ families:
         - pattern: '^kotlin\.system\.getenv(/\d+)?'
           arg_index: 0
       scala:
+        # The Scala 2 shape: `sys.getenv` was a member of the `scala.sys`
+        # package object, so the call is owned by the anonymous class that
+        # the package object creates.
         - pattern: '^scala\.sys\.package\$\$anon\$\d+\.getenv(/\d+)?'
+          arg_index: 0
+        # The Scala 3 shape: `sys.env` is the environment MAP, and the
+        # front end names the package object that holds it, so the read
+        # arrives as `scala.sys.package$.env` with no argument. The value
+        # the call RETURNS is the environment, so the call is the source
+        # and the tainted value is its result.
+        - pattern: '^scala\.sys\.package\$\.env(/\d+)?'
+          arg_index: 0
+        # The JVM's own spelling, reached from Scala: `System.getenv("X")`.
+        #
+        # The Scala front end names the owner of a Java STATIC member
+        # after the synthetic module class the compiler keeps the statics
+        # in -- `java.lang.System$` -- so the shared pattern above, which
+        # names the canonical `java.lang.System`, does not match what the
+        # front end emits. This pattern compensates for that naming; the
+        # canonical name stays the shared one.
+        - pattern: '^java\.lang\.System\$\.getenv(/\d+)?'
+          arg_index: 0
+        # A call whose receiver nobody could type carries no owner at
+        # all, and then the bare method name is all there is.
+        - pattern: '^getenv\b(/\d+)?'
           arg_index: 0
       python3:
         # An environment variable: the program did not choose its value.
@@ -8069,6 +8349,15 @@ families:
   # It has a CWE on purpose. A family with no CWE is a taint SOURCE
   # family, and a source family seeds taint -- which would make every
   # `DB::selectOne` an untrusted value and light up the SQL sinks.
+  #
+  # This family and its false-calls sibling are PHP-SPECIFIC by nature, and
+  # they say so: they name PHP's own APIs, and the distinction they draw --
+  # "there is nothing here" said with null in one API and with false in
+  # another -- is PHP's. A language the family does not cover is left
+  # exactly as it was before these families existed, so covering another
+  # language here would change what the null-dereference rule believes
+  # about that language's black-box calls. That is a decision about the
+  # rule, not about the catalogue, and it belongs to the rule's owner.
   nullable-return.calls:
     cwe: CWE-476
     severity: MEDIUM
@@ -8120,7 +8409,7 @@ families:
   template-injection.sinks:
     cwe: CWE-95
     severity: CRITICAL
-    languages: ['java', 'kotlin', 'scala']
+    languages: ['java', 'kotlin', 'scala', 'go', 'python3', 'typescript', 'javascript', 'arkts']
     patterns:
       - pattern: '^org\.apache\.velocity\.runtime\.Runtime(Services|Singleton)?\.addVelocimacro(/\d+)?'
         arg_index: 1
@@ -8138,6 +8427,27 @@ families:
         arg_index: 3
       - pattern: '^org\.apache\.velocity\.app\.Velocity\.evaluate(/\d+)?'
         arg_index: 3
+
+    by_language:
+      # The same defect class outside the JVM: a template the program was
+      # given is compiled and rendered, so the template is the code.
+      go:
+        # The text of the template is the FIRST argument of Parse.
+        - pattern: '^(text|html)/template\.Template\.Parse\b(/\d+)?'
+          arg_index: 0
+      python3:
+        # The template of the standard library. A Python class
+        # instantiation has no __init__ spelling: the constructor is an
+        # ordinary call named after the class, and the text of the
+        # template is its FIRST argument.
+        - pattern: '^string\.Template\b(/\d+)?'
+          arg_index: 0
+      typescript,javascript,arkts:
+        # The template engine of the Node ecosystem. The owner of a
+        # module-level function is the MODULE it was imported from, and
+        # the text of the template is the FIRST argument.
+        - pattern: '^handlebars\.compile\b(/\d+)?'
+          arg_index: 0
 
   trust-boundary.sinks:
     cwe: CWE-501,CWE-264,CWE-287,CWE-359,CWE-732
@@ -9530,6 +9840,10 @@ families:
           arg_index: 0
         - pattern: '^\\XMLReader::XML\b(/\d+)?'
           arg_index: 0
+
+  # ANDROID-ONLY BY NATURE. An implicit intent is an Android API, so this
+  # family has no non-JVM shape and says so rather than naming one that
+  # cannot exist.
   android-implicit-intent.sinks:
     cwe: CWE-927
     severity: HIGH
