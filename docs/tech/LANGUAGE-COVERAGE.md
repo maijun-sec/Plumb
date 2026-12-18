@@ -17,8 +17,8 @@ The bench reads the scan's findings and the scan's own report of what it could n
 | language | hits | missed | n/a | not analysed | cases |
 |---|---|---|---|---|---|
 | Java | 24 | 0 | 0 | 0 | 24 |
-| Kotlin | 20 | 4 | 0 | 0 | 24 |
-| Scala | 14 | 8 | 0 | 2 | 24 |
+| Kotlin | 24 | 0 | 0 | 0 | 24 |
+| Scala | 23 | 1 | 0 | 0 | 24 |
 | Python | 22 | 0 | 2 | 0 | 24 |
 | PHP | 22 | 0 | 2 | 0 | 24 |
 | TypeScript | 23 | 0 | 1 | 0 | 24 |
@@ -39,7 +39,7 @@ No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-20 of 4 cases hit, 0 missed, 0 not applicable, 24 not analysed.
+24 of 0 cases hit, 0 missed, 0 not applicable, 24 not analysed.
 
 Gaps:
 
@@ -54,7 +54,7 @@ Gaps:
 
 ### Scala
 
-14 of 8 cases hit, 0 missed, 2 not applicable, 24 not analysed.
+23 of 1 cases hit, 0 missed, 0 not applicable, 24 not analysed.
 
 Gaps:
 
@@ -152,14 +152,14 @@ Each sample is the upstream file as it was BEFORE the fix commit that closed the
 
 | language | CVE | files | data-flow findings | rules |
 |---|---|---|---|---|
-| ArkTS | CVE-2024-46982 | 1 | 335 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| ArkTS | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | ArkTS | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-13437 | 1 | 20 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-log-injection |
+| ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2025-49223 | 1 | 0 | - |
 | ArkTS | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-66456 | 1 | 0 | - |
+| ArkTS | CVE-2025-66456 | 1 | 98 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
 | C# | CVE-2024-0057 | 6 | 31 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-null-deref-from-return |
 | C# | CVE-2024-29857 | 1 | 174 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
@@ -169,58 +169,58 @@ Each sample is the upstream file as it was BEFORE the fix commit that closed the
 | C# | CVE-2024-45302 | 2 | 4 | dfa-controlflow-uncaught-throw |
 | C# | CVE-2024-48510 | 1 | 35 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Go | CVE-2024-24786 | 3 | 134 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2024-29902 | 1 | 0 | - |
+| Go | CVE-2024-29902 | 10 | 51 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Go | CVE-2024-45337 | 2 | 40 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| Go | CVE-2025-22869 | 2 | 61 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2025-58058 | 2 | 10 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| Go | CVE-2025-22869 | 2 | 62 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Go | CVE-2025-58058 | 2 | 11 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | Java | CVE-2024-12798 | 2 | 6 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-security-literal-sourced-generic |
 | Java | CVE-2024-12801 | 1 | 15 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-security-literal-sourced-generic |
 | Java | CVE-2024-25710 | 1 | 90 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2024-26308 | 1 | 19 | dfa-style-numeric-conversion, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
-| Java | CVE-2024-34750 | 2 | 443 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Java | CVE-2024-34750 | 2 | 440 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2024-47554 | 1 | 47 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
-| Java | CVE-2024-52316 | 1 | 97 | dfa-controlflow-uncaught-throw, dfa-security-literal-sourced-generic, dfa-style-empty-catch-block |
-| Java | CVE-2025-24813 | 1 | 441 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Java | CVE-2025-52520 | 1 | 313 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Java | CVE-2024-52316 | 1 | 94 | dfa-controlflow-uncaught-throw, dfa-security-literal-sourced-generic, dfa-style-empty-catch-block |
+| Java | CVE-2025-24813 | 1 | 436 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Java | CVE-2025-52520 | 1 | 289 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-55039 | 1 | 14 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| JavaScript | CVE-2024-12905 | 1 | 3 | dfa-boundary-array-out-of-bounds, dfa-taint-null-deref-from-return, dfa-taint-unchecked-array-index |
+| JavaScript | CVE-2024-12905 | 1 | 4 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2024-37890 | 2 | 107 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
-| JavaScript | CVE-2024-43799 | 1 | 18 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
+| JavaScript | CVE-2024-37890 | 2 | 135 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| JavaScript | CVE-2024-43799 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
 | JavaScript | CVE-2024-45590 | 1 | 9 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2025-13158 | 4 | 8 | dfa-taint-unchecked-array-index |
-| JavaScript | CVE-2025-23084 | 1 | 161 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
+| JavaScript | CVE-2025-13158 | 4 | 133 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2025-23084 | 1 | 181 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-7783 | 1 | 1 | dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2026-107723 | 1 | 15 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | Kotlin | CVE-2024-49580 | 1 | 0 | - |
 | Kotlin | CVE-2025-29904 | 1 | 43 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Kotlin | CVE-2026-108714 | 2 | 11 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Kotlin | CVE-2026-108714 | 2 | 12 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | Kotlin | CVE-2026-129482 | 1 | 0 | - |
 | Kotlin | CVE-2026-68762 | 1 | 16 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| PHP | CVE-2024-50345 | 1 | 0 | - |
+| PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-51058 | 1 | 0 | - |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
 | PHP | CVE-2024-56519 | 1 | 0 | - |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
-| PHP | CVE-2025-27515 | 1 | 0 | - |
-| PHP | CVE-2025-64500 | 1 | 0 | - |
+| PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
+| PHP | CVE-2025-64500 | 1 | 143 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2026-108082 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2024-34064 | 1 | 97 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Python | CVE-2024-34069 | 2 | 63 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Python | CVE-2024-42005 | 1 | 0 | - |
+| Python | CVE-2024-42005 | 1 | 478 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | Python | CVE-2024-45230 | 1 | 52 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2024-47081 | 1 | 109 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2024-49766 | 1 | 12 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | Python | CVE-2024-56326 | 1 | 17 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
-| Python | CVE-2024-6345 | 1 | 0 | - |
+| Python | CVE-2024-6345 | 1 | 148 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2024-8309 | 2 | 31 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| Python | CVE-2025-53643 | 2 | 187 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
+| Python | CVE-2025-53643 | 2 | 188 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2025-54121 | 1 | 60 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2025-8869 | 1 | 53 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | Scala | CVE-2025-66518 | 1 | 0 | - |
@@ -228,131 +228,130 @@ Each sample is the upstream file as it was BEFORE the fix commit that closed the
 | Scala | CVE-2026-46682 | 1 | 0 | - |
 | Scala | CVE-2026-52680 | 1 | 0 | - |
 | Scala | CVE-2026-62391 | 2 | 0 | - |
-| TypeScript | CVE-2024-46982 | 1 | 335 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| TypeScript | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | TypeScript | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| TypeScript | CVE-2025-13437 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-log-injection |
+| TypeScript | CVE-2025-13437 | 1 | 27 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | TypeScript | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-49223 | 1 | 0 | - |
 | TypeScript | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
-| TypeScript | CVE-2025-66456 | 1 | 0 | - |
+| TypeScript | CVE-2025-66456 | 1 | 105 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
 
 ## What cannot be covered, and why
 
 These are not gaps in the analysis but limits of what the corpus can express in a language.
 
-- Scala's cross-file cases: the Scala front end compiles one file at a time, so a sibling Scala file of the same package cannot be named from the file being analysed.
-- Scala's real-world samples: the same one-file-at-a-time compilation means a file that depends on the rest of its project cannot be compiled at all, so every Scala sample is reported as "not analysed" rather than as clean.
+- A file that does not compile on its own is dropped whole. Each real-world sample holds one file, so a file that names a type from the rest of its project cannot be type-checked: the Scala compiler reports the missing member and the front end contributes no function at all, the C# front end reports the missing namespace the same way, and the Kotlin analysis API throws. All three drop the file instead of analysing it in a degraded form, which is why every Scala sample, two of the C# files and two of the Kotlin files are reported as "not analysed" rather than as clean.
 - The SQL family outside the JVM and .NET: the catalogue has no SQL sink for the script languages, the Go language or Scala, so those cases are not applicable rather than missed.
 - The XSS family for PHP, Go and C#: the same, the catalogue has no response-write sink of that shape for them.
 - A C# file that declares a type and no method at all yields no function, and is reported as "not analysed" rather than as clean; the C# holder case therefore declares a method.
 - ArkTS has no public CVE of its own: OpenHarmony's 2024-2026 disclosures name C and C++ components, and the one ArkTS-level component does not ship a vulnerable `.ets` file. The ArkTS readings are therefore the TypeScript samples re-measured through the ArkTS side car, with the extension changed and the content unchanged.
 - A whole-language directory scan is not a usable measurement: the same samples scanned one at a time report findings where the directory scan reports none, so the directory scan's zero is a property of the scan, not of the code.
-- One Django sample (`CVE-2024-42005`, a 116 KB file) does not finish inside the time budget even when the budget is raised to 420 seconds per sample; it is reported as timed out rather than as clean.
+- No sample runs out of time: every sample in the corpus finishes inside the per-sample budget of 420 seconds, the 116 KB Python file included.
 
-## The gap list, and the order to fix it in
+## The gap list, and what closed each one
 
-The sections above say what each language does with the twenty-four shapes. This section is the other half of that measurement: everything the analysis cannot do yet, each item with the measurement that found it, and the order in which they should be closed.
+The sections above say what each language does with the twenty-four shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
 
 Three kinds are kept apart on purpose. An **analysis gap** is a shape the analysis reads and still reports nothing for. A **catalogue gap** is a defect class the catalogue has no rule for in that language, so the rule cannot fire however well the file is read. A **corpus gap** is a hole in what was measured: the sample or the case does not express the shape, and closing it changes the numbers rather than the engine. The worst of the three is a file the front end could not read at all, because that file contributes nothing and looks clean.
 
 ### The list
 
-| id | layer | where | gap | what it costs | how it was found |
+| id | layer | where | gap | what it cost | how it was found |
 |---|---|---|---|---|---|
-| **L1** | engine | every language | the points-to solver's container facts grow without bound | the scan never finishes, or dies with `OutOfMemoryError` | a thread dump of a stuck scan, and fourteen probes that narrow the trigger down to a recursive function that allocates an array and writes into an object at a dynamic key: with the array branch alone it finishes in under ten seconds, with the dynamic-key write alone it finishes in under ten seconds, and with both it does not finish at all |
-| **L2** | front end | Kotlin | a `return` in expression position makes the front end drop the file | the file is not analysed at all, so it contributes nothing | a twenty-four line probe, and a real sample whose only file is dropped for this reason |
-| **L3** | front end | Scala | a sibling Scala file is not compiled together with the file being analysed | the file does not compile, so it is not analysed: every Scala sample and both cross-file cases are lost | the five Scala samples and the two cross-file cases |
-| **L4** | front end | C# | the project's compilation inputs are not captured | a file that names a sibling namespace is not analysed | a real sample, and the engine's own warning about the reference assemblies, the preprocessor symbols, the language version and the nullable context |
-| **L5** | front end | Kotlin | a lambda's own parameters are not bound where it is called | a callback passed as a value reports nothing | the case and three probes; TypeScript and ArkTS already have this shape, so the recipe exists |
-| **L6** | front end | Kotlin | a `val` declared first and assigned in a branch loses the taint | the branch shape reports nothing | the case, and a probe that uses a `var` and does fire |
-| **L7** | front end | Kotlin, Scala | a property of the enclosing class, written in one method and read in another, does not carry the taint | the setter/reader pair reports nothing | the two cases and four probes: the same method fires, a local object fires, the pair across two methods does not |
-| **L8** | front end | Kotlin, Scala | the length of an array literal is not recorded | the constant out-of-bounds rule reports nothing | the two cases and two probes: neither `intArrayOf(1,2,3)` nor `arrayOf(1,2,3)` carries a length |
-| **L9** | front end | Scala | the taint of a collection does not reach the element read out of it | the list-element and map-value shapes report nothing | the two cases and a probe: `items(0)` of a tainted list reaches no sink |
-| **L10** | engine | TypeScript, ArkTS | a checker aborts on a call whose receiver type is unknown | the whole check is skipped for that function, silently | a real sample: the engine logs the exception and the file reports nothing; the same sample through the ArkTS side car reports nothing either |
-| **L11** | catalogue | Scala | the environment taint source has no shape that a Scala file reaches | three domain cases have no taint to carry, so the branch itself is never tested | the three cases and two probes: neither `System.getenv` nor `sys.env.get` is a source |
-| **L12** | engine | Scala | the array bounds rule does not fire on Scala's array access | the tainted-index shape reports nothing | the case and a probe: a tainted index into an array produces no finding of any kind |
-| **L13** | catalogue | seven languages | the sink catalogue is JVM-shaped | twenty defect families are not watched in ANY of the seven non-JVM languages, and C# misses twenty-nine of the seventy | a count of the `languages:` lists in the catalogue: the JVM trio gets sixty-six of the seventy families, the others get forty-four to forty-six, and C# gets forty-one |
-| **L14** | front end | PHP | the receiver's type cannot be resolved, so the callee's owner falls back to the class the code is in | calls are attributed to the wrong owner, and the file is reported as degraded | two real samples: each of them logs the degradation for several call sites |
-| **L15** | front end | PHP | the PHP side car cannot parse a nine hundred kilobyte file | the file is not analysed | two real samples: the side car reports a syntax error inside the file |
-| **L16** | corpus | Go | one sample was collected without a source file | the reading is about the collection, not about the analysis | an inventory of the sample directories: the sample holds a `go.mod` and no `.go` file |
+| **L1** | engine | every language | the points-to solver's container facts grew without bound | the scan never finished, or died with `OutOfMemoryError` | a thread dump of a stuck scan, and fourteen probes that narrowed the trigger down to a recursive function that allocates an array and writes into an object at a dynamic key: with the array branch alone it finished in under ten seconds, with the dynamic-key write alone it finished in under ten seconds, and with both it did not finish at all |
+| **L2** | front end | Kotlin | a `return` in expression position made the front end drop the file | the file was not analysed at all, so it contributed nothing | a twenty-four line probe, and a real sample whose only file is dropped for this reason |
+| **L3** | front end | Scala | a sibling Scala file was not compiled together with the file being analysed | the file did not compile, so it was not analysed: every Scala sample and both cross-file cases were lost | the five Scala samples and the two cross-file cases |
+| **L4** | front end | C# | the project's compilation inputs were not captured | a file that names a sibling namespace was not analysed | a real sample, and the engine's own warning about the reference assemblies, the preprocessor symbols, the language version and the nullable context |
+| **L5** | front end | Kotlin | a lambda's own parameters were not bound where it is called | a callback passed as a value reported nothing | the case and three probes; TypeScript and ArkTS already have this shape, so the recipe exists |
+| **L6** | front end | Kotlin | a `val` declared first and assigned in a branch lost the taint | the branch shape reported nothing | the case, and a probe that uses a `var` and does fire |
+| **L7** | front end | Kotlin, Scala | a property of the enclosing class, written in one method and read in another, did not carry the taint | the setter/reader pair reported nothing | the two cases and four probes: the same method fires, a local object fires, the pair across two methods does not |
+| **L8** | front end | Kotlin, Scala | the length of an array literal was not recorded | the constant out-of-bounds rule reported nothing | the two cases and two probes: neither `intArrayOf(1,2,3)` nor `arrayOf(1,2,3)` carried a length |
+| **L9** | front end | Scala | the taint of a collection did not reach the element read out of it | the list-element and map-value shapes reported nothing | the two cases and a probe: `items(0)` of a tainted list reached no sink |
+| **L10** | engine | TypeScript, ArkTS | a checker aborted on a call whose receiver type was unknown | the whole check was skipped for that function, silently | a real sample: the engine logs the exception and the file reports nothing; the same sample through the ArkTS side car reports nothing either |
+| **L11** | catalogue | Scala | the environment taint source had no shape a Scala file reaches | three domain cases had no taint to carry, so the branch itself was never tested | the three cases and two probes: neither `System.getenv` nor `sys.env.get` was a source |
+| **L12** | engine | Scala | the array bounds rule did not fire on Scala's array access | the tainted-index shape reported nothing | the case and a probe: a tainted index into an array produced no finding of any kind |
+| **L13** | catalogue | seven languages | the sink catalogue was JVM-shaped | twenty defect families were not watched in ANY of the seven non-JVM languages, and C# missed twenty-nine of the seventy | a count of the `languages:` lists in the catalogue: the JVM trio got sixty-six of the seventy families, the others got forty-four to forty-six, and C# got forty-one |
+| **L14** | front end | PHP | the receiver's type could not be resolved, so the callee's owner fell back to the class the code is in | calls were attributed to the wrong owner, and the file was reported as degraded | two real samples: each of them logs the degradation for several call sites |
+| **L15** | front end | PHP | the PHP side car could not parse a nine hundred kilobyte file | the file was not analysed | two real samples: the side car reports a syntax error inside the file |
+| **L16** | corpus | Go | one sample was collected without a source file | the reading was about the collection, not about the analysis | an inventory of the sample directories: the sample holds a `go.mod` and no `.go` file |
 
-### The order
+### The order they were closed in
 
-Three criteria decide the order: how much is lost, how many languages it touches, and what it costs to close. A gap that loses a whole file outranks a gap that loses one shape; a gap that touches every language outranks one that touches one; and a gap whose fix is a few lines in one place outranks one that is a new mechanism. The tiers are not a difficulty ranking -- Priority 3 holds the largest hole, and it is last because closing it is writing patterns family by family.
+Three criteria decided the order: how much was lost, how many languages it touched, and what it cost to close. A gap that loses a whole file outranks a gap that loses one shape; a gap that touches every language outranks one that touches one; and a gap whose fix is a few lines in one place outranks one that is a new mechanism. The tiers are not a difficulty ranking -- the largest hole is in the last tier, because closing it is writing patterns family by family.
 
-#### Priority 0 -- the measurement itself is wrong
+#### Closed first -- the measurement itself was wrong
 
-One item. It costs minutes, and until it is fixed one of the five Go readings is about how the sample was collected rather than about the analysis. Everything below it is ordered on the analysis's own behaviour, so this one comes first only because it is cheap and it makes the numbers true.
+One item. It cost minutes, and until it was closed one of the five Go readings was about how the sample was collected rather than about the analysis. Everything below it is ordered on the analysis's own behaviour, so this one comes first only because it is cheap and it makes the numbers true.
 
 - **L16** -- one sample was collected without a source file
-  - the reading is about the collection, not about the analysis
-  - where to look: the sample has to be collected again, with the file that the fix commit touched
+  - the reading was about the collection, not about the analysis
+  - what closed it: the sample was collected again from the parent of the fix commit, carrying the non-test sources that commit touched. The Go sample line reads 5 / 5
 
-#### Priority 1 -- whole files are lost, or the scan does not finish
+#### Closed second -- whole files were lost, or the scan did not finish
 
-Four items, and they are first because a file the front end dropped contributes nothing: it is not a clean file, it is an absent one, and the report cannot tell the difference.
+Four items, and they were first because a file the front end dropped contributes nothing: it is not a clean file, it is an absent one, and the report cannot tell the difference.
 
-- **L1** -- the points-to solver's container facts grow without bound
-  - the scan never finishes, or dies with `OutOfMemoryError`
-  - where to look: `AbstractArrayIndex` hashes the index but not the array, so every array's catch-all cell lands in one bucket and the bucket treeifies; the container fact space also needs a bound, and exceeding it has to be reported as an incomplete analysis instead of being worked on forever
-- **L2** -- a `return` in expression position makes the front end drop the file
-  - the file is not analysed at all, so it contributes nothing
-  - where to look: the expression path has no `KtReturnExpression` branch, so the elvis operator and the `when` branch fall through to the unhandled node report and the file is abandoned
-- **L3** -- a sibling Scala file is not compiled together with the file being analysed
-  - the file does not compile, so it is not analysed: every Scala sample and both cross-file cases are lost
-  - where to look: the Scala front end already stages the sibling Java sources; the sibling Scala sources need the same treatment
-- **L4** -- the project's compilation inputs are not captured
-  - a file that names a sibling namespace is not analysed
-  - where to look: the C# front end has to capture the reference assemblies, the preprocessor symbols, the language version and the nullable context -- the engine already names all four
+- **L1** -- the points-to solver's container facts grew without bound
+  - the scan never finished, or died with `OutOfMemoryError`
+  - what closed it: the context of a callee is now a function of the CALL SITE and not of the caller's context: `PointsToSolver.calleeContext` and `constructionContext` build it from the call site alone, which is both what 1-CFA means and what makes a recursive call reach the same context on every level. Measured: three probes that timed out at 150 seconds finish in four to six, and the case matrix is unchanged -- 229 cases, zero added, zero lost, zero changed
+- **L2** -- a `return` in expression position made the front end drop the file
+  - the file was not analysed at all, so it contributed nothing
+  - what closed it: `translateExpression` has a `KtReturnExpression` branch, the elvis operator lowers its right side inside the null arm, and a `return` in a `when` arm is lowered as the statement it is. The file is analysed again instead of being reported as a parse problem
+- **L3** -- a sibling Scala file was not compiled together with the file being analysed
+  - the file did not compile, so it was not analysed: every Scala sample and both cross-file cases were lost
+  - what closed it: the Scala front end stages the sibling Scala sources under their own package directories, the way it already staged the sibling Java sources, so a file that calls a sibling Scala class compiles and is analysed
+- **L4** -- the project's compilation inputs were not captured
+  - a file that names a sibling namespace was not analysed
+  - what closed it: `CSharpProjectDiscovery` reads the project's own file: the preprocessor symbols, the language version, the nullable context and the project's own dependencies, and the project's own sources join the compilation, so a file that names a sibling namespace binds
 
-#### Priority 2 -- a shape reports nothing
+#### Closed third -- a shape reported nothing
 
-Eight items. The file is read and the rule does not fire, so the finding that should exist is missing while the scan looks healthy. The order inside the tier puts the cheap catalogue entry first and the shapes that need a new mechanism last.
+Eight items. The file was read and the rule did not fire, so the finding that should exist was missing while the scan looked healthy. The order inside the tier puts the cheap catalogue entry first and the shapes that needed a new mechanism last.
 
-- **L11** -- the environment taint source has no shape that a Scala file reaches
-  - three domain cases have no taint to carry, so the branch itself is never tested
-  - where to look: the environment source needs the shape a Scala 3 file actually reaches
-- **L5** -- a lambda's own parameters are not bound where it is called
-  - a callback passed as a value reports nothing
-  - where to look: the lambda's own parameters have to be bound at the call site, and the call site has to recognise the SAM conversion; the TypeScript side car has a recipe for the first half
-- **L7** -- a property of the enclosing class, written in one method and read in another, does not carry the taint
-  - the setter/reader pair reports nothing
-  - where to look: the write and the read of a property of the enclosing class have to agree on the owner, and the explicit `this` receiver has to be lowered at all -- today `this` is an unsupported expression
-- **L6** -- a `val` declared first and assigned in a branch loses the taint
-  - the branch shape reports nothing
-  - where to look: a `val` declared without an initializer has to be the same storage the branch assignments write to
-- **L8** -- the length of an array literal is not recorded
-  - the constant out-of-bounds rule reports nothing
-  - where to look: the array factory calls have to carry the length of the literal into the TAC
-- **L9** -- the taint of a collection does not reach the element read out of it
-  - the list-element and map-value shapes report nothing
-  - where to look: the taint of a collection has to reach the element that is read out of it
-- **L10** -- a checker aborts on a call whose receiver type is unknown
-  - the whole check is skipped for that function, silently
-  - where to look: a checker that meets an unknown receiver type has to skip that call, not abort the whole function
-- **L12** -- the array bounds rule does not fire on Scala's array access
-  - the tainted-index shape reports nothing
-  - where to look: the array bounds rule has to reach Scala's array access at all
+- **L11** -- the environment taint source had no shape a Scala file reaches
+  - three domain cases had no taint to carry, so the branch itself was never tested
+  - what closed it: the catalogue carries the shapes the Scala front end actually emits: `java.lang.System$.getenv/1` and `scala.sys.package$.env/0`. The generic map read is deliberately NOT claimed -- `sys.env.get` is `scala.collection.MapOps.get`, and treating every map lookup as an environment read would be wrong. The front end's own owner naming (`java.lang.System$` for a Java static member) is what the pattern compensates for
+- **L5** -- a lambda's own parameters were not bound where it is called
+  - a callback passed as a value reported nothing
+  - what closed it: the front end remembers which lambda each local holds -- directly or through a SAM conversion -- and binds the lambda's own parameters at the call that invokes it, so the callback's body sees the argument
+- **L7** -- a property of the enclosing class, written in one method and read in another, did not carry the taint
+  - the setter/reader pair reported nothing
+  - what closed it: `this` is lowered as an expression and carries the enclosing class's type, and the owner of a field slot is the class of its receiver on every path: the enclosing class for the implicit receiver, the receiver's own class for an explicit one, and no owner at all when the receiver's class cannot be stated. The engine keys a field by the receiver's type, so a `this` of no type registered no class-level key and the taint stopped at the method boundary
+- **L6** -- a `val` declared first and assigned in a branch lost the taint
+  - the branch shape reported nothing
+  - what closed it: the `then` arm ends with a JUMP to the join. Without it the arm fell through into the `else` arm, whose assignment overwrote the taint on the way to the sink -- the branch was the cause, not `val` versus `var`
+- **L8** -- the length of an array literal was not recorded
+  - the constant out-of-bounds rule reported nothing
+  - what closed it: the array factories lower to a `NEWARRAY` that carries the literal count in its size operand, which is where the engine reads an array's length
+- **L9** -- the taint of a collection did not reach the element read out of it
+  - the list-element and map-value shapes reported nothing
+  - what closed it: a subscript lowers to an `ARRAYLOAD` off the container, so the taint of the container and of the elements written into it reach the value read out; and the collection factory stores its elements into the container it builds
+- **L10** -- a checker aborted on a call whose receiver type was unknown
+  - the whole check was skipped for that function, silently
+  - what closed it: `TacType.classNameOrNull()` -- a kind-safe accessor that answers null for a type that is not a class -- and the three call sites that asked a type for its class name without checking its kind now use it. A dynamic front end leaves a type UNKNOWN whenever it could not resolve one, and the throw used to cost the whole checker for the whole function
+- **L12** -- the array bounds rule did not fire on Scala's array access
+  - the tainted-index shape reported nothing
+  - what closed it: nothing in the engine: the front end now gives the engine the `ARRAYLOAD` shape it already understood, and the existing bounds rule fires on it
 
-#### Priority 3 -- precision, and the catalogue's language skew
+#### Closed last -- precision, and the catalogue's language skew
 
-Three items. The catalogue skew is the largest hole in the whole measurement -- twenty defect families are unwatched in every non-JVM language -- and it is last because closing it is writing patterns family by family, not a change with one shape.
+Three items. The catalogue skew was the largest hole in the whole measurement -- twenty defect families were unwatched in every non-JVM language -- and it was last because closing it is writing patterns family by family, not a change with one shape.
 
-- **L13** -- the sink catalogue is JVM-shaped
-  - twenty defect families are not watched in ANY of the seven non-JVM languages, and C# misses twenty-nine of the seventy
-  - where to look: one family at a time, starting with the ones that have no pattern at all for those languages; each family needs the shapes of the languages it is missing
-- **L14** -- the receiver's type cannot be resolved, so the callee's owner falls back to the class the code is in
-  - calls are attributed to the wrong owner, and the file is reported as degraded
-  - where to look: the PHP side car has to resolve the receiver's type, or the owner fallback has to be reported as the loss it is
-- **L15** -- the PHP side car cannot parse a nine hundred kilobyte file
-  - the file is not analysed
-  - where to look: the PHP side car's parser has to survive a file of that size
+- **L13** -- the sink catalogue was JVM-shaped
+  - twenty defect families were not watched in ANY of the seven non-JVM languages, and C# missed twenty-nine of the seventy
+  - what closed it: sixty-three new shapes across fifteen families, each one a real API spelling of that language, plus an explicit declaration of the five families that are single-platform by nature. The per-language family counts went from 44 / 45 / 46 / 41 to 53 / 55 / 54 / 49
+- **L14** -- the receiver's type could not be resolved, so the callee's owner fell back to the class the code is in
+  - calls were attributed to the wrong owner, and the file was reported as degraded
+  - what closed it: the PHP side car resolves the receiver's type from a chained call, from `clone`, from a property of an object that is not `$this`, and from the variable a `catch` binds; the unresolved calls on one real sample went from about a hundred to seven, and the owner of the calls that were resolved became the receiver's real class
+- **L15** -- the PHP side car could not parse a nine hundred kilobyte file
+  - the file was not analysed
+  - what closed it: the side car's preprocessor now skips comments -- its quote scanner read the apostrophe in `// the user's rights` as the opening of a string, and everything after it was rewritten into a file the author never wrote -- and the parser is asked to recover when a file still does not parse. The nine hundred kilobyte file yields 422 functions instead of being lost
 
 ### What this list does not claim
 
-It does not claim that the fix is cheap. "A few lines" is a guess until somebody tries it, and the order says which gap to try first, not which one will be finished first. It does not claim anything about the languages that were not re-measured: the matrix is one measurement, and a gap can appear in a language whose row looks clean. The engine-level gaps (G1 to G13) are not repeated here; they live in [`ENGINE-GAP-ANALYSIS.md`](ENGINE-GAP-ANALYSIS.md), which is where the worklist of the engine itself is.
+It does not claim that closing a gap was cheap. The cost column says what was lost, not what the fix took: the fixes here ranged from one accessor method to a new staging step in the front end. It does not claim anything about the languages that were not re-measured: the matrix is one measurement, and a gap can appear in a language whose row looks clean. The engine-level gaps (G1 to G13) are not repeated here; they live in [`ENGINE-GAP-ANALYSIS.md`](ENGINE-GAP-ANALYSIS.md), which is where the worklist of the engine itself is.
 
 ## Reproducing the measurement
 

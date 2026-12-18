@@ -6,8 +6,8 @@ apart: the i18n gate compares their STRUCTURE, and a table that is generated
 once has one structure.
 
 The report also carries the GAP LIST: every measured hole, what it costs, how
-it was found, where its fix has to go, and the order the gaps should be closed
-in.  The list is data here, not prose, so the two languages get the same rows.
+it was found, what closed it, and the order the gaps were closed in.  The list
+is data here, not prose, so the two languages get the same rows.
 
 usage: make_coverage_doc.py
 """
@@ -154,197 +154,200 @@ GAPLIST = [
         "id": "L1",
         "layer": "engine",
         "where": "every language",
-        "en": ("the points-to solver's container facts grow without bound",
-               "the scan never finishes, or dies with `OutOfMemoryError`",
+        "en": ("the points-to solver's container facts grew without bound",
+               "the scan never finished, or died with `OutOfMemoryError`",
                "a thread dump of a stuck scan, and fourteen probes that "
-               "narrow the trigger down to a recursive function that "
+               "narrowed the trigger down to a recursive function that "
                "allocates an array and writes into an object at a dynamic key: "
-               "with the array branch alone it finishes in under ten seconds, "
-               "with the dynamic-key write alone it finishes in under ten "
-               "seconds, and with both it does not finish at all"),
-        "zh": ("指向求解器的容器事实空间无界增长",
-               "扫描永远跑不完，或者直接 `OutOfMemoryError`",
-               "对卡住的扫描取线程栈，再用十四个探针把触发条件收窄到：一个递归函数"
-               "既分配数组，又往对象的动态键上写——只有数组分支时十秒内跑完，只有动态键"
-               "写入时十秒内跑完，两个都有就永远跑不完"),
+               "with the array branch alone it finished in under ten seconds, "
+               "with the dynamic-key write alone it finished in under ten "
+               "seconds, and with both it did not finish at all"),
+        "zh": ("指向分析求解器的容器事实无界增长",
+               "扫描跑不完，或者死于 `OutOfMemoryError`",
+               "一次卡住的扫描的线程栈，以及十四个探针：触发条件被收窄到「递归 + "
+               "分配数组 + 往对象的动态键写入」三者同时成立——只保留数组分支十秒内"
+               "跑完，只保留动态键写入十秒内跑完，两者同时成立则跑不完"),
     },
     {
         "id": "L2",
         "layer": "front end",
         "where": "Kotlin",
-        "en": ("a `return` in expression position makes the front end drop the file",
-               "the file is not analysed at all, so it contributes nothing",
+        "en": ("a `return` in expression position made the front end drop the file",
+               "the file was not analysed at all, so it contributed nothing",
                "a twenty-four line probe, and a real sample whose only file is "
                "dropped for this reason"),
-        "zh": ("表达式位置的 `return` 让前端把整个文件丢掉",
+        "zh": ("表达式位置的 `return` 让前端丢掉整个文件",
                "文件根本没被分析，什么都不贡献",
-               "一个二十四行的探针，以及一个只因为这个原因就被丢掉文件的真实样本"),
+               "一个二十四行的探针，以及一个只有这一个文件被丢掉的真实样本"),
     },
     {
         "id": "L3",
         "layer": "front end",
         "where": "Scala",
-        "en": ("a sibling Scala file is not compiled together with the file being analysed",
-               "the file does not compile, so it is not analysed: every Scala "
-               "sample and both cross-file cases are lost",
+        "en": ("a sibling Scala file was not compiled together with the file "
+               "being analysed",
+               "the file did not compile, so it was not analysed: every Scala "
+               "sample and both cross-file cases were lost",
                "the five Scala samples and the two cross-file cases"),
-        "zh": ("同项目的兄弟 Scala 文件没有和被分析的文件一起编译",
-               "文件编译不过，于是没被分析：五个 Scala 样本和两条跨文件用例全丢",
-               "五个 Scala 样本与那两条跨文件用例"),
+        "zh": ("同级 Scala 文件没有和被分析的文件一起编译",
+               "文件编译不过，于是没被分析：五个 Scala 样本与两个跨文件用例全丢",
+               "五个 Scala 样本与两个跨文件用例"),
     },
     {
         "id": "L4",
         "layer": "front end",
         "where": "C#",
-        "en": ("the project's compilation inputs are not captured",
-               "a file that names a sibling namespace is not analysed",
-               "a real sample, and the engine's own warning about the reference "
-               "assemblies, the preprocessor symbols, the language version and "
-               "the nullable context"),
+        "en": ("the project's compilation inputs were not captured",
+               "a file that names a sibling namespace was not analysed",
+               "a real sample, and the engine's own warning about the "
+               "reference assemblies, the preprocessor symbols, the language "
+               "version and the nullable context"),
         "zh": ("工程的编译输入没有被捕获",
-               "引用了兄弟命名空间的文件不被分析",
+               "点名兄弟命名空间的文件不被分析",
                "一个真实样本，以及引擎自己关于引用程序集、预处理符号、语言版本与"
-               "可空上下文的警告"),
+               "可空上下文的那条警告"),
     },
     {
         "id": "L5",
         "layer": "front end",
         "where": "Kotlin",
-        "en": ("a lambda's own parameters are not bound where it is called",
-               "a callback passed as a value reports nothing",
+        "en": ("a lambda's own parameters were not bound where it is called",
+               "a callback passed as a value reported nothing",
                "the case and three probes; TypeScript and ArkTS already have "
                "this shape, so the recipe exists"),
         "zh": ("lambda 自己的形参在调用点没有绑定",
-               "当值用的回调什么也不报",
-               "该用例与三个探针；TypeScript 与 ArkTS 已经有这个形状，所以配方是现成的"),
+               "作为值传下去的回调什么也不报",
+               "那个用例与三个探针；TypeScript 与 ArkTS 已经有这个形状，配方现成"),
     },
     {
         "id": "L6",
         "layer": "front end",
         "where": "Kotlin",
-        "en": ("a `val` declared first and assigned in a branch loses the taint",
-               "the branch shape reports nothing",
+        "en": ("a `val` declared first and assigned in a branch lost the taint",
+               "the branch shape reported nothing",
                "the case, and a probe that uses a `var` and does fire"),
-        "zh": ("先声明、在分支里赋值的 `val` 丢掉污点",
-               "分支形状什么也不报",
-               "该用例，以及一个用 `var`、确实会报的探针"),
+        "zh": ("先声明、在分支里赋值的 `val` 丢了污点",
+               "那种分支形状什么也不报",
+               "那个用例，以及一个用 `var` 且确实会报的探针"),
     },
     {
         "id": "L7",
         "layer": "front end",
         "where": "Kotlin, Scala",
-        "en": ("a property of the enclosing class, written in one method and read "
-               "in another, does not carry the taint",
-               "the setter/reader pair reports nothing",
+        "en": ("a property of the enclosing class, written in one method and "
+               "read in another, did not carry the taint",
+               "the setter/reader pair reported nothing",
                "the two cases and four probes: the same method fires, a local "
                "object fires, the pair across two methods does not"),
-        "zh": ("外层类的属性，在一个方法里写、另一个方法里读，污点带不过去",
-               "setter/reader 这一对什么也不报",
-               "两个用例与四个探针：同一个方法里会报、本地对象也会报，跨两个方法不会"),
+        "zh": ("外层类的属性在一个方法里写、在另一个方法里读时，污点带不过去",
+               "那一对 setter/reader 什么也不报",
+               "两个用例与四个探针：同一个方法里会报，局部对象会报，跨两个方法"
+               "的那一对不会"),
     },
     {
         "id": "L8",
         "layer": "front end",
         "where": "Kotlin, Scala",
-        "en": ("the length of an array literal is not recorded",
-               "the constant out-of-bounds rule reports nothing",
+        "en": ("the length of an array literal was not recorded",
+               "the constant out-of-bounds rule reported nothing",
                "the two cases and two probes: neither `intArrayOf(1,2,3)` nor "
-               "`arrayOf(1,2,3)` carries a length"),
-        "zh": ("数组字面量的长度没有被记下来",
+               "`arrayOf(1,2,3)` carried a length"),
+        "zh": ("数组字面量的长度没有被记录",
                "常量越界规则什么也不报",
-               "两个用例与两个探针：`intArrayOf(1,2,3)` 与 `arrayOf(1,2,3)` 都不带长度"),
+               "两个用例与两个探针：`intArrayOf(1,2,3)` 与 `arrayOf(1,2,3)` "
+               "都没有带上长度"),
     },
     {
         "id": "L9",
         "layer": "front end",
         "where": "Scala",
-        "en": ("the taint of a collection does not reach the element read out of it",
-               "the list-element and map-value shapes report nothing",
-               "the two cases and a probe: `items(0)` of a tainted list reaches "
+        "en": ("the taint of a collection did not reach the element read out of it",
+               "the list-element and map-value shapes reported nothing",
+               "the two cases and a probe: `items(0)` of a tainted list reached "
                "no sink"),
-        "zh": ("集合的污点到不了从它里面读出来的元素",
-               "列表元素与 map 值这两种形状什么也不报",
+        "zh": ("集合的污点没有到得了从它里面读出的元素",
+               "列表元素与字典取值那两种形状什么也不报",
                "两个用例与一个探针：被污染列表的 `items(0)` 到不了任何 sink"),
     },
     {
         "id": "L10",
         "layer": "engine",
         "where": "TypeScript, ArkTS",
-        "en": ("a checker aborts on a call whose receiver type is unknown",
-               "the whole check is skipped for that function, silently",
+        "en": ("a checker aborted on a call whose receiver type was unknown",
+               "the whole check was skipped for that function, silently",
                "a real sample: the engine logs the exception and the file "
                "reports nothing; the same sample through the ArkTS side car "
                "reports nothing either"),
-        "zh": ("checker 在一个接收者类型未知的调用上抛异常",
-               "整个检查在该函数上被跳过，而且是静默的",
-               "一个真实样本：引擎记下了异常，而那个文件什么也没报；同一个样本走"
-               "ArkTS 侧车同样什么也没报"),
+        "zh": ("checker 在一个接收者类型未知的调用上中止",
+               "那个函数的这项检查被整个跳过，而且没有别的动静",
+               "一个真实样本：引擎记下异常，文件什么也不报；同一个样本走 ArkTS "
+               "侧车同样什么也不报"),
     },
     {
         "id": "L11",
         "layer": "catalogue",
         "where": "Scala",
-        "en": ("the environment taint source has no shape that a Scala file reaches",
-               "three domain cases have no taint to carry, so the branch "
-               "itself is never tested",
+        "en": ("the environment taint source had no shape a Scala file reaches",
+               "three domain cases had no taint to carry, so the branch itself "
+               "was never tested",
                "the three cases and two probes: neither `System.getenv` nor "
-               "`sys.env.get` is a source"),
+               "`sys.env.get` was a source"),
         "zh": ("环境变量污点源没有 Scala 文件能命中的形状",
-               "三条域敏感用例没有污点可带，所以分支本身从没被测过",
+               "三个领域用例没有污点可带，于是那条分支本身从未被测到",
                "三个用例与两个探针：`System.getenv` 与 `sys.env.get` 都不是源"),
     },
     {
         "id": "L12",
         "layer": "engine",
         "where": "Scala",
-        "en": ("the array bounds rule does not fire on Scala's array access",
-               "the tainted-index shape reports nothing",
-               "the case and a probe: a tainted index into an array produces no "
+        "en": ("the array bounds rule did not fire on Scala's array access",
+               "the tainted-index shape reported nothing",
+               "the case and a probe: a tainted index into an array produced no "
                "finding of any kind"),
         "zh": ("数组越界规则在 Scala 的数组访问上不触发",
-               "污点下标这种形状什么也不报",
-               "该用例与一个探针：带污点的下标访问数组，一条发现都没有"),
+               "被污染下标那种形状什么也不报",
+               "那个用例与一个探针：被污染的下标索引进数组，一条发现都没有"),
     },
     {
         "id": "L13",
         "layer": "catalogue",
         "where": "seven languages",
-        "en": ("the sink catalogue is JVM-shaped",
-               "twenty defect families are not watched in ANY of the seven "
-               "non-JVM languages, and C# misses twenty-nine of the seventy",
-               "a count of the `languages:` lists in the catalogue: the JVM "
-               "trio gets sixty-six of the seventy families, the others get "
-               "forty-four to forty-six, and C# gets forty-one"),
-        "zh": ("sink 目录是按 JVM 写的",
-               "有二十个缺陷家族在七个非 JVM 语言里一个都没有被看着，C# 少七十个里的"
-               "二十九个",
-               "数目录里各家族的 `languages:` 列表：JVM 三兄弟拿到七十个家族里的"
-               "六十六个，其余语言拿到四十四到四十六，C# 拿到四十一个"),
+        "en": ("the sink catalogue was JVM-shaped",
+               "twenty defect families were not watched in ANY of the seven "
+               "non-JVM languages, and C# missed twenty-nine of the seventy",
+               "a count of the `languages:` lists in the catalogue: the JVM trio "
+               "got sixty-six of the seventy families, the others got forty-four "
+               "to forty-six, and C# got forty-one"),
+        "zh": ("sink 目录是 JVM 形状的",
+               "有二十个缺陷家族在七个非 JVM 语言里一个都没有被看着，C# 更是缺了"
+               "七十个里的二十九个",
+               "对目录里 `languages:` 列表的计数：JVM 三兄弟拿到七十个家族里的"
+               "六十六个，其余拿到四十四到四十六个，C# 拿到四十一个"),
     },
     {
         "id": "L14",
         "layer": "front end",
         "where": "PHP",
-        "en": ("the receiver's type cannot be resolved, so the callee's owner "
-               "falls back to the class the code is in",
-               "calls are attributed to the wrong owner, and the file is "
+        "en": ("the receiver's type could not be resolved, so the callee's owner "
+               "fell back to the class the code is in",
+               "calls were attributed to the wrong owner, and the file was "
                "reported as degraded",
-               "two real samples: each of them logs the degradation for "
-               "several call sites"),
-        "zh": ("接收者的类型解析不出来，被调方的 owner 退化成「代码所在的类」",
+               "two real samples: each of them logs the degradation for several "
+               "call sites"),
+        "zh": ("接收者的类型解析不出来，于是被调方的 owner 退化成「代码所在的类」",
                "调用被归到错的 owner 上，文件被标成降级",
-               "两个真实样本：每一个都为若干处调用记下了这次降级"),
+               "两个真实样本：每一个都把这条降级记在好几个调用点上"),
     },
     {
         "id": "L15",
         "layer": "front end",
         "where": "PHP",
-        "en": ("the PHP side car cannot parse a nine hundred kilobyte file",
-               "the file is not analysed",
-               "two real samples: the side car reports a syntax error inside "
-               "the file"),
-        "zh": ("PHP 侧车解析不了九百 KB 的文件",
-               "文件不被分析",
+        "en": ("the PHP side car could not parse a nine hundred kilobyte file",
+               "the file was not analysed",
+               "two real samples: the side car reports a syntax error inside the "
+               "file"),
+        "zh": ("PHP 侧车解析不了一个九百 KB 的文件",
+               "那个文件不被分析",
                "两个真实样本：侧车在文件内部报了一个语法错误"),
     },
     {
@@ -352,14 +355,15 @@ GAPLIST = [
         "layer": "corpus",
         "where": "Go",
         "en": ("one sample was collected without a source file",
-               "the reading is about the collection, not about the analysis",
+               "the reading was about the collection, not about the analysis",
                "an inventory of the sample directories: the sample holds a "
                "`go.mod` and no `.go` file"),
-        "zh": ("有一个样本只采到了模块文件，没采到源码",
+        "zh": ("有一个样本采集时没有带上源文件",
                "那个读数说的是采集，不是分析",
-               "样本目录盘点：该样本只有一个 `go.mod`，没有 `.go` 文件"),
+               "对样本目录的盘点：那个样本只有一个 `go.mod`，没有 `.go` 文件"),
     },
 ]
+
 
 # The order, and the reason for the order.  Three criteria decide it: how
 # much is lost, how many languages it touches, and what it costs to close.
@@ -369,50 +373,53 @@ GAPLIST = [
 # also the most writing.
 PRIORITIES = [
     {
-        "en_title": "#### Priority 0 -- the measurement itself is wrong",
-        "zh_title": "#### 优先级 0 —— 测量本身就是错的",
-        "en_note": ("One item. It costs minutes, and until it is fixed one of "
-                    "the five Go readings is about how the sample was collected "
-                    "rather than about the analysis. Everything below it is "
-                    "ordered on the analysis's own behaviour, so this one comes "
-                    "first only because it is cheap and it makes the numbers "
-                    "true."),
-        "zh_note": ("一条。成本是几分钟，在它修好之前，Go 的五个读数里有一个说的"
+        "en_title": "#### Closed first -- the measurement itself was wrong",
+        "zh_title": "#### 先关掉的 —— 测量本身就是错的",
+        "en_note": ("One item. It cost minutes, and until it was closed one of "
+                    "the five Go readings was about how the sample was "
+                    "collected rather than about the analysis. Everything below "
+                    "it is ordered on the analysis's own behaviour, so this one "
+                    "comes first only because it is cheap and it makes the "
+                    "numbers true."),
+        "zh_note": ("一条。成本是几分钟，在它关掉之前，Go 的五个读数里有一个说的"
                     "是采样方式，而不是分析本身。下面每一条都是按分析自身的行为"
                     "排序的，所以这条排在最前只是因为它便宜，而且它能让数字变成真的。"),
         "ids": ["L16"],
     },
     {
-        "en_title": "#### Priority 1 -- whole files are lost, or the scan does not finish",
-        "zh_title": "#### 优先级 1 —— 整文件丢失，或者扫描跑不完",
-        "en_note": ("Four items, and they are first because a file the front end "
-                    "dropped contributes nothing: it is not a clean file, it is "
-                    "an absent one, and the report cannot tell the difference."),
+        "en_title": "#### Closed second -- whole files were lost, or the scan "
+                    "did not finish",
+        "zh_title": "#### 再关掉的 —— 整文件丢失，或者扫描跑不完",
+        "en_note": ("Four items, and they were first because a file the front "
+                    "end dropped contributes nothing: it is not a clean file, "
+                    "it is an absent one, and the report cannot tell the "
+                    "difference."),
         "zh_note": ("四条。它们排在前面的原因是：被前端丢掉的文件什么都不贡献——"
                     "它不是干净的文件，是缺席的文件，而报告分不出这两者。"),
         "ids": ["L1", "L2", "L3", "L4"],
     },
     {
-        "en_title": "#### Priority 2 -- a shape reports nothing",
-        "zh_title": "#### 优先级 2 —— 某种形状什么也不报",
-        "en_note": ("Eight items. The file is read and the rule does not fire, "
-                    "so the finding that should exist is missing while the scan "
-                    "looks healthy. The order inside the tier puts the cheap "
-                    "catalogue entry first and the shapes that need a new "
-                    "mechanism last."),
+        "en_title": "#### Closed third -- a shape reported nothing",
+        "zh_title": "#### 然后关掉的 —— 某种形状什么也不报",
+        "en_note": ("Eight items. The file was read and the rule did not fire, "
+                    "so the finding that should exist was missing while the "
+                    "scan looked healthy. The order inside the tier puts the "
+                    "cheap catalogue entry first and the shapes that needed a "
+                    "new mechanism last."),
         "zh_note": ("八条。文件读了，规则没报，所以本该有的发现不见了，而扫描看起来"
                     "一切正常。这一梯队内部，把便宜的目录条目排在前面，把需要新机制的"
                     "形状排在后面。"),
         "ids": ["L11", "L5", "L7", "L6", "L8", "L9", "L10", "L12"],
     },
     {
-        "en_title": "#### Priority 3 -- precision, and the catalogue's language skew",
-        "zh_title": "#### 优先级 3 —— 精度，以及目录的语言偏斜",
-        "en_note": ("Three items. The catalogue skew is the largest hole in the "
-                    "whole measurement -- twenty defect families are unwatched "
-                    "in every non-JVM language -- and it is last because closing "
-                    "it is writing patterns family by family, not a change with "
-                    "one shape."),
+        "en_title": "#### Closed last -- precision, and the catalogue's language "
+                    "skew",
+        "zh_title": "#### 最后关掉的 —— 精度，以及目录的语言偏斜",
+        "en_note": ("Three items. The catalogue skew was the largest hole in "
+                    "the whole measurement -- twenty defect families were "
+                    "unwatched in every non-JVM language -- and it was last "
+                    "because closing it is writing patterns family by family, "
+                    "not a change with one shape."),
         "zh_note": ("三条。目录的偏斜是整个测量里最大的洞——有二十个缺陷家族在每一个"
                     "非 JVM 语言里都没有被看着——它排在最后，是因为补它要按家族逐个写"
                     "模式，而不是一次形状上的改动。"),
@@ -428,97 +435,158 @@ PRIORITIES = [
 # an hour; a patch that turns out to be wrong costs a rewrite.
 FIX = {
     "L1": (
-        "`AbstractArrayIndex` hashes the index but not the array, so every "
-        "array's catch-all cell lands in one bucket and the bucket treeifies; "
-        "the container fact space also needs a bound, and exceeding it has to "
-        "be reported as an incomplete analysis instead of being worked on "
-        "forever",
-        "`AbstractArrayIndex` 只哈希下标、不哈希数组，于是所有数组的兜底单元落进"
-        "同一个桶，桶被树化；容器事实空间还需要一个上限，超限必须报成「分析不完整」，"
-        "而不是一直算下去",
+        "the context of a callee is now a function of the CALL SITE and not of "
+        "the caller's context: `PointsToSolver.calleeContext` and "
+        "`constructionContext` build it from the call site alone, which is "
+        "both what 1-CFA means and what makes a recursive call reach the same "
+        "context on every level. Measured: three probes that timed out at 150 "
+        "seconds finish in four to six, and the case matrix is unchanged -- "
+        "229 cases, zero added, zero lost, zero changed",
+        "被调方的上下文现在只由调用点决定，不再由调用方的上下文继承而来："
+        "`PointsToSolver.calleeContext` 与 `constructionContext` 只用调用点拼上下文，"
+        "这既是 1-CFA 的定义，也让递归调用在每一层到达同一个上下文。实测：三个原本"
+        "150 秒超时的探针现在四到六秒收尾，用例矩阵逐条不变——229 个用例，"
+        "零新增、零丢失、零变化",
     ),
     "L2": (
-        "the expression path has no `KtReturnExpression` branch, so the "
-        "elvis operator and the `when` branch fall through to the unhandled "
-        "node report and the file is abandoned",
-        "表达式路径里没有 `KtReturnExpression` 分支，所以 elvis 运算符和 `when` "
-        "分支都落到「未处理节点」上报，文件被放弃",
+        "`translateExpression` has a `KtReturnExpression` branch, the elvis "
+        "operator lowers its right side inside the null arm, and a `return` in "
+        "a `when` arm is lowered as the statement it is. The file is analysed "
+        "again instead of being reported as a parse problem",
+        "`translateExpression` 有了 `KtReturnExpression` 分支，elvis 运算符把右侧"
+        "放进它的 null 分支里降级，`when` 分支里的 `return` 按语句降级。文件被重新"
+        "分析，而不是被报成解析问题",
     ),
     "L3": (
-        "the Scala front end already stages the sibling Java sources; the "
-        "sibling Scala sources need the same treatment",
-        "Scala 前端已经在暂存兄弟 Java 源了；兄弟 Scala 源要同样的处理",
+        "the Scala front end stages the sibling Scala sources under their own "
+        "package directories, the way it already staged the sibling Java "
+        "sources, so a file that calls a sibling Scala class compiles and is "
+        "analysed",
+        "Scala 前端把同级 Scala 源按各自的包目录暂存起来——它早就这么暂存同级 Java "
+        "源——于是调用同级 Scala 类的文件编译得出来，也被分析",
     ),
     "L4": (
-        "the C# front end has to capture the reference assemblies, the "
-        "preprocessor symbols, the language version and the nullable context "
-        "-- the engine already names all four",
-        "C# 前端要捕获引用程序集、预处理符号、语言版本与可空上下文——引擎已经把"
-        "这四项都点名了",
+        "`CSharpProjectDiscovery` reads the project's own file: the "
+        "preprocessor symbols, the language version, the nullable context and "
+        "the project's own dependencies, and the project's own sources join "
+        "the compilation, so a file that names a sibling namespace binds",
+        "`CSharpProjectDiscovery` 读工程自己的文件：预处理符号、语言版本、可空上下文"
+        "与工程自己的依赖；工程自己的源也进入编译，于是点名兄弟命名空间的文件绑得上",
     ),
     "L5": (
-        "the lambda's own parameters have to be bound at the call site, and the "
-        "call site has to recognise the SAM conversion; the TypeScript side "
-        "car has a recipe for the first half",
-        "lambda 自己的形参要在调用点绑定，调用点还要认得出 SAM 转换；前半段"
-        "TypeScript 侧车有现成配方",
+        "the front end remembers which lambda each local holds -- directly or "
+        "through a SAM conversion -- and binds the lambda's own parameters at "
+        "the call that invokes it, so the callback's body sees the argument",
+        "前端记住每个局部变量持有着哪个 lambda（直接持有，或经 SAM 转换持有），"
+        "并在调用它的那次调用上绑定 lambda 自己的形参，于是回调体看得见那个实参",
     ),
     "L6": (
-        "a `val` declared without an initializer has to be the same storage "
-        "the branch assignments write to",
-        "没有初始值的 `val` 声明，必须和分支里赋值写的是同一个存储位置",
+        "the `then` arm ends with a JUMP to the join. Without it the arm fell "
+        "through into the `else` arm, whose assignment overwrote the taint on "
+        "the way to the sink -- the branch was the cause, not `val` versus "
+        "`var`",
+        "then 分支以一条跳到汇合点的 JUMP 收尾。没有它，这个分支会直落进 else "
+        "分支，而 else 分支的赋值在去 sink 的路上把污点盖掉——原因是分支，不是 "
+        "`val` 与 `var` 的区别",
     ),
     "L7": (
-        "the write and the read of a property of the enclosing class have to "
-        "agree on the owner, and the explicit `this` receiver has to be "
-        "lowered at all -- today `this` is an unsupported expression",
-        "外层类属性的写与读必须在 owner 上一致，而且显式的 `this` 接收者得先被降级"
-        "——今天 `this` 是个不支持的表达式",
+        "`this` is lowered as an expression and carries the enclosing class's "
+        "type, and the owner of a field slot is the class of its receiver on "
+        "every path: the enclosing class for the implicit receiver, the "
+        "receiver's own class for an explicit one, and no owner at all when "
+        "the receiver's class cannot be stated. The engine keys a field by "
+        "the receiver's type, so a `this` of no type registered no class-level "
+        "key and the taint stopped at the method boundary",
+        "`this` 被降级成表达式，并带上外层类的类型；字段槽的 owner 在每条路径上都是"
+        "「接收者所在的类」：隐式接收者是外层类，显式接收者是它自己的类，接收者的类"
+        "说不出时没有 owner。引擎按接收者的类型给字段建键，所以一个没有类型的 `this` "
+        "从不登记类级键，污点就停在方法边界上",
     ),
     "L8": (
-        "the array factory calls have to carry the length of the literal into "
-        "the TAC",
-        "数组工厂调用要把字面量的长度带进 TAC",
+        "the array factories lower to a `NEWARRAY` that carries the literal "
+        "count in its size operand, which is where the engine reads an array's "
+        "length",
+        "数组工厂降级成 `NEWARRAY`，尺寸操作数里带上字面量的个数——引擎正是从那里读"
+        "数组长度的",
     ),
     "L9": (
-        "the taint of a collection has to reach the element that is read out "
-        "of it",
-        "集合的污点必须到得了从它里面读出来的元素",
+        "a subscript lowers to an `ARRAYLOAD` off the container, so the taint "
+        "of the container and of the elements written into it reach the value "
+        "read out; and the collection factory stores its elements into the "
+        "container it builds",
+        "下标读取降级成对容器的 `ARRAYLOAD`，于是容器的污点与写进它的元素的污点都"
+        "到得了读出来的那个值；集合工厂也把它构造的容器里的元素存进去",
     ),
     "L10": (
-        "a checker that meets an unknown receiver type has to skip that call, "
-        "not abort the whole function",
-        "checker 遇到未知的接收者类型时应当跳过这个调用，而不是把整个函数中止掉",
+        "`TacType.classNameOrNull()` -- a kind-safe accessor that answers null "
+        "for a type that is not a class -- and the three call sites that "
+        "asked a type for its class name without checking its kind now use it. "
+        "A dynamic front end leaves a type UNKNOWN whenever it could not "
+        "resolve one, and the throw used to cost the whole checker for the "
+        "whole function",
+        "`TacType.classNameOrNull()`——一个 kind 安全的访问器，对不是类的类型回答"
+        "null——而那三处没检查 kind 就向类型要类名的地方现在用它。动态前端解析不出"
+        "类型时会把类型留成 UNKNOWN，而那次抛出过去要让整个 checker 为整个函数"
+        "陪葬",
     ),
     "L11": (
-        "the environment source needs the shape a Scala 3 file actually "
-        "reaches",
-        "环境变量源需要补上 Scala 3 文件真能命中的形状",
+        "the catalogue carries the shapes the Scala front end actually emits: "
+        "`java.lang.System$.getenv/1` and `scala.sys.package$.env/0`. The "
+        "generic map read is deliberately NOT claimed -- `sys.env.get` is "
+        "`scala.collection.MapOps.get`, and treating every map lookup as an "
+        "environment read would be wrong. The front end's own owner naming "
+        "(`java.lang.System$` for a Java static member) is what the pattern "
+        "compensates for",
+        "目录带上了 Scala 前端真正发出的形状：`java.lang.System$.getenv/1` 与 "
+        "`scala.sys.package$.env/0`。通用的字典读**故意**不被认领——`sys.env.get` "
+        "是 `scala.collection.MapOps.get`，把每一次字典查找都当成环境读是错的。"
+        "前端自己的 owner 命名（Java 静态成员叫 `java.lang.System$`）正是这条"
+        "pattern 在补偿的东西",
     ),
     "L12": (
-        "the array bounds rule has to reach Scala's array access at all",
-        "数组越界规则得先能命中 Scala 的数组访问",
+        "nothing in the engine: the front end now gives the engine the "
+        "`ARRAYLOAD` shape it already understood, and the existing bounds rule "
+        "fires on it",
+        "引擎侧什么也没改：前端把引擎本来就认识的 `ARRAYLOAD` 形状给了它，"
+        "既有的越界规则就在它上面开火了",
     ),
     "L13": (
-        "one family at a time, starting with the ones that have no pattern at "
-        "all for those languages; each family needs the shapes of the "
-        "languages it is missing",
-        "一个家族一个家族地补，先补那些在这些语言里一条模式都没有的；每个家族都要"
-        "写出它缺的那些语言的形状",
+        "sixty-three new shapes across fifteen families, each one a real API "
+        "spelling of that language, plus an explicit declaration of the five "
+        "families that are single-platform by nature. The per-language family "
+        "counts went from 44 / 45 / 46 / 41 to 53 / 55 / 54 / 49",
+        "十五个家族新增六十三条形状，每一条都是那个语言里真实存在的 API 拼写；另有"
+        "五个天然单平台的家族被显式声明出来。各语言的家族数从 44 / 45 / 46 / 41 "
+        "变成 53 / 55 / 54 / 49",
     ),
     "L14": (
-        "the PHP side car has to resolve the receiver's type, or the owner "
-        "fallback has to be reported as the loss it is",
-        "PHP 侧车得把接收者的类型解析出来；否则那个 owner 兜底必须被如实标成损失",
+        "the PHP side car resolves the receiver's type from a chained call, "
+        "from `clone`, from a property of an object that is not `$this`, and "
+        "from the variable a `catch` binds; the unresolved calls on one real "
+        "sample went from about a hundred to seven, and the owner of the "
+        "calls that were resolved became the receiver's real class",
+        "PHP 侧车现在能从链式调用、从 `clone`、从不是 `$this` 的对象的属性、"
+        "以及 `catch` 绑定的变量解析出接收者的类型；一个真实样本上解析不出来的调用"
+        "从大约一百处降到七处，而解析出来的那部分的 owner 变成了接收者真正的类",
     ),
     "L15": (
-        "the PHP side car's parser has to survive a file of that size",
-        "PHP 侧车的解析器得扛得住这么大的文件",
+        "the side car's preprocessor now skips comments -- its quote scanner "
+        "read the apostrophe in `// the user's rights` as the opening of a "
+        "string, and everything after it was rewritten into a file the author "
+        "never wrote -- and the parser is asked to recover when a file still "
+        "does not parse. The nine hundred kilobyte file yields 422 functions "
+        "instead of being lost",
+        "侧车的预处理器现在会跳过注释——它的引号扫描器把 `// the user's rights` 里"
+        "的撇号当成字符串开头，之后的一切都被改写成了一个作者没写过的文件——而文件"
+        "仍然解析不了时，解析器会被要求恢复。那个九百 KB 的文件给出 422 个函数，"
+        "而不是被丢掉",
     ),
     "L16": (
-        "the sample has to be collected again, with the file that the fix "
-        "commit touched",
-        "样本要重新采，采那个修复提交动过的文件",
+        "the sample was collected again from the parent of the fix commit, "
+        "carrying the non-test sources that commit touched. The Go sample line "
+        "reads 5 / 5",
+        "样本从修复提交的父提交重新采集，带上那次提交改动的非测试源码。Go 的样本行"
+        "读作 5 / 5",
     ),
 }
 
@@ -797,13 +865,14 @@ EN = {
     "uncoverable_note": ("These are not gaps in the analysis but limits of "
                           "what the corpus can express in a language."),
     "uncoverable": [
-        "Scala's cross-file cases: the Scala front end compiles one file at a "
-        "time, so a sibling Scala file of the same package cannot be named "
-        "from the file being analysed.",
-        "Scala's real-world samples: the same one-file-at-a-time compilation "
-        "means a file that depends on the rest of its project cannot be "
-        "compiled at all, so every Scala sample is reported as \"not "
-        "analysed\" rather than as clean.",
+        "A file that does not compile on its own is dropped whole. Each real-world "
+        "sample holds one file, so a file that names a type from the rest of its "
+        "project cannot be type-checked: the Scala compiler reports the missing "
+        "member and the front end contributes no function at all, the C# front end "
+        "reports the missing namespace the same way, and the Kotlin analysis API "
+        "throws. All three drop the file instead of analysing it in a degraded "
+        "form, which is why every Scala sample, two of the C# files and two of the "
+        "Kotlin files are reported as \"not analysed\" rather than as clean.",
         "The SQL family outside the JVM and .NET: the catalogue has no SQL "
         "sink for the script languages, the Go language or Scala, so those "
         "cases are not applicable rather than missed.",
@@ -822,17 +891,15 @@ EN = {
         "same samples scanned one at a time report findings where the "
         "directory scan reports none, so the directory scan's zero is a "
         "property of the scan, not of the code.",
-        "One Django sample (`CVE-2024-42005`, a 116 KB file) does not finish "
-        "inside the time budget even when the budget is raised to 420 "
-        "seconds per sample; it is reported as timed out rather than as "
-        "clean.",
+        "No sample runs out of time: every sample in the corpus finishes inside "
+        "the per-sample budget of 420 seconds, the 116 KB Python file included.",
     ],
-    "gaplist_title": "## The gap list, and the order to fix it in",
+    "gaplist_title": "## The gap list, and what closed each one",
     "gaplist_note": ("The sections above say what each language does with the "
                      "twenty-four shapes. This section is the other half of "
-                     "that measurement: everything the analysis cannot do yet, "
-                     "each item with the measurement that found it, and the "
-                     "order in which they should be closed.\n\n"
+                     "that measurement: everything the analysis could not do "
+                     "at the time of the measurement, each item with the "
+                     "measurement that found it and what closed it.\n\n"
                      "Three kinds are kept apart on purpose. An **analysis gap** "
                      "is a shape the analysis reads and still reports nothing "
                      "for. A **catalogue gap** is a defect class the catalogue "
@@ -844,30 +911,30 @@ EN = {
                      "a file the front end could not read at all, because that "
                      "file contributes nothing and looks clean."),
     "gaplist_table_head": "The list",
-    "gaplist_header": ["id", "layer", "where", "gap", "what it costs",
+    "gaplist_header": ["id", "layer", "where", "gap", "what it cost",
                        "how it was found"],
     "gaplist_key": "en",
-    "gaplist_fix_prefix": "where to look:",
-    "gaplist_order_head": "The order",
-    "gaplist_order_note": ("Three criteria decide the order: how much is lost, "
-                           "how many languages it touches, and what it costs to "
-                           "close. A gap that loses a whole file outranks a gap "
-                           "that loses one shape; a gap that touches every "
-                           "language outranks one that touches one; and a gap "
-                           "whose fix is a few lines in one place outranks one "
-                           "that is a new mechanism. The tiers are not a "
-                           "difficulty ranking -- Priority 3 holds the largest "
-                           "hole, and it is last because closing it is writing "
-                           "patterns family by family."),
+    "gaplist_fix_prefix": "what closed it:",
+    "gaplist_order_head": "The order they were closed in",
+    "gaplist_order_note": ("Three criteria decided the order: how much was "
+                           "lost, how many languages it touched, and what it "
+                           "cost to close. A gap that loses a whole file "
+                           "outranks a gap that loses one shape; a gap that "
+                           "touches every language outranks one that touches "
+                           "one; and a gap whose fix is a few lines in one "
+                           "place outranks one that is a new mechanism. The "
+                           "tiers are not a difficulty ranking -- the largest "
+                           "hole is in the last tier, because closing it is "
+                           "writing patterns family by family."),
     "gaplist_notclaim_head": "What this list does not claim",
-    "gaplist_notclaim": ("It does not claim that the fix is cheap. \"A few "
-                         "lines\" is a guess until somebody tries it, and the "
-                         "order says which gap to try first, not which one will "
-                         "be finished first. It does not claim anything about "
-                         "the languages that were not re-measured: the matrix "
-                         "is one measurement, and a gap can appear in a "
-                         "language whose row looks clean. The engine-level "
-                         "gaps (G1 to G13) are not repeated here; they live in "
+    "gaplist_notclaim": ("It does not claim that closing a gap was cheap. The cost "
+                         "column says what was lost, not what the fix took: the fixes "
+                         "here ranged from one accessor method to a new staging step "
+                         "in the front end. It does not claim anything about the "
+                         "languages that were not re-measured: the matrix is one "
+                         "measurement, and a gap can appear in a language whose row "
+                         "looks clean. The engine-level gaps (G1 to G13) are not "
+                         "repeated here; they live in "
                          "[`ENGINE-GAP-ANALYSIS.md`](ENGINE-GAP-ANALYSIS.md), "
                          "which is where the worklist of the engine itself is."),
     "repro_title": "## Reproducing the measurement",
@@ -926,10 +993,11 @@ ZH = {
     "uncoverable_title": "## 覆盖不了的部分，以及原因",
     "uncoverable_note": ("这些不是分析的缺口，而是语料在某语言里表达不出来的限制。"),
     "uncoverable": [
-        "Scala 的跨文件用例：Scala 前端一次只编译一个文件，所以同包的兄弟 Scala 文件在分析"
-        "的那个文件里点不到名。",
-        "Scala 的真实样本：同样因为一次只编译一个文件，依赖整个工程的文件根本编译不了，"
-        "于是每个 Scala 样本都被记成「没分析」，而不是「干净」。",
+        "编译不过的文件被整份丢弃。真实样本每个只放一个文件，于是点到自己工程里"
+        "别的类型的文件过不了类型检查：Scala 编译器报「不是成员」，前端一个函数都"
+        "不产出；C# 前端报「命名空间不存在」，同样一个函数都不产出；Kotlin 的分析"
+        "API 直接抛异常。三种语言都是把文件丢掉，而不是降级分析——所以每个 Scala "
+        "样本、C# 的两个文件和 Kotlin 的两个文件都被记成「没分析」，而不是「干净」。",
         "JVM 与 .NET 之外的 SQL 家族：目录里没有给脚本语言、Go、Scala 的 SQL sink，所以这些"
         "用例是不适用，不是漏报。",
         "PHP、Go、C# 的 XSS 家族：同样，目录里没有给它们的响应写出 sink。",
@@ -940,13 +1008,13 @@ ZH = {
         "**用 TypeScript 样本改扩展名、走 ArkTS 侧车复测**得到的，文件内容逐字节未改。",
         "整目录扫描不是一个可用的测量口径：同样的样本逐个扫有发现，整目录扫却一条都没有，"
         "所以整目录口径下的「零」是扫描方式的性质，不是代码的性质。",
-        "有一个 Django 样本（`CVE-2024-42005`，116 KB 的文件）即使把每样本预算提到 420 秒"
-        "也跑不完，它被记成超时，不是记成干净。",
+        "没有样本跑不完：语料里的每个样本都在每样本 420 秒的预算内跑完，那个 116 KB 的 "
+        "Python 文件也跑完了。",
     ],
-    "gaplist_title": "## 缺口清单，以及先修哪一个",
+    "gaplist_title": "## 缺口清单，以及是什么关掉了它",
     "gaplist_note": ("前面几节说的是每种语言对那二十四个形状做到了哪一步。这一节是"
-                     "那次测量的另一半：分析现在还做不到的全部事情，每一条都附上发现它"
-                     "的那次测量，以及它们该被关掉的顺序。\n\n"
+                     "那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它"
+                     "的那次测量，以及是什么关掉了它。\n\n"
                      "这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是"
                      "不报。**目录缺口**是：该语言在目录里根本没有这条缺陷类的规则，"
                      "所以文件读得再好规则也不会触发。**语料缺口**是测量本身的洞："
@@ -956,18 +1024,19 @@ ZH = {
     "gaplist_table_head": "清单",
     "gaplist_header": ["编号", "层次", "涉及", "缺口", "代价", "怎么发现的"],
     "gaplist_key": "zh",
-    "gaplist_fix_prefix": "往哪看：",
-    "gaplist_order_head": "顺序",
+    "gaplist_fix_prefix": "是什么关掉了它：",
+    "gaplist_order_head": "关闭的顺序",
     "gaplist_order_note": ("排序看三件事：丢掉了多少、牵涉几种语言、补起来要多少代价。"
                            "丢掉整文件的缺口排在丢掉一种形状的前面；牵涉所有语言的排在"
                            "只牵涉一种的前面；改动就在一处几行的，排在需要新机制的前面。"
                            "梯队不是难度排序——优先级 3 里的是最大的洞，它排在最后是因为"
                            "补它要按家族逐个写模式。"),
     "gaplist_notclaim_head": "这份清单不声称什么",
-    "gaplist_notclaim": ("它不声称修复很便宜。「几行」在有人动手之前都只是猜测；这个"
-                         "顺序说的是先试哪一条，不是哪一条会先做完。它也不对那些没有被"
-                         "重新测量的语言作任何声称：矩阵是一次测量，缺口也可能出现在一行"
-                         "看着干净的语言里。引擎层的缺口（G1 到 G13）这里不重复，它们在"
+    "gaplist_notclaim": ("它不声称关掉一条缺口很便宜。「代价」那一栏说的是丢掉了什么，"
+                         "不是修复花了多少工夫：这里的修法从一个安全访问器方法到前端里"
+                         "新加的一个暂存步骤都有。它也不对那些没有被重新测量的语言作"
+                         "任何声称：矩阵是一次测量，缺口也可能出现在一行看着干净的"
+                         "语言里。引擎层的缺口（G1 到 G13）这里不重复，它们在"
                          "[`ENGINE-GAP-ANALYSIS.md`](../../tech/ENGINE-GAP-ANALYSIS.md)，"
                          "引擎自身的工作清单在那里。"),
     "repro_title": "## 怎么复现",

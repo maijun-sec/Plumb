@@ -17,8 +17,8 @@
 | 语言 | 命中 | 漏报 | 不适用 | 没分析 | 用例数 |
 |---|---|---|---|---|---|
 | Java | 24 | 0 | 0 | 0 | 24 |
-| Kotlin | 20 | 4 | 0 | 0 | 24 |
-| Scala | 14 | 8 | 0 | 2 | 24 |
+| Kotlin | 24 | 0 | 0 | 0 | 24 |
+| Scala | 23 | 1 | 0 | 0 | 24 |
 | Python | 22 | 0 | 2 | 0 | 24 |
 | PHP | 22 | 0 | 2 | 0 | 24 |
 | TypeScript | 23 | 0 | 1 | 0 | 24 |
@@ -39,7 +39,7 @@
 
 ### Kotlin
 
-20/4 例命中，0 例漏报，0 例不适用，24 例没分析。
+24/0 例命中，0 例漏报，0 例不适用，24 例没分析。
 
 缺口：
 
@@ -54,7 +54,7 @@
 
 ### Scala
 
-14/8 例命中，0 例漏报，2 例不适用，24 例没分析。
+23/1 例命中，0 例漏报，0 例不适用，24 例没分析。
 
 缺口：
 
@@ -152,14 +152,14 @@
 
 | 语言 | CVE | 文件数 | 数据流发现 | 规则 |
 |---|---|---|---|---|
-| ArkTS | CVE-2024-46982 | 1 | 335 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| ArkTS | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | ArkTS | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-13437 | 1 | 20 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-log-injection |
+| ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2025-49223 | 1 | 0 | - |
 | ArkTS | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-66456 | 1 | 0 | - |
+| ArkTS | CVE-2025-66456 | 1 | 98 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
 | C# | CVE-2024-0057 | 6 | 31 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-null-deref-from-return |
 | C# | CVE-2024-29857 | 1 | 174 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
@@ -169,58 +169,58 @@
 | C# | CVE-2024-45302 | 2 | 4 | dfa-controlflow-uncaught-throw |
 | C# | CVE-2024-48510 | 1 | 35 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Go | CVE-2024-24786 | 3 | 134 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2024-29902 | 1 | 0 | - |
+| Go | CVE-2024-29902 | 10 | 51 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Go | CVE-2024-45337 | 2 | 40 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| Go | CVE-2025-22869 | 2 | 61 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2025-58058 | 2 | 10 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| Go | CVE-2025-22869 | 2 | 62 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Go | CVE-2025-58058 | 2 | 11 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | Java | CVE-2024-12798 | 2 | 6 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-security-literal-sourced-generic |
 | Java | CVE-2024-12801 | 1 | 15 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-security-literal-sourced-generic |
 | Java | CVE-2024-25710 | 1 | 90 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2024-26308 | 1 | 19 | dfa-style-numeric-conversion, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
-| Java | CVE-2024-34750 | 2 | 443 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Java | CVE-2024-34750 | 2 | 440 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2024-47554 | 1 | 47 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
-| Java | CVE-2024-52316 | 1 | 97 | dfa-controlflow-uncaught-throw, dfa-security-literal-sourced-generic, dfa-style-empty-catch-block |
-| Java | CVE-2025-24813 | 1 | 441 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Java | CVE-2025-52520 | 1 | 313 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Java | CVE-2024-52316 | 1 | 94 | dfa-controlflow-uncaught-throw, dfa-security-literal-sourced-generic, dfa-style-empty-catch-block |
+| Java | CVE-2025-24813 | 1 | 436 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Java | CVE-2025-52520 | 1 | 289 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-55039 | 1 | 14 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| JavaScript | CVE-2024-12905 | 1 | 3 | dfa-boundary-array-out-of-bounds, dfa-taint-null-deref-from-return, dfa-taint-unchecked-array-index |
+| JavaScript | CVE-2024-12905 | 1 | 4 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2024-37890 | 2 | 107 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
-| JavaScript | CVE-2024-43799 | 1 | 18 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
+| JavaScript | CVE-2024-37890 | 2 | 135 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| JavaScript | CVE-2024-43799 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
 | JavaScript | CVE-2024-45590 | 1 | 9 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2025-13158 | 4 | 8 | dfa-taint-unchecked-array-index |
-| JavaScript | CVE-2025-23084 | 1 | 161 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
+| JavaScript | CVE-2025-13158 | 4 | 133 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2025-23084 | 1 | 181 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-7783 | 1 | 1 | dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2026-107723 | 1 | 15 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | Kotlin | CVE-2024-49580 | 1 | 0 | - |
 | Kotlin | CVE-2025-29904 | 1 | 43 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Kotlin | CVE-2026-108714 | 2 | 11 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Kotlin | CVE-2026-108714 | 2 | 12 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | Kotlin | CVE-2026-129482 | 1 | 0 | - |
 | Kotlin | CVE-2026-68762 | 1 | 16 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| PHP | CVE-2024-50345 | 1 | 0 | - |
+| PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-51058 | 1 | 0 | - |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
 | PHP | CVE-2024-56519 | 1 | 0 | - |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
-| PHP | CVE-2025-27515 | 1 | 0 | - |
-| PHP | CVE-2025-64500 | 1 | 0 | - |
+| PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
+| PHP | CVE-2025-64500 | 1 | 143 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2026-108082 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2024-34064 | 1 | 97 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Python | CVE-2024-34069 | 2 | 63 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Python | CVE-2024-42005 | 1 | 0 | - |
+| Python | CVE-2024-42005 | 1 | 478 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | Python | CVE-2024-45230 | 1 | 52 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2024-47081 | 1 | 109 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2024-49766 | 1 | 12 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | Python | CVE-2024-56326 | 1 | 17 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
-| Python | CVE-2024-6345 | 1 | 0 | - |
+| Python | CVE-2024-6345 | 1 | 148 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2024-8309 | 2 | 31 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| Python | CVE-2025-53643 | 2 | 187 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
+| Python | CVE-2025-53643 | 2 | 188 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2025-54121 | 1 | 60 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2025-8869 | 1 | 53 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | Scala | CVE-2025-66518 | 1 | 0 | - |
@@ -228,32 +228,31 @@
 | Scala | CVE-2026-46682 | 1 | 0 | - |
 | Scala | CVE-2026-52680 | 1 | 0 | - |
 | Scala | CVE-2026-62391 | 2 | 0 | - |
-| TypeScript | CVE-2024-46982 | 1 | 335 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| TypeScript | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | TypeScript | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| TypeScript | CVE-2025-13437 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-log-injection |
+| TypeScript | CVE-2025-13437 | 1 | 27 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | TypeScript | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-49223 | 1 | 0 | - |
 | TypeScript | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
-| TypeScript | CVE-2025-66456 | 1 | 0 | - |
+| TypeScript | CVE-2025-66456 | 1 | 105 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
 
 ## 覆盖不了的部分，以及原因
 
 这些不是分析的缺口，而是语料在某语言里表达不出来的限制。
 
-- Scala 的跨文件用例：Scala 前端一次只编译一个文件，所以同包的兄弟 Scala 文件在分析的那个文件里点不到名。
-- Scala 的真实样本：同样因为一次只编译一个文件，依赖整个工程的文件根本编译不了，于是每个 Scala 样本都被记成「没分析」，而不是「干净」。
+- 编译不过的文件被整份丢弃。真实样本每个只放一个文件，于是点到自己工程里别的类型的文件过不了类型检查：Scala 编译器报「不是成员」，前端一个函数都不产出；C# 前端报「命名空间不存在」，同样一个函数都不产出；Kotlin 的分析API 直接抛异常。三种语言都是把文件丢掉，而不是降级分析——所以每个 Scala 样本、C# 的两个文件和 Kotlin 的两个文件都被记成「没分析」，而不是「干净」。
 - JVM 与 .NET 之外的 SQL 家族：目录里没有给脚本语言、Go、Scala 的 SQL sink，所以这些用例是不适用，不是漏报。
 - PHP、Go、C# 的 XSS 家族：同样，目录里没有给它们的响应写出 sink。
 - C# 里只声明类型、一个方法都没有的文件不产生任何函数，于是被记成「没分析」而不是「干净」；所以 C# 的 holder 用例声明了一个方法。
 - ArkTS 没有自己的公开 CVE：OpenHarmony 2024-2026 的披露点名的是 C/C++ 组件，唯一涉及 ArkTS 层的组件也没有可取的 `.ets` 缺陷文件。所以 ArkTS 的读数是**用 TypeScript 样本改扩展名、走 ArkTS 侧车复测**得到的，文件内容逐字节未改。
 - 整目录扫描不是一个可用的测量口径：同样的样本逐个扫有发现，整目录扫却一条都没有，所以整目录口径下的「零」是扫描方式的性质，不是代码的性质。
-- 有一个 Django 样本（`CVE-2024-42005`，116 KB 的文件）即使把每样本预算提到 420 秒也跑不完，它被记成超时，不是记成干净。
+- 没有样本跑不完：语料里的每个样本都在每样本 420 秒的预算内跑完，那个 116 KB 的 Python 文件也跑完了。
 
-## 缺口清单，以及先修哪一个
+## 缺口清单，以及是什么关掉了它
 
-前面几节说的是每种语言对那二十四个形状做到了哪一步。这一节是那次测量的另一半：分析现在还做不到的全部事情，每一条都附上发现它的那次测量，以及它们该被关掉的顺序。
+前面几节说的是每种语言对那二十四个形状做到了哪一步。这一节是那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它的那次测量，以及是什么关掉了它。
 
 这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是不报。**目录缺口**是：该语言在目录里根本没有这条缺陷类的规则，所以文件读得再好规则也不会触发。**语料缺口**是测量本身的洞：样本或用例没有表达出那个形状，补上它改的是数字而不是引擎。三者里最糟的是前端根本读不了的文件——那个文件什么都不贡献，看起来却像是干净的。
 
@@ -261,98 +260,98 @@
 
 | 编号 | 层次 | 涉及 | 缺口 | 代价 | 怎么发现的 |
 |---|---|---|---|---|---|
-| **L1** | 引擎 | 所有语言 | 指向求解器的容器事实空间无界增长 | 扫描永远跑不完，或者直接 `OutOfMemoryError` | 对卡住的扫描取线程栈，再用十四个探针把触发条件收窄到：一个递归函数既分配数组，又往对象的动态键上写——只有数组分支时十秒内跑完，只有动态键写入时十秒内跑完，两个都有就永远跑不完 |
-| **L2** | 前端 | Kotlin | 表达式位置的 `return` 让前端把整个文件丢掉 | 文件根本没被分析，什么都不贡献 | 一个二十四行的探针，以及一个只因为这个原因就被丢掉文件的真实样本 |
-| **L3** | 前端 | Scala | 同项目的兄弟 Scala 文件没有和被分析的文件一起编译 | 文件编译不过，于是没被分析：五个 Scala 样本和两条跨文件用例全丢 | 五个 Scala 样本与那两条跨文件用例 |
-| **L4** | 前端 | C# | 工程的编译输入没有被捕获 | 引用了兄弟命名空间的文件不被分析 | 一个真实样本，以及引擎自己关于引用程序集、预处理符号、语言版本与可空上下文的警告 |
-| **L5** | 前端 | Kotlin | lambda 自己的形参在调用点没有绑定 | 当值用的回调什么也不报 | 该用例与三个探针；TypeScript 与 ArkTS 已经有这个形状，所以配方是现成的 |
-| **L6** | 前端 | Kotlin | 先声明、在分支里赋值的 `val` 丢掉污点 | 分支形状什么也不报 | 该用例，以及一个用 `var`、确实会报的探针 |
-| **L7** | 前端 | Kotlin、Scala | 外层类的属性，在一个方法里写、另一个方法里读，污点带不过去 | setter/reader 这一对什么也不报 | 两个用例与四个探针：同一个方法里会报、本地对象也会报，跨两个方法不会 |
-| **L8** | 前端 | Kotlin、Scala | 数组字面量的长度没有被记下来 | 常量越界规则什么也不报 | 两个用例与两个探针：`intArrayOf(1,2,3)` 与 `arrayOf(1,2,3)` 都不带长度 |
-| **L9** | 前端 | Scala | 集合的污点到不了从它里面读出来的元素 | 列表元素与 map 值这两种形状什么也不报 | 两个用例与一个探针：被污染列表的 `items(0)` 到不了任何 sink |
-| **L10** | 引擎 | TypeScript、ArkTS | checker 在一个接收者类型未知的调用上抛异常 | 整个检查在该函数上被跳过，而且是静默的 | 一个真实样本：引擎记下了异常，而那个文件什么也没报；同一个样本走ArkTS 侧车同样什么也没报 |
-| **L11** | 规则目录 | Scala | 环境变量污点源没有 Scala 文件能命中的形状 | 三条域敏感用例没有污点可带，所以分支本身从没被测过 | 三个用例与两个探针：`System.getenv` 与 `sys.env.get` 都不是源 |
-| **L12** | 引擎 | Scala | 数组越界规则在 Scala 的数组访问上不触发 | 污点下标这种形状什么也不报 | 该用例与一个探针：带污点的下标访问数组，一条发现都没有 |
-| **L13** | 规则目录 | 六种语言与 C# | sink 目录是按 JVM 写的 | 有二十个缺陷家族在七个非 JVM 语言里一个都没有被看着，C# 少七十个里的二十九个 | 数目录里各家族的 `languages:` 列表：JVM 三兄弟拿到七十个家族里的六十六个，其余语言拿到四十四到四十六，C# 拿到四十一个 |
-| **L14** | 前端 | PHP | 接收者的类型解析不出来，被调方的 owner 退化成「代码所在的类」 | 调用被归到错的 owner 上，文件被标成降级 | 两个真实样本：每一个都为若干处调用记下了这次降级 |
-| **L15** | 前端 | PHP | PHP 侧车解析不了九百 KB 的文件 | 文件不被分析 | 两个真实样本：侧车在文件内部报了一个语法错误 |
-| **L16** | 语料 | Go | 有一个样本只采到了模块文件，没采到源码 | 那个读数说的是采集，不是分析 | 样本目录盘点：该样本只有一个 `go.mod`，没有 `.go` 文件 |
+| **L1** | 引擎 | 所有语言 | 指向分析求解器的容器事实无界增长 | 扫描跑不完，或者死于 `OutOfMemoryError` | 一次卡住的扫描的线程栈，以及十四个探针：触发条件被收窄到「递归 + 分配数组 + 往对象的动态键写入」三者同时成立——只保留数组分支十秒内跑完，只保留动态键写入十秒内跑完，两者同时成立则跑不完 |
+| **L2** | 前端 | Kotlin | 表达式位置的 `return` 让前端丢掉整个文件 | 文件根本没被分析，什么都不贡献 | 一个二十四行的探针，以及一个只有这一个文件被丢掉的真实样本 |
+| **L3** | 前端 | Scala | 同级 Scala 文件没有和被分析的文件一起编译 | 文件编译不过，于是没被分析：五个 Scala 样本与两个跨文件用例全丢 | 五个 Scala 样本与两个跨文件用例 |
+| **L4** | 前端 | C# | 工程的编译输入没有被捕获 | 点名兄弟命名空间的文件不被分析 | 一个真实样本，以及引擎自己关于引用程序集、预处理符号、语言版本与可空上下文的那条警告 |
+| **L5** | 前端 | Kotlin | lambda 自己的形参在调用点没有绑定 | 作为值传下去的回调什么也不报 | 那个用例与三个探针；TypeScript 与 ArkTS 已经有这个形状，配方现成 |
+| **L6** | 前端 | Kotlin | 先声明、在分支里赋值的 `val` 丢了污点 | 那种分支形状什么也不报 | 那个用例，以及一个用 `var` 且确实会报的探针 |
+| **L7** | 前端 | Kotlin、Scala | 外层类的属性在一个方法里写、在另一个方法里读时，污点带不过去 | 那一对 setter/reader 什么也不报 | 两个用例与四个探针：同一个方法里会报，局部对象会报，跨两个方法的那一对不会 |
+| **L8** | 前端 | Kotlin、Scala | 数组字面量的长度没有被记录 | 常量越界规则什么也不报 | 两个用例与两个探针：`intArrayOf(1,2,3)` 与 `arrayOf(1,2,3)` 都没有带上长度 |
+| **L9** | 前端 | Scala | 集合的污点没有到得了从它里面读出的元素 | 列表元素与字典取值那两种形状什么也不报 | 两个用例与一个探针：被污染列表的 `items(0)` 到不了任何 sink |
+| **L10** | 引擎 | TypeScript、ArkTS | checker 在一个接收者类型未知的调用上中止 | 那个函数的这项检查被整个跳过，而且没有别的动静 | 一个真实样本：引擎记下异常，文件什么也不报；同一个样本走 ArkTS 侧车同样什么也不报 |
+| **L11** | 规则目录 | Scala | 环境变量污点源没有 Scala 文件能命中的形状 | 三个领域用例没有污点可带，于是那条分支本身从未被测到 | 三个用例与两个探针：`System.getenv` 与 `sys.env.get` 都不是源 |
+| **L12** | 引擎 | Scala | 数组越界规则在 Scala 的数组访问上不触发 | 被污染下标那种形状什么也不报 | 那个用例与一个探针：被污染的下标索引进数组，一条发现都没有 |
+| **L13** | 规则目录 | 六种语言与 C# | sink 目录是 JVM 形状的 | 有二十个缺陷家族在七个非 JVM 语言里一个都没有被看着，C# 更是缺了七十个里的二十九个 | 对目录里 `languages:` 列表的计数：JVM 三兄弟拿到七十个家族里的六十六个，其余拿到四十四到四十六个，C# 拿到四十一个 |
+| **L14** | 前端 | PHP | 接收者的类型解析不出来，于是被调方的 owner 退化成「代码所在的类」 | 调用被归到错的 owner 上，文件被标成降级 | 两个真实样本：每一个都把这条降级记在好几个调用点上 |
+| **L15** | 前端 | PHP | PHP 侧车解析不了一个九百 KB 的文件 | 那个文件不被分析 | 两个真实样本：侧车在文件内部报了一个语法错误 |
+| **L16** | 语料 | Go | 有一个样本采集时没有带上源文件 | 那个读数说的是采集，不是分析 | 对样本目录的盘点：那个样本只有一个 `go.mod`，没有 `.go` 文件 |
 
-### 顺序
+### 关闭的顺序
 
 排序看三件事：丢掉了多少、牵涉几种语言、补起来要多少代价。丢掉整文件的缺口排在丢掉一种形状的前面；牵涉所有语言的排在只牵涉一种的前面；改动就在一处几行的，排在需要新机制的前面。梯队不是难度排序——优先级 3 里的是最大的洞，它排在最后是因为补它要按家族逐个写模式。
 
-#### 优先级 0 —— 测量本身就是错的
+#### 先关掉的 —— 测量本身就是错的
 
-一条。成本是几分钟，在它修好之前，Go 的五个读数里有一个说的是采样方式，而不是分析本身。下面每一条都是按分析自身的行为排序的，所以这条排在最前只是因为它便宜，而且它能让数字变成真的。
+一条。成本是几分钟，在它关掉之前，Go 的五个读数里有一个说的是采样方式，而不是分析本身。下面每一条都是按分析自身的行为排序的，所以这条排在最前只是因为它便宜，而且它能让数字变成真的。
 
-- **L16** -- 有一个样本只采到了模块文件，没采到源码
+- **L16** -- 有一个样本采集时没有带上源文件
   - 那个读数说的是采集，不是分析
-  - 往哪看： 样本要重新采，采那个修复提交动过的文件
+  - 是什么关掉了它： 样本从修复提交的父提交重新采集，带上那次提交改动的非测试源码。Go 的样本行读作 5 / 5
 
-#### 优先级 1 —— 整文件丢失，或者扫描跑不完
+#### 再关掉的 —— 整文件丢失，或者扫描跑不完
 
 四条。它们排在前面的原因是：被前端丢掉的文件什么都不贡献——它不是干净的文件，是缺席的文件，而报告分不出这两者。
 
-- **L1** -- 指向求解器的容器事实空间无界增长
-  - 扫描永远跑不完，或者直接 `OutOfMemoryError`
-  - 往哪看： `AbstractArrayIndex` 只哈希下标、不哈希数组，于是所有数组的兜底单元落进同一个桶，桶被树化；容器事实空间还需要一个上限，超限必须报成「分析不完整」，而不是一直算下去
-- **L2** -- 表达式位置的 `return` 让前端把整个文件丢掉
+- **L1** -- 指向分析求解器的容器事实无界增长
+  - 扫描跑不完，或者死于 `OutOfMemoryError`
+  - 是什么关掉了它： 被调方的上下文现在只由调用点决定，不再由调用方的上下文继承而来：`PointsToSolver.calleeContext` 与 `constructionContext` 只用调用点拼上下文，这既是 1-CFA 的定义，也让递归调用在每一层到达同一个上下文。实测：三个原本150 秒超时的探针现在四到六秒收尾，用例矩阵逐条不变——229 个用例，零新增、零丢失、零变化
+- **L2** -- 表达式位置的 `return` 让前端丢掉整个文件
   - 文件根本没被分析，什么都不贡献
-  - 往哪看： 表达式路径里没有 `KtReturnExpression` 分支，所以 elvis 运算符和 `when` 分支都落到「未处理节点」上报，文件被放弃
-- **L3** -- 同项目的兄弟 Scala 文件没有和被分析的文件一起编译
-  - 文件编译不过，于是没被分析：五个 Scala 样本和两条跨文件用例全丢
-  - 往哪看： Scala 前端已经在暂存兄弟 Java 源了；兄弟 Scala 源要同样的处理
+  - 是什么关掉了它： `translateExpression` 有了 `KtReturnExpression` 分支，elvis 运算符把右侧放进它的 null 分支里降级，`when` 分支里的 `return` 按语句降级。文件被重新分析，而不是被报成解析问题
+- **L3** -- 同级 Scala 文件没有和被分析的文件一起编译
+  - 文件编译不过，于是没被分析：五个 Scala 样本与两个跨文件用例全丢
+  - 是什么关掉了它： Scala 前端把同级 Scala 源按各自的包目录暂存起来——它早就这么暂存同级 Java 源——于是调用同级 Scala 类的文件编译得出来，也被分析
 - **L4** -- 工程的编译输入没有被捕获
-  - 引用了兄弟命名空间的文件不被分析
-  - 往哪看： C# 前端要捕获引用程序集、预处理符号、语言版本与可空上下文——引擎已经把这四项都点名了
+  - 点名兄弟命名空间的文件不被分析
+  - 是什么关掉了它： `CSharpProjectDiscovery` 读工程自己的文件：预处理符号、语言版本、可空上下文与工程自己的依赖；工程自己的源也进入编译，于是点名兄弟命名空间的文件绑得上
 
-#### 优先级 2 —— 某种形状什么也不报
+#### 然后关掉的 —— 某种形状什么也不报
 
 八条。文件读了，规则没报，所以本该有的发现不见了，而扫描看起来一切正常。这一梯队内部，把便宜的目录条目排在前面，把需要新机制的形状排在后面。
 
 - **L11** -- 环境变量污点源没有 Scala 文件能命中的形状
-  - 三条域敏感用例没有污点可带，所以分支本身从没被测过
-  - 往哪看： 环境变量源需要补上 Scala 3 文件真能命中的形状
+  - 三个领域用例没有污点可带，于是那条分支本身从未被测到
+  - 是什么关掉了它： 目录带上了 Scala 前端真正发出的形状：`java.lang.System$.getenv/1` 与 `scala.sys.package$.env/0`。通用的字典读**故意**不被认领——`sys.env.get` 是 `scala.collection.MapOps.get`，把每一次字典查找都当成环境读是错的。前端自己的 owner 命名（Java 静态成员叫 `java.lang.System$`）正是这条pattern 在补偿的东西
 - **L5** -- lambda 自己的形参在调用点没有绑定
-  - 当值用的回调什么也不报
-  - 往哪看： lambda 自己的形参要在调用点绑定，调用点还要认得出 SAM 转换；前半段TypeScript 侧车有现成配方
-- **L7** -- 外层类的属性，在一个方法里写、另一个方法里读，污点带不过去
-  - setter/reader 这一对什么也不报
-  - 往哪看： 外层类属性的写与读必须在 owner 上一致，而且显式的 `this` 接收者得先被降级——今天 `this` 是个不支持的表达式
-- **L6** -- 先声明、在分支里赋值的 `val` 丢掉污点
-  - 分支形状什么也不报
-  - 往哪看： 没有初始值的 `val` 声明，必须和分支里赋值写的是同一个存储位置
-- **L8** -- 数组字面量的长度没有被记下来
+  - 作为值传下去的回调什么也不报
+  - 是什么关掉了它： 前端记住每个局部变量持有着哪个 lambda（直接持有，或经 SAM 转换持有），并在调用它的那次调用上绑定 lambda 自己的形参，于是回调体看得见那个实参
+- **L7** -- 外层类的属性在一个方法里写、在另一个方法里读时，污点带不过去
+  - 那一对 setter/reader 什么也不报
+  - 是什么关掉了它： `this` 被降级成表达式，并带上外层类的类型；字段槽的 owner 在每条路径上都是「接收者所在的类」：隐式接收者是外层类，显式接收者是它自己的类，接收者的类说不出时没有 owner。引擎按接收者的类型给字段建键，所以一个没有类型的 `this` 从不登记类级键，污点就停在方法边界上
+- **L6** -- 先声明、在分支里赋值的 `val` 丢了污点
+  - 那种分支形状什么也不报
+  - 是什么关掉了它： then 分支以一条跳到汇合点的 JUMP 收尾。没有它，这个分支会直落进 else 分支，而 else 分支的赋值在去 sink 的路上把污点盖掉——原因是分支，不是 `val` 与 `var` 的区别
+- **L8** -- 数组字面量的长度没有被记录
   - 常量越界规则什么也不报
-  - 往哪看： 数组工厂调用要把字面量的长度带进 TAC
-- **L9** -- 集合的污点到不了从它里面读出来的元素
-  - 列表元素与 map 值这两种形状什么也不报
-  - 往哪看： 集合的污点必须到得了从它里面读出来的元素
-- **L10** -- checker 在一个接收者类型未知的调用上抛异常
-  - 整个检查在该函数上被跳过，而且是静默的
-  - 往哪看： checker 遇到未知的接收者类型时应当跳过这个调用，而不是把整个函数中止掉
+  - 是什么关掉了它： 数组工厂降级成 `NEWARRAY`，尺寸操作数里带上字面量的个数——引擎正是从那里读数组长度的
+- **L9** -- 集合的污点没有到得了从它里面读出的元素
+  - 列表元素与字典取值那两种形状什么也不报
+  - 是什么关掉了它： 下标读取降级成对容器的 `ARRAYLOAD`，于是容器的污点与写进它的元素的污点都到得了读出来的那个值；集合工厂也把它构造的容器里的元素存进去
+- **L10** -- checker 在一个接收者类型未知的调用上中止
+  - 那个函数的这项检查被整个跳过，而且没有别的动静
+  - 是什么关掉了它： `TacType.classNameOrNull()`——一个 kind 安全的访问器，对不是类的类型回答null——而那三处没检查 kind 就向类型要类名的地方现在用它。动态前端解析不出类型时会把类型留成 UNKNOWN，而那次抛出过去要让整个 checker 为整个函数陪葬
 - **L12** -- 数组越界规则在 Scala 的数组访问上不触发
-  - 污点下标这种形状什么也不报
-  - 往哪看： 数组越界规则得先能命中 Scala 的数组访问
+  - 被污染下标那种形状什么也不报
+  - 是什么关掉了它： 引擎侧什么也没改：前端把引擎本来就认识的 `ARRAYLOAD` 形状给了它，既有的越界规则就在它上面开火了
 
-#### 优先级 3 —— 精度，以及目录的语言偏斜
+#### 最后关掉的 —— 精度，以及目录的语言偏斜
 
 三条。目录的偏斜是整个测量里最大的洞——有二十个缺陷家族在每一个非 JVM 语言里都没有被看着——它排在最后，是因为补它要按家族逐个写模式，而不是一次形状上的改动。
 
-- **L13** -- sink 目录是按 JVM 写的
-  - 有二十个缺陷家族在七个非 JVM 语言里一个都没有被看着，C# 少七十个里的二十九个
-  - 往哪看： 一个家族一个家族地补，先补那些在这些语言里一条模式都没有的；每个家族都要写出它缺的那些语言的形状
-- **L14** -- 接收者的类型解析不出来，被调方的 owner 退化成「代码所在的类」
+- **L13** -- sink 目录是 JVM 形状的
+  - 有二十个缺陷家族在七个非 JVM 语言里一个都没有被看着，C# 更是缺了七十个里的二十九个
+  - 是什么关掉了它： 十五个家族新增六十三条形状，每一条都是那个语言里真实存在的 API 拼写；另有五个天然单平台的家族被显式声明出来。各语言的家族数从 44 / 45 / 46 / 41 变成 53 / 55 / 54 / 49
+- **L14** -- 接收者的类型解析不出来，于是被调方的 owner 退化成「代码所在的类」
   - 调用被归到错的 owner 上，文件被标成降级
-  - 往哪看： PHP 侧车得把接收者的类型解析出来；否则那个 owner 兜底必须被如实标成损失
-- **L15** -- PHP 侧车解析不了九百 KB 的文件
-  - 文件不被分析
-  - 往哪看： PHP 侧车的解析器得扛得住这么大的文件
+  - 是什么关掉了它： PHP 侧车现在能从链式调用、从 `clone`、从不是 `$this` 的对象的属性、以及 `catch` 绑定的变量解析出接收者的类型；一个真实样本上解析不出来的调用从大约一百处降到七处，而解析出来的那部分的 owner 变成了接收者真正的类
+- **L15** -- PHP 侧车解析不了一个九百 KB 的文件
+  - 那个文件不被分析
+  - 是什么关掉了它： 侧车的预处理器现在会跳过注释——它的引号扫描器把 `// the user's rights` 里的撇号当成字符串开头，之后的一切都被改写成了一个作者没写过的文件——而文件仍然解析不了时，解析器会被要求恢复。那个九百 KB 的文件给出 422 个函数，而不是被丢掉
 
 ### 这份清单不声称什么
 
-它不声称修复很便宜。「几行」在有人动手之前都只是猜测；这个顺序说的是先试哪一条，不是哪一条会先做完。它也不对那些没有被重新测量的语言作任何声称：矩阵是一次测量，缺口也可能出现在一行看着干净的语言里。引擎层的缺口（G1 到 G13）这里不重复，它们在[`ENGINE-GAP-ANALYSIS.md`](../../tech/ENGINE-GAP-ANALYSIS.md)，引擎自身的工作清单在那里。
+它不声称关掉一条缺口很便宜。「代价」那一栏说的是丢掉了什么，不是修复花了多少工夫：这里的修法从一个安全访问器方法到前端里新加的一个暂存步骤都有。它也不对那些没有被重新测量的语言作任何声称：矩阵是一次测量，缺口也可能出现在一行看着干净的语言里。引擎层的缺口（G1 到 G13）这里不重复，它们在[`ENGINE-GAP-ANALYSIS.md`](../../tech/ENGINE-GAP-ANALYSIS.md)，引擎自身的工作清单在那里。
 
 ## 怎么复现
 
