@@ -581,6 +581,7 @@ public final class GuardTracker {
     guardsPendingFalseEdge.clear();
     activeFalseEdgeGuards.clear();
     guardsByPosition.clear();
+    falseEdgeGuardsByPosition.clear();
   }
 
   /**
@@ -733,6 +734,20 @@ public final class GuardTracker {
   private final Map<Integer, java.util.List<Guard>> guardsByPosition = new HashMap<>();
 
   /**
+   * The FALSE-edge facts in force at each instruction position, keyed by the instruction's index.
+   *
+   * <p>The false-edge table itself is keyed by LABEL and never retires: a fact proved on a branch's
+   * false edge stays true for the rest of the function, which is right for the code that FOLLOWS
+   * the branch and wrong for a SIBLING arm that the branch's false edge does not reach.
+   *
+   * <p>Snapshotting it per position is what makes the difference. The engine walks the function's
+   * blocks in reverse post-order, and that order visits a branch's false arm BEFORE the true arm's
+   * terminator — so a tracker that is fed in walk order hands the false-edge fact to the true arm,
+   * and a division by zero that the true arm performs deterministically goes unreported.
+   */
+  private final Map<Integer, java.util.List<Guard>> falseEdgeGuardsByPosition = new HashMap<>();
+
+  /**
    * Record the guards in force at the instruction at {@code index}.
    *
    * <p>Called by the engine's guard pre-pass, once per instruction, BEFORE the instruction is
@@ -742,6 +757,7 @@ public final class GuardTracker {
    */
   public void recordPosition(int index) {
     guardsByPosition.put(index, new java.util.ArrayList<>(activeGuards));
+    falseEdgeGuardsByPosition.put(index, falseEdgeGuards());
   }
 
   /**
@@ -753,6 +769,36 @@ public final class GuardTracker {
   public java.util.List<Guard> guardsAt(int index) {
     java.util.List<Guard> guards = guardsByPosition.get(index);
     return guards == null ? java.util.List.of() : guards;
+  }
+
+  /**
+   * The FALSE-edge facts in force at the instruction at {@code index}.
+   *
+   * <p>A false-edge fact says what the branch's condition does NOT hold on that edge: the code
+   * after {@code if (data == 0) { return 0; }} is reached with {@code data != 0}, and the fact
+   * belongs to that code and not to the arm the branch tested.
+   *
+   * @param index the instruction's index in the function
+   * @return the false-edge facts there, or an empty list when the position was not recorded
+   */
+  public java.util.List<Guard> falseEdgeGuardsAt(int index) {
+    java.util.List<Guard> guards = falseEdgeGuardsByPosition.get(index);
+    return guards == null ? java.util.List.of() : guards;
+  }
+
+  /**
+   * Every false-edge fact the tracker holds right now, across all labels.
+   *
+   * <p>This is the function-wide union, and it is NOT path-scoped: a fact proved on one branch's
+   * false edge says nothing about a sibling arm. A caller that needs the facts in force at one
+   * point reads {@link #falseEdgeGuardsAt(int)} instead.
+   */
+  public java.util.List<Guard> falseEdgeGuards() {
+    java.util.List<Guard> out = new java.util.ArrayList<>();
+    for (java.util.List<Guard> gs : activeFalseEdgeGuards.values()) {
+      out.addAll(gs);
+    }
+    return out;
   }
 
   /** Whether any position was recorded at all. */
@@ -1485,7 +1531,31 @@ public final class GuardTracker {
    * active).
    */
   public boolean isGuardedByIncludingDerived(TacOperand.TacVar var, BinaryOperator op) {
-    if (isGuardedBy(var, op)) return true;
+    return isGuardedByIncludingDerived(activeGuards(), var, op);
+  }
+
+  /**
+   * Is {@code var} guarded by {@code op}, given the guards that are in force at a point?
+   *
+   * <p>The same question as {@link #isGuardedByIncludingDerived(TacOperand.TacVar,
+   * BinaryOperator)}, asked about a SET of guards instead of the tracker's live state. A checker
+   * that reads the engine's position-indexed snapshot passes the guards in force at the sink, and
+   * gets an answer about the path that reaches the sink.
+   *
+   * @param guardsInForce the guards in force at the point
+   * @param var the variable
+   * @param op the comparison the guard has to state
+   * @return true when the variable is guarded by that comparison there
+   */
+  public boolean isGuardedByIncludingDerived(
+      java.util.List<Guard> guardsInForce, TacOperand.TacVar var, BinaryOperator op) {
+    if (guardsInForce == null || var == null || op == null) return false;
+    for (Guard g : guardsInForce) {
+      if (g == null) continue;
+      if (!g.boundedVar().equals(var)) continue;
+      if (!g.isNumeric()) continue;
+      if (g.op() == op) return true;
+    }
     java.util.List<Guard> dgs = derivedGuards.get(var);
     if (dgs == null) return false;
     for (Guard g : dgs) {
@@ -1520,9 +1590,31 @@ public final class GuardTracker {
    * array.
    */
   public boolean isIndexProvenInRange(TacOperand.TacVar index, TacOperand.TacVar array) {
+    return isIndexProvenInRange(activeGuards(), falseEdgeBoundsFor(index), index, array);
+  }
+
+  /**
+   * Is the index proven to be a valid position in the array, given the guards in force at a point?
+   *
+   * <p>The same question as {@link #isIndexProvenInRange(TacOperand.TacVar, TacOperand.TacVar)},
+   * asked about the guards that are in force at a POINT instead of the tracker's live state. The
+   * two bounds a valid position needs are read from the given sets: the guards in force and the
+   * false-edge facts in force.
+   *
+   * @param guardsInForce the guards in force at the point
+   * @param falseEdgeInForce the false-edge facts in force at the point
+   * @param index the index the program uses
+   * @param array the array the index goes into
+   * @return true when the index is proven to be inside the array there
+   */
+  public boolean isIndexProvenInRange(
+      java.util.List<Guard> guardsInForce,
+      java.util.List<Guard> falseEdgeInForce,
+      TacOperand.TacVar index,
+      TacOperand.TacVar array) {
     if (index == null) return false;
-    if (!hasLowerBound(index)) return false;
-    return hasUpperBoundAgainst(index, array);
+    if (!hasLowerBound(guardsInForce, falseEdgeInForce, index)) return false;
+    return hasUpperBoundAgainst(guardsInForce, falseEdgeInForce, index, array);
   }
 
   /**
@@ -1532,40 +1624,48 @@ public final class GuardTracker {
    * expressed with a different operator.
    */
   public boolean hasLowerBound(TacOperand.TacVar var) {
+    return hasLowerBound(activeGuards(), falseEdgeBoundsFor(var), var);
+  }
+
+  /**
+   * Is {@code var} proven to be non-negative, given the guards in force at a point?
+   *
+   * <p>The same question as {@link #hasLowerBound(TacOperand.TacVar)}, asked about a SET of guards
+   * instead of the tracker's live state.
+   *
+   * @param guardsInForce the guards in force at the point
+   * @param falseEdgeInForce the false-edge facts in force at the point
+   * @param var the variable
+   * @return true when the variable is proven to be non-negative there
+   */
+  private boolean hasLowerBound(
+      java.util.List<Guard> guardsInForce,
+      java.util.List<Guard> falseEdgeInForce,
+      TacOperand.TacVar var) {
     if (var == null) return false;
-    for (Guard g : activeGuards) {
+    for (Guard g : guardsInForce) {
       if (!g.boundedVar().equals(var)) continue;
-      if (!g.isNumeric()) continue;
-      if (g.op() == BinaryOperator.GE && isNonNegativeLiteral(g.literalDescription())) return true;
-      if (g.op() == BinaryOperator.GT && isAtLeastMinusOneLiteral(g.literalDescription()))
-        return true;
+      if (isNonNegativeBound(g)) return true;
     }
-    // A bound proved on a branch's FALSE edge counts too.
-    //
-    // The false-edge table is not only about excluded values. The early-return idiom proves a
-    // RANGE on the path the code actually takes:
-    //
-    //     if (index < 0 || index > 2) { return null; }
-    //     return arr[index];              // index is in [0,2] here
-    //
-    // That fact lives on the false edge -- the branch's true edge proves nothing, because a
-    // disjunction being true implies only that one arm is true -- and it is the range queries
-    // that need it.
-    for (Guard g : falseEdgeBoundsFor(var)) {
-      if (!g.isNumeric()) continue;
-      if (g.op() == BinaryOperator.GE && isNonNegativeLiteral(g.literalDescription())) return true;
-      if (g.op() == BinaryOperator.GT && isAtLeastMinusOneLiteral(g.literalDescription()))
-        return true;
+    for (Guard g : falseEdgeInForce) {
+      if (!g.boundedVar().equals(var)) continue;
+      if (isNonNegativeBound(g)) return true;
     }
     // A derived guard carries the bound through arithmetic (e.g. `idx = pos - 3` under `pos >= 3`).
     java.util.List<Guard> dgs = derivedGuards.get(var);
     if (dgs == null) return false;
     for (Guard g : dgs) {
-      if (!g.isNumeric()) continue;
-      if (g.op() == BinaryOperator.GE && isNonNegativeLiteral(g.literalDescription())) return true;
-      if (g.op() == BinaryOperator.GT && isAtLeastMinusOneLiteral(g.literalDescription()))
-        return true;
+      if (isNonNegativeBound(g)) return true;
     }
+    return false;
+  }
+
+  /** Does the guard say that its variable cannot be negative? */
+  private static boolean isNonNegativeBound(Guard g) {
+    if (g == null || !g.isNumeric()) return false;
+    if (g.op() == BinaryOperator.GE && isNonNegativeLiteral(g.literalDescription())) return true;
+    if (g.op() == BinaryOperator.GT && isAtLeastMinusOneLiteral(g.literalDescription()))
+      return true;
     return false;
   }
 
@@ -1643,17 +1743,39 @@ public final class GuardTracker {
    * unknown array.
    */
   public boolean hasUpperBoundAgainst(TacOperand.TacVar var, TacOperand.TacVar array) {
+    return hasUpperBoundAgainst(activeGuards(), falseEdgeBoundsFor(var), var, array);
+  }
+
+  /**
+   * Is {@code var} bounded above by the length of {@code array}, given the guards in force at a
+   * point?
+   *
+   * <p>The same question as {@link #hasUpperBoundAgainst(TacOperand.TacVar, TacOperand.TacVar)},
+   * asked about a SET of guards instead of the tracker's live state.
+   *
+   * @param guardsInForce the guards in force at the point
+   * @param falseEdgeInForce the false-edge facts in force at the point
+   * @param var the variable
+   * @param array the array whose length bounds it
+   * @return true when the variable is bounded by that array's length there
+   */
+  private boolean hasUpperBoundAgainst(
+      java.util.List<Guard> guardsInForce,
+      java.util.List<Guard> falseEdgeInForce,
+      TacOperand.TacVar var,
+      TacOperand.TacVar array) {
     if (var == null) return false;
     // The array must be known, and it must be the array the bound was measured against. A bound
     // against an unidentified array cannot be transferred to the array being indexed.
     if (array == null) return false;
     // A bound proved on a branch's FALSE edge counts here as well -- see hasLowerBound.
-    for (Guard g : falseEdgeBoundsFor(var)) {
+    for (Guard g : falseEdgeInForce) {
+      if (!g.boundedVar().equals(var)) continue;
       if (!g.isArrayLengthBound()) continue;
       if (!array.equals(g.boundArray())) continue;
       if (g.op() == BinaryOperator.LT || g.op() == BinaryOperator.LE) return true;
     }
-    for (Guard g : activeGuards) {
+    for (Guard g : guardsInForce) {
       if (!g.boundedVar().equals(var)) continue;
       if (!g.isArrayLengthBound()) continue;
       if (!array.equals(g.boundArray())) continue;
@@ -1669,7 +1791,7 @@ public final class GuardTracker {
     // `index <= 2` against a length-3 array says nothing about a length-2 one.
     Long length = knownArrayLengths.get(array);
     if (length == null) return false;
-    for (Guard g : falseEdgeBoundsFor(var)) {
+    for (Guard g : falseEdgeInForce) {
       if (!g.isNumeric()) continue;
       if (!g.boundedVar().equals(var)) continue;
       Long bound = parseLiteral(g.literalDescription());
@@ -1686,9 +1808,9 @@ public final class GuardTracker {
       }
       if (effective < length) return true;
     }
-    for (Guard g : activeGuards) {
-      if (!g.boundedVar().equals(var)) continue;
+    for (Guard g : guardsInForce) {
       if (!g.isNumeric()) continue;
+      if (!g.boundedVar().equals(var)) continue;
       Long bound = parseLiteral(g.literalDescription());
       if (bound == null) continue;
       long effective;
