@@ -590,10 +590,13 @@ public final class KotlinTacFrontend implements TacFrontend {
     KotlinTacTranslator translator = newTranslator(kaSession);
     TacOperand value = translator.lowerInitializer(initializer, builder);
     if (value != null) {
+      // The receiver carries the class the field belongs to: the engine keys a field by the
+      // class of its receiver, and a receiver with no type names no class at all. The owner
+      // and the receiver's type therefore name the same class.
       builder.emit(
           TacInstruction.builder(TacInstruction.Kind.FIELDSTORE)
               .dest(value)
-              .lhs1(new TacOperand.TacVar("this", TacType.UNKNOWN, false))
+              .lhs1(new TacOperand.TacVar("this", TacType.ofClass(fileClass), false))
               .fieldName(propertyName)
               .ownerType(fileClass)
               .build());

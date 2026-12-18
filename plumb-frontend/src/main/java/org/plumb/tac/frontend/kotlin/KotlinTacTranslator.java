@@ -213,6 +213,39 @@ final class KotlinTacTranslator {
   private int lambdaCounter;
 
   /**
+   * The lambda each local of the function being lowered holds, by the local's name.
+   *
+   * <p><b>WHY THE FRONT END KEEPS THIS.</b> A lambda's OWN parameters are bound where the lambda is
+   * CALLED, not where it is written: {@code action.accept(cmd)} is the call that gives the lambda's
+   * {@code value} parameter the value {@code cmd}. The front end cannot see that call from inside
+   * the lambda, so it has to remember which local holds which lambda -- and then bind the
+   * parameters when it lowers the call.
+   *
+   * <p>The map is per SCOPE: a lambda's body is a scope of its own, so the map is swapped while a
+   * lambda's body is lowered, exactly like {@link #locals}.
+   */
+  private Map<String, KtLambdaExpression> localLambdas = new HashMap<>();
+
+  /**
+   * The function every lambda the function being lowered contains was lifted into.
+   *
+   * <p>Keyed by the lambda itself. A PSI element's identity is its own, so two different lambdas
+   * are two different keys even when they look the same.
+   */
+  private final Map<KtLambdaExpression, LambdaBinding> liftedLambdas = new HashMap<>();
+
+  /**
+   * A lambda that was lifted into a function of its own.
+   *
+   * @param functionName the name of the function the body was lifted into
+   * @param arity the function's arity: the captures plus the parameters the lambda declares
+   * @param captureNames the names the lambda captures from the enclosing scope
+   * @param ownParameterCount the number of parameters the lambda declares itself
+   */
+  private record LambdaBinding(
+      String functionName, int arity, List<String> captureNames, int ownParameterCount) {}
+
+  /**
    * A counter that gives every expanded scope its own suffix.
    *
    * <p>The suffix is what keeps two locals with the same source name apart. The TAC's variable
@@ -391,12 +424,110 @@ final class KotlinTacTranslator {
   }
 
   /**
-   * The {@code ownerType} a field access in the function being lowered carries.
+   * The identity of the class the function being lowered belongs to, as a field's owner names it.
    *
-   * @return the owning class's FQN, or {@code null} when the front end did not resolve one
+   * <p>It is the class's fully qualified name when the front end resolved one, and its short name
+   * otherwise. The FQN is the better identity -- two classes with the same short name in different
+   * packages are two classes -- but a short name is better than no name at all.
+   *
+   * @return the class's identity, or {@code null} when the function has no class
    */
-  private String ownerType() {
-    return enclosingClassFqn;
+  private String enclosingClassOwner() {
+    if (enclosingClassFqn != null && !enclosingClassFqn.isEmpty()) {
+      return enclosingClassFqn;
+    }
+    return currentEnclosingClass;
+  }
+
+  /**
+   * The type of the implicit {@code this} receiver: the class the function belongs to.
+   *
+   * <p><b>WHY THE RECEIVER CARRIES THE CLASS.</b> The engine keys a field by the class of its
+   * receiver -- the receiver's TYPE, not its name -- so a {@code this} with no type names no class
+   * at all, and a field written in one method and read in another was never connected: the two
+   * sides had no class in common, and the taint stopped at the method boundary. The engine asks the
+   * front end for it ("the receiver carries the class it is an instance of"), and the Java front
+   * end states it the same way: {@code TacType.ofClass(theClass)}.
+   *
+   * <p><b>WHY THE SHORT NAME.</b> The receiver's type says which class the receiver is an instance
+   * of, and the engine compares it with the class the function belongs to -- the function's
+   * enclosing class, which is the short name. A receiver typed with the fully qualified name would
+   * name the same class under a different spelling, and the two would not match. The Java front end
+   * types its {@code this} the same way.
+   *
+   * @return the receiver's type, or {@link TacType#UNKNOWN} when the function has no class
+   */
+  private TacType thisReceiverType() {
+    String name = currentEnclosingClass;
+    if (name == null || name.isEmpty()) {
+      name = enclosingClassFqn;
+    }
+    if (name == null || name.isEmpty()) {
+      return TacType.UNKNOWN;
+    }
+    return TacType.ofClass(name);
+  }
+
+  /**
+   * The class a field slot belongs to.
+   *
+   * <p><b>THE RULE.</b> A field slot belongs to the class of its RECEIVER, and to nothing else. The
+   * receiver says which object the field is read from or written to; the class says whose field it
+   * is:
+   *
+   * <ul>
+   *   <li>The implicit receiver -- {@code this} -- is the object the function belongs to, so the
+   *       slot belongs to the enclosing class.
+   *   <li>An explicit receiver -- {@code box.cmd} -- is an object of ITS class, so the slot belongs
+   *       to that class.
+   * </ul>
+   *
+   * <p><b>WHY THE RULE IS A FUNCTION OF THE RECEIVER AND NOT OF THE SYNTAX.</b> A write and the
+   * read that has to see it must name the same class, and the two of them reach the same slot
+   * through different syntax: one through {@code this}, the other through a variable. A rule that
+   * looked at the syntax answered "the enclosing class" for a read of {@code box.cmd} and "box's
+   * class" for the write to it -- and the engine, which keys a field by the class of its receiver,
+   * did not connect the two. Deriving the owner from the receiver makes the two sides of a slot
+   * agree by construction, whatever syntax each of them uses.
+   *
+   * <p>The owner names the CLASS, not the object: the same class is named the same way however the
+   * receiver reaches it, so {@code this.cmd} and {@code other.cmd} of the same class are one slot's
+   * class.
+   *
+   * <p>A receiver whose type names no class gives the slot NO owner. The enclosing class is not the
+   * answer: the slot belongs to the class of its receiver, and naming the class the code happens to
+   * live in would claim a field the class does not have. The read and the write then agree on "no
+   * owner", which is the truth, and the engine keys the slot by the receiver it can see.
+   *
+   * @param receiver the receiver the field is read from or written to
+   * @return the class the field belongs to, or {@code null} when the front end resolved none
+   */
+  private String ownerOfField(TacOperand receiver) {
+    if (receiver == null) {
+      return enclosingClassOwner();
+    }
+    TacOperand.TacVar self = locals.get(THIS);
+    if (self != null && receiver == self) {
+      // The IMPLICIT receiver: the object the function belongs to. Its class is the
+      // enclosing class, which the front end knows.
+      return enclosingClassOwner();
+    }
+    TacType type = null;
+    if (receiver instanceof TacOperand.TacVar variable) {
+      type = variable.type();
+    } else if (receiver instanceof TacOperand.Const constant) {
+      type = constant.type();
+    }
+    String owner = ownerTypeOf(type);
+    if (owner != null) {
+      return owner;
+    }
+    // An EXPLICIT receiver whose type names no class: the front end knows no class for
+    // the slot, so the slot has no owner. Saying "the enclosing class" here would be a
+    // false claim -- `box.cmd` is not `Holder.cmd` -- and it would put the slot in the
+    // enclosing class's field table, where a field of the same name on another object of
+    // that class would meet it.
+    return null;
   }
 
   /**
@@ -500,6 +631,11 @@ final class KotlinTacTranslator {
 
     this.currentFunction = name;
     this.locals.clear();
+    // The lambdas of the PREVIOUS function do not belong to this one: a local that held a lambda
+    // there holds nothing here, and a call in this function must not bind that lambda's
+    // parameters.
+    this.localLambdas.clear();
+    this.liftedLambdas.clear();
     this.problems.clear();
     this.structuredProblems.clear();
     // The scopes of the PREVIOUS function do not belong to this one: an expansion in one
@@ -565,7 +701,9 @@ final class KotlinTacTranslator {
     // enclosing file is a different thing, and pretending it has a `this` would
     // invent a receiver that does not exist.
     if (enclosingClass != null && !enclosingClass.isEmpty()) {
-      TacOperand.TacVar self = new TacOperand.TacVar(THIS, TacType.UNKNOWN, false);
+      // The receiver carries the class it is an instance of: the engine keys a field by the
+      // class of its receiver, and a receiver with no type names no class at all.
+      TacOperand.TacVar self = new TacOperand.TacVar(THIS, thisReceiverType(), false);
       this.locals.put(THIS, self);
       b.addLocal(self);
     }
@@ -849,6 +987,44 @@ final class KotlinTacTranslator {
               .column(columnOf(prop))
               .build());
     }
+    // The local may hold a LAMBDA -- directly, or through a SAM conversion
+    // (`Consumer<String> { value -> ... }`). Remembering which lambda it is lets the call that
+    // invokes it bind the lambda's own parameters.
+    KtLambdaExpression held = lambdaHeldBy(init);
+    if (held != null) {
+      localLambdas.put(name, held);
+    }
+  }
+
+  /**
+   * The lambda a declaration's initializer holds, or {@code null}.
+   *
+   * <p>Two shapes hold one:
+   *
+   * <ul>
+   *   <li>The initializer IS a lambda: {@code val action = { value -> ... }}.
+   *   <li>The initializer is a call that takes the lambda as an argument: {@code val action =
+   *       Consumer<String> { value -> ... }}. That is the SAM CONVERSION -- the lambda is turned
+   *       into an instance of the functional interface, and the interface's single abstract method
+   *       is what calls it.
+   * </ul>
+   *
+   * @param initializer the initializer
+   * @return the lambda, or {@code null} when the initializer holds none
+   */
+  private static KtLambdaExpression lambdaHeldBy(KtExpression initializer) {
+    if (initializer instanceof KtLambdaExpression lambda) {
+      return lambda;
+    }
+    if (initializer instanceof KtCallExpression call) {
+      for (KtValueArgument argument : call.getValueArguments()) {
+        KtExpression expression = argument.getArgumentExpression();
+        if (expression instanceof KtLambdaExpression lambda) {
+          return lambda;
+        }
+      }
+    }
+    return null;
   }
 
   /**
@@ -1428,6 +1604,9 @@ final class KotlinTacTranslator {
     // The body is lowered into a builder of its own.
     TacBuilder outerBuilder = builder;
     Map<String, TacOperand.TacVar> outerLocals = locals;
+    // The lambdas the ENCLOSING scope's locals hold are not the lambda body's: a local of the
+    // outer scope named like a local of the lambda's body holds a different thing.
+    Map<String, KtLambdaExpression> outerLocalLambdas = localLambdas;
     List<String> outerProblems = new ArrayList<>(problems);
     List<org.plumb.tac.ir.TacProgram.FunctionProblem> outerStructured =
         new ArrayList<>(structuredProblems);
@@ -1451,6 +1630,7 @@ final class KotlinTacTranslator {
     }
     builder = nested;
     locals = new HashMap<>();
+    localLambdas = new HashMap<>();
     scopeSuffix = "";
     for (TacOperand.TacVar p : params) {
       locals.put(p.name(), p);
@@ -1480,6 +1660,7 @@ final class KotlinTacTranslator {
       TacFunction function = nested.build();
       builder = outerBuilder;
       locals = outerLocals;
+      localLambdas = outerLocalLambdas;
       scopeSuffix = outerSuffix;
       problems.clear();
       problems.addAll(outerProblems);
@@ -1487,6 +1668,11 @@ final class KotlinTacTranslator {
       structuredProblems.addAll(outerStructured);
       nestedFunctions.add(function);
     }
+
+    // The lambda's OWN parameters are bound where the lambda is CALLED. This is the record of
+    // what that call has to bind, and where it has to put the values.
+    liftedLambdas.put(
+        lambda, new LambdaBinding(name, params.size(), List.copyOf(captures), declared.size()));
 
     // The call site. The receiver slot holds nothing -- a lambda has no receiver -- and the
     // closure's own parameters are not bound at the point the closure is CREATED: they are
@@ -2408,6 +2594,11 @@ final class KotlinTacTranslator {
 
     this.currentFunction = name;
     this.locals.clear();
+    // The lambdas of the PREVIOUS function do not belong to this one: a local that held a lambda
+    // there holds nothing here, and a call in this function must not bind that lambda's
+    // parameters.
+    this.localLambdas.clear();
+    this.liftedLambdas.clear();
     this.problems.clear();
     this.structuredProblems.clear();
     // The scopes of the PREVIOUS function do not belong to this one: an expansion in one
@@ -2447,7 +2638,7 @@ final class KotlinTacTranslator {
       this.locals.put(p.name(), p);
       b.addLocal(p);
     }
-    TacOperand.TacVar self = new TacOperand.TacVar(THIS, TacType.UNKNOWN, false);
+    TacOperand.TacVar self = new TacOperand.TacVar(THIS, thisReceiverType(), false);
     this.locals.put(THIS, self);
     b.addLocal(self);
 
@@ -2467,7 +2658,7 @@ final class KotlinTacTranslator {
               .dest(value)
               .lhs1(self)
               .fieldName(parameterName)
-              .ownerType(ownerType())
+              .ownerType(ownerOfField(self))
               .line(lineOf(parameter))
               .build());
     }
@@ -2499,7 +2690,7 @@ final class KotlinTacTranslator {
               .dest(value)
               .lhs1(self)
               .fieldName(propertyName)
-              .ownerType(ownerType())
+              .ownerType(ownerOfField(self))
               .line(lineOf(property))
               .build());
     }
@@ -2572,6 +2763,11 @@ final class KotlinTacTranslator {
 
     this.currentFunction = name;
     this.locals.clear();
+    // The lambdas of the PREVIOUS function do not belong to this one: a local that held a lambda
+    // there holds nothing here, and a call in this function must not bind that lambda's
+    // parameters.
+    this.localLambdas.clear();
+    this.liftedLambdas.clear();
     this.problems.clear();
     this.structuredProblems.clear();
     // The scopes of the PREVIOUS function do not belong to this one: an expansion in one
@@ -2612,7 +2808,7 @@ final class KotlinTacTranslator {
       this.locals.put(p.name(), p);
       b.addLocal(p);
     }
-    TacOperand.TacVar self = new TacOperand.TacVar(THIS, TacType.UNKNOWN, false);
+    TacOperand.TacVar self = new TacOperand.TacVar(THIS, thisReceiverType(), false);
     this.locals.put(THIS, self);
     b.addLocal(self);
 
@@ -2624,7 +2820,7 @@ final class KotlinTacTranslator {
                 .dest(value)
                 .lhs1(self)
                 .fieldName(fieldName)
-                .ownerType(ownerType())
+                .ownerType(ownerOfField(self))
                 .line(lineOf(body))
                 .build());
       }
@@ -2647,7 +2843,7 @@ final class KotlinTacTranslator {
               .dest(value)
               .lhs1(self)
               .fieldName(fieldName)
-              .ownerType(ownerType())
+              .ownerType(ownerOfField(self))
               .build());
       b.emit(TacInstruction.builder(TacInstruction.Kind.RETURN).lhs1(value).build());
     }
@@ -2762,6 +2958,25 @@ final class KotlinTacTranslator {
   }
 
   /**
+   * Lowers a {@code return} that appears where an EXPRESSION is expected.
+   *
+   * <p>The return itself is lowered exactly as a statement's return is: the value is computed, and
+   * the function leaves through it. What the caller gets back is a placeholder -- the expression
+   * has no value, because the code after the {@code return} never runs.
+   *
+   * <p>The placeholder is a fresh temp that nothing ever assigns. It exists so that a caller which
+   * needs an operand has one; a caller that knows the path ends at the return -- the elvis
+   * operator's null arm, for one -- does not use it.
+   *
+   * @param ret the return
+   * @return the placeholder value
+   */
+  private TacOperand translateReturnAsExpression(KtReturnExpression ret) {
+    translateReturn(ret);
+    return builder.newTemp(TacType.UNKNOWN);
+  }
+
+  /**
    * Lowers an {@code if} into a branch.
    *
    * <p>The condition is translated into a boolean-valued variable; the branch tests it. Both arms
@@ -2806,6 +3021,22 @@ final class KotlinTacTranslator {
     if (thenBranch != null) {
       translateStatement(thenBranch);
     }
+    // The then-arm JUMPS to the join.
+    //
+    // WHY THE JUMP IS NOT OPTIONAL. The TAC's CFG builder gives a block that does not end in a
+    // JUMP, a BRANCH, a RETURN or a THROW a fall-through successor: the NEXT block. Without this
+    // jump the then-arm FELL THROUGH into the else-arm, so the else-arm's writes ran after the
+    // then-arm's on the path that took the then-arm. The join then saw the else-arm's value
+    // whichever way the branch went, and a value the then-arm assigned was lost:
+    //
+    //     val cmd: String
+    //     if (flag) { cmd = tainted } else { cmd = "ls" }
+    //     sink(cmd)
+    //
+    // reported nothing, because "ls" overwrote the taint on the way to the sink. The Java front
+    // end emits the same jump for the same reason.
+    builder.emit(
+        TacInstruction.builder(TacInstruction.Kind.JUMP).label(endLabel).line(lineOf(iff)).build());
 
     builder.emit(
         TacInstruction.builder(TacInstruction.Kind.LABEL)
@@ -2871,6 +3102,10 @@ final class KotlinTacTranslator {
   private static boolean isStatementLike(KtExpression expr) {
     if (expr == null) return true;
     if (expr instanceof KtCallExpression) return true;
+    // A `return` has no value: the function leaves through it. Lowering it as an expression
+    // would move a placeholder into the `when`'s result -- a value the source never produced --
+    // so it is lowered as the statement it is.
+    if (expr instanceof KtReturnExpression) return true;
     if (expr instanceof KtDotQualifiedExpression dot) {
       return dot.getSelectorExpression() instanceof KtCallExpression;
     }
@@ -3053,6 +3288,18 @@ final class KotlinTacTranslator {
     if (expr instanceof KtIfExpression iff) {
       return translateIfExpression(iff);
     }
+    if (expr instanceof KtReturnExpression ret) {
+      // A `return` where an EXPRESSION is expected: `val v = compute() ?: return input`.
+      //
+      // WHY THIS BRANCH HAS TO EXIST. A `return` is a statement in Kotlin's grammar, but the
+      // grammar lets it appear where an expression is expected -- the elvis operator's right
+      // side is the common case, and it is the shape every Kotlin codebase writes as an early
+      // return. Without this branch the `return` fell into the catch-all at the bottom of this
+      // method, which reported it as an unlowerable construct and produced NO instruction: the
+      // early return was not lowered at all, the function's control flow was wrong, and the
+      // whole file was reported as a parse problem.
+      return translateReturnAsExpression(ret);
+    }
     if (expr instanceof KtBlockExpression block) {
       // The value of a block is the value of its last expression.
       translateBlock(block);
@@ -3105,6 +3352,9 @@ final class KotlinTacTranslator {
     }
     if (expr instanceof KtSuperExpression superExpression) {
       return translateSuper(superExpression);
+    }
+    if (expr instanceof KtThisExpression thisExpression) {
+      return translateThis(thisExpression);
     }
     report(
         "UNHANDLED_NODE",
@@ -3210,7 +3460,7 @@ final class KotlinTacTranslator {
             .dest(dest)
             .lhs1(self)
             .fieldName(name)
-            .ownerType(ownerType())
+            .ownerType(ownerOfField(self))
             .line(lineOf(receiver))
             .column(columnOf(receiver))
             .build());
@@ -3240,7 +3490,7 @@ final class KotlinTacTranslator {
             .dest(dest)
             .lhs1(receiver)
             .fieldName(name)
-            .ownerType(ownerType())
+            .ownerType(ownerOfField(receiver))
             .line(lineOf(tree))
             .column(columnOf(tree))
             .build());
@@ -3291,6 +3541,9 @@ final class KotlinTacTranslator {
               .dest(dest)
               .lhs1(recv)
               .fieldName(propertyName)
+              // The owner is the class of the RECEIVER -- the same rule the write path
+              // uses, so a read and a write of the same slot name the same class.
+              .ownerType(ownerOfField(recv))
               .line(lineOf(dot))
               .column(columnOf(dot))
               .build());
@@ -3427,6 +3680,24 @@ final class KotlinTacTranslator {
     return null;
   }
 
+  /**
+   * Lowers one arm of an {@code if} that is used as an EXPRESSION.
+   *
+   * <p>An arm that RETURNS has no value: the function leaves through it, so the expression's result
+   * is never produced on that path. The arm is therefore lowered as a statement and no value is
+   * reported -- the join must not read a variable that was never assigned.
+   *
+   * @param branch the arm
+   * @return the arm's value, or {@code null} when the arm has none
+   */
+  private TacOperand lowerBranchValue(KtExpression branch) {
+    if (branch instanceof KtReturnExpression) {
+      translateStatement(branch);
+      return null;
+    }
+    return translateExpression(branch);
+  }
+
   /** Lowers an {@code if} used as an expression. */
   private TacOperand translateIfExpression(KtIfExpression iff) {
     // The branches are lowered into a join; the value is a temp the branches assign.
@@ -3451,7 +3722,7 @@ final class KotlinTacTranslator {
             .build());
     KtExpression thenBranch = iff.getThen();
     if (thenBranch != null) {
-      TacOperand v = translateExpression(thenBranch);
+      TacOperand v = lowerBranchValue(thenBranch);
       if (v != null) {
         builder.emit(
             TacInstruction.builder(TacInstruction.Kind.MOVE)
@@ -3461,6 +3732,11 @@ final class KotlinTacTranslator {
                 .build());
       }
     }
+    // The then-arm jumps to the join -- the same reason the statement form does: without the
+    // jump the then-arm falls through into the else-arm, and the else-arm's value is what the
+    // join sees.
+    builder.emit(
+        TacInstruction.builder(TacInstruction.Kind.JUMP).label(endLabel).line(lineOf(iff)).build());
     builder.emit(
         TacInstruction.builder(TacInstruction.Kind.LABEL)
             .label(elseLabel)
@@ -3468,7 +3744,7 @@ final class KotlinTacTranslator {
             .build());
     KtExpression elseBranch = iff.getElse();
     if (elseBranch != null) {
-      TacOperand v = translateExpression(elseBranch);
+      TacOperand v = lowerBranchValue(elseBranch);
       if (v != null) {
         builder.emit(
             TacInstruction.builder(TacInstruction.Kind.MOVE)
@@ -3665,6 +3941,11 @@ final class KotlinTacTranslator {
   /**
    * Stores a value into a property.
    *
+   * <p>The owner of the slot is the class of the RECEIVER -- {@link #ownerOfField} -- so that a
+   * write and the read that has to see it name the same class. The write through an implicit {@code
+   * this} therefore belongs to the enclosing class, and a write through {@code box.cmd} belongs to
+   * box's class.
+   *
    * @param receiverExpr the receiver expression, or {@code null} for the implicit {@code this}
    * @param name the property's name
    * @param value the value being stored
@@ -3674,13 +3955,10 @@ final class KotlinTacTranslator {
   private TacOperand storeProperty(
       KtExpression receiverExpr, String name, TacOperand value, KtExpression tree) {
     TacOperand receiver;
-    String owner;
     if (receiverExpr == null) {
       receiver = locals.get(THIS);
-      owner = ownerType();
     } else {
       receiver = translateExpression(receiverExpr);
-      owner = ownerTypeOf(expressionTypeOf(receiverExpr));
     }
     if (receiver == null) {
       // A top-level property: there is no receiver to write to, and inventing one
@@ -3705,7 +3983,7 @@ final class KotlinTacTranslator {
             .dest(value)
             .lhs1(receiver)
             .fieldName(name)
-            .ownerType(owner)
+            .ownerType(ownerOfField(receiver))
             .line(lineOf(tree))
             .column(columnOf(tree))
             .build());
@@ -3884,11 +4162,16 @@ final class KotlinTacTranslator {
    * <p>Lowering this as "the value is {@code a}, and {@code b} is computed too" would lose the
    * difference between the two arms, and lowering it as "the value is {@code b}" would lose {@code
    * a}'s value entirely -- which is how a tainted {@code a} used to lose its taint.
+   *
+   * <p><b>WHY THE RIGHT SIDE IS LOWERED INSIDE THE NULL ARM.</b> The right side runs only when the
+   * left side is null -- that is what the operator means -- and it is where an early return lives:
+   * {@code val v = compute() ?: return input}. Lowered before the branch, that {@code return} would
+   * leave the function before the branch that decides whether it happens, and the whole
+   * early-return idiom was lost.
    */
   private TacOperand translateElvis(KtBinaryExpression bin) {
     TacOperand left = translateExpression(bin.getLeft());
-    TacOperand right = translateExpression(bin.getRight());
-    if (left == null || right == null) {
+    if (left == null) {
       return null;
     }
     TacOperand dest = builder.newTemp(TacType.UNKNOWN);
@@ -3926,12 +4209,22 @@ final class KotlinTacTranslator {
     builder.emit(TacInstruction.builder(TacInstruction.Kind.JUMP).label(endLabel).build());
 
     builder.emit(TacInstruction.builder(TacInstruction.Kind.LABEL).label(nullLabel).build());
-    builder.emit(
-        TacInstruction.builder(TacInstruction.Kind.MOVE)
-            .dest(dest)
-            .lhs1(right)
-            .line(lineOf(bin))
-            .build());
+    KtExpression rightExpr = bin.getRight();
+    if (rightExpr instanceof KtReturnExpression) {
+      // The arm RETURNS: the function leaves through it, so the expression has no value on
+      // this path and nothing is moved into the result.
+      translateStatement(rightExpr);
+    } else {
+      TacOperand right = translateExpression(rightExpr);
+      if (right != null) {
+        builder.emit(
+            TacInstruction.builder(TacInstruction.Kind.MOVE)
+                .dest(dest)
+                .lhs1(right)
+                .line(lineOf(bin))
+                .build());
+      }
+    }
 
     builder.emit(TacInstruction.builder(TacInstruction.Kind.LABEL).label(endLabel).build());
     return dest;
@@ -4211,6 +4504,30 @@ final class KotlinTacTranslator {
   private TacOperand translateSuper(KtSuperExpression superExpression) {
     TacOperand.TacVar self = locals.get(THIS);
     if (self == null) {
+      return builder.newTemp(TacType.UNKNOWN);
+    }
+    return self;
+  }
+
+  /**
+   * Lowers {@code this}: the receiver the function already has.
+   *
+   * <p>{@code this} IS the object the function belongs to, and the TAC's receiver convention says
+   * that an object's value is the local the front end declared for it -- the local named {@code
+   * this}, which every function of a class gets. {@code super} is lowered the same way.
+   *
+   * <p><b>WHY THIS BRANCH HAS TO EXIST.</b> Without it a {@code this} reached the catch-all at the
+   * end of {@code translateExpression}, which reported it as a construct the front end could not
+   * lower and produced NO instruction. A write through it was then lost entirely: the receiver came
+   * back empty, so the write was reported as a write to a top-level property -- a property no
+   * top-level function owns -- and nothing was stored. A read through it was lost the same way.
+   */
+  private TacOperand translateThis(KtThisExpression thisExpression) {
+    TacOperand.TacVar self = locals.get(THIS);
+    if (self == null) {
+      // No enclosing class, so there is no `this` to name. A fresh unknown temp keeps the
+      // expression from becoming an unhandled node -- and the value it carries is unknown,
+      // which is what a receiver that does not exist is worth.
       return builder.newTemp(TacType.UNKNOWN);
     }
     return self;
@@ -4663,6 +4980,14 @@ final class KotlinTacTranslator {
       }
     }
 
+    // An ARRAY FACTORY: `intArrayOf(1, 2, 3)`. The array's length is the element count, and
+    // the length is what the out-of-bounds rule compares an index with -- so the array is
+    // allocated, with its length, rather than called.
+    TacOperand array = translateArrayFactory(call, calleeName);
+    if (array != null) {
+      return array;
+    }
+
     // A constructor call: `Foo(...)`.
     if (isConstructorCall(call)) {
       TacType constructed = expressionTypeOf(call);
@@ -4706,7 +5031,210 @@ final class KotlinTacTranslator {
             .line(lineOf(call))
             .column(columnOf(call))
             .build());
+    // A lambda's OWN parameters are bound where the lambda is CALLED. The call that does it is
+    // this one, when the callee is a local that holds a lambda.
+    bindLambdaParameters(call, receiver, args);
     return dest;
+  }
+
+  /**
+   * Binds the parameters a lambda declares to the arguments of the call that invokes it.
+   *
+   * <p><b>WHY THE BINDING HAS TO BE AT THE CALL.</b> A lambda's own parameters are not given their
+   * values where the lambda is written: they are given them where it is CALLED. This front end
+   * lifts the lambda's body into a function of its own, and the engine binds that function's
+   * parameters from the call sites. Without a call that binds them, the only call site is the one
+   * emitted where the lambda is CREATED -- and that one passes nothing, so the parameter holds
+   * nothing, the body never sees the tainted argument, and a callback passed as a value reported
+   * nothing at all.
+   *
+   * <p>The shapes that are bound are a local that holds the lambda:
+   *
+   * <ul>
+   *   <li>The local is called directly: {@code action(cmd)} -- the lambda has a function type.
+   *   <li>The local's functional interface is called: {@code action.accept(cmd)} -- the SAM
+   *       conversion, whose single abstract method takes the arguments.
+   * </ul>
+   *
+   * <p>The captures are handed over again: the lifted function's parameters are the captures
+   * followed by the lambda's own ones, so the capture at position N has to be at position N for the
+   * own parameters to land where they belong.
+   *
+   * @param call the call
+   * @param receiver the receiver the call is made on, or {@code null} for an unqualified call
+   * @param args the call's arguments, already lowered
+   */
+  private void bindLambdaParameters(
+      KtCallExpression call, KtExpression receiver, List<TacOperand> args) {
+    KtLambdaExpression lambda = lambdaInvokedBy(call, receiver);
+    if (lambda == null) {
+      return;
+    }
+    LambdaBinding binding = liftedLambdas.get(lambda);
+    if (binding == null) {
+      return;
+    }
+    if (binding.ownParameterCount() != args.size()) {
+      // The call does not pass what the lambda declares, so this is not the call that invokes
+      // it. Binding it anyway would put the arguments where the parameters are not.
+      return;
+    }
+    List<TacOperand> callArgs = new ArrayList<>();
+    // The receiver slot: a lambda has no receiver, and the engine never binds it.
+    callArgs.add(TacOperand.Const.ofNull());
+    for (String capture : binding.captureNames()) {
+      TacOperand value = locals.get(capture);
+      callArgs.add(value == null ? TacOperand.Const.ofNull() : value);
+    }
+    callArgs.addAll(args);
+    TacOperand dest = builder.newTemp(TacType.UNKNOWN);
+    builder.emit(
+        TacInstruction.builder(TacInstruction.Kind.CALL)
+            .dest(dest)
+            .calleeSig(binding.functionName() + "/" + binding.arity())
+            .args(callArgs)
+            .line(lineOf(call))
+            .column(columnOf(call))
+            .build());
+  }
+
+  /**
+   * The lambda a call invokes, or {@code null} when the call does not invoke one.
+   *
+   * @param call the call
+   * @param receiver the receiver the call is made on, or {@code null}
+   * @return the lambda the call invokes, or {@code null}
+   */
+  private KtLambdaExpression lambdaInvokedBy(KtCallExpression call, KtExpression receiver) {
+    if (receiver instanceof KtNameReferenceExpression ref) {
+      // A call ON a local that holds a lambda: the functional interface's method, for a SAM
+      // conversion.
+      return localLambdas.get(ref.getReferencedName());
+    }
+    if (receiver == null && call.getCalleeExpression() instanceof KtNameReferenceExpression ref) {
+      // The local ITSELF is called: the lambda has a function type.
+      return localLambdas.get(ref.getReferencedName());
+    }
+    return null;
+  }
+
+  /**
+   * Lowers one of Kotlin's array factories: {@code arrayOf(...)}, {@code intArrayOf(...)} and its
+   * siblings.
+   *
+   * <p><b>WHY THE LENGTH HAS TO BE IN THE IR.</b> An array allocation in the TAC is a {@code
+   * NEWARRAY} whose {@code lhs1} holds the SIZE, and the size IS the array's length. Every other
+   * front end writes the element count there -- Java's {@code new int[3]}, the Python and
+   * TypeScript side cars' array literals -- and the out-of-bounds rule asks the array how long it
+   * is. Lowered as an ordinary CALL, {@code intArrayOf(1, 2, 3)} carried no length at all: the rule
+   * had nothing to compare the index with, and {@code data[5]} on a three-element array reported
+   * nothing.
+   *
+   * <p>The elements are stored into the fresh array, so the values reach it: a tainted element has
+   * to be readable out of the array afterwards.
+   *
+   * @param call the call
+   * @param calleeName the name the call names
+   * @return the array, or {@code null} when the call is not an array factory
+   */
+  private TacOperand translateArrayFactory(KtCallExpression call, String calleeName) {
+    if (!isArrayFactoryName(calleeName)) {
+      return null;
+    }
+    List<TacOperand> elements = new ArrayList<>();
+    KtExpression firstElement = null;
+    for (KtValueArgument argument : call.getValueArguments()) {
+      KtExpression expression = argument.getArgumentExpression();
+      if (expression == null) {
+        continue;
+      }
+      if (firstElement == null) {
+        firstElement = expression;
+      }
+      TacOperand value = translateExpression(expression);
+      elements.add(value == null ? TacOperand.Const.ofNull() : value);
+    }
+    TacType component = arrayComponentTypeOf(calleeName, firstElement);
+    TacType arrayType = TacType.arrayOf(component);
+    TacOperand.TacVar dest = builder.newTemp(arrayType);
+    builder.emit(
+        TacInstruction.builder(TacInstruction.Kind.NEWARRAY)
+            .dest(dest)
+            .ctorType(component)
+            .lhs1(TacOperand.Const.ofInt(elements.size()))
+            .line(lineOf(call))
+            .column(columnOf(call))
+            .build());
+    for (int i = 0; i < elements.size(); i++) {
+      builder.emit(
+          TacInstruction.builder(TacInstruction.Kind.ARRAYSTORE)
+              .lhs1(dest)
+              .lhs2(TacOperand.Const.ofInt(i))
+              .dest(elements.get(i))
+              .line(lineOf(call))
+              .column(columnOf(call))
+              .build());
+    }
+    return dest;
+  }
+
+  /**
+   * Whether a name is one of Kotlin's array factories.
+   *
+   * @param name the name the call names
+   * @return whether it is an array factory
+   */
+  private static boolean isArrayFactoryName(String name) {
+    if (name == null) {
+      return false;
+    }
+    switch (name) {
+      case "arrayOf":
+      case "intArrayOf":
+      case "longArrayOf":
+      case "shortArrayOf":
+      case "byteArrayOf":
+      case "charArrayOf":
+      case "booleanArrayOf":
+      case "floatArrayOf":
+      case "doubleArrayOf":
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /**
+   * The component type of an array factory's array.
+   *
+   * <p>The typed factories name their element type; {@code arrayOf} takes it from the first
+   * element, because an {@code arrayOf} of strings is an array of strings.
+   *
+   * @param calleeName the name the call names
+   * @param firstElement the first element, or {@code null} when the array is empty
+   * @return the component type
+   */
+  private TacType arrayComponentTypeOf(String calleeName, KtExpression firstElement) {
+    switch (calleeName == null ? "" : calleeName) {
+      case "intArrayOf":
+        return TacType.INT;
+      case "longArrayOf":
+        return TacType.LONG;
+      case "shortArrayOf":
+        return TacType.SHORT;
+      case "byteArrayOf":
+        return TacType.BYTE;
+      case "charArrayOf":
+        return TacType.CHAR;
+      case "booleanArrayOf":
+        return TacType.BOOLEAN;
+      case "floatArrayOf":
+        return TacType.FLOAT;
+      case "doubleArrayOf":
+        return TacType.DOUBLE;
+      default:
+        return firstElement == null ? TacType.UNKNOWN : expressionTypeOf(firstElement);
+    }
   }
 
   /**
