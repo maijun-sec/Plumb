@@ -3291,6 +3291,11 @@ families:
         # can be the tainted one.
         - pattern: '^\\(fwrite|fputs)\b(/\d+)?'
           arg_index: [0, 1]
+        # These write the CONTENT of a file to the response, so the tainted
+        # value at the call site is the PATH: the bytes that reach the page
+        # are the file's bytes.  The weakness is the path, not the page.
+        - pattern: '^\\(readfile|fpassthru)\b(/\d+)?'
+          arg_index: 0
         # A move or a copy names both paths.
         - pattern: '^\\(rename|copy)\b(/\d+)?'
           arg_index: [0, 1]
@@ -9718,6 +9723,18 @@ families:
         # the callee key space, so the TAC names it the way it names the
         # other constructs: the synthetic owner and the construct's name.
         - pattern: '^<php>\.echo\b(/\d+)?'
+          arg_index: 0
+        # The functions that write to the OUTPUT write what `echo` writes: the
+        # value reaches the page the same way.
+        #
+        # `printf` and `vprintf` write the FORMAT as well as the values they
+        # are given, so a tainted value in either place reaches the page: the
+        # format is the first argument, and the last argument is the last
+        # value the call was given.
+        - pattern: '^\\(printf|vprintf)\b(/\d+)?'
+          arg_index: [0, -3]
+        # These write the value they are given, and nothing else.
+        - pattern: '^\\(print_r|var_dump|var_export)\b(/\d+)?'
           arg_index: 0
         # The response helper and the response object both take the body as
         # their first argument.
