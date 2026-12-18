@@ -18,8 +18,8 @@ import { relative, resolve, sep } from "node:path";
 
 import phpParser from "php-parser";
 
-import { IR_VERSION, OP, PROTOCOL_VERSION, stamp } from "./protocol.mjs";
-import { Translator, preprocessSource } from "./translator.mjs";
+import { IR_VERSION, OP, PROBLEM, PROTOCOL_VERSION, stamp } from "./protocol.mjs";
+import { DROP_IMPACT, Translator, preprocessSource } from "./translator.mjs";
 
 const { parseCode } = phpParser;
 
@@ -37,6 +37,27 @@ const PARSER_OPTIONS = {
   parser: {
     extractDoc: false,
     suppressErrors: false,
+    version: "8.3",
+  },
+  ast: {
+    withPositions: true,
+  },
+};
+
+/**
+ * The parser's settings when it is asked to RECOVER rather than to refuse.
+ *
+ * `suppressErrors` makes the parser skip the statements it cannot read and
+ * carry on with the rest. The file it hands back is therefore PARTIAL: the
+ * parts that are sound are there, and the parts that are not are named in
+ * `errors`. A file that is half analysed is a file whose findings are a
+ * known lower bound, which is worth far more than a file that is not
+ * analysed at all.
+ */
+const RECOVERY_OPTIONS = {
+  parser: {
+    extractDoc: false,
+    suppressErrors: true,
     version: "8.3",
   },
   ast: {
@@ -132,22 +153,76 @@ function translate(request) {
     return failure(OP.TRANSLATE, `the file could not be read: ${describe(e)}`);
   }
 
-  let program;
+  let program = null;
+  const problems = [];
+  const programDrops = [];
+
+  // The preprocessor rewrites the few forms the parser cannot read
+  // (`"$_GET['x']"`), and it reports the shift it applied so the positions
+  // in the TAC still point at the original source.
+  //
+  // A REWRITE IS A LAST RESORT, NOT A GIVEN. A rewrite that does not parse
+  // is worse than no rewrite at all, because a file that does not parse is a
+  // file that is not analysed: every sink in it disappears from the scan. So
+  // the rewritten source is tried first, the source as it was WRITTEN
+  // second, and only then the parser's own recovery.
+  const rewritten = preprocessSource(text);
+  let source = rewritten.text;
+  let shifts = rewritten.shifts;
+
   try {
-    // The preprocessor rewrites the few forms the parser cannot read
-    // (`"$_GET['x']"`), and it reports the shift it applied so the positions
-    // in the TAC still point at the original source.
-    program = parseCode(preprocessSource(text).text, PARSER_OPTIONS);
+    program = parseCode(source, PARSER_OPTIONS);
   } catch (e) {
-    // A file that does not parse is a file that is not PHP. Saying so is
-    // the difference between a known lower bound and a silent surprise.
-    return failure(OP.TRANSLATE, `the file is not valid PHP: ${describe(e)}`);
+    if (source !== text) {
+      // The rewrite is what broke the file. Parse the file as it was written.
+      try {
+        program = parseCode(text, PARSER_OPTIONS);
+        source = text;
+        shifts = [];
+      } catch (ignored) {
+        program = null;
+      }
+    }
+    if (program === null) {
+      // NEITHER parses. The parser can still recover the parts that are
+      // sound, and a file that is HALF analysed is a file whose findings are
+      // a known lower bound -- which is worth far more than a file that is
+      // not analysed at all. What was lost is reported, never swallowed.
+      try {
+        program = parseCode(text, RECOVERY_OPTIONS);
+      } catch (fatal) {
+        // A file that does not parse is a file that is not PHP. Saying so is
+        // the difference between a known lower bound and a silent surprise.
+        return failure(OP.TRANSLATE, `the file is not valid PHP: ${describe(fatal)}`);
+      }
+      const errors = program.errors ?? [];
+      for (const error of errors) {
+        problems.push({
+          kind: PROBLEM.PARSE,
+          message: `the file did not parse: ${error.message}`,
+          nodeClass: "Program",
+          line: error.loc?.start?.line ?? -1,
+          column: error.loc?.start?.column ?? -1,
+        });
+      }
+      programDrops.push({
+        construct: "parse.recovered",
+        detail:
+          `the file did not parse, and ${errors.length} of its constructs were lost to the ` +
+          "parse error",
+        impact: DROP_IMPACT.SEMANTICS,
+        line: errors[0]?.loc?.start?.line ?? -1,
+        column: errors[0]?.loc?.start?.column ?? -1,
+        scope: "PROGRAM",
+      });
+    }
   }
 
   const sourceRoot = session ? session.sourceRoot : null;
   const translator = new Translator({
     moduleName: moduleNameOf(path, sourceRoot),
     text,
+    shifts,
   });
   let result;
   try {
@@ -164,8 +239,8 @@ function translate(request) {
     // there: "the key is absent" and "the value is empty" are the same thing
     // in JSON, and the two mean different things.
     capabilities: ["drops", "guards", "tryRegions", "annotations", "domains", "labels", "types"],
-    problems: [],
-    programDrops: [],
+    problems,
+    programDrops,
     types: result.types ?? [],
     functions: result.functions,
   };

@@ -436,6 +436,20 @@ const FLOATING_DOMAIN = { domain: "FLOATING", bits: 53, exponentBits: 11 };
  * it move. The shifts are recorded, and `position()` takes them back, so
  * that a finding still points at the line the author wrote.
  *
+ * <h3>Why the scanner reads COMMENTS</h3>
+ *
+ * <p>A quote inside a comment is not a string: `// the user's rights` opens
+ * no string, and a scanner that believes it does loses track of where the
+ * strings are from that point on. Every quote after it is then read at the
+ * wrong place, and a piece of CODE is taken for a string body -- which the
+ * rewrite then changes, and the file stops being the file the author wrote.
+ * A real file said so: a 900 KB library whose comments carry apostrophes
+ * failed to parse because the rewrite had rewritten an ordinary expression
+ * into an interpolation.
+ *
+ * <p>So the scanner reads the file the way PHP reads it: a comment is a
+ * comment, a string is a string, and everything else is code.
+ *
  * @param {string} text the source
  * @return {object} the rewritten source and the shifts
  */
@@ -445,20 +459,52 @@ export function preprocessSource(text) {
   let index = 0;
   let line = 1;
   let column = 0;
+  // Move past `count` characters of the source. The line and the column
+  // follow the source, so a string or a comment that spans lines moves the
+  // line on: a position that does not is a position in the wrong place.
+  const advance = (count, rewritten) => {
+    let breaks = 0;
+    let lastBreak = -1;
+    for (let offset = index; offset < index + count; offset += 1) {
+      if (text[offset] === "\n") {
+        breaks += 1;
+        lastBreak = offset;
+      }
+    }
+    if (breaks > 0) {
+      line += breaks;
+      column = index + count - lastBreak - 1;
+    } else {
+      column += count;
+    }
+    if (rewritten !== undefined) column += rewritten - count;
+    index += count;
+  };
   while (index < text.length) {
     const ch = text[index];
-    if (ch === "\n") {
-      out += ch;
-      index += 1;
-      line += 1;
-      column = 0;
+    if (ch === "/" && text[index + 1] === "/") {
+      const end = skipLineComment(text, index);
+      out += text.slice(index, end);
+      advance(end - index);
+      continue;
+    }
+    // `#` opens a comment -- but `#[` opens an ATTRIBUTE, which is code.
+    if (ch === "#" && text[index + 1] !== "[") {
+      const end = skipLineComment(text, index);
+      out += text.slice(index, end);
+      advance(end - index);
+      continue;
+    }
+    if (ch === "/" && text[index + 1] === "*") {
+      const end = skipBlockComment(text, index);
+      out += text.slice(index, end);
+      advance(end - index);
       continue;
     }
     if (ch === "'") {
       const end = skipSingleQuoted(text, index);
       out += text.slice(index, end);
-      column += end - index;
-      index = end;
+      advance(end - index);
       continue;
     }
     if (ch === '"') {
@@ -471,20 +517,38 @@ export function preprocessSource(text) {
         out += `"${rewritten}"`;
         shifts.push({ line: bodyLine, column: bodyColumn + 1, delta: 1 });
         shifts.push({ line: bodyLine, column: bodyColumn + rewritten.length + 1, delta: 1 });
-        column += rewritten.length + 2;
-        index = end;
+        advance(end - index, rewritten.length + 2);
         continue;
       }
       out += text.slice(index, end);
-      column += end - index;
-      index = end;
+      advance(end - index);
       continue;
     }
     out += ch;
-    index += 1;
-    column += 1;
+    advance(1);
   }
   return { text: out, shifts };
+}
+
+/**
+ * The end of a line comment, the newline NOT included.
+ */
+function skipLineComment(text, start) {
+  let index = start;
+  while (index < text.length && text[index] !== "\n") index += 1;
+  return index;
+}
+
+/**
+ * The end of a block comment, the closing marker included.
+ */
+function skipBlockComment(text, start) {
+  let index = start + 2;
+  while (index < text.length) {
+    if (text[index] === "*" && text[index + 1] === "/") return index + 2;
+    index += 1;
+  }
+  return text.length;
 }
 
 /**
@@ -941,7 +1005,7 @@ export class Translator {
           `${qualified}::${methodName}`,
           this.parameterNamesOf(member),
         );
-        const returnType = this.declaredReturnTypeName(member);
+        const returnType = this.declaredReturnTypeName(member, qualified);
         if (returnType) {
           this.declaredReturnTypes.set(`${qualified}::${methodName}`, returnType);
         }
@@ -2652,6 +2716,11 @@ export class Translator {
       if (variableName) {
         const variable = varOp(variableName);
         this.declareLocal(variable);
+        // The catch BINDS the exception to the handler's name, and the type it
+        // binds it as is the type the catch handles: `catch (\JsonException $e)`
+        // says that `$e` is a `\JsonException`. So a call on it names that
+        // class, and not the class the code is written in.
+        this.state.types.set(variableName, typeName);
         this.emit({
           kind: KIND.CATCH_HANDLER,
           dest: variable,
@@ -5031,6 +5100,15 @@ export class Translator {
       }
       return;
     }
+    if (value.kind === "clone") {
+      // `$dup = clone $this;` -- a copy is of the class it was copied from,
+      // and PHP says so: the copy is another object of the same class.
+      const type = this.typeOfReceiver(value.what);
+      if (type) {
+        this.state.types.set(name, type);
+      }
+      return;
+    }
     if (value.kind !== "new") return;
     const what = value.what;
     if (!what) return;
@@ -5070,8 +5148,47 @@ export class Translator {
             this.propertyTypes.set(`${owner}\u0000${name}`, type);
           }
         }
-      } else if (member.kind === "method" && this.nameText(member.name) === "__construct") {
-        this.collectConstructorPropertyTypes(member, owner);
+      } else if (member.kind === "method") {
+        if (this.nameText(member.name) === "__construct") {
+          this.collectConstructorPropertyTypes(member, owner);
+        }
+        // A property a method FILLS with a construction: the class body says
+        // what the property holds, whichever method says it.
+        this.collectConstructedPropertyTypes(member, owner);
+      }
+    }
+  }
+
+  /**
+   * The types the properties a method assigns a CONSTRUCTION to carry.
+   *
+   * <p>PHP has no static types, so the class body is where the type of a
+   * property is written down -- and a property is very often filled by a
+   * method other than the constructor: `$this->server = new ServerBag($argv);`
+   * in an `initialize` says what `$this->server` is just as well as a
+   * constructor's assignment would.
+   *
+   * <p>So every method is read, not just the constructor: a method's receiver
+   * is often one of the class's own properties, and the method that reads the
+   * property may well run before the one that fills it in.
+   *
+   * @param {object} node the method
+   * @param {string} owner the class's qualified name
+   */
+  collectConstructedPropertyTypes(node, owner) {
+    for (const statement of node.body?.children ?? []) {
+      const expression = statement.expression;
+      if (statement.kind !== "expressionstatement" || expression?.kind !== "assign") continue;
+      const left = expression.left;
+      if (left?.kind !== "propertylookup") continue;
+      if (left.what?.kind !== "variable" || left.what.name !== "this") continue;
+      const right = expression.right;
+      if (right?.kind !== "new") continue;
+      const name = this.nameText(left.offset) ?? "";
+      if (!name) continue;
+      const type = this.typeOfConstruction(right);
+      if (type) {
+        this.propertyTypes.set(`${owner}\u0000${name}`, type);
       }
     }
   }
@@ -5113,20 +5230,31 @@ export class Translator {
   }
 
   /**
-   * The type of a property of THIS, when the class body says so.
+   * The type of a property, when the class that owns it says so.
    *
-   * <p>The property is looked up under the class the code is written in, so
-   * two classes of the same name do not share their properties.
+   * <p><b>Why a property of an object that is not THIS is asked of the object's
+   * own class.</b> A property belongs to the class that declares it, not to
+   * the class the code happens to be written in: `$request->headers` is a
+   * property of the class `$request` is an instance of. So the base's type is
+   * resolved first, and the lookup asks THAT class.
+   *
+   * <p>The property of THIS is looked up under the class the code is written
+   * in, so two classes of the same name do not share their properties.
    *
    * @param {object} node the property access
    * @return the type's name, or null when nothing says what it is
    */
   typeOfProperty(node) {
     const base = node.what;
-    if (!base || base.kind !== "variable" || base.name !== "this") return null;
+    if (!base) return null;
     const name = this.nameText(node.offset) ?? "";
     if (!name) return null;
-    return this.propertyTypeInChain(this.enclosingClassName(), name);
+    if (base.kind === "variable" && base.name === "this") {
+      return this.propertyTypeInChain(this.enclosingClassName(), name);
+    }
+    const baseType = this.typeOfReceiver(base);
+    if (!baseType) return null;
+    return this.propertyTypeInChain(baseType, name);
   }
 
   /**
@@ -5168,10 +5296,20 @@ export class Translator {
    * function does not return at all, which is no type either.
    *
    * @param {object} node the function or method declaration
+   * @param {string} [owner] the class the declaration is written in, which is
+   *   what `self` and `static` name
    * @return {string|null} the declared type, or null when there is none
    */
-  declaredReturnTypeName(node) {
-    const type = this.typeNameOf(node?.type);
+  declaredReturnTypeName(node, owner) {
+    const declared = node?.type;
+    if (!declared) return null;
+    // `self` and `static` name the class the declaration is written in. The
+    // declaration is read before the class is lowered, so the class is named
+    // by the OWNER it was found under and not by the function being lowered.
+    const type =
+      declared.kind === "selfreference" || declared.kind === "staticreference"
+        ? (owner ?? null)
+        : this.typeNameOf(declared);
     if (!type || type === "void" || type === "never") return null;
     return type;
   }
@@ -5271,11 +5409,22 @@ export class Translator {
    * <p>It is sometimes a PROPERTY of the object -- `$this->em->find($id)` --
    * and the class body answers for that: the property's own type, or the type
    * of the constructor's parameter it was handed.
+   *
+   * <p><b>Why a CALL is a receiver.</b> A chain is a receiver too:
+   * `$compiler->raw('((')->subcompile($node)` calls `subcompile` on the result
+   * of `raw`. That result is an object, and the object is of the type the
+   * callee DECLARES it returns -- the source's own statement about it. So the
+   * chain is resolved the same way a variable is: by the declaration.
+   *
+   * <p><b>Why a CLONE is a receiver.</b> `clone $this` is an object of the
+   * class it was copied from: the copy is the same class, and PHP says so.
    */
   typeOfReceiver(node) {
     if (!node) return null;
     if (node.kind === "variable") return this.state.types.get(node.name) ?? null;
     if (node.kind === "new") return this.typeOfConstruction(node);
+    if (node.kind === "call") return this.declaredReturnTypeOfCall(node);
+    if (node.kind === "clone") return this.typeOfReceiver(node.what);
     if (node.kind === "propertylookup" || node.kind === "nullsafepropertylookup") {
       return this.typeOfProperty(node);
     }
