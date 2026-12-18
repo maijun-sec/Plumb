@@ -171,14 +171,41 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     /** The two-sided bound the guard puts on the variable; null when the guard is one-sided. */
     final Range bound;
 
+    /**
+     * The variable the guard bounds, its operator and its literal.
+     *
+     * <p>These three are what the engine's path-scoped snapshot carries, so they are what lets a
+     * guard be matched against it: the snapshot answers "which guards hold HERE", and the answer
+     * can only be used if the guard can be named in the snapshot's own terms. A guard the snapshot
+     * cannot describe (an absolute-value bound, which has no comparison of its own) leaves them
+     * null.
+     */
+    final String varName;
+
+    final BinaryOperator op;
+    final String literal;
+
     GuardFact(String desc, int instructionIndex) {
-      this(desc, instructionIndex, null);
+      this(desc, instructionIndex, null, null, null, null);
     }
 
     GuardFact(String desc, int instructionIndex, Range bound) {
+      this(desc, instructionIndex, bound, null, null, null);
+    }
+
+    GuardFact(
+        String desc,
+        int instructionIndex,
+        Range bound,
+        String varName,
+        BinaryOperator op,
+        String literal) {
       this.desc = desc;
       this.instructionIndex = instructionIndex;
       this.bound = bound;
+      this.varName = varName;
+      this.op = op;
+      this.literal = literal;
     }
   }
 
@@ -211,6 +238,16 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * the code the branch falls through to, not to the arm the branch tested.
    */
   private java.util.List<GuardTracker.Guard> pathFalseEdgeGuards = java.util.List.of();
+
+  /**
+   * Whether {@link #pathGuards} comes from the engine's position-indexed snapshot.
+   *
+   * <p>When it does, the path scope is the authority on which guards hold, and a guard it does not
+   * carry is not in force. When it does not -- the engine skips the guard pre-pass when path
+   * verification is off -- the checker falls back to the position semantics it had before the
+   * snapshot existed.
+   */
+  private boolean pathScopeKnown;
 
   /**
    * BRANCH/JUMP-aware literal comparison tracker (same machinery the strict taint checkers use).
@@ -259,6 +296,67 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * assignment instead: an over-approximation of the value on every path.
    */
   private final Map<TacOperand.TacVar, Range> assignedRanges = new LinkedHashMap<>();
+
+  /**
+   * The value each variable holds NOW: the last value it was assigned.
+   *
+   * <p>This is one of the two maps a query is answered against. The live {@link #ranges} cannot be
+   * one of them: a comparison writes into it as well, and a comparison states a fact about the PATH
+   * the branch takes while the live map is shared by every path in the function -- a parameter
+   * compared against 0 comes out of the comparison as [0, MAX], every path inherits that, and the
+   * arm the branch falls through to -- reached exactly when the comparison does NOT hold -- is
+   * refuted as impossible.
+   *
+   * <p>The sound {@link #assignedRanges} cannot be the only one either: it joins every value the
+   * variable was given, which is right for two branches and wrong for two assignments in a row.
+   * {@link #queryBaseRange} picks between them: the last assignment when the variable was assigned
+   * in one block, the join when it was assigned in several.
+   */
+  private final Map<TacOperand.TacVar, Range> assignedLive = new LinkedHashMap<>();
+
+  /**
+   * The blocks each variable was assigned in.
+   *
+   * <p>A variable assigned in ONE block holds one value at a time: the last assignment before the
+   * point being asked about, which is what {@link #assignedLive} says. A variable assigned in
+   * SEVERAL blocks holds a different value on each path, and the last assignment in the linear
+   * order is one of them -- the others are still live on the paths that reach the point. The sound
+   * value there is the join, not the last one.
+   *
+   * <p>That is the difference between {@code int d = 0; d = 2;} (one block, so the value is two)
+   * and a variable assigned in the two arms of a branch (two blocks, so the value is either).
+   */
+  private final Map<TacOperand.TacVar, java.util.Set<Integer>> assignmentBlocks =
+      new LinkedHashMap<>();
+
+  /**
+   * The block a parameter's call-site constant is recorded in.
+   *
+   * <p>It is not a block of the function -- the constant comes from outside it -- but it has to be
+   * a block of its own, so that a parameter the program also assigns keeps the join of the two.
+   */
+  private static final int PARAMETER_SEED_BLOCK = -1;
+
+  /**
+   * The block each instruction sits in: the number of LABELS that precede it.
+   *
+   * <p>The linear layout starts a new block at every LABEL, so the count names the block. It is
+   * what tells an assignment in one arm of a branch from an assignment in the other, and an
+   * assignment inside a loop body from the one before the loop.
+   */
+  private int[] blockOfIndex = new int[0];
+
+  /**
+   * The base map, kept until an assignment changes what it holds.
+   *
+   * <p>The map is asked for once per sink, and it is the same map for every sink between two
+   * assignments -- so it is built once and reused. Rebuilding it per sink made the scan measurably
+   * slower on a mixed-language corpus.
+   */
+  private Map<TacOperand.TacVar, Range> cachedBaseRanges;
+
+  /** Whether {@link #cachedBaseRanges} is out of date. */
+  private boolean baseRangesDirty = true;
 
   /**
    * The two-sided bounds a branch's condition establishes, keyed by the bounded variable.
@@ -426,12 +524,20 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     lineage.clear();
     guards.clear();
     guardTracker.clear();
+    pathGuards = java.util.List.of();
+    pathFalseEdgeGuards = java.util.List.of();
+    pathScopeKnown = false;
     reported.clear();
     strings.clear();
     absArguments.clear();
     sqrtResults.clear();
     castSources.clear();
     assignedRanges.clear();
+    assignedLive.clear();
+    assignmentBlocks.clear();
+    cachedBaseRanges = null;
+    baseRangesDirty = true;
+    blockOfIndex = computeBlockMap(fn);
     boundGuards.clear();
     absBoundFacts.clear();
     minExcludedFacts.clear();
@@ -476,6 +582,36 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   }
 
   /**
+   * The block each instruction sits in: the number of LABELS that precede it.
+   *
+   * <p>The linear layout starts a new block at every LABEL, so counting them names the block. A
+   * function with no branch has one block, and every assignment in it is in the same one.
+   *
+   * @param fn the function being analysed
+   * @return the block of each instruction, by instruction index
+   */
+  private static int[] computeBlockMap(TacFunction fn) {
+    if (fn == null) return new int[0];
+    int count = fn.instructionCount();
+    int[] blocks = new int[Math.max(count, 1)];
+    int block = 0;
+    for (int i = 0; i < count; i++) {
+      TacInstruction ins = fn.instructionAt(i);
+      if (ins != null && ins.kind == TacInstruction.Kind.LABEL) block++;
+      if (i < blocks.length) blocks[i] = block;
+    }
+    return blocks;
+  }
+
+  /**
+   * The block the instruction being checked sits in, or {@code -1} when the position is unknown.
+   */
+  private int currentBlock() {
+    if (currentInstructionIndex < 0 || currentInstructionIndex >= blockOfIndex.length) return -1;
+    return blockOfIndex[currentInstructionIndex];
+  }
+
+  /**
    * Seed the parameter ranges with the constants every call site passes.
    *
    * <p>The engine analyses a callee before any of its callers, so when the callee's body is walked
@@ -501,6 +637,13 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       if (c == null) continue;
       ranges.put(params.get(i), Range.ofConst(c));
       assignedRanges.put(params.get(i), Range.ofConst(c));
+      // The constant is the parameter's value on every path, so it is the value the variable
+      // holds -- and it is one value, so the flow-sensitive map is the right one for it.
+      assignedLive.put(params.get(i), Range.ofConst(c));
+      baseRangesDirty = true;
+      assignmentBlocks
+          .computeIfAbsent(params.get(i), k -> new java.util.LinkedHashSet<>())
+          .add(PARAMETER_SEED_BLOCK);
     }
   }
 
@@ -826,15 +969,26 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   }
 
   /**
-   * query-time meet of the live {@link #ranges} with the per-fn {@link #callerSeededRanges}.
-   * Mirrors {@link #withGuardsMetRanges}: never mutates {@link #ranges}; produces a new map the
-   * caller uses for Tier-0 refutation. The caller's seeded range is joined (max over-approximation)
-   * with the live range so a boundary check on a parameter that the caller narrowed sees the
-   * narrowed range.
+   * The ranges a query is answered against: what the program ASSIGNED to each variable.
+   *
+   * <p><b>Why not the live map.</b> The live map holds the value the last assignment wrote, and a
+   * comparison writes into it as well. A comparison states a fact about the PATH the branch takes,
+   * while the live map is shared by every path in the function: a parameter compared against 0
+   * comes out of the comparison as [0, MAX], every path inherits that, and the arm the branch falls
+   * through to -- reached exactly when the comparison does NOT hold -- is refuted as impossible.
+   *
+   * <p>The assigned map is the join of the values the variable was given, so it is the sound
+   * over-approximation of what the variable can hold on any path. The comparison's bound still
+   * reaches the variables it flows into: the copy of a bounded variable carries the bound, because
+   * the copy was made where the bound held.
+   *
+   * <p>The caller-seeded ranges are joined in, not met: a seed says what the caller may pass, and
+   * the caller may pass anything the program accepts.
    */
   private Map<org.plumb.tac.ir.TacOperand.TacVar, Range> withCallerSeededRanges() {
-    if (callerSeededRanges.isEmpty()) return ranges;
-    Map<org.plumb.tac.ir.TacOperand.TacVar, Range> out = new LinkedHashMap<>(ranges);
+    Map<org.plumb.tac.ir.TacOperand.TacVar, Range> base = queryBaseRanges();
+    if (callerSeededRanges.isEmpty()) return base;
+    Map<org.plumb.tac.ir.TacOperand.TacVar, Range> out = new LinkedHashMap<>(base);
     for (var entry : callerSeededRanges.entrySet()) {
       org.plumb.tac.ir.TacOperand.TacVar v = entry.getKey();
       Range seed = entry.getValue();
@@ -848,6 +1002,84 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       // Range::join semantics.
       Range joined = live.join(seed);
       out.put(v, joined);
+    }
+    return out;
+  }
+
+  /**
+   * The range one variable holds, as a query is answered against it.
+   *
+   * <p><b>Why the last assignment is not always the value.</b> A variable assigned in one block
+   * holds one value at a time, and the last assignment before the point being asked about is that
+   * value. A variable assigned in several blocks holds a DIFFERENT value on each path, and the last
+   * assignment in the linear order is only one of them: the others are still live on the paths that
+   * reach the point. The sound value there is the join.
+   *
+   * <p>The two cases are the difference between a finding and a gap:
+   *
+   * <ul>
+   *   <li>{@code int d = 0; d = 2; 100 / d;} divides by two, not by something between zero and two
+   *       -- one block, so the last assignment is the value;
+   *   <li>a counter a loop decrements can be negative on the second iteration -- the declaration
+   *       and the decrement are in different blocks, so the join is the value.
+   * </ul>
+   *
+   * @param v the variable
+   * @return the range, or {@code null} when the program assigns the variable no value it knows
+   */
+  private Range queryBaseRange(TacOperand.TacVar v) {
+    Range joined = assignedRanges.get(v);
+    Range live = assignedLive.get(v);
+    if (joined != null && !joined.isBottom) {
+      java.util.Set<Integer> blocks = assignmentBlocks.get(v);
+      if (blocks != null && blocks.size() == 1) {
+        if (live != null && !live.isBottom) return live;
+      }
+      return joined;
+    }
+    // The join is unknown: one of the values the variable was given is one the analysis
+    // cannot see -- it came from outside the program, or from a read it could not resolve.
+    // The LAST assignment is still the best statement about the variable, and it is the one
+    // the live map has always made.
+    if (live != null && !live.isBottom) return live;
+    return null;
+  }
+
+  /**
+   * The ranges a query is answered against, one per variable the program gave a value to.
+   *
+   * <p>A variable the program assigns no value to has no entry: it is a parameter whose value the
+   * caller supplies, or a variable read from somewhere the analysis cannot see. The type's range is
+   * what it can hold, and the guards that are in force are what narrow it.
+   */
+  private Map<TacOperand.TacVar, Range> queryBaseRanges() {
+    if (baseRangesDirty || cachedBaseRanges == null) {
+      cachedBaseRanges = buildBaseRanges();
+      baseRangesDirty = false;
+    }
+    return cachedBaseRanges;
+  }
+
+  /** Build the base map from scratch. */
+  private Map<TacOperand.TacVar, Range> buildBaseRanges() {
+    Map<TacOperand.TacVar, Range> out = new LinkedHashMap<>();
+    for (var entry : assignedRanges.entrySet()) {
+      Range r = entry.getValue();
+      if (r == null || r.isBottom) continue;
+      out.put(entry.getKey(), r);
+    }
+    for (var entry : assignedLive.entrySet()) {
+      TacOperand.TacVar v = entry.getKey();
+      Range r = entry.getValue();
+      if (r == null || r.isBottom) continue;
+      Range joined = assignedRanges.get(v);
+      if (joined != null && !joined.isBottom) {
+        java.util.Set<Integer> blocks = assignmentBlocks.get(v);
+        // Several blocks: the variable holds a different value on each path, and the join is
+        // the sound one.
+        if (blocks != null && blocks.size() > 1) continue;
+      }
+      out.put(v, r);
     }
     return out;
   }
@@ -876,10 +1108,12 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     if (shared != null && shared.hasRecordedPositions() && currentInstructionIndex >= 0) {
       pathGuards = shared.guardsAt(currentInstructionIndex);
       pathFalseEdgeGuards = shared.falseEdgeGuardsAt(currentInstructionIndex);
+      pathScopeKnown = true;
       return;
     }
     pathGuards = guardTracker.activeGuards();
     pathFalseEdgeGuards = guardTracker.falseEdgeGuards();
+    pathScopeKnown = false;
   }
 
   @Override
@@ -957,6 +1191,18 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
     Range r = ranges.get(dest);
     if (r == null) return;
+    // The value the variable holds NOW. The sound map below joins every value the variable
+    // was given, which is right for two branches and wrong for two assignments in a row:
+    // `int d = 0; d = 2; 100 / d;` divides by two, not by something between zero and two.
+    assignedLive.put(dest, r);
+    baseRangesDirty = true;
+    // The block this assignment sits in: an assignment in one block is the last one before
+    // anything that follows it, while an assignment in another block may still be live on the
+    // path that reaches the point being asked about.
+    int block = currentBlock();
+    if (block >= 0) {
+      assignmentBlocks.computeIfAbsent(dest, k -> new java.util.LinkedHashSet<>()).add(block);
+    }
     Range prev = assignedRanges.get(dest);
     if (prev == null) {
       assignedRanges.put(dest, r);
@@ -1047,9 +1293,14 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    *
    * <p>This is the same meet {@link #withGuardsMetRanges} performs at query time, applied to one
    * variable: a copy of the variable has to carry it too.
+   *
+   * <p>The guards that are in force are the ones the engine's path-scoped snapshot carries at this
+   * position, so the meet is path-scoped: a guard that holds on one arm does not narrow the other
+   * arm, and a guard that holds on neither arm of a join does not narrow what follows the join.
    */
   private Range effectiveRangeOf(TacOperand.TacVar v) {
-    Range r = ranges.getOrDefault(v, Range.BOTTOM);
+    Range base = queryBaseRange(v);
+    Range r = base == null ? Range.BOTTOM : base;
     java.util.List<GuardFact> facts = guards.get(v);
     if (facts == null) return r;
     Range narrowed = r;
@@ -1259,8 +1510,8 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
             }
             propagate(lv);
           } else {
-            Range narrowed = narrowFromCompare(lv, ins.binop, cv, assignedRanges.get(lv));
-            ranges.merge(lv, narrowed, Range::join);
+            ranges.merge(
+                lv, narrowFromCompare(lv, ins.binop, cv, assignedRanges.get(lv)), Range::join);
             emitGuard(lv, ins.binop, String.valueOf(cv));
             propagate(lv);
           }
@@ -1277,8 +1528,10 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
             }
             propagate(rv);
           } else {
-            Range narrowed = narrowFromCompare(rv, flipOp(ins.binop), cv, assignedRanges.get(rv));
-            ranges.merge(rv, narrowed, Range::join);
+            ranges.merge(
+                rv,
+                narrowFromCompare(rv, flipOp(ins.binop), cv, assignedRanges.get(rv)),
+                Range::join);
             emitGuard(rv, flipOp(ins.binop), String.valueOf(cv));
             propagate(rv);
           }
@@ -1293,16 +1546,18 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
         Range rhsRange = ranges.get(rv);
         if (rhsRange != null && !rhsRange.isBottom && rhsRange.lo == rhsRange.hi) {
           long cv = rhsRange.lo;
-          Range narrowed = narrowFromCompare(lv, ins.binop, cv, assignedRanges.get(lv));
-          ranges.merge(lv, narrowed, Range::join);
+          ranges.merge(
+              lv, narrowFromCompare(lv, ins.binop, cv, assignedRanges.get(lv)), Range::join);
           emitGuard(lv, ins.binop, String.valueOf(cv));
           propagate(lv);
         }
         Range lhsRange = ranges.get(lv);
         if (lhsRange != null && !lhsRange.isBottom && lhsRange.lo == lhsRange.hi) {
           long cv = lhsRange.lo;
-          Range narrowed = narrowFromCompare(rv, flipOp(ins.binop), cv, assignedRanges.get(rv));
-          ranges.merge(rv, narrowed, Range::join);
+          ranges.merge(
+              rv,
+              narrowFromCompare(rv, flipOp(ins.binop), cv, assignedRanges.get(rv)),
+              Range::join);
           emitGuard(rv, flipOp(ins.binop), String.valueOf(cv));
           propagate(rv);
         }
@@ -1514,23 +1769,100 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // this branch too.
     guards
         .computeIfAbsent(v, k -> new java.util.ArrayList<>())
-        .add(new GuardFact(desc, currentInstructionIndex));
+        .add(new GuardFact(desc, currentInstructionIndex, null, v.name(), op, literal));
   }
 
   /**
    * Is the guard in force at the instruction being checked?
    *
-   * <p>A guard established at an earlier instruction holds on the path that reaches the current
-   * one. A guard established later does not: it was proved on a sibling branch, and using it would
-   * narrow that branch's sink with bounds that branch never had.
+   * <p><b>The scope is the PATH, not the position.</b> A guard is a fact about the path that
+   * reaches the sink, so the question is not "was this guard established before the sink?" but
+   * "does this guard hold on the path the sink is on?".
    *
-   * <p>When the current position is unknown the answer is yes -- keeping every guard is the
-   * conservative direction, and it is the behaviour this checker had before the position was
-   * tracked.
+   * <p>The two questions differ, and the difference is where real findings go missing. In
+   *
+   * <pre>{@code
+   * if (length >= 0 && length < data.length) {
+   *   int ok = data[length];    // in bounds: the guard holds here
+   * } else {
+   *   int bad = data[length];    // OUT of bounds: the guard does NOT hold here
+   * }
+   * }</pre>
+   *
+   * the guard is established before BOTH accesses, so the position says it is in force at both, and
+   * the else arm's access is refuted as impossible -- a finding that is real. The path says
+   * otherwise: the engine's snapshot carries the guard at the first access and carries nothing at
+   * the second, because the else arm is reached exactly when the guard fails.
+   *
+   * <p>The engine's snapshot is built in the translator's LINEAR layout, so it answers "what was
+   * true at instruction N". It is the same snapshot every other path-sensitive consumer reads.
+   *
+   * <p>When there is no snapshot (the engine skips the guard pre-pass when path verification is
+   * off) the answer falls back to the position, which is the behaviour this checker had before the
+   * snapshot existed. A guard the snapshot cannot describe -- an absolute-value bound, which has no
+   * comparison of its own -- falls back to the position as well.
+   *
+   * @param gf the guard
+   * @return true when the guard holds on the path that reaches the instruction being checked
    */
   private boolean isInForce(GuardFact gf) {
     if (currentInstructionIndex < 0) return true;
-    return gf.instructionIndex < currentInstructionIndex;
+    if (!pathScopeKnown || gf.varName == null || gf.op == null) {
+      return gf.instructionIndex < currentInstructionIndex;
+    }
+    return pathCarries(gf);
+  }
+
+  /**
+   * Does the engine's path-scoped snapshot carry this guard at the instruction being checked?
+   *
+   * <p>The snapshot names a guard by the variable it bounds, the operator and the literal, which is
+   * exactly what a {@link GuardFact} records, so the two can be compared field by field.
+   *
+   * @param gf the guard
+   * @return true when the snapshot carries an equivalent guard
+   */
+  private boolean pathCarries(GuardFact gf) {
+    for (GuardTracker.Guard g : pathGuards) {
+      if (g.boundedVar() == null) continue;
+      if (!g.boundedVar().name().equals(gf.varName)) continue;
+      if (g.op() != gf.op) continue;
+      if (!sameLiteral(g.literalDescription(), gf.literal)) continue;
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Do the two sides spell the same bound?
+   *
+   * <p>The two sides read the same literal in different vocabularies: the checker reads the value
+   * it knows, which is an integer ({@code "0"}), while the tracker reads the constant as it was
+   * written, which in a language without an integer type is a floating-point one ({@code "0.0"}).
+   * The numbers are the same, so the bounds are the same.
+   *
+   * <p>A literal that is not a number at all -- a constant's name, {@code "Byte.MAX_VALUE"} -- is
+   * compared as text.
+   */
+  private static boolean sameLiteral(String a, String b) {
+    if (a == null || b == null) return java.util.Objects.equals(a, b);
+    if (a.equals(b)) return true;
+    Double da = parseDoubleLiteral(a);
+    Double db = parseDoubleLiteral(b);
+    if (da == null || db == null) return false;
+    return da.equals(db);
+  }
+
+  /** The number a literal description denotes, or {@code null} when it denotes none. */
+  private static Double parseDoubleLiteral(String literal) {
+    if (literal == null) return null;
+    String text = literal.trim();
+    if (text.isEmpty()) return null;
+    try {
+      return Double.parseDouble(text);
+    } catch (NumberFormatException nfe) {
+      return null;
+    }
   }
 
   /**
@@ -1613,15 +1945,15 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     // Layered: live ranges -> guards meet -> caller
     // seeds join. Same read-only discipline as
     // never mutates `ranges`.
-    Map<TacOperand.TacVar, Range> effective = withCallerSeededRanges();
-    if (intervalRefutesSinkPredicateWith(sinkPredicate, withGuardsMetRanges(effective))) {
+    Map<TacOperand.TacVar, Range> effective = withGuardsMetRanges(withCallerSeededRanges());
+    if (intervalRefutesSinkPredicateWith(sinkPredicate, effective)) {
       return false;
     }
     // Tier 1: build bindings from single-point
     // ranges per-variable range guard clauses.
     Map<String, Object> bindings = new LinkedHashMap<>();
     StringBuilder conjunction = new StringBuilder();
-    for (var entry : ranges.entrySet()) {
+    for (var entry : effective.entrySet()) {
       Range r = entry.getValue();
       if (!r.isBottom) {
         if (r.lo == r.hi) {
@@ -1872,13 +2204,13 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * @return the ranges with the false-edge bounds met in
    */
   private Map<TacOperand.TacVar, Range> withFalseEdgeBoundsMet(Map<TacOperand.TacVar, Range> base) {
-    if (base.isEmpty()) return base;
     Map<TacOperand.TacVar, Range> effective = new LinkedHashMap<>(base);
     for (var entry : new java.util.ArrayList<>(base.entrySet())) {
       TacOperand.TacVar v = entry.getKey();
       Range r = entry.getValue();
-      if (r == null || r.isBottom) continue;
-      Range narrowed = r;
+      // A variable the program never assigned has no range in the base, and the type's range
+      // is what it can hold: the bound the false edge proves is met into that.
+      Range narrowed = r == null || r.isBottom ? Range.ofType(v.type()) : r;
       for (GuardTracker.Guard g : pathFalseEdgeGuards) {
         if (g.boundedVar() == null || !g.boundedVar().equals(v)) continue;
         if (!g.isNumeric()) continue;
@@ -1900,6 +2232,27 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
         narrowed = met.isBottom ? narrowed : met;
       }
       effective.put(v, narrowed);
+    }
+    // A variable the program never assigned has no entry in the base, and a false-edge bound
+    // about it would have nothing to meet with. Its type's range is what it can hold, so that
+    // is the range the bound is met into.
+    for (GuardTracker.Guard g : pathFalseEdgeGuards) {
+      TacOperand.TacVar v = g.boundedVar();
+      if (v == null || effective.containsKey(v)) continue;
+      if (!g.isNumeric()) continue;
+      Long lit = parseGuardLiteral(g.literalDescription());
+      if (lit == null) continue;
+      Range bound =
+          switch (g.op()) {
+            case GE -> Range.of(lit, Long.MAX_VALUE / 2);
+            case GT -> Range.of(lit + 1, Long.MAX_VALUE / 2);
+            case LE -> Range.of(Long.MIN_VALUE / 2, lit);
+            case LT -> Range.of(Long.MIN_VALUE / 2, lit - 1);
+            default -> null;
+          };
+      if (bound == null) continue;
+      Range met = Range.ofType(v.type()).meet(bound);
+      if (!met.isBottom) effective.put(v, met);
     }
     return effective;
   }
@@ -1924,7 +2277,7 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * current range.
    */
   private Map<TacOperand.TacVar, Range> withGuardsMetRanges() {
-    return withGuardsMetRanges(ranges);
+    return withGuardsMetRanges(queryBaseRanges());
   }
 
   /**
@@ -1950,20 +2303,46 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
         effective.put(v, narrowed);
       }
     }
-    for (var entry : withFalseEdges.entrySet()) {
+    for (var entry : guards.entrySet()) {
       TacOperand.TacVar v = entry.getKey();
-      Range r = entry.getValue();
-      java.util.List<GuardFact> guardList = guards.get(v);
+      java.util.List<GuardFact> guardList = entry.getValue();
       if (guardList == null) continue;
-      Range narrowed = r;
+      Range r = withFalseEdges.get(v);
+      // A variable the program never assigned still has a type, and that is the range it can
+      // hold. Without this the guard of a PARAMETER would have nothing to meet with, and the
+      // bound the branch proves would be lost.
+      Range start = r == null || r.isBottom ? Range.ofType(v.type()) : r;
+      // A guard that holds widens the base the way the comparison widened it. The comparison
+      // states ONE end and the value the variable was given supplies the other, so the value may
+      // have walked from where it was towards where the comparison says it is. A loop counter
+      // that walks down to its bound is the shape that needs this: the counter starts at zero and
+      // the guard says it is still above -5, so it may be negative inside the loop.
+      //
+      // Only the guards that hold on this path widen it. A guard the branch fell through to does
+      // not, and widening by it would say the value may be somewhere the path never reaches.
+      Range widened = start;
+      for (GuardFact gf : guardList) {
+        if (!isInForce(gf)) continue;
+        if (gf.op == null) continue;
+        Long lit = parseGuardLiteral(gf.literal);
+        if (lit == null) continue;
+        Range shaped = narrowFromCompare(v, gf.op, lit, assignedRanges.get(v));
+        if (shaped == null || shaped.isBottom) continue;
+        widened = widened.join(shaped);
+      }
+      // And the bounds the guards state narrow it again.
       for (GuardFact gf : guardList) {
         if (!isInForce(gf)) continue;
         Range guardR = guardInterval(gf.desc);
         if (guardR == null) continue;
-        narrowed = narrowed.meet(guardR);
+        Range met = widened.meet(guardR);
+        // A disjoint intersection cannot happen on a sound path, and keeping the wider range
+        // is the conservative direction: it can only regain a false positive, never hide a
+        // finding.
+        if (!met.isBottom) widened = met;
       }
-      if (!narrowed.equals(r)) {
-        effective.put(v, narrowed);
+      if (!widened.equals(start)) {
+        effective.put(v, widened);
       }
     }
     return effective;
@@ -2652,12 +3031,6 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
    * <p><b>Why the interval keeps the end the variable was GIVEN.</b> A comparison states ONE bound:
    * {@code x < c} bounds x from above, {@code x > c} bounds it from below. The other end of the
    * interval is the type's minimum or maximum, and that end says nothing at all.
-   *
-   * <p>But the live range is JOINED with this interval, and a join keeps the WIDER of the two. An
-   * interval that reaches for the type's minimum therefore drags the type's minimum into the live
-   * range -- and the live range stops saying that a counter which starts at 0 cannot be negative.
-   * The rule that asks "can this index be negative?" then fires on a program that cannot go
-   * negative, while the same program with the redundant guard written out stays silent.
    *
    * <p>So the interval takes the end the comparison states and the end the variable was last GIVEN
    * -- the range of the values the variable was assigned, which is the tightest statement about

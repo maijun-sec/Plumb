@@ -84,6 +84,8 @@ import org.plumb.tac.translate.TacTranslator;
  *       that cannot underflow is not reported;
  *   <li>a guard established AFTER the sink does not apply to it — the division is still reported;
  *   <li>a guard established BEFORE the sink does apply to it — the division is not reported;
+ *   <li>a guard does NOT apply after the branch it guarded — the code after a branch is reached
+ *       from both arms, so the divisor may be zero there and the division is reported;
  *   <li>a guard established before the variable was assigned does not apply to the new value — the
  *       division is still reported;
  *   <li>a guard established after the variable was assigned does apply — the division is not
@@ -158,9 +160,27 @@ class GuardPositionScopeTest {
       class GuardBeforeSink {
         void go(int data) {
           if (data > 0) {
+            int result = 100 / data;
+            System.out.println(result);
+          }
+        }
+      }
+      """;
+
+  /**
+   * The division sits after the branch the guard proved.
+   *
+   * <p>The guard holds inside the arm the branch took. The code after the branch is reached from
+   * BOTH arms, so the divisor may be zero there: the guard does not hold on that path.
+   */
+  private static final String SINK_AFTER_THE_BRANCH =
+      """
+      class SinkAfterTheBranch {
+        void go(int data) {
+          if (data > 0) {
             System.out.println(data);
           }
-          int result = 100 / data;
+          int result = 100 / data; // SINK
           System.out.println(result);
         }
       }
@@ -268,6 +288,19 @@ class GuardPositionScopeTest {
     assertThat(inFile(findings, DIV_ZERO_RULE, "GuardBeforeSink.java"))
         .as("the guard is proved before the division, so the divisor cannot be zero there")
         .isEmpty();
+  }
+
+  @Test
+  void aGuardDoesNotApplyAfterTheBranchItGuarded() throws Exception {
+    List<Finding> findings = scan(SINK_AFTER_THE_BRANCH, "SinkAfterTheBranch.java");
+
+    assertThat(inFile(findings, DIV_ZERO_RULE, "SinkAfterTheBranch.java"))
+        .as(
+            "the guard holds inside the arm the branch took; the code after the branch is reached"
+                + " from BOTH arms, so the divisor may be zero there and the division divides by"
+                + " zero -- a guard that does not hold on the path must not refute it")
+        .extracting(Finding::line)
+        .containsExactly(lineOf(SINK_AFTER_THE_BRANCH, "SINK"));
   }
 
   @Test

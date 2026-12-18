@@ -543,6 +543,10 @@
                              is inside the array belong to the arm the branch tested, so the access
                              in the sibling arm is an access that can leave the array. -->
                         <include>org/plumb/dfa/checkers/taint/ArrayIndexBranchGuardScopeTest.java</include>
+                        <!-- The same scope, on the bounds rule: the guard that proves the index is
+                             inside the array belongs to the arm the branch tested, so the access in
+                             the arm the branch falls through to can leave the array and is reported. -->
+                        <include>org/plumb/dfa/checkers/boundary/PathScopedArrayBoundsTest.java</include>
                         <!-- The arm of a constant branch that cannot run decides nothing: the value
                              it assigns is not the value the program has, and a sink inside it is
                              not a sink that can fire. -->
