@@ -883,32 +883,41 @@ public final class PointsToSolver {
   /**
    * The context a callee is analysed under, given the caller's context and this call site.
    *
-   * <p>1-CFA: the caller's context extended with a call-site identity. The element is {@code
+   * <p>1-CFA: the context is the call site -- the caller plus the call index. The element is {@code
    * callerSignature#instructionIndex}, which is unique inside the caller, so two distinct call
    * sites in the same method yield two distinct callee contexts and the callee's locals never
    * merge. That is exactly the property that stops taint on one call path from appearing on
    * another.
    *
-   * <p>k-OBJ extends the same element set with the receiver's abstract object, so even two
-   * different call sites dispatching to the same method on different receivers stay apart. The
-   * receiver is looked up in the caller's context, which is the context the call site is actually
-   * in.
+   * <p><b>The context is NOT the caller's context with the call site appended.</b> That shape looks
+   * like a deeper context sensitivity, and on an acyclic program it behaves like one, but it is
+   * UNBOUNDED on a recursive call: the recursive call's context is the caller's context plus one
+   * element, so every level of the recursion is a new context, every allocation site in it is a new
+   * abstract object, and the solver's fact space grows without limit. A 37-line TypeScript function
+   * that recurses over an array never finished because of it, and the same growth showed up as an
+   * {@code OutOfMemoryError} on a 68 KB PHP file. A context that is a function of the CALL SITE is
+   * bounded: the recursive call reaches the same call site at every level, so it gets the same
+   * context, and the recursion terminates.
+   *
+   * <p>k-OBJ adds the receiver's abstract object to that same pair, so even two different call
+   * sites dispatching to the same method on different receivers stay apart. The receiver is looked
+   * up in the caller's context, which is the context the call site is actually in.
    */
   private Context calleeContext(
       String callerSig, Context callerCtx, TacInstruction ins, int index) {
     if (policy == Policy.CONTEXT_INSENSITIVE) {
       return Context.empty();
     }
-    Context base = callerCtx == null ? Context.empty() : callerCtx;
+    String callSite = callerSig + "#" + index;
     if (policy == Policy.CALL_SITE) {
-      return base.append(callerSig + "#" + index);
+      return Context.of(callSite);
     }
     // Policy.OBJECT
     TacOperand.TacVar recv = ins.args == null || ins.args.isEmpty() ? null : asVar(ins.args.get(0));
-    List<String> elements = new ArrayList<>(base.elements());
-    elements.add(callerSig + "#" + index);
+    List<String> elements = new ArrayList<>();
+    elements.add(callSite);
     if (recv != null) {
-      Set<Obj> receivers = points(callerSig, recv, base);
+      Set<Obj> receivers = points(callerSig, recv, callerCtx == null ? Context.empty() : callerCtx);
       elements.add("recv:" + receivers.stream().map(Obj::site).sorted().toList());
     }
     return Context.of(elements.toArray(new String[0]));
@@ -1726,10 +1735,13 @@ public final class PointsToSolver {
   /**
    * The context a constructor is analysed under, given the caller's context and the construction.
    *
-   * <p>It is the caller's context extended with the construction's identity -- the same shape a
-   * call site gets, because a construction IS a call on the object it allocates. Under {@link
-   * Policy#OBJECT} the allocated object is part of the context, so two constructions of one class
-   * at two sites do not share it.
+   * <p>It is the call site -- the caller plus the construction's index -- because a construction IS
+   * a call on the object it allocates. Under {@link Policy#OBJECT} the allocated object is part of
+   * the context, so two constructions of one class at two sites do not share it.
+   *
+   * <p>Like {@link #calleeContext}, the context is a function of the call site and NOT of the
+   * caller's context: a construction inside a recursive function would otherwise produce a new
+   * context at every level of the recursion, and the fact space would grow without limit.
    *
    * @param callerSig the allocating function's signature
    * @param callerCtx the allocating function's context
@@ -1742,8 +1754,7 @@ public final class PointsToSolver {
     if (policy == Policy.CONTEXT_INSENSITIVE) {
       return Context.empty();
     }
-    Context base = callerCtx == null ? Context.empty() : callerCtx;
-    List<String> elements = new ArrayList<>(base.elements());
+    List<String> elements = new ArrayList<>();
     elements.add(callerSig + "#" + index);
     if (policy == Policy.OBJECT && allocated != null && !allocated.isEmpty()) {
       elements.add("recv:" + allocated.stream().map(Obj::site).sorted().toList());

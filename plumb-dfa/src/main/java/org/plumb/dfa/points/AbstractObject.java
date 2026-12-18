@@ -261,7 +261,14 @@ public final class AbstractObject {
       return elements.isEmpty();
     }
 
-    /** Append one element, producing the context for a callee or a derived object. */
+    /**
+     * Append one element, producing the context for a callee or a derived object.
+     *
+     * <p><b>Not used by the solver.</b> A context that grows by one element per call edge is
+     * unbounded on a recursive call, and the solver's fact space grew without limit because of it.
+     * The context a callee is analysed under is a function of the CALL SITE, not of the caller's
+     * context; see {@code PointsToSolver.calleeContext}.
+     */
     public Context append(String element) {
       if (element == null || element.isEmpty()) return this;
       java.util.ArrayList<String> next = new java.util.ArrayList<>(elements);
