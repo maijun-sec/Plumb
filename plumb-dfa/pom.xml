@@ -581,6 +581,12 @@
                              sink-families.yaml; the legacy
                              sinkArgumentIndex overrides are unreachable. -->
                         <include>org/plumb/dfa/taint/R1100SinkArgIndexPrecedenceTest.java</include>
+                        <!-- A sink whose tainted value can sit at ANY argument: the
+                             catalogue names every argument, and the position is
+                             resolved against the call's own argument list. The
+                             format functions are the shape: the tainted value
+                             can be the second of three. -->
+                        <include>org/plumb/dfa/taint/R1111AllUserArgsSinkIndexTest.java</include>
                         <!-- The catalogue names the ARGUMENT POSITION that
                              carries the tainted value. A position no call of
                              that API can supply is a silent failure: the

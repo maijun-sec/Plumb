@@ -86,9 +86,9 @@ class R1100SinkArgIndexPrecedenceTest {
   void everyMatchedPatternResolvesToAUsableArgIndex() {
     // The load-bearing half of the reachability argument: for every pattern in every shipped
     // family, a callee that the pattern matches resolves to a position the sink path can use.
-    // There are three such positions: a non-negative index, the receiver sentinel, and the
-    // last-argument sentinel. None of them can reach the legacy sinkArgumentIndex hook,
-    // because TaintedCheckerBase.patternArgIndex returns all three directly.
+    // There are four such positions: a non-negative index, the receiver sentinel, the
+    // last-argument sentinel and the every-argument sentinel. None of them can reach the legacy
+    // sinkArgumentIndex hook, because TaintedCheckerBase.patternArgIndex returns all four directly.
     //
     // The probe is derived from the pattern's own compiled regex rather than from a hand-written
     // parser: substitute a matching string for the arity group and ask the pattern to match it.
@@ -125,11 +125,15 @@ class R1100SinkArgIndexPrecedenceTest {
         .as("probe %s must match its own pattern %s in family %s", probe, p.pattern(), f.name())
         .isTrue();
     int idx = language == null ? f.argIndexFor(probe) : f.argIndexFor(probe, language);
-    assertThat(idx == SinkFamily.RECEIVER_ARG_INDEX || idx == SinkFamily.LAST_ARG_INDEX || idx >= 0)
+    assertThat(
+            idx == SinkFamily.RECEIVER_ARG_INDEX
+                || idx == SinkFamily.LAST_ARG_INDEX
+                || idx == SinkFamily.ALL_USER_ARGS_ARG_INDEX
+                || idx >= 0)
         .as(
-            "family %s resolved arg index %d for %s; only >= 0, the receiver sentinel or the"
-                + " last-argument sentinel may reach the sink path, anything else falls through"
-                + " to the legacy hook",
+            "family %s resolved arg index %d for %s; only >= 0, the receiver sentinel, the"
+                + " last-argument sentinel or the every-argument sentinel may reach the sink"
+                + " path, anything else falls through to the legacy hook",
             f.name(), idx, probe)
         .isTrue();
     return 1;

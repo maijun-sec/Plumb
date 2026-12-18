@@ -363,6 +363,14 @@ class CataloguePositionReachabilityTest {
             }
             continue;
           }
+          if (effective == SinkFamily.ALL_USER_ARGS_ARG_INDEX) {
+            // Every argument is a position, so the highest one the API can supply is
+            // the LAST argument -- reachable whenever the API takes one argument.
+            if (maxArity < 1) {
+              out.add(new Unreachable(family.name(), pattern.pattern(), effective, maxArity));
+            }
+            continue;
+          }
           if (effective >= maxArity) {
             out.add(new Unreachable(family.name(), pattern.pattern(), effective, maxArity));
           }
