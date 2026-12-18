@@ -214,6 +214,10 @@ public final class ScalaTacFrontend implements TacFrontend {
       // as source, the Scala file does not compile, and the frontend contributes
       // NOTHING to the program.
       stageJavaSources(ctx, path, workDir);
+      // The SCALA sources, staged under their own package directories, for the same
+      // reason: a Scala class that exists only as source -- a sibling Scala file --
+      // has to be visible to the compiler for the file that uses it to compile.
+      stageScalaSources(ctx, path, workDir, sourceFile);
     } catch (IOException ex) {
       problems.add("could not stage " + path + " for compilation: " + ex.getMessage());
       return new ParseResult(List.of(), problems, defaultPrecision());
@@ -345,8 +349,9 @@ public final class ScalaTacFrontend implements TacFrontend {
    * looked like. The package each source belongs to is read from the source's own {@code package}
    * declaration, because that -- not the file's directory -- is what the compiler will look up.
    *
-   * <p>Only the Java sources are copied. The Scala sources are not: each is compiled in its own
-   * parse, and copying them would make the compiler see the same declaration twice.
+   * <p>Only the Java sources are copied HERE. The Scala sources are staged by {@link
+   * #stageScalaSources}, for the same reason: a class that exists only as source has to be visible
+   * to the compiler for the file that uses it to compile at all.
    *
    * <p><b>Why only the OWNING module's sources are staged.</b> The staging directory is ONE tree,
    * and a class of package {@code demo} is looked up as {@code <workDir>/demo/Class.java}. Two
@@ -387,6 +392,108 @@ public final class ScalaTacFrontend implements TacFrontend {
       } catch (IOException | RuntimeException ex) {
         // The walk failed; the compile will report what it cannot resolve.
       }
+    }
+  }
+
+  /**
+   * Copies the SCALA sources of the project into the staging directory, each under its own package
+   * directory.
+   *
+   * <p><b>Why they are needed.</b> The compiler resolves a class of package {@code demo} against
+   * the SOURCE PATH, and the staged tree is what the source path points at. A Scala file that calls
+   * a class defined in a sibling Scala file therefore does not compile unless the sibling is staged
+   * as well: the compiler reports "Not found: Helper", the file fails to compile, and the frontend
+   * contributes NOTHING to the program -- not one function of that file reaches the analysis.
+   *
+   * <p><b>Why the file being compiled is not staged AGAIN.</b> It is staged already, with the
+   * source text the caller handed over. Staging it again would overwrite that text with the text on
+   * disk, and the compiler would then see the same declaration twice.
+   *
+   * <p><b>Why the siblings are not compiled as units.</b> They are staged under the source path
+   * ONLY. The compiler then reads the sibling it needs in order to type the file being analysed,
+   * and the plugin's phase still sees ONE unit -- the file being analysed -- so the sibling's
+   * functions are not lowered twice. They are lowered when the scanner analyses that file in its
+   * own right, which is where the taint crosses from one file into the other.
+   *
+   * @param ctx the compile context
+   * @param path the file being compiled
+   * @param workDir the staging directory
+   * @param stagedFile the staged copy of the file being compiled
+   */
+  private static void stageScalaSources(
+      CompileContext ctx, Path path, Path workDir, Path stagedFile) {
+    if (ctx == null) {
+      return;
+    }
+    Set<Path> staged = new java.util.HashSet<>();
+    if (ctx.modules() != null) {
+      // The module the file belongs to. When the file belongs to no module --
+      // the single-file scan -- every module's sources are staged, because there
+      // is no boundary to narrow them by.
+      String owner = ctx.moduleOf(path);
+      for (CompileContext.Module module : ctx.modules()) {
+        if (owner != null && !owner.equals(module.name())) continue;
+        stageScalaSourcesIn(module.sourceRoot(), workDir, stagedFile, staged);
+      }
+    }
+    // The file's OWN directory. A scanner is often handed a flat directory that is
+    // not a module's source root, and the sibling that the file calls lives there.
+    if (path != null && path.getParent() != null) {
+      stageScalaSourcesIn(path.getParent(), workDir, stagedFile, staged);
+    }
+  }
+
+  /**
+   * Copies the Scala sources under one root into the staging directory.
+   *
+   * @param root the directory to walk
+   * @param workDir the staging directory
+   * @param stagedFile the staged copy of the file being compiled
+   * @param staged the targets that are staged already
+   */
+  private static void stageScalaSourcesIn(
+      Path root, Path workDir, Path stagedFile, Set<Path> staged) {
+    if (root == null || !Files.isDirectory(root)) return;
+    try (java.util.stream.Stream<Path> walk = Files.walk(root)) {
+      for (Path file : walk.filter(Files::isRegularFile).toList()) {
+        String name = file.getFileName().toString();
+        if (!name.endsWith(".scala")) continue;
+        String packagePath = packagePathOf(readTextQuietly(file));
+        Path target = (packagePath == null ? workDir : workDir.resolve(packagePath)).resolve(name);
+        // The file being compiled is staged already, with the text the caller
+        // handed over. Staging it again would overwrite that text.
+        if (sameFile(target, stagedFile)) continue;
+        // The same source can be reached from two roots -- the module's and the
+        // file's own directory -- and it is staged once.
+        if (!staged.add(target.toAbsolutePath().normalize())) continue;
+        try {
+          Files.createDirectories(target.getParent());
+          Files.copy(file, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException ex) {
+          // A source that cannot be staged is a source the compiler will not see.
+          // The compile then reports it as unresolved, which is the honest outcome.
+        }
+      }
+    } catch (IOException | RuntimeException ex) {
+      // The walk failed; the compile will report what it cannot resolve.
+    }
+  }
+
+  /**
+   * Whether two paths name the same file.
+   *
+   * @param a the first path
+   * @param b the second path
+   * @return whether they are the same file
+   */
+  private static boolean sameFile(Path a, Path b) {
+    if (a == null || b == null) {
+      return false;
+    }
+    try {
+      return a.toAbsolutePath().normalize().equals(b.toAbsolutePath().normalize());
+    } catch (RuntimeException ex) {
+      return false;
     }
   }
 

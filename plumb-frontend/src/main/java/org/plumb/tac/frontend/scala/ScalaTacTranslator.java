@@ -166,19 +166,14 @@ final class ScalaTacTranslator {
     /** The class that declares the field. */
     private final String ownerFqn;
 
-    /** The short name of the class that declares the field. */
-    private final String ownerSimpleName;
-
     /** The field's name. */
     private final String field;
 
     /** The declaration, which carries the field's type and its initialiser. */
     private final Trees.ValDef<Type> declaration;
 
-    FieldInitializer(
-        String ownerFqn, String ownerSimpleName, String field, Trees.ValDef<Type> declaration) {
+    FieldInitializer(String ownerFqn, String field, Trees.ValDef<Type> declaration) {
       this.ownerFqn = ownerFqn;
-      this.ownerSimpleName = ownerSimpleName;
       this.field = field;
       this.declaration = declaration;
     }
@@ -452,7 +447,7 @@ final class ScalaTacTranslator {
     List<TacOperand.TacVar> params = buildParams(def);
 
     this.currentFunction = qualified;
-    this.currentEnclosingClass = enclosingClassName(symbol);
+    this.currentEnclosingClass = enclosingClassOf(symbol);
     this.locals.clear();
     this.holders.clear();
 
@@ -605,12 +600,33 @@ final class ScalaTacTranslator {
     }
   }
 
-  /** The short name of the class a definition lives in, or {@code null}. */
+  /**
+   * The class a definition lives in, as the IR spells a class's identity.
+   *
+   * <p><b>Why the qualified name.</b> The engine keys a class-level field by the RECEIVER'S TYPE,
+   * and a receiver's type is the class's qualified name -- {@code cases.BoxC09}. The implicit
+   * receiver ({@code this}) and an explicit receiver ({@code box.cmd}) therefore have to name the
+   * class the SAME way, or they are two slots: a field written through {@code this} and read
+   * through a variable would not meet, and a field written through {@code this} and read only
+   * through a variable would look written and never read -- a finding about a field that IS read.
+   * The Java front end states it the same way, and so does every call key this front end writes.
+   *
+   * <p>A definition in no class -- a top-level definition -- is in a PACKAGE, and a package is not
+   * a class: there is no object whose type could be the package. Such a definition keeps the
+   * package's own name.
+   *
+   * @param symbol the definition's symbol
+   * @return the class's qualified name, or the package's name for a top-level definition
+   */
   private String enclosingClassName(Symbol symbol) {
     try {
       Symbol owner = symbol.denot(ctx).owner();
       if (owner == null) {
         return null;
+      }
+      if (!owner.isTerm(ctx)) {
+        // A class, a trait or a module class: its qualified name is its identity.
+        return fqnOf(owner);
       }
       String full = owner.denot(ctx).fullName(ctx).toString();
       if (full == null) {
@@ -621,6 +637,33 @@ final class ScalaTacTranslator {
       // A module class is named after its companion object ("Plain$"). The class
       // the source declared is "Plain".
       return simple.endsWith("$") ? simple.substring(0, simple.length() - 1) : simple;
+    } catch (RuntimeException ex) {
+      return null;
+    }
+  }
+
+  /**
+   * The CLASS a definition lives in, or {@code null} when it lives in no class.
+   *
+   * <p><b>Why a package is not a class.</b> The owner of a top-level definition is the package it
+   * is declared in, and a package is not a class: there is no object whose type could be the
+   * package. A definition without a class has no {@code this} to type and no field slot of its own,
+   * so it gets neither.
+   *
+   * @param symbol the definition's symbol
+   * @return the class's qualified name, or {@code null}
+   */
+  private String enclosingClassOf(Symbol symbol) {
+    try {
+      Symbol owner = symbol.denot(ctx).owner();
+      if (owner == null) {
+        return null;
+      }
+      // A package is a TERM; a class, a trait and a module class are types.
+      if (owner.isTerm(ctx)) {
+        return null;
+      }
+      return enclosingClassName(symbol);
     } catch (RuntimeException ex) {
       return null;
     }
@@ -795,9 +838,7 @@ final class ScalaTacTranslator {
         }
         fieldInitializers
             .computeIfAbsent(owner, key -> new ArrayList<>())
-            .add(
-                new FieldInitializer(
-                    fqnOf(owner), simpleNameOf(fqnOf(owner)), val.name().toString(), val));
+            .add(new FieldInitializer(fqnOf(owner), val.name().toString(), val));
       }
     }
   }
@@ -824,23 +865,6 @@ final class ScalaTacTranslator {
     } catch (RuntimeException | LinkageError ex) {
       return null;
     }
-  }
-
-  /**
-   * The short name of a fully qualified class name.
-   *
-   * @param fqn the qualified name
-   * @return the name without its package
-   */
-  private static String simpleNameOf(String fqn) {
-    if (fqn == null || fqn.isEmpty()) {
-      return null;
-    }
-    int dot = fqn.lastIndexOf('.');
-    String simple = dot < 0 ? fqn : fqn.substring(dot + 1);
-    // A module class is named after its companion object ("Plain$"). The class the
-    // source declared is "Plain".
-    return simple.endsWith("$") ? simple.substring(0, simple.length() - 1) : simple;
   }
 
   /**
@@ -878,7 +902,7 @@ final class ScalaTacTranslator {
     String name = init.functionName();
 
     this.currentFunction = name;
-    this.currentEnclosingClass = init.ownerSimpleName;
+    this.currentEnclosingClass = init.ownerFqn;
     this.locals.clear();
     this.holders.clear();
 
@@ -889,8 +913,8 @@ final class ScalaTacTranslator {
     b.setModule(module);
     b.setIrPrecision(IrPrecision.SOURCE_FULL);
     b.setMemberKind(TacMemberKind.FIELD_INITIALIZER);
-    if (init.ownerSimpleName != null) {
-      setEnclosingClass(b, init.ownerSimpleName);
+    if (init.ownerFqn != null) {
+      setEnclosingClass(b, init.ownerFqn);
     }
     this.builder = b;
 
@@ -908,14 +932,15 @@ final class ScalaTacTranslator {
       TacOperand.TacVar stored = builder.newTemp(type);
       emitMove(stored, value, rhs);
       // The receiver is the object the field belongs to, so its type is the
-      // CLASS's type -- not the field's.
-      TacType ownerType = init.ownerFqn == null ? TacType.UNKNOWN : TacType.ofClass(init.ownerFqn);
+      // CLASS's type -- not the field's. The owner is that class: the same
+      // owner a read or a write in a method of the class names, so the slot
+      // is one slot and not three.
       builder.emit(
           TacInstruction.builder(TacInstruction.Kind.FIELDSTORE)
               .dest(stored)
-              .lhs1(thisReceiver(ownerType))
+              .lhs1(thisReceiver())
               .fieldName(init.field)
-              .ownerType(init.ownerFqn)
+              .ownerType(ownerOfFieldSlot(null))
               .line(lineOf(rhs))
               .build());
     }
@@ -1506,10 +1531,6 @@ final class ScalaTacTranslator {
   /** Lowers an identifier: a local read, a capture read, or a reference to something global. */
   private TacOperand translateIdent(Trees.Ident<Type> ident) {
     String name = ident.name().toString();
-    TacOperand.TacVar local = locals.get(name);
-    if (local != null) {
-      return local;
-    }
     Symbol symbol = ident.symbol(ctx);
     // A variable a closure CAPTURES: it is not a local of this function, but it is
     // not a field of the enclosing class either. It lives in the shared cell, so
@@ -1522,6 +1543,10 @@ final class ScalaTacTranslator {
     CaptureCell cell = captureCellOf(symbol);
     if (cell != null) {
       return readCapture(cell, ident);
+    }
+    TacOperand.TacVar local = locals.get(name);
+    if (local != null) {
+      return local;
     }
     // Not a local: a reference to a field of the enclosing class, to a top-level
     // value, or to a companion object. A field read is a FIELDLOAD off the receiver.
@@ -1625,8 +1650,9 @@ final class ScalaTacTranslator {
       builder.emit(
           TacInstruction.builder(TacInstruction.Kind.FIELDLOAD)
               .dest(dest)
-              .lhs1(receiver == null ? thisReceiver(type) : receiver)
+              .lhs1(receiver == null ? thisReceiver() : receiver)
               .fieldName(name)
+              .ownerType(ownerOfFieldSlot(receiver))
               .line(lineOf(tree))
               .build());
       return dest;
@@ -1634,18 +1660,107 @@ final class ScalaTacTranslator {
     return null;
   }
 
-  /** The receiver for an implicit {@code this} field read. */
-  private TacOperand thisReceiver(TacType type) {
+  /**
+   * The receiver for an implicit {@code this}.
+   *
+   * <p><b>Why the receiver carries a type.</b> The engine keys a class-level field by the
+   * RECEIVER'S TYPE -- {@code TaintedCheckerBase.classFieldKey(recv.type(), recvName, fieldName)}
+   * -- and a receiver whose type the IR does not state names no class at all. A {@code this} of an
+   * unknown type therefore never registered a class-level key, and a field written in one method
+   * was invisible to a read in another method.
+   *
+   * <p><b>Why the type is the SHORT name.</b> The engine compares the receiver's type against the
+   * function's enclosing class -- {@code UncontrolledRecursionChecker} does -- and the enclosing
+   * class a Scala function carries is the short name. A fully qualified name there would not match.
+   *
+   * <p><b>Why the type is not the caller's.</b> The receiver used to be created with whatever type
+   * the FIRST caller passed, and the first caller passed the type of whatever it happened to be
+   * reading -- the field's own type, or nothing at all. One {@code this} therefore had one type per
+   * function, decided by accident.
+   */
+  private TacOperand thisReceiver() {
     // The Java frontend names the implicit receiver "this" and declares it as a
     // local, so a FIELDLOAD off it reads a named variable rather than a temp
     // nobody ever assigned. The same convention is used here.
     TacOperand.TacVar self = locals.get(THIS_NAME);
     if (self == null) {
-      self = new TacOperand.TacVar(THIS_NAME, type, false);
+      self = new TacOperand.TacVar(THIS_NAME, thisReceiverType(), false);
       locals.put(THIS_NAME, self);
       builder.addLocal(self);
     }
     return self;
+  }
+
+  /**
+   * The TYPE of the implicit {@code this}: the class the function being lowered belongs to.
+   *
+   * <p><b>Why the qualified name.</b> The engine keys a class-level field by the RECEIVER'S TYPE,
+   * and the type of an explicit receiver is the class's qualified name. The implicit receiver has
+   * to spell the class the same way, or the two are two slots and a field written through {@code
+   * this} never meets a read through a variable.
+   *
+   * @return the class's type, or {@link TacType#UNKNOWN} when the function has no class
+   */
+  private TacType thisReceiverType() {
+    String name = currentEnclosingClass;
+    if (name == null || name.isEmpty()) {
+      return TacType.UNKNOWN;
+    }
+    return TacType.ofClass(name);
+  }
+
+  /**
+   * The OWNER of a field slot: the class of the slot's receiver.
+   *
+   * <p><b>Why the owner is the receiver's class.</b> A field slot belongs to the class of the
+   * object it is read from or written to. Naming the class the code happens to live in instead
+   * would be a false claim -- {@code box.cmd} is not {@code Holder.cmd} -- and it would put the
+   * slot into the enclosing class's field table, where a field of the same name on a different
+   * object of that class would meet it.
+   *
+   * <p><b>The three cases.</b> An implicit {@code this} is the object the function belongs to, so
+   * its owner is the enclosing class. An explicit receiver is an object of its own class, so its
+   * owner is that class. An explicit receiver whose type the IR cannot state names no class at all,
+   * and then there is NO owner: the read and the write both say "no owner", which is the truth, and
+   * the engine keys the slot by the receiver it can see.
+   *
+   * @param receiver the receiver, or {@code null} for an implicit {@code this}
+   * @return the owner's class name, or {@code null} when the receiver states no class
+   */
+  private String ownerOfFieldSlot(TacOperand receiver) {
+    if (receiver == null) {
+      return enclosingClassOwner();
+    }
+    TacOperand.TacVar self = locals.get(THIS_NAME);
+    if (self != null && receiver == self) {
+      return enclosingClassOwner();
+    }
+    TacType type = null;
+    if (receiver instanceof TacOperand.TacVar variable) {
+      type = variable.type();
+    } else if (receiver instanceof TacOperand.Const constant) {
+      type = constant.type();
+    }
+    if (type != null && type.kind() == TacType.Kind.CLASS) {
+      String name = type.className();
+      if (name != null && !name.isEmpty()) {
+        return name;
+      }
+    }
+    // An explicit receiver whose class cannot be stated names no owner. Falling
+    // back to the enclosing class here would be a false claim about a field
+    // that belongs to another object.
+    return null;
+  }
+
+  /**
+   * The enclosing class, as a field slot's owner names it.
+   *
+   * @return the enclosing class's short name, or {@code null} when the function has no class
+   */
+  private String enclosingClassOwner() {
+    String name = currentEnclosingClass;
+    return name == null || name.isEmpty() ? null : name;
   }
 
   /**
@@ -1713,6 +1828,51 @@ final class ScalaTacTranslator {
       return translateInterpolation(apply);
     }
 
+    // The ARRAY LITERAL: "Array(1, 2, 3)". The compiler builds it as a call on
+    // the Array companion, and a CALL says nothing about how many elements the
+    // array has -- so the length was unknown to every rule about bounds.
+    //
+    // A COLLECTION FACTORY: "List(x)". The compiler builds it as a call on the
+    // collection's companion object, and the elements arrive as the call's
+    // varargs sequence. A CALL carries neither the elements nor the fact that
+    // the result is a container, so the value never got INTO the container.
+    //
+    // A SUBSCRIPT: "items(0)" on a collection, "arr(0)" on an array. The IR
+    // says what an indexed read is -- ARRAYLOAD dest = base[index] -- and a
+    // CALL says neither that the value comes out of the receiver nor that the
+    // argument is an index.
+    //
+    // All three are looked for in the call that carries the VALUES. The compiler
+    // wraps a call in up to two layers -- a type application ("Array[String](..)")
+    // and an application of the result of an application ("Array(..)" whose
+    // element type is inferred: the compiler supplies the ClassTag as the
+    // argument of the OUTER application) -- and the elements live in the
+    // innermost one.
+    Trees.Apply<Type> valueCall = valueCallOf(apply);
+    if (valueCall != null) {
+      Trees.Select<Type> select = methodSelect(valueCall.fun());
+      if (select != null) {
+        List<Trees.Tree<Type>> valueArgs = toJavaList(valueCall.args());
+        if (isArrayLiteral(select)) {
+          return translateArrayLiteral(apply, valueArgs);
+        }
+        if (isCollectionFactory(select, valueArgs)) {
+          return translateCollectionFactory(select, valueArgs, apply);
+        }
+        if (isSubscript(select, valueArgs.size())) {
+          // The container is translated ONCE. A subscript that cannot be
+          // lowered falls back to the ordinary call lowering, and the receiver
+          // is handed over rather than translated a second time.
+          TacOperand container = translateExpr(select.qualifier());
+          TacOperand element = translateSubscript(container, valueArgs, apply);
+          if (element != null) {
+            return element;
+          }
+          return translateCall(valueCall.fun(), valueArgs, apply, container);
+        }
+      }
+    }
+
     // A constructor call: "new P(x, y)" is an Apply whose function is a Select of
     // "<init>" on a New.
     if (fun instanceof Trees.Select) {
@@ -1754,6 +1914,424 @@ final class ScalaTacTranslator {
 
     // An ordinary method call.
     return translateCall(fun, args, apply);
+  }
+
+  // ------------------------------------------------------------------
+  // Arrays and collections
+  // ------------------------------------------------------------------
+
+  /**
+   * The class of the {@code Array} companion: the owner of the {@code apply} that turns a list of
+   * elements into an array.
+   */
+  private static final String ARRAY_COMPANION = "scala.Array$";
+
+  /**
+   * The class of {@code Array}: the owner of the {@code apply} that reads an element out of an
+   * array.
+   */
+  private static final String ARRAY_INDEXER = "scala.Array";
+
+  /**
+   * The prefix of the Scala collection library's packages.
+   *
+   * <p>Both of the collection's {@code apply} methods live under it: the one that READS an element
+   * out of a collection is declared by a trait of the library ({@code
+   * scala.collection.LinearSeqOps}), and the one that BUILDS a collection is declared by the
+   * companion object's trait ({@code scala.collection.IterableFactory}), which the companion object
+   * inherits.
+   */
+  private static final String SCALA_COLLECTION_PREFIX = "scala.collection.";
+
+  /**
+   * Whether a call is the ARRAY LITERAL: {@code Array(1, 2, 3)}.
+   *
+   * <p><b>Why the literal needs its own lowering.</b> The compiler builds it as a call on the
+   * {@code Array} companion, and a CALL says nothing about how many elements the array has. The
+   * length was therefore unknown to every rule about bounds, and an array whose length the analysis
+   * cannot state is an array no rule can say anything about.
+   *
+   * @param select the selection that names the called method
+   * @return whether the call creates an array from its elements
+   */
+  private boolean isArrayLiteral(Trees.Select<Type> select) {
+    if (!isApplySelect(select)) {
+      return false;
+    }
+    return ARRAY_COMPANION.equals(ownerOf(select));
+  }
+
+  /**
+   * Whether a call reads an element out of an array or a collection: {@code arr(0)}, {@code
+   * items(0)}.
+   *
+   * <p><b>What tells a read from a factory.</b> The OWNER of the called method, together with the
+   * RECEIVER. A read is declared by the container's own API -- {@code scala.Array} or one of the
+   * {@code scala.collection} traits -- and it is called on a VALUE. A factory is called on the
+   * companion OBJECT. "List(1)" creates a list and "items(0)" reads one, and the two are
+   * indistinguishable to the parser unless the receiver is looked at.
+   *
+   * @param select the selection that names the called method
+   * @param argCount the number of arguments the call passes
+   * @return whether the call reads an element out of a container
+   */
+  private boolean isSubscript(Trees.Select<Type> select, int argCount) {
+    if (argCount != 1) {
+      return false;
+    }
+    if (!isApplySelect(select)) {
+      return false;
+    }
+    if (ownerIsModuleClass(select)) {
+      return false;
+    }
+    // A COMPANION OBJECT's apply is a FACTORY, not a read: "List(1)" builds a
+    // list and "items(0)" reads one, and the two are told apart by the
+    // receiver -- a companion object against a value.
+    if (companionClassOf(select.qualifier()) != null) {
+      return false;
+    }
+    String owner = ownerOf(select);
+    if (owner == null || owner.isEmpty()) {
+      return false;
+    }
+    return ARRAY_INDEXER.equals(owner) || owner.startsWith(SCALA_COLLECTION_PREFIX);
+  }
+
+  /**
+   * Whether a call is a COLLECTION FACTORY: {@code List(x)}, {@code Vector(x)}, {@code Set(x)}.
+   *
+   * <p><b>Why the factory needs its own lowering.</b> The compiler builds it as a call on the
+   * collection's COMPANION OBJECT, and the elements arrive as the call's varargs sequence. A CALL
+   * carries neither the elements nor the fact that the result is a container, so the value never
+   * got INTO the container: a tainted element was dropped at the factory, and the read of that
+   * element out of the container found nothing.
+   *
+   * <p><b>What tells a factory from a read.</b> The RECEIVER. A factory is called on the companion
+   * object -- a module class -- and a read is called on a value. The companion object's TYPE says
+   * which it is: {@code scala.collection.immutable.List$} is the module class of the companion, and
+   * the type of a value is the collection's own class.
+   *
+   * <p><b>What tells a factory from an ordinary call.</b> The varargs SEQUENCE. The elements of a
+   * factory arrive as a sequence, because the factory takes them as a varargs parameter; an
+   * ordinary call passes its arguments one by one.
+   *
+   * @param select the selection that names the called method
+   * @param args the call's arguments
+   * @return whether the call builds a collection out of its elements
+   */
+  private boolean isCollectionFactory(Trees.Select<Type> select, List<Trees.Tree<Type>> args) {
+    if (!isApplySelect(select)) {
+      return false;
+    }
+    if (args.isEmpty()) {
+      return false;
+    }
+    // The elements arrive as the varargs sequence the compiler encodes them in.
+    if (seqLiteralOf(args.get(args.size() - 1)) == null) {
+      return false;
+    }
+    // The receiver is the companion object of a Scala collection type.
+    String companion = companionClassOf(select.qualifier());
+    return companion != null && companion.startsWith(SCALA_COLLECTION_PREFIX);
+  }
+
+  /**
+   * The module class of a COMPANION OBJECT, or {@code null}.
+   *
+   * <p>The companion object of a class is a module, and the module's CLASS is named after it with a
+   * {@code $} ({@code scala.collection.immutable.List$}). The TYPE of the object says so, and the
+   * type of an ordinary value does not: a value's type is the collection's own class.
+   *
+   * @param qualifier the receiver of the call
+   * @return the module class's name, or {@code null} when the receiver is not a companion object
+   */
+  private String companionClassOf(Trees.Tree<Type> qualifier) {
+    try {
+      if (qualifier == null) {
+        return null;
+      }
+      Type type = qualifier.tpe();
+      if (type == null) {
+        return null;
+      }
+      Symbol classSymbol = type.classSymbol(ctx);
+      if (classSymbol == null) {
+        return null;
+      }
+      if (!hasFlag(classSymbol.denot(ctx).flags(ctx), Flags.ModuleClass())) {
+        return null;
+      }
+      return classSymbol.denot(ctx).fullName(ctx).toString();
+    } catch (RuntimeException | LinkageError ex) {
+      return null;
+    }
+  }
+
+  /**
+   * Whether the called function is selected as {@code apply}.
+   *
+   * <p><b>Why the name matters.</b> The subscript operator is {@code apply}, and so is the factory
+   * that builds a collection. A method with any other name -- {@code map}, {@code filter} -- is not
+   * an indexed read, and the collections' own API declares plenty of those.
+   *
+   * @param select the selection that names the called method
+   * @return whether the call names {@code apply}
+   */
+  private static boolean isApplySelect(Trees.Select<Type> select) {
+    return "apply".equals(select.name().toString());
+  }
+
+  /**
+   * The selection that names the method of a call, looking through a type application.
+   *
+   * <p><b>Why the wrapper has to be looked through.</b> A call with explicit type arguments is a
+   * {@code TypeApply} around the selection that names the method. The wrapper hides the name, and
+   * the name is what tells an array literal from a subscript.
+   *
+   * @param fun the function being called
+   * @return the selection, or {@code null} when the call names no method
+   */
+  private static Trees.Select<Type> methodSelect(Trees.Tree<Type> fun) {
+    Trees.Tree<Type> current = fun;
+    for (int depth = 0; depth < 4 && current != null; depth++) {
+      if (current instanceof Trees.Select) {
+        return (Trees.Select<Type>) current;
+      }
+      if (current instanceof Trees.TypeApply) {
+        current = ((Trees.TypeApply<Type>) current).fun();
+        continue;
+      }
+      return null;
+    }
+    return null;
+  }
+
+  /**
+   * The application that carries the VALUES of a call.
+   *
+   * <p><b>Why the values live in the inner application.</b> A method with an implicit parameter
+   * list is applied twice: the inner application passes the explicit arguments, and the outer one
+   * passes the implicit ones the compiler supplies. "Array(1, 2, 3)" with an inferred element type
+   * is such a call -- the {@code ClassTag} is the outer argument -- so the ELEMENTS are the inner
+   * application's arguments.
+   *
+   * @param apply the call
+   * @return the application that carries the values, or {@code null} when the call names no method
+   */
+  private static Trees.Apply<Type> valueCallOf(Trees.Apply<Type> apply) {
+    Trees.Tree<Type> current = apply;
+    for (int depth = 0; depth < 4 && current != null; depth++) {
+      if (!(current instanceof Trees.Apply)) {
+        return null;
+      }
+      Trees.Apply<Type> call = (Trees.Apply<Type>) current;
+      if (methodSelect(call.fun()) != null) {
+        return call;
+      }
+      current = call.fun();
+    }
+    return null;
+  }
+
+  /**
+   * Whether the class that declares the called member is a MODULE class -- the class of a Scala
+   * companion object.
+   *
+   * @param select the selection that names the called member
+   * @return whether the owner is a companion object
+   */
+  private boolean ownerIsModuleClass(Trees.Select<Type> select) {
+    try {
+      Symbol symbol = select.symbol(ctx);
+      if (symbol == null) {
+        return false;
+      }
+      Symbol owner = symbol.denot(ctx).owner();
+      if (owner == null) {
+        return false;
+      }
+      return hasFlag(owner.denot(ctx).flags(ctx), Flags.ModuleClass());
+    } catch (RuntimeException | LinkageError ex) {
+      // A member whose owner cannot be read is not known to be a companion's.
+      return false;
+    }
+  }
+
+  /**
+   * Lowers a COLLECTION FACTORY: {@code List(x)}, {@code Vector(x)}, {@code Set(x)}.
+   *
+   * <p><b>Why the elements have to be stored into the container.</b> A factory's result is a
+   * container, and the elements are what the container HOLDS. A CALL says the container was built
+   * and nothing about what is in it, so a tainted element was invisible from the moment the factory
+   * ran: the value never got into the container, and the read of that element out of the container
+   * found a clean value.
+   *
+   * <p><b>Why the elements are the call's arguments too.</b> The compiler encodes the factory's
+   * varargs parameter as a SEQUENCE, and the sequence is what the call carries. Unpacking it and
+   * passing the elements as the arguments says what the call really passes, and it keeps the
+   * elements visible to every rule that looks at a call's arguments.
+   *
+   * <p><b>Why the stores come after the call.</b> The container is the call's RESULT, so the stores
+   * have to name it: the store's container is the value the factory returned, and the read of an
+   * element out of the collection reads the same value.
+   *
+   * @param select the selection that names the factory
+   * @param args the call's arguments
+   * @param apply the call
+   * @return the container
+   */
+  private TacOperand translateCollectionFactory(
+      Trees.Select<Type> select, List<Trees.Tree<Type>> args, Trees.Apply<Type> apply) {
+    // The elements. They arrive as the varargs sequence the compiler encodes
+    // them in, and the sequence is unpacked into the elements themselves.
+    List<Trees.Tree<Type>> elements = arrayLiteralElements(args);
+    List<TacOperand> values = new ArrayList<>();
+    for (Trees.Tree<Type> element : elements) {
+      TacOperand value = translateExpr(element);
+      if (value != null) {
+        values.add(value);
+      }
+    }
+
+    // The receiver: the companion object the factory is called on.
+    TacOperand receiver = receiverOf(select);
+    List<TacOperand> operands = new ArrayList<>();
+    operands.add(receiver == null ? thisReceiver() : receiver);
+    operands.addAll(values);
+
+    TacOperand.TacVar dest = builder.newTemp(types.map(apply.tpe()));
+    builder.emit(
+        TacInstruction.builder(TacInstruction.Kind.CALL)
+            .dest(dest)
+            .calleeSig(calleeSignature(select, values.size()))
+            .args(operands)
+            .line(lineOf(apply))
+            .build());
+
+    // The elements are stored into the container the factory returned.
+    for (int i = 0; i < values.size(); i++) {
+      builder.emit(
+          TacInstruction.builder(TacInstruction.Kind.ARRAYSTORE)
+              .lhs1(dest)
+              .lhs2(TacOperand.Const.ofInt(i))
+              .dest(values.get(i))
+              .line(lineOf(apply))
+              .build());
+    }
+    return dest;
+  }
+
+  /**
+   * Lowers the ARRAY LITERAL: {@code Array(1, 2, 3)}.
+   *
+   * <p><b>Why it is an allocation and not a call.</b> The IR states an array allocation as {@code
+   * NEWARRAY dest = new <component>[size]}, with the SIZE in {@code lhs1}. A literal's size is the
+   * number of its elements and it is known, so the array is allocated with that size -- which is
+   * what lets the engine state the array's length and compare an index with it.
+   *
+   * <p><b>Why the elements are stored too.</b> An array whose length is known but whose contents
+   * are not is an array the analysis can say nothing about: a tainted element would be invisible.
+   * One {@code ARRAYSTORE} per element puts the values back where they came from, which is the
+   * shape the Java frontend produces for a Java array initializer.
+   *
+   * @param apply the call
+   * @param args the call's arguments
+   * @return the array
+   */
+  private TacOperand translateArrayLiteral(Trees.Apply<Type> apply, List<Trees.Tree<Type>> args) {
+    List<Trees.Tree<Type>> elements = arrayLiteralElements(args);
+    TacType arrayType = types.map(apply.tpe());
+    TacType component = TacType.UNKNOWN;
+    if (arrayType != null && arrayType.kind() == TacType.Kind.ARRAY) {
+      TacType declared = arrayType.arrayComponent();
+      if (declared != null) {
+        component = declared;
+      }
+    } else {
+      arrayType = TacType.arrayOf(component);
+    }
+    TacOperand.TacVar dest = builder.newTemp(arrayType);
+    builder.emit(
+        TacInstruction.builder(TacInstruction.Kind.NEWARRAY)
+            .dest(dest)
+            .ctorType(component)
+            .lhs1(TacOperand.Const.ofInt(elements.size()))
+            .line(lineOf(apply))
+            .build());
+    for (int i = 0; i < elements.size(); i++) {
+      TacOperand value = translateExpr(elements.get(i));
+      if (value == null) {
+        continue;
+      }
+      builder.emit(
+          TacInstruction.builder(TacInstruction.Kind.ARRAYSTORE)
+              .lhs1(dest)
+              .lhs2(TacOperand.Const.ofInt(i))
+              .dest(value)
+              .line(lineOf(apply))
+              .build());
+    }
+    return dest;
+  }
+
+  /**
+   * The elements of an array literal.
+   *
+   * <p><b>Why the last argument is unpacked.</b> The compiler encodes a varargs call as the
+   * arguments that come before the varargs parameter, followed by the varargs parameter as a
+   * SEQUENCE. "Array(1, 2, 3)" therefore arrives as the element 1 and the sequence [2, 3], and the
+   * sequence is where the rest of the elements are.
+   *
+   * @param args the call's arguments
+   * @return the elements, in order
+   */
+  private static List<Trees.Tree<Type>> arrayLiteralElements(List<Trees.Tree<Type>> args) {
+    List<Trees.Tree<Type>> elements = new ArrayList<>();
+    for (int i = 0; i < args.size(); i++) {
+      Trees.Tree<Type> arg = args.get(i);
+      Trees.SeqLiteral<Type> sequence = seqLiteralOf(arg);
+      if (sequence != null && i == args.size() - 1) {
+        elements.addAll(toJavaList(sequence.elems()));
+        continue;
+      }
+      elements.add(arg);
+    }
+    return elements;
+  }
+
+  /**
+   * Lowers a SUBSCRIPT: {@code items(0)}, {@code arr(0)}.
+   *
+   * <p><b>Why it is a load and not a call.</b> The IR says what an indexed read is: {@code
+   * ARRAYLOAD dest = base[index]}. A CALL says neither that the value comes out of the receiver nor
+   * that the argument is an index, so the engine's rules about arrays had nothing to look at, and
+   * the taint of the container stopped at the call instead of reaching the value that was read out
+   * of it.
+   *
+   * @param container the container the element is read from
+   * @param args the call's arguments
+   * @param apply the call
+   * @return the element, or {@code null} when the subscript cannot be lowered
+   */
+  private TacOperand translateSubscript(
+      TacOperand container, List<Trees.Tree<Type>> args, Trees.Apply<Type> apply) {
+    if (container == null || args.isEmpty()) {
+      return null;
+    }
+    TacOperand index = translateExpr(args.get(0));
+    if (index == null) {
+      return null;
+    }
+    TacOperand.TacVar dest = builder.newTemp(types.map(apply.tpe()));
+    builder.emit(
+        TacInstruction.builder(TacInstruction.Kind.ARRAYLOAD)
+            .dest(dest)
+            .lhs1(container)
+            .lhs2(index)
+            .line(lineOf(apply))
+            .build());
+    return dest;
   }
 
   /**
@@ -1965,24 +2543,14 @@ final class ScalaTacTranslator {
    * The operator a call names, when the call is written as an operator.
    *
    * <p>An operator with an explicit type argument is a {@code TypeApply} around the {@code Select}
-   * that names it, so the wrapper is unwrapped first.
+   * that names it, so the wrapper is unwrapped first -- by {@link #methodSelect(Trees.Tree)}, which
+   * the array literal and the subscript use as well.
    *
    * @param fun the call's function
    * @return the operator's selection, or {@code null} when the call names no operator
    */
   private static Trees.Select<Type> operatorSelectOf(Trees.Tree<Type> fun) {
-    Trees.Tree<Type> current = fun;
-    for (int depth = 0; depth < 4 && current != null; depth++) {
-      if (current instanceof Trees.Select) {
-        return (Trees.Select<Type>) current;
-      }
-      if (current instanceof Trees.TypeApply) {
-        current = ((Trees.TypeApply<Type>) current).fun();
-        continue;
-      }
-      return null;
-    }
-    return null;
+    return methodSelect(fun);
   }
 
   /**
@@ -2198,7 +2766,7 @@ final class ScalaTacTranslator {
     List<TacOperand> args = new ArrayList<>();
     // The receiver slot is always there: the engine binds a callee's formal i
     // to args[i+1], so a call without the slot would mis-bind its arguments.
-    args.add(receiver == null ? thisReceiver(TacType.UNKNOWN) : receiver);
+    args.add(receiver == null ? thisReceiver() : receiver);
     if (argument != null) {
       args.add(argument);
     }
@@ -2310,7 +2878,7 @@ final class ScalaTacTranslator {
     }
     if (qualifier instanceof Trees.Super) {
       // The base class's member is read from this object.
-      return thisReceiver(TacType.UNKNOWN);
+      return thisReceiver();
     }
     if (qualifier instanceof Trees.Ident) {
       String name = ((Trees.Ident<Type>) qualifier).name().toString();
@@ -2349,10 +2917,31 @@ final class ScalaTacTranslator {
    */
   private TacOperand translateCall(
       Trees.Tree<Type> fun, List<Trees.Tree<Type>> args, Trees.Tree<Type> tree) {
+    return translateCall(fun, args, tree, null);
+  }
+
+  /**
+   * Lowers a call whose receiver the caller has already translated.
+   *
+   * <p><b>Why the receiver can be handed in.</b> A subscript that turns out not to be lowerable
+   * falls back to the ordinary call lowering, and by then the receiver has been translated.
+   * Translating it again would emit its instructions twice, so the value is passed on instead.
+   *
+   * @param fun the function being called
+   * @param args the argument expressions
+   * @param tree the call tree, for the source position
+   * @param knownReceiver the receiver, or {@code null} when it is still to be resolved
+   * @return the call's result
+   */
+  private TacOperand translateCall(
+      Trees.Tree<Type> fun,
+      List<Trees.Tree<Type>> args,
+      Trees.Tree<Type> tree,
+      TacOperand knownReceiver) {
     List<TacOperand> operands = new ArrayList<>();
 
     // The receiver, if the call has one.
-    TacOperand receiver = receiverOf(fun);
+    TacOperand receiver = knownReceiver != null ? knownReceiver : receiverOf(fun);
     if (receiver == null) {
       // The slot is RESERVED even when the call is unqualified.
       //
@@ -2369,7 +2958,7 @@ final class ScalaTacTranslator {
       // call carries the package (Go), a module call carries the owner module
       // (TypeScript). Scala's implicit receiver is this object, so this object
       // is what the slot carries.
-      receiver = thisReceiver(TacType.UNKNOWN);
+      receiver = thisReceiver();
     }
     operands.add(receiver);
 
@@ -2880,8 +3469,9 @@ final class ScalaTacTranslator {
     builder.emit(
         TacInstruction.builder(TacInstruction.Kind.FIELDSTORE)
             .dest(value)
-            .lhs1(receiver == null ? thisReceiver(TacType.UNKNOWN) : receiver)
+            .lhs1(receiver == null ? thisReceiver() : receiver)
             .fieldName(name)
+            .ownerType(ownerOfFieldSlot(receiver))
             .line(lineOf(tree))
             .build());
     return value;
