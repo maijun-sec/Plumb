@@ -152,17 +152,17 @@ families:
       # languages, because they are the same calls.
       go:
         - pattern: '^log\.(Print|Printf|Println)\b(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
         - pattern: '^log\.Logger\.(Print|Printf|Println)\b(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
         - pattern: '^fmt\.Print(f|ln)?\b(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
       typescript,javascript,arkts:
         - pattern: '^Console\.(log|info|warn|error|debug|trace)\b(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
       python3:
         - pattern: '^builtins\.print\b(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^logging\.(debug|info|warning|error|critical|exception)\b(/\d+)?'
           arg_index: 0
         # logging.log(level, message): the message is the SECOND argument.
@@ -204,17 +204,17 @@ families:
       # languages, because they are the same calls.
       go:
         - pattern: '^log\.(Print|Printf|Println)\b(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
         - pattern: '^log\.Logger\.(Print|Printf|Println)\b(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
         - pattern: '^fmt\.Print(f|ln)?\b(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
       typescript,javascript,arkts:
         - pattern: '^Console\.(log|info|warn|error|debug|trace)\b(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
       python3:
         - pattern: '^builtins\.print\b(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^logging\.(debug|info|warning|error|critical|exception)\b(/\d+)?'
           arg_index: 0
         # logging.log(level, message): the message is the SECOND argument.
@@ -316,29 +316,29 @@ families:
     by_language:
       go:
         - pattern: '^log\.Print(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.Printf(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
         - pattern: '^log\.Println(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.Fatal(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.Fatalf(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
         - pattern: '^log\.Fatalln(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.Panic(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.Panicf(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
         - pattern: '^log\.Panicln(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.Logger\.Print(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.Logger\.Printf(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
         - pattern: '^log\.Logger\.Println(/\d+)?'
-          arg_index: 0
+          arg_index: -4
       typescript,javascript,arkts:
         # The console of the runtime. The receiver is the console object and
         # the message is the first user argument; console.log takes several
@@ -351,7 +351,7 @@ families:
         # reports `write/1` -- no owner at all -- and ArkTS reports the file's
         # module name), and a pattern for it would claim every write.
         - pattern: '^Console\.(log|info|warn|error|debug|trace)\b(/\d+)?'
-          arg_index: [0, 1]
+          arg_index: -4
       python3:
         - pattern: '^logging\.(debug|info|warning|error|critical|exception)\b(/\d+)?'
           arg_index: 0
@@ -359,7 +359,7 @@ families:
         # java.io.PrintStream.println a log sink, and Python's print is
         # the same thing.
         - pattern: '^builtins\.print\b(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         # logging.log(level, message): the message is the SECOND
         # argument, after the level.
         - pattern: '^logging\.log\b(/\d+)?'
@@ -4236,17 +4236,17 @@ families:
         - pattern: '^log/syslog\.Writer\.(Alert|Crit|Emerg|Err|Info|Notice|Warning)(/\d+)?'
           arg_index: -2
         - pattern: '^log\.Logger\.(Fatalln|Fatalf|Fatal)(/\d+)?'
-          arg_index: -2
+          arg_index: [-2, -4]
         - pattern: '^log\.Logger\.(Panicln|Panicf|Panic)(/\d+)?'
-          arg_index: -2
+          arg_index: [-2, -4]
         - pattern: '^log\.Logger\.(Println|Printf|Print)(/\d+)?'
-          arg_index: -2
+          arg_index: [-2, -4]
         - pattern: '^log\.(Fatalln|Fatalf|Fatal)(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.(Panicln|Panicf|Panic)(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.(Println|Printf|Print)(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^github\.com/jinzhu/gorm\.Logger\.Println(/\d+)?'
           arg_index: 0
         - pattern: '^github\.com/jinzhu/gorm\.LogWriter\.PrintLn(/\d+)?'
@@ -5632,7 +5632,7 @@ families:
         - pattern: '^fmt\.(Fprintln|Fprintf|Fprint)(/\d+)?'
           arg_index: [0, 1]
         - pattern: '^fmt\.(Println|Printf|Print)(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^strings\.Replacer\.WriteString(/\d+)?'
           arg_index: [-2, 0]
         - pattern: '^strings\.Reader\.WriteTo(/\d+)?'
@@ -5696,11 +5696,11 @@ families:
         - pattern: '^log\.Logger\.Output(/\d+)?'
           arg_index: [-2, 1]
         - pattern: '^log\.Logger\.(Fatalln|Fatalf|Fatal)(/\d+)?'
-          arg_index: [-2, 0]
+          arg_index: [-2, -4]
         - pattern: '^log\.Logger\.(Panicln|Panicf|Panic)(/\d+)?'
-          arg_index: [-2, 0]
+          arg_index: [-2, -4]
         - pattern: '^log\.Logger\.(Println|Printf|Print)(/\d+)?'
-          arg_index: [-2, 0]
+          arg_index: [-2, -4]
         - pattern: '^log\.Logger\.SetPrefix(/\d+)?'
           arg_index: [-2, 0]
         - pattern: '^log\.New(/\d+)?'
@@ -5708,11 +5708,11 @@ families:
         - pattern: '^log\.SetPrefix(/\d+)?'
           arg_index: 0
         - pattern: '^log\.(Fatalln|Fatalf|Fatal)(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.(Panicln|Panicf|Panic)(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^log\.(Println|Printf|Print)(/\d+)?'
-          arg_index: 0
+          arg_index: -4
         - pattern: '^mime/quotedprintable\.Writer\.Write(/\d+)?'
           arg_index: [-2, 0]
         - pattern: '^encoding/csv\.Writer\.(WriteAll|Write)(/\d+)?'
