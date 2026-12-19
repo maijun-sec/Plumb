@@ -185,7 +185,7 @@ final class ScalaTacPhase extends dotty.tools.dotc.transform.MegaPhase.MiniPhase
       // that was only partly lowered produced findings that looked exactly as complete as
       // a fully lowered one.
       structuredProblems.addAll(translator.structuredProblems());
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       // A frontend must be total: a tree the lowering cannot handle becomes a problem,
       // never an exception out of the compiler.
       String message =

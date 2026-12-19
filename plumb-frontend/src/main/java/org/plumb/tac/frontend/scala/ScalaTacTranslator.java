@@ -69,6 +69,19 @@ import org.plumb.tac.translate.TacBuilder;
  * storage location rather than to a fresh temp. Scala's name-mangled locals ({@code x$1}) keep
  * their mangled names, which is what the compiler itself uses and what keeps two distinct locals
  * apart.
+ *
+ * <p><b>Why the compiler's refusals are caught.</b> Every question this class asks the Scala
+ * compiler is asked through an API that can refuse: the compiler's {@code NoDenotation} -- the
+ * denotation of a symbol it could not resolve -- throws {@link AssertionError} when it is asked for
+ * its owner. That is an {@link Error}, not a {@link RuntimeException}, so a catch that names only
+ * the runtime family does not catch it, and the exception leaves the frontend.
+ *
+ * <p><b>Why that case is common, not exotic.</b> A file whose dependency is not on the classpath
+ * has error types, and every call on them has an error symbol; a file that names a type from the
+ * rest of its project cannot be compiled alone either. Both used to take the whole file down, and a
+ * file that produces no findings and a file that was never read look exactly the same. So the catch
+ * family here is {@code RuntimeException | LinkageError | AssertionError}: the compiler's own way
+ * of saying "I cannot answer that", and nothing else.
  */
 final class ScalaTacTranslator {
 
@@ -353,7 +366,7 @@ final class ScalaTacTranslator {
         if (fn != null) {
           functions.add(fn);
         }
-      } catch (RuntimeException ex) {
+      } catch (RuntimeException | AssertionError ex) {
         unitProblems.add(
             "lowering failure in "
                 + init.functionName()
@@ -368,7 +381,7 @@ final class ScalaTacTranslator {
         if (fn != null) {
           functions.add(fn);
         }
-      } catch (RuntimeException ex) {
+      } catch (RuntimeException | AssertionError ex) {
         // One malformed definition must not lose the rest of the unit.
         unitProblems.add(
             "lowering failure in "
@@ -516,7 +529,7 @@ final class ScalaTacTranslator {
       if ("<init>".equals(name)) {
         emitFieldInitializerCalls(symbol, def);
       }
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       problems.add(
           "lowering failure in "
               + qualified
@@ -595,7 +608,7 @@ final class ScalaTacTranslator {
     try {
       String full = symbol.denot(ctx).fullName(ctx).toString();
       return full == null || full.isEmpty() ? fallback : full;
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       return fallback;
     }
   }
@@ -637,7 +650,7 @@ final class ScalaTacTranslator {
       // A module class is named after its companion object ("Plain$"). The class
       // the source declared is "Plain".
       return simple.endsWith("$") ? simple.substring(0, simple.length() - 1) : simple;
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       return null;
     }
   }
@@ -664,7 +677,7 @@ final class ScalaTacTranslator {
         return null;
       }
       return enclosingClassName(symbol);
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       return null;
     }
   }
@@ -689,7 +702,7 @@ final class ScalaTacTranslator {
           sb.append(':').append(types.map(resultType).displayName());
         }
       }
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       // The result type is a nicety; the parameter list is the important part.
     }
     return sb.toString();
@@ -730,7 +743,7 @@ final class ScalaTacTranslator {
       if (hasFlag(flags, Flags.Synthetic())) {
         return true;
       }
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       // Fall through to the name-based test.
     }
     if ("<init>".equals(name)) {
@@ -862,7 +875,7 @@ final class ScalaTacTranslator {
       }
       Symbol owner = constructor.denot(ctx).owner();
       return owner;
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       return null;
     }
   }
@@ -996,7 +1009,7 @@ final class ScalaTacTranslator {
     try {
       Symbol owner = symbol.denot(ctx).owner();
       return owner;
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       return null;
     }
   }
@@ -1014,7 +1027,7 @@ final class ScalaTacTranslator {
     try {
       String full = symbol.denot(ctx).fullName(ctx).toString();
       return full == null || full.isEmpty() ? null : full;
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       return null;
     }
   }
@@ -1093,7 +1106,7 @@ final class ScalaTacTranslator {
     }
     try {
       return symbol.denot(ctx).enclosingMethod(ctx);
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       return null;
     }
   }
@@ -1122,7 +1135,7 @@ final class ScalaTacTranslator {
   private TacType typeOfSymbol(Symbol symbol) {
     try {
       return types.map(symbol.denot(ctx).info(ctx));
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       return TacType.UNKNOWN;
     }
   }
@@ -1172,7 +1185,7 @@ final class ScalaTacTranslator {
             }
           },
           ctx);
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       // A tree that cannot be walked contributes no subtrees.
     }
     return out;
@@ -1776,7 +1789,7 @@ final class ScalaTacTranslator {
     try {
       return symbol.denot(ctx).is(Flags.Method(), ctx)
           || symbol.denot(ctx).is(Flags.ParamAccessor(), ctx);
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       return false;
     }
   }
@@ -1791,7 +1804,7 @@ final class ScalaTacTranslator {
   private boolean isAccessorSymbol(Symbol symbol) {
     try {
       return symbol.denot(ctx).is(Flags.Accessor(), ctx);
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       return false;
     }
   }
@@ -1811,7 +1824,7 @@ final class ScalaTacTranslator {
     }
     try {
       return symbol.denot(ctx).is(Flags.Inline(), ctx);
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       return false;
     }
   }
@@ -2063,7 +2076,7 @@ final class ScalaTacTranslator {
         return null;
       }
       return classSymbol.denot(ctx).fullName(ctx).toString();
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       return null;
     }
   }
@@ -2152,7 +2165,7 @@ final class ScalaTacTranslator {
         return false;
       }
       return hasFlag(owner.denot(ctx).flags(ctx), Flags.ModuleClass());
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       // A member whose owner cannot be read is not known to be a companion's.
       return false;
     }
@@ -3008,7 +3021,7 @@ final class ScalaTacTranslator {
           Type result = info.resultType(ctx);
           resultType = result != null ? result : info;
         }
-      } catch (RuntimeException ex) {
+      } catch (RuntimeException | AssertionError ex) {
         resultType = null;
       }
     }
@@ -3118,7 +3131,7 @@ final class ScalaTacTranslator {
         names.add(it.next().toString());
       }
       return names;
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       return null;
     }
   }
@@ -3221,7 +3234,7 @@ final class ScalaTacTranslator {
           return full.substring(0, dot);
         }
       }
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       // Fall through to the owner-based form.
     }
     try {
@@ -3232,8 +3245,17 @@ final class ScalaTacTranslator {
           return owner;
         }
       }
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       // Fall through to the bare name.
+      //
+      // AssertionError is what the compiler throws HERE, and it is the whole
+      // point of this site: a symbol the compiler could not resolve has NO
+      // denotation, and the denotation's `owner` says so by asserting. The
+      // answer is "there is no owner", which is what returning null means --
+      // and the caller falls back to the bare name. Before this catch named
+      // the error, the assertion left the frontend and took the whole file
+      // with it: a file whose dependency was missing produced NO findings,
+      // which looks exactly like a file that was never read.
     }
     return null;
   }
@@ -4641,7 +4663,7 @@ final class ScalaTacTranslator {
         result = ((dotty.tools.dotc.core.Types.MethodType) result).resultType(ctx);
       }
       return result;
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       return null;
     }
   }
@@ -4662,7 +4684,7 @@ final class ScalaTacTranslator {
         return null;
       }
       return symbol.denot(ctx).info(ctx);
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       return null;
     }
   }
@@ -4686,7 +4708,7 @@ final class ScalaTacTranslator {
     try {
       List<Type> params = toJavaList(info.firstParamTypes(ctx));
       return params.isEmpty() ? null : params.get(0);
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       return null;
     }
   }
@@ -4757,7 +4779,7 @@ final class ScalaTacTranslator {
   private Type bindingTypeOf(Trees.Tree<Type> bind) {
     try {
       return bind.tpe();
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       return null;
     }
   }
@@ -4799,7 +4821,7 @@ final class ScalaTacTranslator {
   private TacType partType(Trees.Tree<Type> part) {
     try {
       return types.map(part.tpe());
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       return TacType.UNKNOWN;
     }
   }
@@ -4943,7 +4965,7 @@ final class ScalaTacTranslator {
     try {
       dotty.tools.dotc.util.SourcePosition pos = tree.sourcePos(ctx);
       return pos == null ? -1 : pos.line();
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException | AssertionError ex) {
       return -1;
     }
   }
@@ -5124,7 +5146,7 @@ final class ScalaTacTranslator {
       if (full != null && !full.isEmpty()) {
         return full;
       }
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       // Fall through to the name-based answer.
     }
     return null;

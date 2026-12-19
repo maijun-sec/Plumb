@@ -54,6 +54,22 @@ import org.plumb.tac.ir.TacFunction;
  */
 class ScalaUncompilableFileTest {
 
+  /**
+   * The name the frontend gives a method of a MODULE.
+   *
+   * <p><b>Why the dollar sign.</b> The file under test declares an {@code object}, and the Scala
+   * compiler compiles an {@code object} into a class named {@code Main$} -- the module class, which
+   * holds the object's methods. The frontend names a function after the class that DECLARES it, and
+   * that class is the module class, so the name carries the compiler's own spelling.
+   *
+   * <p><b>Why it matters that the two agree.</b> The call site and the definition are both named by
+   * the compiler, so the taint crosses from one to the other. A CLASS's method has no dollar sign
+   * ({@code demo.Main.run} in {@code ScalaSiblingSourceTest}), and a module's method has one. The
+   * two spellings are not interchangeable, and this test used to expect the class's spelling for a
+   * module.
+   */
+  private static final String MODULE_METHOD = "demo.Main$.run";
+
   /** A file that names a type that is not there. */
   private static final String BROKEN_SOURCE =
       String.join(
@@ -80,6 +96,25 @@ class ScalaUncompilableFileTest {
           "  }",
           "");
 
+  /**
+   * A file whose PARAMETER names a type the compiler cannot resolve.
+   *
+   * <p>This is the shape of a real file: a servlet handler whose request type comes from a
+   * dependency that is not on the classpath. The value's TYPE is an error type, so the call on it
+   * has no denotation -- and the compiler says so by throwing.
+   */
+  private static final String UNRESOLVED_PARAMETER_TYPE =
+      String.join(
+          "\n",
+          "package demo",
+          "",
+          "object Main:",
+          "  def run(request: HttpServletRequest): Unit = {",
+          "    val uri = request.getRequestURI",
+          "    System.out.println(uri)",
+          "  }",
+          "");
+
   @Test
   @DisplayName("a Scala file that does not compile is still analysed")
   void aFileThatDoesNotCompileIsStillAnalysed(@TempDir Path dir) throws Exception {
@@ -94,13 +129,13 @@ class ScalaUncompilableFileTest {
     assertThat(result.functions())
         .as("a file that does not compile must still contribute its functions")
         .extracting(TacFunction::name)
-        .contains("demo.Main.run");
+        .contains(MODULE_METHOD);
 
     TacFunction run =
         result.functions().stream()
-            .filter(fn -> "demo.Main.run".equals(fn.name()))
+            .filter(fn -> MODULE_METHOD.equals(fn.name()))
             .findFirst()
-            .orElseThrow(() -> new AssertionError("demo.Main.run must be lowered"));
+            .orElseThrow(() -> new AssertionError(MODULE_METHOD + " must be lowered"));
     assertThat(run.instructions()).as("the body must be lowered, not dropped").isNotEmpty();
 
     // The compile error is still reported. The file is analysed at a lower
@@ -121,7 +156,26 @@ class ScalaUncompilableFileTest {
     assertThat(result.functions())
         .as("the functions must be lowered exactly as before")
         .extracting(TacFunction::name)
-        .contains("demo.Main.run");
+        .contains(MODULE_METHOD);
+  }
+
+  @Test
+  @DisplayName("a call on a value whose type could not be resolved does not crash the frontend")
+  void aCallOnAValueWhoseTypeCouldNotBeResolvedDoesNotCrashTheFrontend(@TempDir Path dir)
+      throws Exception {
+    Path file = dir.resolve("Main.scala");
+    Files.writeString(file, UNRESOLVED_PARAMETER_TYPE);
+
+    ScalaTacFrontend frontend = new ScalaTacFrontend();
+    TacFrontend.ParseResult result =
+        frontend.parse(UNRESOLVED_PARAMETER_TYPE, file, moduleContext(dir));
+
+    assertThat(result.functions())
+        .as(
+            "a value whose type the compiler could not resolve has no denotation, and asking it"
+                + " for one must not take the whole file down with it")
+        .extracting(TacFunction::name)
+        .contains(MODULE_METHOD);
   }
 
   /**

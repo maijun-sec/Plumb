@@ -153,10 +153,15 @@ public final class ScalaTacFrontend implements TacFrontend {
     List<String> problems = new ArrayList<>();
     try {
       return parseWithCompiler(source, path, ctx, problems);
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
       // A frontend must be TOTAL. A malformed file reports a problem and yields
       // whatever could be parsed; an exception escaping here would abort the whole
       // scan for one bad file.
+      //
+      // AssertionError is in the family because that is how the Scala compiler
+      // says "this symbol has no denotation": the compiler's NoDenotation
+      // throws it when it is asked for its owner. A file whose dependency is
+      // missing is the common case, not an exotic one.
       String message =
           "parse failure in "
               + path
