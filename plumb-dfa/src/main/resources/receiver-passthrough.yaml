@@ -374,6 +374,64 @@ families:
       - '^(?:[\w.]+\.)?Optional\.orElse(/\d+)?'
       - '^(?:[\w.]+\.)?Optional\.get(/\d+)?'
 
+  # ===== Scala's own boxes =====
+  # A Scala Option is a BOX around a value, exactly as a Java Optional is:
+  # reading the box gives the value back. `opt.get` returns what the box
+  # holds, so a box that carries the caller's taint hands that taint to the
+  # reader.
+  #
+  # WHY A SEPARATE FAMILY. The Java family above names `Optional`, and
+  # Scala's box is named `Option` -- a different type in a different
+  # library. The two spellings are one character apart, so a family that
+  # matched both would also match a Java class that happens to be called
+  # `Option`.
+  #
+  # `map`, `flatMap` and `fold` are NOT here: they TRANSFORM the content
+  # instead of handing it out, and a rule about them needs its own
+  # measurement.
+  scala-option-box:
+    enabled: true
+    languages: [scala]
+    patterns:
+      - '^(?:[\w.]+\.)?Option\.get(/\d+)?'
+      - '^(?:[\w.]+\.)?Option\.getOrElse(/\d+)?'
+      - '^(?:[\w.]+\.)?Option\.orElse(/\d+)?'
+      - '^(?:[\w.]+\.)?Option\.orNull(/\d+)?'
+
+  # ===== Scala's extractors =====
+  # An EXTRACTOR is a method named `unapply` that takes a value and yields
+  # an Option of it -- that is the convention the compiler's own pattern
+  # matching uses, and the Scala front end lowers a pattern the way the
+  # compiler rewrites it.
+  #
+  # The compiler rewrites `case (a, b)` into `Tuple2.unapply(x)` followed by
+  # `Option.get`, so a tuple pattern in the source arrives at the engine as
+  # TWO calls whose results both come out of the value that was matched.
+  # Without these entries the value bound by the pattern is clean, and a
+  # value that reached the pattern from the client never reaches the sink.
+  #
+  # What an extractor yields comes out of the value it was given, so the
+  # result carries the receiver's taint. The owner's name is matched loosely
+  # on purpose: `Tuple2$`, `Some$` and a user's own companion all follow
+  # the same convention.
+  scala-extractor:
+    enabled: true
+    languages: [scala]
+    patterns:
+      - '^(?:[\w.]+\.)?[\w$]+\.unapply(/\d+)?'
+
+  # ===== Scala's collections hand out their elements =====
+  # The same shape as the Java collection family above: a collection whose
+  # contents are tainted returns tainted elements. Scala declares its
+  # collection API in TRAITS, so the owner in the signature is `IterableOps`
+  # or `SeqOps` and not `List`.
+  scala-collection-elements:
+    enabled: true
+    languages: [scala]
+    patterns:
+      - '^(?:[\w.]+\.)?(IterableOps|SeqOps|LinearSeqOps|IndexedSeqOps)\.(head|last|headOption|lastOption)(/\d+)?'
+      - '^(?:[\w.]+\.)?MapOps\.get(/\d+)?'
+
   library-receiver-passthrough-csharp:
     enabled: true
     languages: [csharp]

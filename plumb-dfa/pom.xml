@@ -270,6 +270,14 @@
                              reported. -->
                         <include>org/plumb/dfa/taint/GoSliceViewTaintTest.java</include>
 
+                        <!-- A Scala pattern binds a value that came out of the box
+                             it matched. The compiler rewrites a tuple pattern
+                             into an extractor call and a box read, and both of
+                             them are library calls the engine cannot see
+                             inside, so without a rule for them the bound value
+                             is clean and the sink never sees the taint. -->
+                        <include>org/plumb/dfa/taint/ScalaOptionPatternTaintTest.java</include>
+
                         <!-- The TypeScript and JavaScript rule layer. The script
                              catalogue names the MODULE a function came from, so a
                              rule cannot claim every `exec` in a program:
