@@ -287,6 +287,108 @@ class ScalaTacFrontendTest {
   }
 
   // ------------------------------------------------------------------
+  // A val is a FIELD, and reading it is a field read
+  // ------------------------------------------------------------------
+
+  @Test
+  @DisplayName("reading a case class's field is a FIELDLOAD, not a call to an accessor")
+  void readingACaseClassFieldIsAFieldRead() {
+    TacFrontend.ParseResult result =
+        support.parse(
+            String.join(
+                "\n",
+                "package demo",
+                "",
+                "class Demo {",
+                "  case class Holder(host: String)",
+                "  def run(h: Holder): String = h.host",
+                "}"));
+
+    TacFunction fn = find(result.functions(), "demo.Demo.run");
+    assertThat(fn).as("the method must be lowered").isNotNull();
+
+    // A `val` is compiled into a field plus a getter. Reading it is a FIELD
+    // READ -- the getter is an implementation detail the source never
+    // mentions.
+    //
+    // It used to be lowered into a CALL to the getter, and the getter does
+    // not exist at the phase this frontend reads the tree at: the compiler
+    // creates it later. So the call had no body, no summary, and no
+    // dependency on the receiver's field -- the value read out of an object
+    // was never connected to the value stored into it, and a taint that had
+    // reached the object stopped at the read.
+    TacInstruction read = findFieldAccess(fn, TacInstruction.Kind.FIELDLOAD);
+    assertThat(read).as("the field read must be a FIELDLOAD").isNotNull();
+    assertThat(read.fieldName).as("the field's name is the source's name").isEqualTo("host");
+    assertThat(read.lhs1)
+        .as("the receiver is the object the field is read off")
+        .isInstanceOf(TacOperand.TacVar.class);
+    assertThat(((TacOperand.TacVar) read.lhs1).name()).isEqualTo("h");
+
+    assertThat(fn.instructions())
+        .as("the read must not be a call to an accessor")
+        .noneMatch(
+            i ->
+                i.kind == TacInstruction.Kind.CALL
+                    && i.calleeSig != null
+                    && i.calleeSig.endsWith(".host/0"));
+  }
+
+  @Test
+  @DisplayName("reading a plain class's val is a FIELDLOAD too")
+  void readingAPlainClassValIsAFieldRead() {
+    TacFrontend.ParseResult result =
+        support.parse(
+            String.join(
+                "\n",
+                "package demo",
+                "",
+                "class Demo {",
+                "  class Holder(val host: String)",
+                "  def run(h: Holder): String = h.host",
+                "}"));
+
+    TacFunction fn = find(result.functions(), "demo.Demo.run");
+    assertThat(fn).as("the method must be lowered").isNotNull();
+
+    TacInstruction read = findFieldAccess(fn, TacInstruction.Kind.FIELDLOAD);
+    assertThat(read).as("the field read must be a FIELDLOAD").isNotNull();
+    assertThat(read.fieldName).isEqualTo("host");
+  }
+
+  @Test
+  @DisplayName("a real method on a value is still a call")
+  void aRealMethodOnAValueIsStillACall() {
+    TacFrontend.ParseResult result =
+        support.parse(
+            String.join(
+                "\n",
+                "package demo",
+                "",
+                "class Demo {",
+                "  def run(s: String): String = s.trim",
+                "}"));
+
+    TacFunction fn = find(result.functions(), "demo.Demo.run");
+    assertThat(fn).as("the method must be lowered").isNotNull();
+
+    // The rule that separates a field read from a method call must not
+    // swallow the method calls: `trim` is a method of String, and a rule
+    // anchored to METHOD NAMES would never fire on it if it became a field
+    // read.
+    assertThat(fn.instructions())
+        .as("a method selected on a value is a parameterless call")
+        .anyMatch(
+            i ->
+                i.kind == TacInstruction.Kind.CALL
+                    && i.calleeSig != null
+                    && i.calleeSig.endsWith(".trim/0"));
+    assertThat(findFieldAccess(fn, TacInstruction.Kind.FIELDLOAD))
+        .as("a method call is not a field read")
+        .isNull();
+  }
+
+  // ------------------------------------------------------------------
   // Match lowering
   // ------------------------------------------------------------------
 

@@ -1800,10 +1800,34 @@ final class ScalaTacTranslator {
    * <p>Scala compiles a {@code val x} into a field plus a getter method. Reading the {@code val} is
    * a field read, and the TAC models it as a {@code FIELDLOAD} -- the getter is an implementation
    * detail the source never mentions.
+   *
+   * <p><b>Why the flags are named one by one.</b> The compiler's own {@code Flags.Accessor} is NOT
+   * the accessor flag in dotc 3.10: its value is {@code 0x801}, which is disjoint from both {@code
+   * CaseAccessor} ({@code 0x2000001}) and {@code ParamAccessor} ({@code 0x4001}). A symbol that
+   * carries {@code CaseAccessor | ParamAccessor} therefore answers {@code false} to a test for
+   * {@code Flags.Accessor}, and the test that decided whether a member read is a field read or a
+   * method call said "method call" for every {@code val} in the program.
+   *
+   * <p>{@code Flags.Accessor} is still tested: it is the flag the compiler puts on a getter and a
+   * setter, and it is what a later phase would set if this frontend ever ran after the getters
+   * exist. It costs nothing today -- no symbol carries it at this phase -- and it keeps the test
+   * right for the phase the flag belongs to.
+   *
+   * <p><b>What that cost.</b> A read of a {@code val} was lowered into a CALL to a getter the
+   * compiler had not generated yet -- the accessor method does not exist at this phase -- so the
+   * call had no body, no summary, and no dependency on the receiver's field. The value read out of
+   * an object was therefore never connected to the value stored into it, and the taint that had
+   * reached the object stopped at the read. The same shape in Java -- {@code holder.host} -- is a
+   * FIELDLOAD, and the engine's field rules apply to it.
    */
   private boolean isAccessorSymbol(Symbol symbol) {
+    if (symbol == null) {
+      return false;
+    }
     try {
-      return symbol.denot(ctx).is(Flags.Accessor(), ctx);
+      return symbol.denot(ctx).is(Flags.CaseAccessor(), ctx)
+          || symbol.denot(ctx).is(Flags.ParamAccessor(), ctx)
+          || symbol.denot(ctx).is(Flags.Accessor(), ctx);
     } catch (RuntimeException | AssertionError ex) {
       return false;
     }
