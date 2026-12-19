@@ -1138,7 +1138,10 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     switch (ins.kind) {
       case MOVE -> propagateMove(ins);
       case BINOP -> propagateBinop(ins, ctx);
-      case UNARYOP -> propagateUnaryop(ins);
+      case UNARYOP -> {
+        propagateUnaryop(ins);
+        emitNegatedGuard(ins);
+      }
       case FIELDLOAD -> propagateFieldLoad(ins);
       case CALL -> {
         propagateRangeFromCalleeSummary(ins, ctx);
@@ -1770,6 +1773,34 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
     guards
         .computeIfAbsent(v, k -> new java.util.ArrayList<>())
         .add(new GuardFact(desc, currentInstructionIndex, null, v.name(), op, literal));
+  }
+
+  /**
+   * Record the bound that the NEGATION of a comparison establishes.
+   *
+   * <p><b>Why the checker needs its own copy of it.</b> The path condition this checker hands to
+   * the solver is built from {@link #guards} -- the table this checker fills at every comparison --
+   * and a guard from that table only joins the conjunction when the engine's path snapshot carries
+   * an equivalent one. The comparison {@code v < L} puts {@code v < L} in the table, and the branch
+   * that tests {@code !(v < L)} establishes {@code v >= L}. The two do not match, so the
+   * comparison-as-written is left out of the path condition, and the negated bound is not in the
+   * table to be left in.
+   *
+   * <p>That is why a guard written as a negation behaved differently from the same guard written
+   * the other way round: the negated arm was analysed with an EMPTY path condition, and an empty
+   * path condition refutes nothing.
+   *
+   * <p>The bound comes from the tracker, which is where the negation was resolved -- see {@link
+   * GuardTracker#negatedBoundFor}.
+   *
+   * @param ins the instruction
+   */
+  private void emitNegatedGuard(TacInstruction ins) {
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    for (GuardTracker.Guard g : guardTracker.negatedBoundFor(dest)) {
+      if (g.boundedVar() == null) continue;
+      emitGuard(g.boundedVar(), g.op(), g.literalDescription());
+    }
   }
 
   /**

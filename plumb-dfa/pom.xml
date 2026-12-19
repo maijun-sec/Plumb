@@ -751,6 +751,17 @@
                              every array-length comparison look like an
                              overflow guard and cost 555 true positives. -->
                         <include>org/plumb/dfa/checkers/boundary/R1200ArrayBoundsLowerBoundTest.java</include>
+                        <!-- A guard written as a NEGATION proves the same
+                             bound as the guard written the other way round:
+                             `!(data < 0)` says `data >= 0`. The front end
+                             lowers it to a negation of the comparison's
+                             result, so the branch tests a value that holds
+                             no comparison of its own. The negation of a
+                             CONJUNCTION is a disjunction and proves
+                             nothing, and a name that holds the negated
+                             value may hold something else on another
+                             path. -->
+                        <include>org/plumb/dfa/checkers/boundary/NegatedGuardArrayBoundsTest.java</include>
                         <!-- The array's LENGTH is the other half of the
                              bound: an index of 4 into a four-element
                              array is out of bounds even though 4 is

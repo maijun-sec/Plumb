@@ -31,6 +31,7 @@ import java.util.Set;
 import org.plumb.tac.ir.BinaryOperator;
 import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
+import org.plumb.tac.ir.UnaryOperator;
 
 /**
  * Lightweight path-sensitive guard tracker for DFA checkers.
@@ -187,6 +188,45 @@ public final class GuardTracker {
   // at a time, so JUMP pop logic is
   // unaffected.
   private final Map<TacOperand.TacVar, java.util.List<Guard>> lastCompare = new HashMap<>();
+
+  /**
+   * The temporaries whose value is the result of a SINGLE comparison.
+   *
+   * <p><b>Why the tracker has to tell one comparison from a conjunction.</b> {@code lastCompare}
+   * holds the guards a value PROVES, and a branch on that value pushes them on its true edge. A
+   * conjunction's guards are the union of its arms' guards, because a conjunction that is true
+   * makes every arm true. The NEGATION of a conjunction is a DISJUNCTION, and a disjunction proves
+   * nothing about either arm:
+   *
+   * <pre>
+   *   !(v >= 0 &amp;&amp; v &lt; len)   ==   v &lt; 0 || v &gt;= len
+   * </pre>
+   *
+   * <p>Negating each arm of that would claim both {@code v < 0} and {@code v >= len} at once -- a
+   * contradiction, and a contradiction reads as "impossible", which would silence every finding
+   * behind it. So a value has a negation only when it came from ONE comparison.
+   *
+   * <p>The set holds the comparison's own destination only. A NAME that received a comparison's
+   * result is not in it: the name may hold something else on another path, and a bound that follows
+   * from the comparison is not a bound on the name.
+   */
+  private final Set<TacOperand.TacVar> plainComparisonResults = new HashSet<>();
+
+  /**
+   * The bound that holds when a NEGATED comparison's value is true.
+   *
+   * <p><b>Why this is a separate table.</b> {@code lastCompare} holds what a value PROVES, and a
+   * branch on that value pushes it on its true edge. The negation of a comparison proves something
+   * else: {@code !(v < L)} proves {@code v >= L}, and that is what a branch on the negated value
+   * pushes on its true edge.
+   *
+   * <p><b>Why the bound does not go into {@code lastCompare}.</b> A name that receives the negated
+   * value would carry the bound with it, and a name may hold something else on another path --
+   * {@code b = !(v < 0)} on one path and {@code b = false} on another says nothing about {@code v}
+   * when {@code !b} is true. So the bound stays with the temporary that holds the negated value,
+   * and a branch reads it from here.
+   */
+  private final Map<TacOperand.TacVar, java.util.List<Guard>> negatedBound = new HashMap<>();
 
   /**
    * The guards that were in force when each comparison was COMPUTED, keyed by the temporary the
@@ -634,6 +674,8 @@ public final class GuardTracker {
   /** Per-function reset. Called from the checker's {@code initFunction}. */
   public void clear() {
     lastCompare.clear();
+    plainComparisonResults.clear();
+    negatedBound.clear();
     comparisonContext.clear();
     activeGuards.clear();
     frameMarkers.clear();
@@ -685,6 +727,8 @@ public final class GuardTracker {
         // guard. Without the fold the comparison's right-hand side is an ordinary variable and
         // the guard is lost.
         recordConstantFoldIfApplicable(ins);
+        // The negation of a COMPARISON is a bound too: `!(v < 0)` says `v >= 0`.
+        recordNegatedCompareIfApplicable(ins);
       }
       case BRANCH -> onBranch(ins);
       case JUMP -> onJump(ins.label);
@@ -795,6 +839,24 @@ public final class GuardTracker {
   /** Visible for testing. Active guards as an unmodifiable snapshot. */
   public java.util.List<Guard> activeGuards() {
     return new java.util.ArrayList<>(activeGuards);
+  }
+
+  /**
+   * The bound that holds when this NEGATED comparison's value is true.
+   *
+   * <p>A checker that builds its own path condition needs this: the guard it recorded for the
+   * comparison is the comparison as written ({@code v < L}), and the bound the branch's true edge
+   * establishes is the NEGATION of it ({@code v >= L}). The two do not match, and a path condition
+   * that conjoins the comparison as written with the sink predicate would refute a path that really
+   * exists.
+   *
+   * @param v the negated value
+   * @return the bound, or an empty list when the value is not a negated comparison
+   */
+  public java.util.List<Guard> negatedBoundFor(TacOperand.TacVar v) {
+    if (v == null) return java.util.List.of();
+    final java.util.List<Guard> out = negatedBound.get(v);
+    return out == null ? java.util.List.of() : out;
   }
 
   /**
@@ -996,6 +1058,10 @@ public final class GuardTracker {
             boundArray == null ? GuardKind.NUMERIC : GuardKind.ARRAY_LENGTH);
     lastCompare.put(dest, java.util.List.of(g));
     comparisonContext.put(dest, new java.util.ArrayList<>(activeGuards));
+    // This value is the result of ONE comparison, so it has a negation: `!(v < L)` proves
+    // `v >= L`. Only a conjunction's negation is a disjunction, and a disjunction proves
+    // nothing about either arm (see plainComparisonResults).
+    plainComparisonResults.add(dest);
   }
 
   /**
@@ -1087,6 +1153,45 @@ public final class GuardTracker {
   }
 
   /**
+   * Record the bound that the NEGATION of a comparison proves.
+   *
+   * <p><b>Why the negation needs its own step.</b> A comparison and its negation are two different
+   * facts, and the branch needs the one that matches the value it tests:
+   *
+   * <pre>
+   *   if (v &lt; 0) { ... }        // the TRUE edge proves v &lt; 0
+   *   if (!(v &lt; 0)) { ... }      // the TRUE edge proves v &gt;= 0
+   * </pre>
+   *
+   * <p>The second one is the same guard written the other way round, and the program that wrote it
+   * means exactly what the first one means. The front end lowers it to a negation of the
+   * comparison's result, so the branch tests a value that holds no comparison of its own -- and
+   * without this step the branch activates nothing, and the arm is analysed as if it had no guard
+   * at all.
+   *
+   * <p><b>Why only a plain comparison has a negation here.</b> A conjunction's negation is a
+   * disjunction, and a disjunction proves nothing about either arm. See {@link
+   * #plainComparisonResults}.
+   *
+   * <p><b>Why the bound stays with the temporary.</b> A NAME that receives the negated value may
+   * hold something else on another path, so the bound does not travel with it. See {@link
+   * #negatedBound}.
+   *
+   * @param ins the instruction
+   */
+  private void recordNegatedCompareIfApplicable(TacInstruction ins) {
+    if (ins.unop != UnaryOperator.NOT) return;
+    if (!(ins.dest instanceof TacOperand.TacVar dest)) return;
+    if (!(ins.lhs1 instanceof TacOperand.TacVar src)) return;
+    if (!plainComparisonResults.contains(src)) return;
+    final java.util.List<Guard> guards = lastCompare.get(src);
+    if (guards == null || guards.size() != 1) return;
+    final Guard negated = negate(guards.get(0));
+    if (negated == null) return;
+    negatedBound.put(dest, java.util.List.of(negated));
+  }
+
+  /**
    * Is this guard already in the list?
    *
    * <p>Two guards are the same when they constrain the same variable with the same operator and the
@@ -1131,7 +1236,12 @@ public final class GuardTracker {
 
   private void onBranch(TacInstruction ins) {
     if (!(ins.lhs1 instanceof TacOperand.TacVar branchCond)) return;
-    final java.util.List<Guard> guards = lastCompare.get(branchCond);
+    java.util.List<Guard> guards = lastCompare.get(branchCond);
+    if (guards == null || guards.isEmpty()) {
+      // A branch on the NEGATION of a comparison proves the negated bound: `!(v < 0)` says
+      // `v >= 0`, and the branch's TRUE edge is where that holds.
+      guards = negatedBound.get(branchCond);
+    }
     if (guards == null || guards.isEmpty()) {
       // The condition may be a disjunction whose arms share no guard, so its TRUE edge proves
       // nothing -- but its FALSE edge proves the negation of every arm, and that is the half the
