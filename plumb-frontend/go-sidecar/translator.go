@@ -3356,6 +3356,20 @@ func (t *translator) translateMapReadWithResults(expression *ast.IndexExpr, dest
 }
 
 // translateSlice lowers a slice expression.
+//
+// A slice expression has up to THREE bounds: `v[low:high:max]`. The third one
+// caps the slice's CAPACITY, and Go EVALUATES it -- so a call inside it is a
+// call, and a sink it names is a sink.
+//
+// The third bound used to be dropped on the floor: the translator read the
+// collection and the first two bounds and never looked at `expression.Max`.
+// The bound's expression was never lowered, so the calls inside it were not in
+// the IR AT ALL -- and a sink that only appeared there was never reported.
+// The scan finished, reported success, and said nothing.
+//
+// The bound is passed as a fourth argument, so the value that was computed is
+// visible in the IR, and the arity says which form the slice had: three
+// arguments is `v[low:high]`, four is `v[low:high:max]`.
 func (t *translator) translateSlice(expression *ast.SliceExpr) *Operand {
 	collection := t.valueOf(expression.X)
 	args := []Operand{*collection}
@@ -3368,6 +3382,16 @@ func (t *translator) translateSlice(expression *ast.SliceExpr) *Operand {
 		args = append(args, *t.valueOf(expression.High))
 	} else {
 		args = append(args, *Const("INT", "-1"))
+	}
+	if expression.Max != nil {
+		args = append(args, *t.valueOf(expression.Max))
+		// The capacity is not carried: the TAC's array has a component type
+		// and no length, and no capacity either. The bound WAS evaluated --
+		// that is the part that was missing -- but what it says does not
+		// reach the analysis.
+		t.drop(expression, DropGoSliceCapacity,
+			"the third index of the slice caps its capacity, and the TAC's array carries no capacity",
+			ImpactValue)
 	}
 	result := t.newTemp(t.info.TypeOf(expression))
 	t.emit(Instruction{

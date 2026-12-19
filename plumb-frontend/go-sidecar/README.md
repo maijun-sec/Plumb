@@ -571,7 +571,7 @@ with a real package:
 <go>.delete/2     <go>.make/1        <go>.print/1       <go>.recover/0
 <go>.mapIndex/2   <go>.mapStore/3    <go>.mapIter/1     <go>.mapNext/1
 <go>.mapKey/1     <go>.mapValue/1    <go>.chanSend/2    <go>.chanRecv/1
-<go>.selectReady/1 <go>.slice/3      <go>.complex/2     <go>.real/1
+<go>.selectReady/1 <go>.slice/3,4    <go>.complex/2     <go>.real/1
 <go>.imag/1       <go>.min/2         <go>.max/2         <go>.clear/1
 <go>.close/1
 ```
@@ -579,7 +579,9 @@ with a real package:
 The arity is the number of arguments the call had. The variadic ones
 (`append`, `print`, `min`, `max`, `slice`) and `make` vary with the call:
 `make`'s **type** argument is not an argument at all, and its size argument is
-optional.
+optional. `slice` has three arguments for `v[low:high]` and four for
+`v[low:high:max]` -- the third index is a bound, and Go evaluates it, so the
+call it holds is a call like any other.
 
 A `range` over a slice is an indexed loop, a `range` over a map is a call
 on the map iterator, and a `range` over a channel is a single receive.

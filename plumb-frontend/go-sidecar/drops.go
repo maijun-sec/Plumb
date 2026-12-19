@@ -153,6 +153,15 @@ const (
 	// DropGoSwitchChain: a switch is lowered into a branch chain.
 	DropGoSwitchChain = "go.switch.chain"
 
+	// DropGoSliceCapacity: a slice expression's third index caps the slice's
+	// capacity, and the TAC's array carries no capacity.
+	//
+	// The third index IS evaluated -- Go evaluates it, and a call inside it is
+	// a call -- so the calls it holds are in the IR. What the index SAYS is
+	// not: the TAC's array has a component type and nothing else, so the
+	// capacity a three-index slice carries is not carried over.
+	DropGoSliceCapacity = "go.slice.capacity"
+
 	// DropGoTypeSwitchNarrowing: a type switch does not narrow the bound
 	// variable's type.
 	//
