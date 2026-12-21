@@ -245,6 +245,11 @@ final class KotlinModuleStructure {
    * at a fixed location: the Analysis API brings its own copy of the standard library (as a
    * transitive dependency), and that is the one whose classes agree with the Analysis API's own
    * built-ins.
+   *
+   * <p>The packaged form is ONE archive, so the standard library is MERGED into it and is not on
+   * the classpath as a jar of its own. The library is then taken out of the archive that carries it
+   * -- see {@link MergedKotlinStdlib} -- because a library root is a jar or a directory, and a jar
+   * cannot be read in part.
    */
   private List<Path> libraryRoots() {
     List<Path> roots = new ArrayList<>();
@@ -253,16 +258,55 @@ final class KotlinModuleStructure {
         roots.add(p);
       }
     }
+    // The archives on the running JVM's classpath: the standard library may be one of them, or
+    // it may be merged into one of them.
+    List<Path> archives = new ArrayList<>();
+    boolean libraryFound = false;
     for (String entry : System.getProperty("java.class.path").split(java.io.File.pathSeparator)) {
+      Path path = pathOf(entry);
+      if (path == null || !Files.exists(path)) {
+        continue;
+      }
+      archives.add(path);
       if (!entry.endsWith("kotlin-stdlib.jar") && !entry.contains("kotlin-stdlib-")) {
         continue;
       }
-      Path path = Path.of(entry);
-      if (Files.exists(path) && !roots.contains(path)) {
+      if (!roots.contains(path)) {
         roots.add(path);
+      }
+      libraryFound = true;
+    }
+    if (!libraryFound) {
+      for (Path archive : archives) {
+        Path merged = MergedKotlinStdlib.libraryRoot(archive);
+        if (merged != null) {
+          roots.add(merged);
+          break;
+        }
       }
     }
     return roots;
+  }
+
+  /**
+   * A classpath entry as a path.
+   *
+   * <p>A classpath entry is a string, and a string that is not a path -- an empty entry, or one
+   * with a character the platform refuses -- is not a library root and must not stop the search for
+   * one.
+   *
+   * @param entry the classpath entry
+   * @return the path, or {@code null} when the entry is not one
+   */
+  private static Path pathOf(String entry) {
+    if (entry == null || entry.isEmpty()) {
+      return null;
+    }
+    try {
+      return Path.of(entry);
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   /**

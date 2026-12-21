@@ -17,7 +17,7 @@ The bench reads the scan's findings and the scan's own report of what it could n
 | language | hits | missed | n/a | not analysed | cases |
 |---|---|---|---|---|---|
 | Java | 30 | 0 | 0 | 0 | 30 |
-| Kotlin | 29 | 1 | 0 | 0 | 30 |
+| Kotlin | 30 | 0 | 0 | 0 | 30 |
 | Scala | 29 | 1 | 0 | 0 | 30 |
 | Python | 28 | 0 | 2 | 0 | 30 |
 | PHP | 28 | 0 | 2 | 0 | 30 |
@@ -39,12 +39,9 @@ No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-29 of 30 cases hit, 1 missed, 0 not applicable, 0 not analysed.
+30 of 30 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
-Gaps:
-
-- **c26** (the tainted value is put in a container and read back out of it) -- the Kotlin standard library is MERGED into the packaged archive, so it is not on the classpath as a jar of its own and the session cannot resolve it: the type of a container the standard library builds is not inferred, the element read out of it is an unknown value, and the statement's inference fails as a whole, so the sink the element reaches carries no owner and matches no entry
-  - the TAC dump of the file beside the Java one, whose container call carries the owner's name, and five probe files that separate the cause from the symptom: a container whose type is DECLARED resolves, the sink finds its owner and the finding is there, and the same file with the container built by the standard library does not
+No gap: every case of this language reached its expected rule.
 
 ### Scala
 
@@ -154,6 +151,9 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **Kotlin** (c29) -- the tainted value is concatenated into the command string
   - a parenthesised expression is the expression inside the brackets: it was reported as an unsupported construct and produced no instruction at all, so the operand became a null constant and the value the brackets held was gone
   - the thirty case corpus of the ten languages: kotlin's c29 went from no finding to `dfa-taint-command-injection`, and the other two hundred and ninety-two cells came out the same
+- **Kotlin** (c26) -- the tainted value is put in a container and read back out of it
+  - the Kotlin standard library is MERGED into the packaged archive, so it is not on the classpath as a jar of its own and the session cannot resolve it. The library is taken OUT of the archive that carries it, together with the module metadata that says which packages it declares -- the session learns what a library provides from that metadata, so a copy of the classes alone is a library it can see and cannot read
+  - the thirty case corpus of the ten languages: kotlin's c26 went from no finding to `dfa-taint-command-injection`, and the other two hundred and ninety-nine cells came out the same
 
 ## Real-world samples
 
@@ -205,7 +205,7 @@ Each sample is the upstream file as it was BEFORE the fix commit that closed the
 | Kotlin | CVE-2024-49580 | 1 | 24 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Kotlin | CVE-2025-29904 | 1 | 44 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Kotlin | CVE-2026-108714 | 2 | 11 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
-| Kotlin | CVE-2026-129482 | 1 | 50 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Kotlin | CVE-2026-129482 | 1 | 52 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Kotlin | CVE-2026-68762 | 1 | 13 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |

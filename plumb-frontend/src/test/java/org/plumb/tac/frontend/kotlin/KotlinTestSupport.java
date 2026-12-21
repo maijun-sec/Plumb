@@ -116,43 +116,6 @@ final class KotlinTestSupport {
     }
   }
 
-  /**
-   * The library roots the session resolves against.
-   *
-   * <p>Without them the Analysis API cannot resolve {@code StringBuilder}, {@code Regex}, or any
-   * other class that comes from a library, and every type that comes from one resolves to an
-   * <i>error type</i> -- which would make every library-typed value unknown, and would lose the
-   * nullability the Kotlin frontend exists to provide.
-   *
-   * <p>Two sources:
-   *
-   * <ul>
-   *   <li>The Kotlin standard library, found on the running JVM's classpath. It is an ordinary jar,
-   *       so the session's file system can index it.
-   *   <li>The JDK's own classes. They live in the runtime image ({@code lib/modules}), which the
-   *       session's virtual file system cannot mount -- it has no JRT file system. The JDK's {@code
-   *       lib/ct.sym} is the closest mountable equivalent: it is an ordinary ZIP of the JDK's API
-   *       signatures, and it is what the Kotlin compiler itself uses as a library root.
-   * </ul>
-   *
-   * @return the roots, empty when none could be located
-   */
-  static List<Path> libraryRoots() {
-    List<Path> roots = new ArrayList<>();
-    // The Kotlin standard library, wherever it is on this JVM's classpath. It is an
-    // ordinary jar, so the session's file system can index it.
-    for (String entry : System.getProperty("java.class.path").split(java.io.File.pathSeparator)) {
-      if (!entry.endsWith("kotlin-stdlib.jar") && !entry.contains("kotlin-stdlib-")) {
-        continue;
-      }
-      Path path = Path.of(entry);
-      if (Files.exists(path) && !roots.contains(path)) {
-        roots.add(path);
-      }
-    }
-    return roots;
-  }
-
   /** The root the session treats as its source root. */
   private final Path sourceRoot;
 

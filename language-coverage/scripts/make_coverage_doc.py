@@ -52,24 +52,13 @@ CASES_ROWS = load_cases()
 # guess, and a guess in a coverage report is worse than a gap.
 #
 # The matrix behind these rows is the thirty case corpus of the ten languages:
-# three hundred cells, of which two hundred and ninety-six reach their
-# expected rule, four miss it, and twelve do not apply to the language they
-# are in.
+# three hundred cells, of which two hundred and eighty-six reach their
+# expected rule, three miss it, and eleven do not apply to the language they
+# are in.  These three numbers are the totals of the last measurement -- the
+# `hits`, `misses` and `na` counts of every language in the summary the
+# coverage bench wrote -- so they move when the corpus or the engine moves.
 GAPS = [
     # (language, case, shape, root cause, evidence)
-    (["kotlin"], "c26",
-     "the tainted value is put in a container and read back out of it",
-     "the Kotlin standard library is MERGED into the packaged archive, so it "
-     "is not on the classpath as a jar of its own and the session cannot "
-     "resolve it: the type of a container the standard library builds is not "
-     "inferred, the element read out of it is an unknown value, and the "
-     "statement's inference fails as a whole, so the sink the element reaches "
-     "carries no owner and matches no entry",
-     "the TAC dump of the file beside the Java one, whose container call "
-     "carries the owner's name, and five probe files that separate the cause "
-     "from the symptom: a container whose type is DECLARED resolves, the sink "
-     "finds its owner and the finding is there, and the same file with the "
-     "container built by the standard library does not"),
     (["scala"], "c30",
      "the tainted value is written to a field of a field",
      "the field initialiser is a function of its own, and the constructor "
@@ -188,6 +177,17 @@ FIXED = [
      "the thirty case corpus of the ten languages: kotlin's c29 went from no "
      "finding to `dfa-taint-command-injection`, and the other two hundred and "
      "ninety-two cells came out the same"),
+    (["kotlin"], "c26",
+     "the tainted value is put in a container and read back out of it",
+     "the Kotlin standard library is MERGED into the packaged archive, so it is "
+     "not on the classpath as a jar of its own and the session cannot resolve "
+     "it. The library is taken OUT of the archive that carries it, together with "
+     "the module metadata that says which packages it declares -- the session "
+     "learns what a library provides from that metadata, so a copy of the "
+     "classes alone is a library it can see and cannot read",
+     "the thirty case corpus of the ten languages: kotlin's c26 went from no "
+     "finding to `dfa-taint-command-injection`, and the other two hundred and "
+     "ninety-nine cells came out the same"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
