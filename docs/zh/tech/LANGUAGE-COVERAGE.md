@@ -18,7 +18,7 @@
 |---|---|---|---|---|---|
 | Java | 25 | 0 | 0 | 0 | 25 |
 | Kotlin | 25 | 0 | 0 | 0 | 25 |
-| Scala | 24 | 1 | 0 | 0 | 25 |
+| Scala | 25 | 0 | 0 | 0 | 25 |
 | Python | 23 | 0 | 2 | 0 | 25 |
 | PHP | 23 | 0 | 2 | 0 | 25 |
 | TypeScript | 24 | 0 | 1 | 0 | 25 |
@@ -45,12 +45,9 @@
 
 ### Scala
 
-24/25 例命中，1 例漏报，0 例不适用，0 例没分析。
+25/25 例命中，0 例漏报，0 例不适用，0 例没分析。
 
-缺口：
-
-- **c13** (the value is tainted inside a loop and used after the loop) -- the taint does not cross from a closure to the method that declared the variable the closure writes
-  - the TAC of the case: the write inside the closure is a field store on the capture holder, while the read after the loop reads the method's own local, so the two never meet
+无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Python
 
@@ -115,6 +112,9 @@
 
 这些形状在第一次测量时是缺口，现在不是了。每一条都写明是什么补上的，以及补上这件事是怎么量的。
 
+- **Scala** (c13) -- the value is tainted inside a loop and used after the loop
+  - a field holds the value of the LAST write to it, and two writes in two functions have to be ordered to say which one that is: the clean write in the method that declared the variable no longer shadows the class-level answer when that method calls the writer AFTER the clean write
+  - the twenty-five case corpus of the ten languages: scala's c13 went from no finding to `dfa-taint-command-injection`, and the other two hundred and forty-nine cells came out the same
 - **Java** (c25) -- a callback writes a field of its object; the caller sends it to the sink
   - the lambda's body is given a `this` of the enclosing class, and the lambda's call hands the enclosing instance over as the receiver, so the write inside the callback and the read outside it name one field
   - the twenty-five case corpus of the ten languages: java's c25 went from no finding to `dfa-taint-command-injection`, and the other two hundred and forty-nine cells came out the same
@@ -194,9 +194,9 @@
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8478 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51058 | 1 | 8345 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8258 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-56519 | 1 | 8355 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |

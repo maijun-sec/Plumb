@@ -1721,7 +1721,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * flow from a node that had nothing to do with it). A reader in the SAME function gets its handle
    * from the per-function {@link FieldTaintTracker}, whose ids are valid there.
    */
-  private record FieldSource(String functionSig, String kind) {
+  private record FieldSource(String functionSig, String kind, FieldWriteOrder.Identity writer) {
     // Receiver is a class name; the write is a "static" cross-class
     // flow: ClassA.secret = u visible to any reader of ClassA.secret.
     static final String KIND_STATIC = "STATIC";
@@ -5522,7 +5522,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
               key,
               new FieldSource(
                   fn.signature(),
-                  "this".equals(recvName) ? FieldSource.KIND_ALIASED : FieldSource.KIND_STATIC));
+                  "this".equals(recvName) ? FieldSource.KIND_ALIASED : FieldSource.KIND_STATIC,
+                  FieldWriteOrder.identityOf(fn)));
         }
         // The same write, recorded by LOCATION.
         //
@@ -5630,6 +5631,56 @@ public abstract class TaintedCheckerBase implements DfaChecker {
   }
 
   /**
+   * Where a clean write happened, as the index of the instruction that made it.
+   *
+   * @param ctx the analysis context
+   * @return the index, or {@code -1} when it is unknown
+   */
+  private static int cleanWriteIndex(AnalysisContext ctx) {
+    return ctx == null ? -1 : ctx.currentInstructionIndex();
+  }
+
+  /**
+   * Whether the class-level write to a field happened AFTER the clean write this function made.
+   *
+   * <p><b>Why the question exists.</b> A field holds one value, and the value it holds is the one
+   * the LAST write put there. When one function writes the field cleanly and another function
+   * writes it with a tainted value, the field's value depends on the order of the two writes -- and
+   * the class-level tracker says only WHO wrote it.
+   *
+   * <p><b>How the order is established.</b> From the reader's own instructions: a function that
+   * calls the writer after the clean write runs the writer after the clean write, so the writer's
+   * write is the newer one. The call site has to come before the read as well -- a write that
+   * happens after the read cannot be the value the read sees.
+   *
+   * <p><b>What it does not do.</b> It does not guess. When the reader does not call the writer
+   * between the two points, there is no evidence of an order, and the answer is "not newer": the
+   * clean write keeps its shadow, exactly as before.
+   *
+   * @param fn the function that reads the field
+   * @param source the class-level entry, which names the function that wrote the field
+   * @param recvName the receiver's name, as the tracker keys it
+   * @param ins the FIELDLOAD instruction
+   * @param ctx the analysis context
+   * @return true when the class-level write is provably the newer one
+   */
+  private boolean classLevelWriteIsNewer(
+      TacFunction fn,
+      FieldSource source,
+      String recvName,
+      TacInstruction ins,
+      AnalysisContext ctx) {
+    if (source == null || fn == null || ins == null) return false;
+    FieldWriteOrder.Identity writer = source.writer();
+    if (writer == null || !writer.isKnown()) return false;
+    int cleanWrite = fieldTaintTracker.cleanWritePosition(recvName, ins.fieldName);
+    if (cleanWrite < 0) return false;
+    int read = cleanWriteIndex(ctx);
+    if (read < 0) return false;
+    return FieldWriteOrder.callSiteBetween(fn, writer, cleanWrite, read) >= 0;
+  }
+
+  /**
    * Record a write to a field whose value carries no taint.
    *
    * <p><b>What it does.</b> Three things, and the third is the one that matters:
@@ -5667,7 +5718,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       String recvName,
       AnalysisContext ctx) {
     if (ins.fieldName == null || ins.fieldName.isEmpty()) return;
-    fieldTaintTracker.recordCleanWrite(recvName, ins.fieldName);
+    fieldTaintTracker.recordCleanWrite(recvName, ins.fieldName, cleanWriteIndex(ctx));
     fieldTaintTracker.clearField(recvName, ins.fieldName);
     org.plumb.dfa.points.PointsToSolver solver = ctx == null ? null : ctx.pointsToSolver();
     if (solver == null) return;
@@ -5712,7 +5763,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       String fieldName, String recvName, TacOperand recv, TacFunction fn, AnalysisContext ctx) {
     if (fieldName == null || fieldName.isEmpty()) return;
     if (recvName == null || recvName.isEmpty()) return;
-    fieldTaintTracker.recordCleanWrite(recvName, fieldName);
+    // The position of this write is the position of the CALL: the callee cleaned the field
+    // while the caller was making that call.
+    fieldTaintTracker.recordCleanWrite(recvName, fieldName, cleanWriteIndex(ctx));
     fieldTaintTracker.clearField(recvName, fieldName);
     org.plumb.dfa.points.PointsToSolver solver = ctx == null ? null : ctx.pointsToSolver();
     if (solver == null || recv == null || fn == null) return;
@@ -6092,9 +6145,11 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       // any function wrote to that field -- and for this object it is stale: this function's
       // own write removed it. Answering "clean" here is the last-write-wins rule applied to
       // the object the receiver actually holds.
-      if (fieldTaintTracker.isCleanWrite(recvName, ins.fieldName)) {
-        return;
-      }
+      //
+      // The clean write wins UNLESS the other write came later: the field holds the value
+      // the LAST write put there, and two writes in two functions have to be ordered to say
+      // which one that is. See classLevelWriteIsNewer.
+      boolean cleanWrite = fieldTaintTracker.isCleanWrite(recvName, ins.fieldName);
       // Unified cross-function
       // class-field read.
       String recvTypeName = classNameOfType(recv.type());
@@ -6108,7 +6163,9 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       String classKey = classFieldKey(recv.type(), recvName, ins.fieldName);
       if (classKey != null) {
         // register this function as a reader of the key so a later cross-TU FIELDSTORE
-        // can request re-analysis.
+        // can request re-analysis. The registration happens even when a clean write
+        // shadows the answer: the shadow is a claim about the ORDER of two writes, and
+        // the other write may not have happened yet.
         recordFieldReader(classKey, fn);
         String label = crossFnClassFieldTaint.get(classKey);
         if (label != null) {
@@ -6116,12 +6173,18 @@ public abstract class TaintedCheckerBase implements DfaChecker {
           // The cross-fn tracker is a program-wide view, so an entry may have been written by
           // another function. Reading it is a cross-function hop, which a context depth of zero
           // does not allow.
-          if (mayConsumeFieldTaintFrom(source == null ? null : source.functionSig(), fn)) {
+          if (mayConsumeFieldTaintFrom(source == null ? null : source.functionSig(), fn)
+              && (!cleanWrite || classLevelWriteIsNewer(fn, source, recvName, ins, ctx))) {
             foundKey = classKey;
             foundLabel = label;
             foundSource = source;
           }
         }
+      }
+      if (foundLabel == null && cleanWrite) {
+        // The clean write is the last write to this field before the read: the field holds a
+        // value that carries no taint, and there is nothing to restore.
+        return;
       }
       if (foundLabel != null) {
         taintedVars.put(dv, factFor(dv, foundLabel));
@@ -10852,7 +10915,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         crossFnClassFieldTaint.put(key, label);
         crossFnClassFieldSource.put(
             key,
-            new FieldSource(calleeSig == null ? "<fold>" : calleeSig, FieldSource.KIND_STATIC));
+            new FieldSource(
+                calleeSig == null ? "<fold>" : calleeSig,
+                FieldSource.KIND_STATIC,
+                FieldWriteOrder.identityOfCallee(calleeSig)));
       }
     }
     // Declared-class-type form. The
@@ -10873,7 +10939,10 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         crossFnClassFieldTaint.put(key, label);
         crossFnClassFieldSource.put(
             key,
-            new FieldSource(calleeSig == null ? "<fold>" : calleeSig, FieldSource.KIND_ALIASED));
+            new FieldSource(
+                calleeSig == null ? "<fold>" : calleeSig,
+                FieldSource.KIND_ALIASED,
+                FieldWriteOrder.identityOfCallee(calleeSig)));
       }
     }
   }

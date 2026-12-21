@@ -52,12 +52,10 @@ CASES_ROWS = load_cases()
 # guess, and a guess in a coverage report is worse than a gap.
 GAPS = [
     # (language, case, shape, root cause, evidence)
-    ("scala", "c13", "the value is tainted inside a loop and used after the loop",
-     "the taint does not cross from a closure to the method that declared the "
-     "variable the closure writes",
-     "the TAC of the case: the write inside the closure is a field store on "
-     "the capture holder, while the read after the loop reads the method's own "
-     "local, so the two never meet"),
+    #
+    # Empty: every case of every language reaches its expected rule, and the
+    # matrix that says so is measured -- the twenty-five case corpus of the ten
+    # languages, two hundred and fifty cells, none of them missed.
 ]
 
 # The gaps that were closed, with the measurement behind each one.  A closed
@@ -65,6 +63,15 @@ GAPS = [
 # says how it is measured now.
 FIXED = [
     # (languages, case, shape, what closed it, how it is measured)
+    (["scala"], "c13",
+     "the value is tainted inside a loop and used after the loop",
+     "a field holds the value of the LAST write to it, and two writes in two "
+     "functions have to be ordered to say which one that is: the clean write in "
+     "the method that declared the variable no longer shadows the class-level "
+     "answer when that method calls the writer AFTER the clean write",
+     "the twenty-five case corpus of the ten languages: scala's c13 went from "
+     "no finding to `dfa-taint-command-injection`, and the other two hundred "
+     "and forty-nine cells came out the same"),
     (["java"], "c25",
      "a callback writes a field of its object; the caller sends it to the sink",
      "the lambda's body is given a `this` of the enclosing class, and the "

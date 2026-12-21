@@ -249,6 +249,13 @@
                              literal: the caller that reads it sees the
                              literal, not the class-level answer. -->
                         <include>org/plumb/dfa/taint/CrossMethodFieldCleanWriteTest.java</include>
+                        <!-- Two writes to one field, in two functions: the field holds
+                             the value of the LAST write, so the order between the
+                             two decides the answer. The Scala case is the shape
+                             that needed the order read from the reader's own
+                             calls. -->
+                        <include>org/plumb/dfa/taint/CrossMethodFieldWriteOrderTest.java</include>
+                        <include>org/plumb/dfa/taint/ScalaCaptureCellWriteOrderTest.java</include>
                         <!-- A path condition is about a VALUE, not about a
                              variable name: the guard on a copy constrains the
                              original, and the guard on the value constrains the

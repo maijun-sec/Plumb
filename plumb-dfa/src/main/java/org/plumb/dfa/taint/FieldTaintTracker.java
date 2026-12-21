@@ -188,6 +188,19 @@ public final class FieldTaintTracker {
   private final java.util.Set<String> cleanWrites = new java.util.HashSet<>();
 
   /**
+   * Where each clean write happened: the index of the instruction that made it.
+   *
+   * <p>A clean write has to be compared with the OTHER write to the same field, and the other write
+   * may be in another function -- a closure that writes the variable it captured. The comparison is
+   * an ordering, and an ordering needs a position: the index of the instruction that wrote the
+   * field cleanly.
+   *
+   * <p>The value is the LAST clean write of the pair, because the field holds the value the last
+   * write put there.
+   */
+  private final java.util.Map<String, Integer> cleanWritePositions = new java.util.HashMap<>();
+
+  /**
    * Record a write to {@code this.<fieldName>} with the given taint state. Convenience overload for
    * the {@code this} case; delegates to {@link #recordWrite(String, String, String, List)} with
    * {@code receiver = "this"}.
@@ -319,6 +332,7 @@ public final class FieldTaintTracker {
   public void clear() {
     thisFields.clear();
     cleanWrites.clear();
+    cleanWritePositions.clear();
   }
 
   /**
@@ -335,9 +349,45 @@ public final class FieldTaintTracker {
    * @param fieldName the field that was written
    */
   public void recordCleanWrite(String receiver, String fieldName) {
+    recordCleanWrite(receiver, fieldName, -1);
+  }
+
+  /**
+   * Record a write to a field with a value that carries no taint, and WHERE it happened.
+   *
+   * <p>The position is the index of the instruction that made the write: the write itself, or the
+   * call whose callee made it. It is what lets a later read tell "this function wrote the field
+   * cleanly" from "this function wrote the field cleanly BEFORE the other function's write" -- and
+   * the field holds the value of the LATER write.
+   *
+   * @param receiver the receiver whose field was written
+   * @param fieldName the field that was written
+   * @param position the index of the instruction that wrote it, or {@code -1} when it is unknown
+   */
+  public void recordCleanWrite(String receiver, String fieldName, int position) {
     String k = keyOf(receiver, fieldName);
     if (k == null) return;
     cleanWrites.add(k);
+    if (position < 0) return;
+    Integer known = cleanWritePositions.get(k);
+    if (known == null || position > known) {
+      cleanWritePositions.put(k, position);
+    }
+  }
+
+  /**
+   * Where this function's last clean write of the field happened.
+   *
+   * @param receiver the receiver whose field was read
+   * @param fieldName the field that was read
+   * @return the index of the instruction that wrote it cleanly, or {@code -1} when there is no
+   *     clean write or its position is unknown
+   */
+  public int cleanWritePosition(String receiver, String fieldName) {
+    String k = keyOf(receiver, fieldName);
+    if (k == null) return -1;
+    Integer position = cleanWritePositions.get(k);
+    return position == null ? -1 : position;
   }
 
   /**
