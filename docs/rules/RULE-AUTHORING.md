@@ -18,7 +18,7 @@ Every `DfaChecker` / `AstChecker` carries its own `getAiPrompt(Finding) -> Strin
 
 The prompt is provided by the checker by default. The hand-written overrides are:
 
-- 48 `DfaChecker`s plus `TaintedCheckerBase` (auto-generated from `TaintRule` metadata)
+- 52 `DfaChecker`s plus `TaintedCheckerBase` (auto-generated from `TaintRule` metadata)
 - `plumb-style/src/main/java/org/plumb/style/security/HardcodedCredentialsCheck.java`
 - `plumb-style/src/main/java/org/plumb/style/error/EmptyCatchBlockCheck.java`
 - `plumb-style/src/main/java/org/plumb/style/style/BadShiftCheck.java`
@@ -192,7 +192,7 @@ category-based loading path, `byCategory(...)`.
 ### 13.3 Adding a new taint rule
 
 1. Add an `m.put("<rule-id>", TaintRule.of(...))` entry to `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintRuleRegistry.java`.
-2. **Register the source / sink patterns in `plumb-dfa/src/main/resources/sink-families.yaml`** (there is no `TaintCatalog` class -- the early documentation mentioned a class that never existed). A sanitizer that is not an inherent property of some sink family is decided by `TaintedCheckerBase.isSanitizer(...)`, which is a **private static** method with a hardcoded list of callee-signature prefixes -- a subclass cannot override it, so a new sanitizer is added there.
+2. **Register the source / sink patterns in `plumb-dfa/src/main/resources/sink-families.yaml`** (there is no `TaintCatalog` class -- the early documentation mentioned a class that never existed). A sanitizer that is not an inherent property of some sink family is decided by `TaintedCheckerBase.isSanitizer(...)`, which is a **private** method: the built-in list of callee-signature prefixes, plus the ones the project declares in `sanitizers.yaml` -- a subclass cannot override it, so a new sanitizer is added there.
 3. Add the matching mapping to `plumb-dfa/src/main/resources/cwe-mappings.yaml`.
 4. Rebuild + verify.
 

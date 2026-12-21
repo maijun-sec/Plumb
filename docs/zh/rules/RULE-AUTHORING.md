@@ -13,7 +13,7 @@
 - 返回非 null = LLM 收到这条规则的 prompt + finding 详情 + dataflow trace + 源码窗口，输出 TP / FP / UNKNOWN
 
 prompt 默认由 checker 提供。手写 override 见：
-- 48 个 `DfaChecker` + `TaintedCheckerBase`（auto-generated from `TaintRule` 元数据）
+- 52 个 `DfaChecker` + `TaintedCheckerBase`（auto-generated from `TaintRule` 元数据）
 - `plumb-style/src/main/java/org/plumb/style/security/HardcodedCredentialsCheck.java`
 - `plumb-style/src/main/java/org/plumb/style/error/EmptyCatchBlockCheck.java`
 - `plumb-style/src/main/java/org/plumb/style/style/BadShiftCheck.java`
@@ -171,8 +171,9 @@ checker 声明的 `visit(NodeType, StyleContext)` 方法建出来的，所以单
 1. 在 `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintRuleRegistry.java` 加一条 `m.put("<rule-id>", TaintRule.of(...))`。
 2. **在 `plumb-dfa/src/main/resources/sink-families.yaml` 注册 source / sink 模式**（不存在
    `TaintCatalog` 这个类——早期文档提到的它从未存在）。sanitizer 若不是某个 sink family 的
-   固有属性，则由 `TaintedCheckerBase.isSanitizer(...)` 判定，它是**private static** 方法、
-   里面是一张写死的 callee 签名前缀清单——子类覆盖不了它，所以新的 sanitizer 要加在那里。
+   固有属性，则由 `TaintedCheckerBase.isSanitizer(...)` 判定，它是**private** 方法、
+   内置清单之外还会读项目在 `sanitizers.yaml` 里声明的那些——子类覆盖不了它，
+   所以新的 sanitizer 要加在那里。
 3. 在 `plumb-dfa/src/main/resources/cwe-mappings.yaml` 加一条对应映射。
 4. rebuild + verify。
 
