@@ -52,6 +52,8 @@ public final class TacBuilder {
   private final FunctionSpec spec;
   private final List<TacOperand.TacVar> params;
   private final List<TacOperand.TacVar> locals = new ArrayList<>();
+  // The class identity of each class this function names, by the class's name.
+  private final Map<String, TacOperand.TacVar> classIdentities = new HashMap<>();
   private final List<TacInstruction> instructions = new ArrayList<>();
   // Annotation metadata captured during translation. The
   // outer class's annotation names propagate into every function
@@ -463,6 +465,29 @@ public final class TacBuilder {
 
   public TacOperand.TacVar newTemp() {
     return newTemp(TacType.UNKNOWN);
+  }
+
+  /**
+   * The variable that stands for a CLASS, in a scope that has no instance.
+   *
+   * <p>A STATIC method has no {@code this}, and the class that owns a static field is still the
+   * owner of that field. The engine reads a field receiver's identity from its TYPE, so the class
+   * identity is a variable typed with the class -- and the SAME variable in every place that names
+   * the class, so a write and the read that has to see it name one slot.
+   *
+   * @param className the class's name, as the rest of the IR spells it
+   * @return the class identity variable
+   */
+  public TacOperand.TacVar classIdentity(String className) {
+    TacOperand.TacVar existing = classIdentities.get(className);
+    if (existing != null) {
+      return existing;
+    }
+    TacOperand.TacVar identity =
+        new TacOperand.TacVar(className, TacType.ofClass(className), false);
+    classIdentities.put(className, identity);
+    locals.add(identity);
+    return identity;
   }
 
   public String newLabel(String hint) {

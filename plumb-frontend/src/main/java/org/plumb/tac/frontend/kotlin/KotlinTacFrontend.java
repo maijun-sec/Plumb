@@ -495,6 +495,17 @@ public final class KotlinTacFrontend implements TacFrontend {
   private Map<String, List<KtNamedFunction>> sourceDeclarations = Map.of();
 
   /**
+   * The JVM class name of the file being translated.
+   *
+   * <p>It is the owner of the file's top-level properties: a top-level property is a field of that
+   * class, and every function of the file reads and writes it there.
+   */
+  private String currentFileClass = "";
+
+  /** The names of the top-level properties the file being translated declares. */
+  private Set<String> currentTopLevelProperties = Set.of();
+
+  /**
    * Collects the file's function declarations.
    *
    * @param ktFile the file being translated
@@ -533,6 +544,10 @@ public final class KotlinTacFrontend implements TacFrontend {
   private KotlinTacTranslator newTranslator(KaSession kaSession) {
     KotlinTacTranslator translator = new KotlinTacTranslator(kaSession);
     translator.setSourceDeclarations(sourceDeclarations);
+    // The file's OWN class: the owner of its top-level properties. A property
+    // that lives in the file is shared by every function of the file, so the
+    // write and the read that has to see it both name this class.
+    translator.setFileScope(currentFileClass, currentTopLevelProperties);
     return translator;
   }
 
@@ -556,6 +571,11 @@ public final class KotlinTacFrontend implements TacFrontend {
     // it -- it has to be found by looking at the file's own declarations, which this method
     // walks anyway.
     this.sourceDeclarations = collectDeclarations(ktFile);
+    // The file's own class and the top-level properties it declares. A
+    // top-level property is a field of that class, and every function of the
+    // file reads and writes it there.
+    this.currentFileClass = fileClassName(ktFile);
+    this.currentTopLevelProperties = topLevelPropertyNames(ktFile);
     for (KtClassOrObject classDecl :
         ktFile.getDeclarations().stream()
             .filter(d -> d instanceof KtClassOrObject)
@@ -659,6 +679,27 @@ public final class KotlinTacFrontend implements TacFrontend {
     int dot = name.lastIndexOf('.');
     String base = dot >= 0 ? name.substring(0, dot) : name;
     return base + "Kt";
+  }
+
+  /**
+   * The names of the top-level properties a file declares.
+   *
+   * <p>A name that is not one of them is not a property of the file, so a read of it is not a read
+   * of the file's class.
+   */
+  private static Set<String> topLevelPropertyNames(KtFile file) {
+    Set<String> names = new java.util.LinkedHashSet<>();
+    for (KtProperty property :
+        file.getDeclarations().stream()
+            .filter(d -> d instanceof KtProperty)
+            .map(d -> (KtProperty) d)
+            .toList()) {
+      String name = property.getName();
+      if (name != null && !name.isEmpty()) {
+        names.add(name);
+      }
+    }
+    return names;
   }
 
   /**

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The case catalogue: 24 cases per language, shared across the languages.
+"""The case catalogue: 30 cases per language, shared across the languages.
 
 Every case has an id, the CAPABILITY it exercises, the RULE kind it targets,
 what the engine is EXPECTED to do, and a one-line description of the shape.
@@ -62,6 +62,16 @@ CASES = [
      "the tainted value reaches a call that is not a sink"),
     ("c25", "funcvalue", "command", "finding",
      "a callback writes a field of its object; the caller sends it to the sink"),
+    ("c26", "points-to", "command", "finding",
+     "the tainted value is put in a container and read back out of it"),
+    ("c27", "interproc", "command", "finding",
+     "a setter writes the field and a getter reads it back"),
+    ("c28", "crossfile", "command", "finding",
+     "one function stores the tainted value in a global; another reads it"),
+    ("c29", "domain", "command", "finding",
+     "the tainted value is concatenated into the command string"),
+    ("c30", "points-to", "command", "finding",
+     "the tainted value is written to a field of a field"),
 ]
 
 BY_ID = {case[0]: case for case in CASES}

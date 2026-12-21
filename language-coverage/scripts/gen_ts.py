@@ -264,6 +264,69 @@ export class Runner {
   }
 }
 """)],
+    "c26": [("c26_local_container", """import { exec } from "child_process";
+
+export function run(): void {
+  const items: string[] = [];
+  items.push(process.env.CMD ?? "");
+  exec(items[0]);
+}
+""")],
+    "c27": [("c27_accessor", """import { exec } from "child_process";
+
+export class Box {
+  cmd: string = "";
+
+  setCmd(value: string): void {
+    this.cmd = value;
+  }
+
+  getCmd(): string {
+    return this.cmd;
+  }
+}
+
+export function run(): void {
+  const holder = new Box();
+  holder.setCmd(process.env.CMD ?? "");
+  exec(holder.getCmd());
+}
+""")],
+    "c28": [("c28_global", """import { exec } from "child_process";
+
+let cmd = "";
+
+function store(): void {
+  cmd = process.env.CMD ?? "";
+}
+
+export function run(): void {
+  store();
+  exec(cmd);
+}
+""")],
+    "c29": [("c29_concatenated", """import { exec } from "child_process";
+
+export function run(): void {
+  exec("ls " + (process.env.CMD ?? ""));
+}
+""")],
+    "c30": [("c30_nested_field", """import { exec } from "child_process";
+
+export class Inner {
+  cmd: string = "";
+}
+
+export class Outer {
+  inner: Inner = new Inner();
+}
+
+export function run(): void {
+  const outer = new Outer();
+  outer.inner.cmd = process.env.CMD ?? "";
+  exec(outer.inner.cmd);
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

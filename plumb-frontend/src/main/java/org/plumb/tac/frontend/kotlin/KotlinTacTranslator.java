@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jetbrains.kotlin.analysis.api.KaSession;
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol;
@@ -329,6 +330,53 @@ final class KotlinTacTranslator {
    */
   void setSourceDeclarations(Map<String, List<KtNamedFunction>> declarations) {
     this.sourceDeclarations = declarations == null ? Map.of() : declarations;
+  }
+
+  /**
+   * The file's own class, and the top-level properties it declares.
+   *
+   * <p>A top-level property is a FIELD of the file's class, so it is shared by every function of
+   * the file: one function writes it and another reads it. The write and the read name the class,
+   * so the engine reads one slot.
+   */
+  void setFileScope(String fileClassName, Set<String> topLevelProperties) {
+    this.fileClassName = fileClassName == null ? "" : fileClassName;
+    this.topLevelProperties = topLevelProperties == null ? Set.of() : topLevelProperties;
+  }
+
+  /** The JVM class name of the file being translated: the owner of its top-level properties. */
+  private String fileClassName = "";
+
+  /** The names of the file's top-level properties. */
+  private Set<String> topLevelProperties = Set.of();
+
+  /**
+   * The owner of a top-level property: the file's own class.
+   *
+   * <p>The owner is a variable typed with the class, and it is the SAME variable in every function
+   * of the file: the engine reads a field receiver's identity from its type, so the write and the
+   * read name one slot.
+   *
+   * <p>The variable is NAMED after the class. The engine only lifts a field write to the
+   * class-level tracker -- the one a read in another function consults -- when the receiver is
+   * {@code this} or names a class, and it tells a class name by its spelling: the first letter is
+   * uppercase. A receiver called {@code fileClass} is an ordinary local by that rule, so the write
+   * stayed in the function that made it and the read in another function found nothing. The owner
+   * is a class, so it is named like one, exactly as the Java front end names its class identity.
+   */
+  private TacOperand.TacVar fileClassIdentity() {
+    if (fileClassName.isEmpty()) {
+      return null;
+    }
+    TacOperand.TacVar existing = locals.get(fileClassName);
+    if (existing != null) {
+      return existing;
+    }
+    TacOperand.TacVar identity =
+        new TacOperand.TacVar(fileClassName, TacType.ofClass(fileClassName), false);
+    locals.put(fileClassName, identity);
+    builder.addLocal(identity);
+    return identity;
   }
 
   /** The class the function being lowered belongs to, by short name. */
@@ -974,6 +1022,17 @@ final class KotlinTacTranslator {
     if (declared == TacType.UNKNOWN) {
       // No declared type: the initializer's own type is the declaration's type.
       declared = expressionTypeOf(init);
+    }
+    if (declared == TacType.UNKNOWN) {
+      // Still unknown: the value is a container, and the SOURCE says so. A
+      // factory is named after what it makes -- `mutableListOf()` makes a list
+      // -- and that is enough for the engine to know which container family
+      // the value belongs to. The type is what the engine reads a container's
+      // identity from, so a call on the value can name the container it is.
+      String owner = containerOwnerFromFactory(init);
+      if (owner != null) {
+        declared = TacType.ofClass(owner);
+      }
     }
     TacOperand.TacVar v = new TacOperand.TacVar(tacName(name), declared, false);
     locals.put(name, v);
@@ -3358,6 +3417,20 @@ final class KotlinTacTranslator {
       // expression is lowered as-is.
       return translateExpression(annotated.getBaseExpression());
     }
+    if (expr instanceof org.jetbrains.kotlin.psi.KtParenthesizedExpression parenthesized) {
+      // A parenthesised expression is the expression inside the brackets. It has
+      // no runtime behaviour of its own, so it is lowered as the inner expression.
+      //
+      // WHY THIS BRANCH HAS TO EXIST. A parenthesis is how a Kotlin program says
+      // "this whole thing is one value" -- and the commonest use of it is to
+      // parenthesise an OPERAND so the operator binds the way the author meant:
+      // `"ls " + (x ?: "")`. Without this branch the parenthesised expression
+      // fell into the catch-all below, which reported it as unlowerable and
+      // produced NO instruction: the operand became a null constant, the
+      // concatenation was lowered against that null, and the value the
+      // parenthesis held was simply gone.
+      return translateExpression(parenthesized.getExpression());
+    }
     if (expr instanceof KtSuperExpression superExpression) {
       return translateSuper(superExpression);
     }
@@ -3459,6 +3532,26 @@ final class KotlinTacTranslator {
   private TacOperand translatePropertyRead(KtExpression receiver, String name) {
     TacOperand.TacVar self = locals.get(THIS);
     if (self == null) {
+      // A TOP-LEVEL property: a field of the file's own class, and the read
+      // has to name that class -- the write that filled it is a field store
+      // there. The read used to be an unknown value, so a value that reached
+      // the property never reached the code that read it back.
+      if (topLevelProperties.contains(name)) {
+        TacOperand.TacVar owner = fileClassIdentity();
+        if (owner != null) {
+          TacOperand dest = builder.newTemp(TacType.UNKNOWN);
+          builder.emit(
+              TacInstruction.builder(TacInstruction.Kind.FIELDLOAD)
+                  .dest(dest)
+                  .lhs1(owner)
+                  .fieldName(name)
+                  .ownerType(fileClassName)
+                  .line(lineOf(receiver))
+                  .column(columnOf(receiver))
+                  .build());
+          return dest;
+        }
+      }
       // No receiver available (a top-level property): the value is unknown.
       return builder.newTemp(TacType.UNKNOWN);
     }
@@ -3969,6 +4062,26 @@ final class KotlinTacTranslator {
       receiver = translateExpression(receiverExpr);
     }
     if (receiver == null) {
+      // A TOP-LEVEL property: a field of the file's own class. The write
+      // names that class, and so does the read that has to see it -- the two
+      // ends of the property are one slot. The write used to be dropped
+      // ("there is no receiver to write to"), so a value that was stored in
+      // the property left no trace at all.
+      if (topLevelProperties.contains(name)) {
+        TacOperand.TacVar owner = fileClassIdentity();
+        if (owner != null) {
+          builder.emit(
+              TacInstruction.builder(TacInstruction.Kind.FIELDSTORE)
+                  .dest(value)
+                  .lhs1(owner)
+                  .fieldName(name)
+                  .ownerType(fileClassName)
+                  .line(lineOf(tree))
+                  .column(columnOf(tree))
+                  .build());
+          return value;
+        }
+      }
       // A top-level property: there is no receiver to write to, and inventing one
       // would put a field store into the TAC that the program does not perform.
       report(
@@ -5345,9 +5458,151 @@ final class KotlinTacTranslator {
       String calleeName, KtExpression receiver, int arity, KtCallExpression call) {
     String owner = ownerOf(call);
     if (owner == null || owner.isEmpty()) {
+      owner = containerOwner(receiver);
+    }
+    if (owner == null || owner.isEmpty()) {
       return calleeName + "/" + arity;
     }
     return owner + "." + calleeName + "/" + arity;
+  }
+
+  /**
+   * The container types, by their simple name, and the family each one belongs to.
+   *
+   * <p>The families are the ones the engine's accumulator catalogue knows: a list, a set, a map. A
+   * value of one of these types collects what is written into it, so a later read of it hands the
+   * value back out.
+   *
+   * <p>The names are the standard library's, so a type the program declares itself is not in the
+   * table: {@code MyPlaylist} is a program class, not a list.
+   */
+  private static final java.util.Map<String, String> CONTAINER_FAMILIES =
+      java.util.Map.ofEntries(
+          java.util.Map.entry("list", "list"),
+          java.util.Map.entry("mutablelist", "list"),
+          java.util.Map.entry("arraylist", "list"),
+          java.util.Map.entry("set", "set"),
+          java.util.Map.entry("mutableset", "set"),
+          java.util.Map.entry("hashset", "set"),
+          java.util.Map.entry("linkedhashset", "set"),
+          java.util.Map.entry("treeset", "set"),
+          java.util.Map.entry("sortedset", "set"),
+          java.util.Map.entry("map", "map"),
+          java.util.Map.entry("mutablemap", "map"),
+          java.util.Map.entry("hashmap", "map"),
+          java.util.Map.entry("linkedhashmap", "map"),
+          java.util.Map.entry("treemap", "map"),
+          java.util.Map.entry("sortedmap", "map"),
+          java.util.Map.entry("collection", "collection"));
+
+  /**
+   * The owner a container family is named by.
+   *
+   * <p>The name is the standard library's interface for the family, which is the one thing the
+   * source says about the value: {@code mutableListOf()} makes a list, and the engine's catalogue
+   * reads the owner's last segment to know which family it is.
+   */
+  private static final java.util.Map<String, String> FAMILY_OWNERS =
+      java.util.Map.of(
+          "list", "kotlin.collections.List",
+          "set", "kotlin.collections.Set",
+          "map", "kotlin.collections.Map",
+          "collection", "kotlin.collections.Collection");
+
+  /**
+   * The owner of a call whose receiver is a container, when the source says what it is.
+   *
+   * <p><b>Why this is asked for at all.</b> The owner of a call is the class that DECLARES the
+   * called method, and the Analysis API resolves that class only when the library that declares it
+   * is installed. A Kotlin program analysed without the standard library on the classpath resolves
+   * nothing, so {@code items.add(x)} arrived as the bare key {@code add/1} -- a key with no owner,
+   * which no catalogue written against real owners can match. The value that went into the list was
+   * therefore invisible, and the read that fetched it back out read a clean list.
+   *
+   * <p><b>Why the RECEIVER's type is the answer.</b> The engine reads a field receiver's identity
+   * from its type for the same reason: a name is a spelling, and a type is an identity. The
+   * receiver's type is what the source declared, so it is the one thing that is known.
+   *
+   * @param receiver the receiver expression, or {@code null} for an unqualified call
+   * @return the owner, or {@code null} when the receiver is not a container
+   */
+  private String containerOwner(KtExpression receiver) {
+    if (receiver == null) {
+      return null;
+    }
+    KtExpression expr = receiver;
+    while (expr instanceof org.jetbrains.kotlin.psi.KtParenthesizedExpression parenthesized) {
+      expr = parenthesized.getExpression();
+    }
+    if (!(expr instanceof KtNameReferenceExpression ref)) {
+      return null;
+    }
+    TacOperand.TacVar local = locals.get(ref.getReferencedName());
+    if (local == null) {
+      return null;
+    }
+    String name = local.type() == null ? null : local.type().classNameOrNull();
+    if (name == null || name.isEmpty()) {
+      return null;
+    }
+    String simple = name;
+    int dot = simple.lastIndexOf('.');
+    if (dot >= 0) {
+      simple = simple.substring(dot + 1);
+    }
+    if (!CONTAINER_FAMILIES.containsKey(simple.toLowerCase(java.util.Locale.ROOT))) {
+      return null;
+    }
+    return name;
+  }
+
+  /**
+   * The owner of a value the source built with a container factory.
+   *
+   * <p>{@code mutableListOf()}, {@code listOf()}, {@code mutableMapOf()} and their sisters are
+   * named after what they make: the name ends in {@code ListOf}, {@code SetOf} or {@code MapOf}.
+   * That is the only thing the source says about the value when the standard library is not
+   * installed and the type cannot be resolved -- and it is enough, because the engine's catalogue
+   * reads the family's name.
+   *
+   * @param init the value's initialiser, or {@code null}
+   * @return the owner, or {@code null} when the initialiser does not build a container
+   */
+  private static String containerOwnerFromFactory(KtExpression init) {
+    if (init == null) {
+      return null;
+    }
+    KtExpression expr = init;
+    while (expr instanceof org.jetbrains.kotlin.psi.KtParenthesizedExpression parenthesized) {
+      expr = parenthesized.getExpression();
+    }
+    if (!(expr instanceof KtCallExpression call)) {
+      return null;
+    }
+    KtExpression callee = call.getCalleeExpression();
+    String name = null;
+    if (callee instanceof KtNameReferenceExpression ref) {
+      name = ref.getReferencedName();
+    } else if (callee instanceof KtDotQualifiedExpression dot) {
+      KtExpression selector = dot.getSelectorExpression();
+      if (selector instanceof KtNameReferenceExpression ref) {
+        name = ref.getReferencedName();
+      }
+    }
+    if (name == null || name.isEmpty()) {
+      return null;
+    }
+    String lower = name.toLowerCase(java.util.Locale.ROOT);
+    if (lower.endsWith("listof")) {
+      return FAMILY_OWNERS.get("list");
+    }
+    if (lower.endsWith("setof")) {
+      return FAMILY_OWNERS.get("set");
+    }
+    if (lower.endsWith("mapof")) {
+      return FAMILY_OWNERS.get("map");
+    }
+    return null;
   }
 
   /**

@@ -8,7 +8,7 @@ earlier one.  The PHP probe showed it directly: two files, both declaring
 `function run($x)`, and only the SECOND file produced a finding.
 
 So every case's top-level names carry the case id.  The shapes are unchanged;
-only the names differ, which is what lets the twenty-four cases live in one
+only the names differ, which is what lets the thirty cases live in one
 directory.
 """
 import re

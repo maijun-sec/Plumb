@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The Kotlin and Scala case corpora: 24 cases each.
+"""The Kotlin and Scala case corpora: 30 cases each.
 
 usage: gen_jvm2.py
 """
@@ -296,6 +296,77 @@ class C25CapturedWrite {
         action()
         ProcessBuilder(cmd).start()
     }
+}
+""")],
+    "c26": [("C26LocalContainer.kt", """package cases
+
+import java.lang.ProcessBuilder
+
+fun run() {
+    val items = mutableListOf<String>()
+    items.add(System.getenv("CMD") ?: "")
+    ProcessBuilder(items[0]).start()
+}
+""")],
+    "c27": [("C27Accessor.kt", """package cases
+
+import java.lang.ProcessBuilder
+
+class Box {
+    var cmd: String = ""
+
+    fun setCmd(value: String) {
+        this.cmd = value
+    }
+
+    fun getCmd(): String = this.cmd
+}
+
+fun run() {
+    val holder = Box()
+    holder.setCmd(System.getenv("CMD") ?: "")
+    ProcessBuilder(holder.getCmd()).start()
+}
+""")],
+    "c28": [("C28Global.kt", """package cases
+
+import java.lang.ProcessBuilder
+
+var cmd: String = ""
+
+fun store() {
+    cmd = System.getenv("CMD") ?: ""
+}
+
+fun run() {
+    store()
+    ProcessBuilder(cmd).start()
+}
+""")],
+    "c29": [("C29Concatenated.kt", """package cases
+
+import java.lang.ProcessBuilder
+
+fun run() {
+    ProcessBuilder("ls " + (System.getenv("CMD") ?: "")).start()
+}
+""")],
+    "c30": [("C30NestedField.kt", """package cases
+
+import java.lang.ProcessBuilder
+
+class Inner {
+    var cmd: String = ""
+}
+
+class Outer {
+    var inner: Inner = Inner()
+}
+
+fun run() {
+    val outer = Outer()
+    outer.inner.cmd = System.getenv("CMD") ?: ""
+    ProcessBuilder(outer.inner.cmd).start()
 }
 """)],
 }
@@ -625,6 +696,86 @@ class C25CapturedWrite {
   }
 }
 """)],
+    "c26": [("C26LocalContainer.scala", """package cases
+
+import scala.sys.process._
+
+object C26LocalContainer {
+  def run(): Unit = {
+    val items = Array(sys.getenv("CMD"))
+    ProcessBuilder(items(0)).run()
+  }
+}
+""")],
+    "c27": [("C27Accessor.scala", """package cases
+
+import scala.sys.process._
+
+class Box {
+  var cmd: String = ""
+
+  def setCmd(value: String): Unit = {
+    this.cmd = value
+  }
+
+  def getCmd(): String = this.cmd
+}
+
+object C27Accessor {
+  def run(): Unit = {
+    val holder = new Box
+    holder.setCmd(sys.getenv("CMD"))
+    ProcessBuilder(holder.getCmd()).run()
+  }
+}
+""")],
+    "c28": [("C28Global.scala", """package cases
+
+import scala.sys.process._
+
+object C28Global {
+  var cmd: String = ""
+
+  def store(): Unit = {
+    cmd = sys.getenv("CMD")
+  }
+
+  def run(): Unit = {
+    store()
+    ProcessBuilder(cmd).run()
+  }
+}
+""")],
+    "c29": [("C29Concatenated.scala", """package cases
+
+import scala.sys.process._
+
+object C29Concatenated {
+  def run(): Unit = {
+    ProcessBuilder("ls " + sys.getenv("CMD")).run()
+  }
+}
+""")],
+    "c30": [("C30NestedField.scala", """package cases
+
+import scala.sys.process._
+
+class Inner {
+  var cmd: String = ""
+}
+
+class Outer {
+  var inner: Inner = new Inner
+}
+
+object C30NestedField {
+  def run(): Unit = {
+    val outer = new Outer
+    outer.inner.cmd = sys.getenv("CMD")
+    ProcessBuilder(outer.inner.cmd).run()
+  }
+}
+""")],
 }
 
 
@@ -643,7 +794,7 @@ def write_language(language, cases, identifiers, sink_old, sink_new, drop,
             # in a method called `run` that the renaming would also touch.
             source = sink_old.sub(sink_new, source)
             # Every case's top-level names carry the case id, so the
-            # twenty-four cases can share one package without overwriting
+            # thirty cases can share one package without overwriting
             # each other.
             source = naming.rename(source, case_id.upper(), identifiers)
             source = naming.drop_lines(source, drop)

@@ -50,12 +50,49 @@ CASES_ROWS = load_cases()
 # EVERY row here was measured.  The evidence column names the probe that
 # separated the cause from the symptom; a row without a probe would be a
 # guess, and a guess in a coverage report is worse than a gap.
+#
+# The matrix behind these rows is the thirty case corpus of the ten languages:
+# three hundred cells, of which two hundred and ninety-six reach their
+# expected rule, four miss it, and twelve do not apply to the language they
+# are in.
 GAPS = [
     # (language, case, shape, root cause, evidence)
-    #
-    # Empty: every case of every language reaches its expected rule, and the
-    # matrix that says so is measured -- the twenty-five case corpus of the ten
-    # languages, two hundred and fifty cells, none of them missed.
+    (["kotlin"], "c26",
+     "the tainted value is put in a container and read back out of it",
+     "the Kotlin standard library is MERGED into the packaged archive, so it "
+     "is not on the classpath as a jar of its own and the session cannot "
+     "resolve it: the type of a container the standard library builds is not "
+     "inferred, the element read out of it is an unknown value, and the "
+     "statement's inference fails as a whole, so the sink the element reaches "
+     "carries no owner and matches no entry",
+     "the TAC dump of the file beside the Java one, whose container call "
+     "carries the owner's name, and five probe files that separate the cause "
+     "from the symptom: a container whose type is DECLARED resolves, the sink "
+     "finds its owner and the finding is there, and the same file with the "
+     "container built by the standard library does not"),
+    (["scala"], "c30",
+     "the tainted value is written to a field of a field",
+     "the field initialiser is a function of its own, and the constructor "
+     "calls it without the object: the write it makes lands on no object, so "
+     "the field the read goes through has no identity, and the two ends of "
+     "the path are two different fields",
+     "the TAC dump of the file beside the Java one, whose initialiser the "
+     "compiler puts INSIDE the constructor: the two dumps have the same "
+     "shape, and the Java one finds the field"),
+    (["go"], "c30",
+     "the tainted value is written to a field of a field",
+     "the field of the struct is a VALUE and not a reference: there is no "
+     "object behind it, so the location the write names and the location the "
+     "read names cannot be the same one",
+     "the TAC dump of the file beside the Java one: the two dumps have the "
+     "same shape, and the Java one finds the field"),
+    (["csharp"], "c30",
+     "the tainted value is written to a field of a field",
+     "the side car does not lower the constructors, so the object the inner "
+     "field holds is never allocated: the receiver of the write has no "
+     "identity, and the two ends of the path are two different fields",
+     "the TAC dump of the file beside the Java one: the two dumps have the "
+     "same shape, and the Java one finds the field"),
 ]
 
 # The gaps that were closed, with the measurement behind each one.  A closed
@@ -128,6 +165,29 @@ FIXED = [
      "way Scala 3 spells it",
      "the Scala corpus: 23 of 24 cases reach their expected rule, against "
      "14 of 24 before, and no case is left unanalysed"),
+    (["java", "kotlin", "ts", "js", "arkts", "go", "csharp"], "c28",
+     "one function stores the tainted value in a global; another reads it",
+     "a global or static variable is a FIELD of the scope that owns it: the "
+     "write is a field store and the read is a field load, and the owner's "
+     "name and type are the same in every function that names it. The engine "
+     "reads the owner's identity from its TYPE, so the owner is a variable "
+     "typed with the class -- and the owner's NAME has to look like a class "
+     "name, because that is how the engine tells a class reference from an "
+     "ordinary object. Each language needed its own spelling of the scope "
+     "that owns the variable: the file's class in Kotlin, the module's scope "
+     "in TypeScript, the package's scope in Go, the type's own name in C#",
+     "the thirty case corpus of the ten languages: c28 went from no finding "
+     "to `dfa-taint-command-injection` in seven languages, and the other two "
+     "hundred and ninety-two cells came out the same"),
+    (["kotlin"], "c29",
+     "the tainted value is concatenated into the command string",
+     "a parenthesised expression is the expression inside the brackets: it "
+     "was reported as an unsupported construct and produced no instruction at "
+     "all, so the operand became a null constant and the value the brackets "
+     "held was gone",
+     "the thirty case corpus of the ten languages: kotlin's c29 went from no "
+     "finding to `dfa-taint-command-injection`, and the other two hundred and "
+     "ninety-two cells came out the same"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -789,7 +849,7 @@ def build(language_text):
         row = summary.get(language)
         if not row:
             continue
-        gaps = [g for g in GAPS if g[0] == language]
+        gaps = [g for g in GAPS if language in g[0]]
         add("### %s" % language_label(language))
         add("")
         add(language_text["per_language_summary"] % (
@@ -803,7 +863,10 @@ def build(language_text):
                 add("  - %s" % evidence)
             add("")
         else:
-            add(language_text["no_gaps"])
+            if row["misses"]:
+                add(language_text["gaps_unrecorded"] % row["misses"])
+            else:
+                add(language_text["no_gaps"])
             add("")
 
     add(language_text["catalog_title"])
@@ -925,7 +988,7 @@ EN = {
               "here was measured; the cases, the probes and the CVE samples "
               "are listed with the measurement that produced the number."),
     "how_title": "## How the measurement is made",
-    "how": ("The corpus is twenty-four cases per language, one file per case, "
+    "how": ("The corpus is thirty cases per language, one file per case, "
             "all of them in one directory: a parameter reaches a sink, a "
             "helper in another file reaches a sink, a field written by a "
             "setter reaches a sink, a tainted value is replaced by a clean "
@@ -958,6 +1021,9 @@ EN = {
                               "applicable, %d not analysed."),
     "gaps_head": "Gaps:",
     "no_gaps": "No gap: every case of this language reached its expected rule.",
+    "gaps_unrecorded": ("%d case(s) of this language missed, and this document "
+                        "does not name why. A gap without a cause is not a gap "
+                        "that can be closed."),
     "catalog_title": "## Entries in the sink catalogue that no file reaches",
     "catalog_note": ("These are entries of `sink-families.yaml` that name a "
                      "shape the language does not have, or a shape the front "
@@ -1022,7 +1088,7 @@ EN = {
     ],
     "gaplist_title": "## The gap list, and what closed each one",
     "gaplist_note": ("The sections above say what each language does with the "
-                     "twenty-four shapes. This section is the other half of "
+                     "thirty shapes. This section is the other half of "
                      "that measurement: everything the analysis could not do "
                      "at the time of the measurement, each item with the "
                      "measurement that found it and what closed it.\n\n"
@@ -1065,7 +1131,7 @@ EN = {
                          "which is where the worklist of the engine itself is."),
     "repro_title": "## Reproducing the measurement",
     "repro": ("The corpus and the bench live in `language-coverage/`: "
-              "`cases/<language>/` holds the twenty-four cases and the "
+              "`cases/<language>/` holds the thirty cases and the "
               "manifest that says which rule each case expects, "
               "`scripts/bench.py` runs the scan and prints the matrix, "
               "`scripts/make_coverage_doc.py` writes this document and its "
@@ -1084,9 +1150,9 @@ ZH = {
               "哪条规则家族在那里成立、哪些不成立。这里每一个数字都是实测的；"
               "用例、探针与 CVE 样本都随数字一起列出。"),
     "how_title": "## 怎么量的",
-    "how": ("语料是每语言二十四个用例，每例一个文件，全放在同一个目录：形参到达 sink、"
+    "how": ("语料是每语言三十个用例，每例一个文件，全放在同一个目录：形参到达 sink、"
             "另一个文件里的辅助函数到达 sink、setter 写的字段到达 sink、被污染的值被干净值"
-            "覆盖、回调当值用，等等。二十四个用例在各语言里形状相同，所以语言之间是在"
+            "覆盖、回调当值用，等等。三十个用例在各语言里形状相同，所以语言之间是在"
             "同一批形状上比较的。\n\n"
             "测量台同时读扫描的发现和扫描自己报告的「哪些文件没读进去」，给每个用例四个"
             "判定之一：**命中**（期望的规则报了）、**漏报**（文件分析了但规则没报）、"
@@ -1103,6 +1169,8 @@ ZH = {
     "per_language_summary": ("%d/%d 例命中，%d 例漏报，%d 例不适用，%d 例没分析。"),
     "gaps_head": "缺口：",
     "no_gaps": "无缺口：这个语言的每个用例都达到了期望的规则。",
+    "gaps_unrecorded": ("这个语言有 %d 个用例漏报，而本文档没有写出原因。"
+                        "没有原因缺口，是关不掉的缺口。"),
     "catalog_title": "## 目录里没有任何文件能命中的条目",
     "catalog_note": ("这些是 `sink-families.yaml` 里的条目，它们写的形状该语言没有、或者前端"
                      "根本写不出那个形状。这是**目录缺口**，不是分析缺口：规则在，调用点也被读了，"
@@ -1144,7 +1212,7 @@ ZH = {
         "Python 文件也跑完了。",
     ],
     "gaplist_title": "## 缺口清单，以及是什么关掉了它",
-    "gaplist_note": ("前面几节说的是每种语言对那二十四个形状做到了哪一步。这一节是"
+    "gaplist_note": ("前面几节说的是每种语言对那三十个形状做到了哪一步。这一节是"
                      "那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它"
                      "的那次测量，以及是什么关掉了它。\n\n"
                      "这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是"
@@ -1172,7 +1240,7 @@ ZH = {
                          "[`ENGINE-GAP-ANALYSIS.md`](../../tech/ENGINE-GAP-ANALYSIS.md)，"
                          "引擎自身的工作清单在那里。"),
     "repro_title": "## 怎么复现",
-    "repro": ("语料与测量台在 `language-coverage/`：`cases/<语言>/` 放二十四个用例和声明每个"
+    "repro": ("语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十个用例和声明每个"
               "用例期望哪条规则的清单，`scripts/bench.py` 跑扫描并打印矩阵，"
               "`scripts/make_coverage_doc.py` 从实测数据写出本文与中文版，"
               "`scripts/make_cve_manifest.py` 写出真实样本的清单。清单里的 CWE 与摘要来自 "

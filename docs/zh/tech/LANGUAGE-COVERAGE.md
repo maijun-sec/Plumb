@@ -6,7 +6,7 @@
 
 ## 怎么量的
 
-语料是每语言二十四个用例，每例一个文件，全放在同一个目录：形参到达 sink、另一个文件里的辅助函数到达 sink、setter 写的字段到达 sink、被污染的值被干净值覆盖、回调当值用，等等。二十四个用例在各语言里形状相同，所以语言之间是在同一批形状上比较的。
+语料是每语言三十个用例，每例一个文件，全放在同一个目录：形参到达 sink、另一个文件里的辅助函数到达 sink、setter 写的字段到达 sink、被污染的值被干净值覆盖、回调当值用，等等。三十个用例在各语言里形状相同，所以语言之间是在同一批形状上比较的。
 
 测量台同时读扫描的发现和扫描自己报告的「哪些文件没读进去」，给每个用例四个判定之一：**命中**（期望的规则报了）、**漏报**（文件分析了但规则没报）、**不适用**（目录里该语言没有这条规则的家族）、**没分析**（前端读不了这个文件，所以关于规则得不出任何判定）。最后这个判定是必要的：没读过的文件和读了但干净的文件，在发现列表里长得一模一样。
 
@@ -16,16 +16,16 @@
 
 | 语言 | 命中 | 漏报 | 不适用 | 没分析 | 用例数 |
 |---|---|---|---|---|---|
-| Java | 25 | 0 | 0 | 0 | 25 |
-| Kotlin | 25 | 0 | 0 | 0 | 25 |
-| Scala | 25 | 0 | 0 | 0 | 25 |
-| Python | 23 | 0 | 2 | 0 | 25 |
-| PHP | 23 | 0 | 2 | 0 | 25 |
-| TypeScript | 24 | 0 | 1 | 0 | 25 |
-| JavaScript | 24 | 0 | 1 | 0 | 25 |
-| ArkTS | 24 | 0 | 1 | 0 | 25 |
-| Go | 23 | 0 | 2 | 0 | 25 |
-| C# | 23 | 0 | 2 | 0 | 25 |
+| Java | 30 | 0 | 0 | 0 | 30 |
+| Kotlin | 29 | 1 | 0 | 0 | 30 |
+| Scala | 29 | 1 | 0 | 0 | 30 |
+| Python | 28 | 0 | 2 | 0 | 30 |
+| PHP | 28 | 0 | 2 | 0 | 30 |
+| TypeScript | 29 | 0 | 1 | 0 | 30 |
+| JavaScript | 29 | 0 | 1 | 0 | 30 |
+| ArkTS | 29 | 0 | 1 | 0 | 30 |
+| Go | 27 | 1 | 2 | 0 | 30 |
+| C# | 27 | 1 | 2 | 0 | 30 |
 
 ## 逐语言
 
@@ -33,63 +33,75 @@
 
 ### Java
 
-25/25 例命中，0 例漏报，0 例不适用，0 例没分析。
+30/30 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Kotlin
 
-25/25 例命中，0 例漏报，0 例不适用，0 例没分析。
+29/30 例命中，1 例漏报，0 例不适用，0 例没分析。
 
-无缺口：这个语言的每个用例都达到了期望的规则。
+缺口：
+
+- **c26** (the tainted value is put in a container and read back out of it) -- the Kotlin standard library is MERGED into the packaged archive, so it is not on the classpath as a jar of its own and the session cannot resolve it: the type of a container the standard library builds is not inferred, the element read out of it is an unknown value, and the statement's inference fails as a whole, so the sink the element reaches carries no owner and matches no entry
+  - the TAC dump of the file beside the Java one, whose container call carries the owner's name, and five probe files that separate the cause from the symptom: a container whose type is DECLARED resolves, the sink finds its owner and the finding is there, and the same file with the container built by the standard library does not
 
 ### Scala
 
-25/25 例命中，0 例漏报，0 例不适用，0 例没分析。
+29/30 例命中，1 例漏报，0 例不适用，0 例没分析。
 
-无缺口：这个语言的每个用例都达到了期望的规则。
+缺口：
+
+- **c30** (the tainted value is written to a field of a field) -- the field initialiser is a function of its own, and the constructor calls it without the object: the write it makes lands on no object, so the field the read goes through has no identity, and the two ends of the path are two different fields
+  - the TAC dump of the file beside the Java one, whose initialiser the compiler puts INSIDE the constructor: the two dumps have the same shape, and the Java one finds the field
 
 ### Python
 
-23/25 例命中，0 例漏报，2 例不适用，0 例没分析。
+28/30 例命中，0 例漏报，2 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### PHP
 
-23/25 例命中，0 例漏报，2 例不适用，0 例没分析。
+28/30 例命中，0 例漏报，2 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### TypeScript
 
-24/25 例命中，0 例漏报，1 例不适用，0 例没分析。
+29/30 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### JavaScript
 
-24/25 例命中，0 例漏报，1 例不适用，0 例没分析。
+29/30 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### ArkTS
 
-24/25 例命中，0 例漏报，1 例不适用，0 例没分析。
+29/30 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Go
 
-23/25 例命中，0 例漏报，2 例不适用，0 例没分析。
+27/30 例命中，1 例漏报，2 例不适用，0 例没分析。
 
-无缺口：这个语言的每个用例都达到了期望的规则。
+缺口：
+
+- **c30** (the tainted value is written to a field of a field) -- the field of the struct is a VALUE and not a reference: there is no object behind it, so the location the write names and the location the read names cannot be the same one
+  - the TAC dump of the file beside the Java one: the two dumps have the same shape, and the Java one finds the field
 
 ### C#
 
-23/25 例命中，0 例漏报，2 例不适用，0 例没分析。
+27/30 例命中，1 例漏报，2 例不适用，0 例没分析。
 
-无缺口：这个语言的每个用例都达到了期望的规则。
+缺口：
+
+- **c30** (the tainted value is written to a field of a field) -- the side car does not lower the constructors, so the object the inner field holds is never allocated: the receiver of the write has no identity, and the two ends of the path are two different fields
+  - the TAC dump of the file beside the Java one: the two dumps have the same shape, and the Java one finds the field
 
 ## 目录里没有任何文件能命中的条目
 
@@ -136,6 +148,12 @@
 - **Scala** (c03, c04, c05, c07, c08, c11, c14, c17, c18) -- the shapes the Scala front end used to drop
   - the front end stages the sibling sources of the package, names the class of a receiver the same way everywhere, lowers the elements of a collection and the length of an array, and reads the environment the way Scala 3 spells it
   - the Scala corpus: 23 of 24 cases reach their expected rule, against 14 of 24 before, and no case is left unanalysed
+- **Java, Kotlin, TypeScript, JavaScript, ArkTS, Go, C#** (c28) -- one function stores the tainted value in a global; another reads it
+  - a global or static variable is a FIELD of the scope that owns it: the write is a field store and the read is a field load, and the owner's name and type are the same in every function that names it. The engine reads the owner's identity from its TYPE, so the owner is a variable typed with the class -- and the owner's NAME has to look like a class name, because that is how the engine tells a class reference from an ordinary object. Each language needed its own spelling of the scope that owns the variable: the file's class in Kotlin, the module's scope in TypeScript, the package's scope in Go, the type's own name in C#
+  - the thirty case corpus of the ten languages: c28 went from no finding to `dfa-taint-command-injection` in seven languages, and the other two hundred and ninety-two cells came out the same
+- **Kotlin** (c29) -- the tainted value is concatenated into the command string
+  - a parenthesised expression is the expression inside the brackets: it was reported as an unsupported construct and produced no instruction at all, so the operand became a null constant and the value the brackets held was gone
+  - the thirty case corpus of the ten languages: kotlin's c29 went from no finding to `dfa-taint-command-injection`, and the other two hundred and ninety-two cells came out the same
 
 ## 真实样本
 
@@ -160,7 +178,7 @@
 | C# | CVE-2024-45302 | 2 | 4 | dfa-controlflow-uncaught-throw |
 | C# | CVE-2024-48510 | 1 | 31 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-integer-overflow |
 | Go | CVE-2024-24786 | 3 | 133 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2024-29902 | 10 | 53 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Go | CVE-2024-29902 | 10 | 57 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Go | CVE-2024-45337 | 2 | 39 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | Go | CVE-2025-22869 | 2 | 62 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Go | CVE-2025-58058 | 2 | 11 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
@@ -176,7 +194,7 @@
 | Java | CVE-2025-55039 | 1 | 14 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | JavaScript | CVE-2024-12905 | 1 | 4 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2024-37890 | 2 | 135 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| JavaScript | CVE-2024-37890 | 2 | 131 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | JavaScript | CVE-2024-43799 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
 | JavaScript | CVE-2024-45590 | 1 | 9 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-13158 | 4 | 134 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
@@ -184,19 +202,19 @@
 | JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-7783 | 1 | 1 | dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2026-107723 | 1 | 15 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| Kotlin | CVE-2024-49580 | 1 | 25 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
-| Kotlin | CVE-2025-29904 | 1 | 43 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Kotlin | CVE-2026-108714 | 2 | 12 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
-| Kotlin | CVE-2026-129482 | 1 | 44 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-assignment-in-conditional |
-| Kotlin | CVE-2026-68762 | 1 | 16 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| Kotlin | CVE-2024-49580 | 1 | 24 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| Kotlin | CVE-2025-29904 | 1 | 44 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Kotlin | CVE-2026-108714 | 2 | 11 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Kotlin | CVE-2026-129482 | 1 | 50 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Kotlin | CVE-2026-68762 | 1 | 13 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8345 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51058 | 1 | 8381 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8355 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-56519 | 1 | 8329 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
@@ -243,7 +261,7 @@
 
 ## 缺口清单，以及是什么关掉了它
 
-前面几节说的是每种语言对那二十四个形状做到了哪一步。这一节是那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它的那次测量，以及是什么关掉了它。
+前面几节说的是每种语言对那三十个形状做到了哪一步。这一节是那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它的那次测量，以及是什么关掉了它。
 
 这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是不报。**目录缺口**是：该语言在目录里根本没有这条缺陷类的规则，所以文件读得再好规则也不会触发。**语料缺口**是测量本身的洞：样本或用例没有表达出那个形状，补上它改的是数字而不是引擎。三者里最糟的是前端根本读不了的文件——那个文件什么都不贡献，看起来却像是干净的。
 
@@ -363,4 +381,4 @@
 
 ## 怎么复现
 
-语料与测量台在 `language-coverage/`：`cases/<语言>/` 放二十四个用例和声明每个用例期望哪条规则的清单，`scripts/bench.py` 跑扫描并打印矩阵，`scripts/make_coverage_doc.py` 从实测数据写出本文与中文版，`scripts/make_cve_manifest.py` 写出真实样本的清单。清单里的 CWE 与摘要来自 OSV 的原始记录；修复提交来自上游仓库自己的历史，是携带该文件修复的那次提交。
+语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十个用例和声明每个用例期望哪条规则的清单，`scripts/bench.py` 跑扫描并打印矩阵，`scripts/make_coverage_doc.py` 从实测数据写出本文与中文版，`scripts/make_cve_manifest.py` 写出真实样本的清单。清单里的 CWE 与摘要来自 OSV 的原始记录；修复提交来自上游仓库自己的历史，是携带该文件修复的那次提交。

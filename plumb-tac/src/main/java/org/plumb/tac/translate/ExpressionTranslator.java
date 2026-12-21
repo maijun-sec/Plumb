@@ -564,6 +564,26 @@ public final class ExpressionTranslator {
         return new ExpressionResult(tmp, TacType.UNKNOWN);
       }
     }
+    // A STATIC field in a scope that has no `this`: a STATIC method has no
+    // instance to reach the field through, and the class is its owner. The
+    // read used to be a plain variable read while the write was a field store
+    // on the class -- two different places, so a value that reached the
+    // static field never reached the code that read it back.
+    String currentClass = owner.currentClassName();
+    if (!currentClass.isEmpty() && owner.isStaticFieldOf(currentClass, name)) {
+      TacOperand recv = fieldReceiver(null, name, b);
+      if (recv != null) {
+        TacOperand.TacVar tmp = b.newTemp(TacType.UNKNOWN);
+        b.emit(
+            TacInstruction.builder(TacInstruction.Kind.FIELDLOAD)
+                .dest(tmp)
+                .lhs1(recv)
+                .fieldName(name)
+                .line(TacTranslator.nodeLine(ne))
+                .build());
+        return new ExpressionResult(tmp, TacType.UNKNOWN);
+      }
+    }
     // No `this` in scope (static context or top-level): keep the
     // fallback (synthetic UNKNOWN var).
     TacOperand.TacVar v = new TacOperand.TacVar(name, TacType.UNKNOWN, false);
@@ -658,6 +678,10 @@ public final class ExpressionTranslator {
    * <p>This is the shape the dataflow engine reads as "the receiver is a class, not an object". The
    * class name is upper-case by construction (a Java class name starts with an upper-case letter),
    * which is what the engine's class-reference recognition looks for.
+   *
+   * <p>A STATIC method has no {@code this} to bind the class through, and the class is still the
+   * owner of its static fields. The identity is then a variable typed with the class: the engine
+   * reads a receiver's identity from its type, so the write and the read name one slot either way.
    */
   TacOperand classIdentityReceiver(String className, TacBuilder b) {
     TacOperand.TacVar thisVar = null;
@@ -668,7 +692,7 @@ public final class ExpressionTranslator {
       }
     }
     if (thisVar == null) {
-      return null;
+      return b.classIdentity(className);
     }
     TacOperand.TacVar classRef = b.newTemp(TacType.ofClass(className));
     b.emit(

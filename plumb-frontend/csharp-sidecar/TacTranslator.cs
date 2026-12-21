@@ -43,6 +43,17 @@ internal sealed partial class TacTranslator
     private readonly HashSet<string> _labels = new();
 
     /// <summary>
+    /// The owner of each static field, by the identity of the class that
+    /// declares it.
+    /// </summary>
+    /// <remarks>
+    /// The owner is one variable per class, and it is the same variable in
+    /// every method of that class -- that is what makes the write in one
+    /// method and the read in another name one slot.
+    /// </remarks>
+    private readonly Dictionary<string, Operand> _staticOwners = new();
+
+    /// <summary>
     /// The losses of this function: the constructs that were not lowered
     /// faithfully.
     /// </summary>
@@ -807,9 +818,8 @@ internal sealed partial class TacTranslator
     /// <remarks>
     /// <para>
     /// An instance field belongs to <c>this</c>, so the receiver is the
-    /// enclosing object. A STATIC field belongs to no object, so the
-    /// receiver slot carries the declaring type -- the same convention the
-    /// static call convention uses.
+    /// enclosing object. A STATIC field belongs to the CLASS that declares it,
+    /// so the receiver is that class.
     /// </para>
     /// <para>
     /// The receiver is not optional. The engine's field tracker keys a field
@@ -821,10 +831,52 @@ internal sealed partial class TacTranslator
     {
         if (field.IsStatic)
         {
-            return TypePlaceholder(field.ContainingType);
+            return StaticFieldOwner(field.ContainingType);
         }
         var method = _model.GetEnclosingSymbol(node.SpanStart) as IMethodSymbol;
         return method is null ? null : OperandFor(method.ContainingType);
+    }
+
+    /// <summary>
+    /// The owner of a STATIC field: the variable that stands for the class the
+    /// field belongs to.
+    /// </summary>
+    /// <param name="type">the type that declares the field</param>
+    /// <returns>the owner variable</returns>
+    /// <remarks>
+    /// <para>
+    /// A static field lives in the CLASS, not in an instance of it, so the
+    /// class is its receiver.
+    /// </para>
+    /// <para>
+    /// The owner is a VARIABLE, not a string constant. The engine keys a
+    /// field's state on the receiver's identity, and a constant carries no
+    /// identity: the write through it was a field store the engine could not
+    /// read back, so a value that reached the static field never reached the
+    /// code that read it back.
+    /// </para>
+    /// <para>
+    /// The owner's NAME and TYPE are the same in every method of the class, so
+    /// the write in one method and the read in another name one slot.
+    /// </para>
+    /// </remarks>
+    private Operand StaticFieldOwner(INamedTypeSymbol type)
+    {
+        var identity = TypeMapper.FullName(type);
+        if (_staticOwners.TryGetValue(identity, out var existing))
+        {
+            return existing;
+        }
+        var owner = new Operand
+        {
+            Kind = "VAR",
+            Name = identity,
+            Type = new TypeRef { Kind = "CLASS", Name = identity },
+            IsTemp = false,
+        };
+        _staticOwners[identity] = owner;
+        _locals.Add(owner);
+        return owner;
     }
 
     /// <summary>
@@ -2752,7 +2804,14 @@ internal sealed partial class TacTranslator
         //
         // The receiver is the SAME one the write uses -- the object the field
         // belongs to -- so the two ends of the field name one slot.
-        if (symbol is IFieldSymbol field && !field.IsStatic)
+        //
+        // A STATIC field is reached the same way: its owner is the class that
+        // declares it, and the owner is the same variable in every method of
+        // that class. The read used to be skipped for a static field, so it
+        // became a plain variable read while the write was a field store on
+        // the class -- two different places, and a value that reached the
+        // static field never reached the code that read it back.
+        if (symbol is IFieldSymbol field)
         {
             var receiver = FieldReceiver(field, identifier);
             if (receiver is not null)
@@ -2892,8 +2951,12 @@ internal sealed partial class TacTranslator
         }
         if (symbol is IFieldSymbol field)
         {
+            // The qualified read of a static field (`Class.field`) reads the
+            // SAME slot the write reads: the class is the owner of the field.
             var staticTemp = NewTemp();
-            Emit(InstructionKind.FIELDLOAD, dest: staticTemp, fieldName: field.Name,
+            Emit(InstructionKind.FIELDLOAD, dest: staticTemp, lhs1: StaticFieldOwner(field.ContainingType),
+                fieldName: field.Name,
+                ownerType: TypeMapper.FullName(field.ContainingType),
                 node: memberAccess);
             return staticTemp;
         }

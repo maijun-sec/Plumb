@@ -273,6 +273,14 @@ type translator struct {
 	// The operands of the objects the translator has bound.
 	bindings map[types.Object]*Operand
 
+	// The variable that stands for the PACKAGE's scope.
+	//
+	// A package-level variable lives in the package, not in the function that
+	// touches it, so the package is its owner. It is built when the first
+	// package-level variable is reached, and it is the SAME variable in every
+	// function of the package.
+	packageScope *Operand
+
 	// The program's type index: the named types the analysed packages
 	// declare, with their method sets.
 	//
@@ -1028,6 +1036,71 @@ func (t *translator) binding(object types.Object) *Operand {
 	return operand
 }
 
+// packageScopeOwner returns the variable that stands for the PACKAGE's scope.
+//
+// WHY A PACKAGE-LEVEL VARIABLE IS A FIELD OF THE PACKAGE. A package-level
+// variable is shared by every function of the package: one function writes it
+// and another reads it. The TAC has no package scope of its own, so the
+// variable used to be bound under its qualified name and read as a plain
+// variable -- and a plain variable belongs to the function that holds it, so
+// the write in one function and the read in another were two unrelated
+// places. A value that reached the variable never reached the code that read
+// it back.
+//
+// The owner is a FIELD receiver: the write is a field store on the package
+// and the read is a field load from it, so the two ends of the variable name
+// one slot -- and the engine's cross-function field tracker reads that slot.
+//
+// The owner is the SAME variable in every function of the package: its name
+// and its type are the package's path, so the key is the same everywhere.
+func (t *translator) packageScopeOwner() *Operand {
+	if t.packageScope != nil {
+		return t.packageScope
+	}
+	path := ""
+	if t.pkg != nil {
+		path = t.pkg.Path()
+	}
+	owner := Var("Scope_go_"+sanitizeIdentifier(path), Class(path))
+	t.packageScope = owner
+	t.locals = append(t.locals, *owner)
+	return owner
+}
+
+// isPackageLevelVar reports whether a variable belongs to the package rather
+// than to the function that touches it.
+//
+// The variable's parent scope is the answer: a package-level variable's
+// parent is the package's scope, and a local's parent is the function's.
+func isPackageLevelVar(variable *types.Var) bool {
+	if variable == nil || variable.Pkg() == nil {
+		return false
+	}
+	return variable.Parent() == variable.Pkg().Scope()
+}
+
+// sanitizeIdentifier turns a name into something that can be part of a TAC
+// variable name.
+//
+// The characters that are not letters or digits become underscores, so a
+// package path like "example.com/cases" becomes "example_com_cases".
+func sanitizeIdentifier(name string) string {
+	var builder strings.Builder
+	for _, character := range name {
+		switch {
+		case character >= 'a' && character <= 'z':
+			builder.WriteRune(character)
+		case character >= 'A' && character <= 'Z':
+			builder.WriteRune(character)
+		case character >= '0' && character <= '9':
+			builder.WriteRune(character)
+		default:
+			builder.WriteRune('_')
+		}
+	}
+	return builder.String()
+}
+
 // ---------------------------------------------------------------------------
 // Statements
 // ---------------------------------------------------------------------------
@@ -1130,15 +1203,30 @@ func (t *translator) translateAssign(statement *ast.AssignStmt) {
 				}
 				continue
 			}
+			// A PACKAGE-LEVEL variable is written into the package's scope,
+			// so that the functions of the package read the same slot. The
+			// value lands in a temporary first, because the package's scope
+			// is not a variable the call can write into directly.
+			packageVariable, isPackageVariable := t.packageVariableOf(target)
+			if isPackageVariable {
+				destination = t.newTemp(packageVariable.Type())
+			}
 			if call, ok := right.(*ast.CallExpr); ok {
 				// The call writes straight into the destination. An extra
 				// MOVE would be a copy the TAC does not need, and it would
 				// make the call's result look like it came from somewhere
 				// else.
 				t.translateCall(call, destination)
+				if isPackageVariable {
+					t.writePackageVariable(packageVariable, destination, statement.Pos())
+				}
 				continue
 			}
 			value := t.valueOf(right)
+			if isPackageVariable {
+				t.writePackageVariable(packageVariable, value, statement.Pos())
+				continue
+			}
 			t.emit(Instruction{Kind: KindMove, Dest: destination, Lhs1: value}, statement.Pos())
 			// A closure stored in a variable: the variable now HOLDS the
 			// closure, and a call through it must reach the closure's body.
@@ -1297,6 +1385,12 @@ func (t *translator) writeAssignTarget(target ast.Expr, value *Operand, statemen
 	case *ast.Ident:
 		destination := t.assignIdent(typed, false)
 		if destination == nil {
+			return
+		}
+		// A PACKAGE-LEVEL variable is written into the package's scope, so
+		// that the functions of the package read the same slot.
+		if variable, ok := t.info.ObjectOf(typed).(*types.Var); ok &&
+			t.writePackageVariable(variable, value, statement.Pos()) {
 			return
 		}
 		t.emit(Instruction{Kind: KindMove, Dest: destination, Lhs1: value}, statement.Pos())
@@ -2947,6 +3041,12 @@ func (t *translator) translateIdent(ident *ast.Ident) *Operand {
 		return operand
 	}
 	if variable, ok := object.(*types.Var); ok {
+		// A PACKAGE-LEVEL variable is read from the package's scope, not
+		// from this function's own slots: the write that filled it may have
+		// happened in another function of the package.
+		if isPackageLevelVar(variable) {
+			return t.readPackageVariable(variable, ident.Pos())
+		}
 		return t.binding(variable)
 	}
 	if _, ok := object.(*types.Func); ok {
@@ -2959,6 +3059,52 @@ func (t *translator) translateIdent(ident *ast.Ident) *Operand {
 	}
 	t.report(ident, ProblemUnhandledNode, "the identifier could not be resolved")
 	return nil
+}
+
+// packageVariableOf returns the package-level variable an assignment target
+// names.
+//
+// It reports false when the target is not a variable of the package -- a
+// local, or something that is not a variable at all.
+func (t *translator) packageVariableOf(target *ast.Ident) (*types.Var, bool) {
+	variable, ok := t.info.ObjectOf(target).(*types.Var)
+	if !ok || !isPackageLevelVar(variable) {
+		return nil, false
+	}
+	return variable, true
+}
+
+// readPackageVariable reads a package-level variable from the package's scope.
+//
+// The read is a FIELD LOAD from the package, and the write that filled the
+// variable is a FIELD STORE into it -- so the two ends name one slot.
+func (t *translator) readPackageVariable(variable *types.Var, pos token.Pos) *Operand {
+	result := t.newTemp(variable.Type())
+	t.emit(Instruction{
+		Kind:      KindFieldLoad,
+		Dest:      result,
+		Lhs1:      t.packageScopeOwner(),
+		FieldName: variable.Name(),
+	}, pos)
+	return result
+}
+
+// writePackageVariable writes a package-level variable into the package's
+// scope.
+//
+// It reports whether it handled the write: a LOCAL variable is not a
+// package-level one, and the caller writes it the ordinary way.
+func (t *translator) writePackageVariable(variable *types.Var, value *Operand, pos token.Pos) bool {
+	if variable == nil || value == nil || !isPackageLevelVar(variable) {
+		return false
+	}
+	t.emit(Instruction{
+		Kind:      KindFieldStore,
+		Dest:      value,
+		Lhs1:      t.packageScopeOwner(),
+		FieldName: variable.Name(),
+	}, pos)
+	return true
 }
 
 // translateBasicLit lowers a literal.

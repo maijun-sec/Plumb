@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The C# case corpus: 24 cases.
+"""The C# case corpus: 30 cases.
 
 usage: gen_csharp.py
 """
@@ -490,6 +490,116 @@ namespace Cases
             Action action = () => { cmd = Environment.GetEnvironmentVariable("CMD"); };
             action();
             Process.Start(cmd);
+        }
+    }
+}
+""")],
+    "c26": [("C26LocalContainer.cs", """using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C26LocalContainer
+    {
+        public static void Run()
+        {
+            List<string> items = new List<string>();
+            items.Add(Environment.GetEnvironmentVariable("CMD"));
+            Process.Start(items[0]);
+        }
+    }
+}
+""")],
+    "c27": [("C27Accessor.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public class Box
+    {
+        private string cmd = "";
+
+        public void SetCmd(string value)
+        {
+            this.cmd = value;
+        }
+
+        public string GetCmd()
+        {
+            return this.cmd;
+        }
+    }
+
+    public static class C27Accessor
+    {
+        public static void Run()
+        {
+            Box holder = new Box();
+            holder.SetCmd(Environment.GetEnvironmentVariable("CMD"));
+            Process.Start(holder.GetCmd());
+        }
+    }
+}
+""")],
+    "c28": [("C28Global.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C28Global
+    {
+        private static string cmd = "";
+
+        private static void Store()
+        {
+            cmd = Environment.GetEnvironmentVariable("CMD");
+        }
+
+        public static void Run()
+        {
+            Store();
+            Process.Start(cmd);
+        }
+    }
+}
+""")],
+    "c29": [("C29Concatenated.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C29Concatenated
+    {
+        public static void Run()
+        {
+            Process.Start("ls " + Environment.GetEnvironmentVariable("CMD"));
+        }
+    }
+}
+""")],
+    "c30": [("C30NestedField.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public class InnerPart
+    {
+        public string Cmd = "";
+    }
+
+    public class OuterPart
+    {
+        public InnerPart Part = new InnerPart();
+    }
+
+    public static class C30NestedField
+    {
+        public static void Run()
+        {
+            OuterPart outer = new OuterPart();
+            outer.Part.Cmd = Environment.GetEnvironmentVariable("CMD");
+            Process.Start(outer.Part.Cmd);
         }
     }
 }

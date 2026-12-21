@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The Go case corpus: 24 cases.
+"""The Go case corpus: 30 cases.
 
 usage: gen_go.py
 """
@@ -359,6 +359,93 @@ func (r *Runner) run() {
 	exec.Command(r.cmd).Run()
 }
 """)],
+    "c26": [("c26_local_container.go", """package cases
+
+import (
+	"os"
+	"os/exec"
+)
+
+func run() {
+	items := []string{os.Getenv("CMD")}
+	exec.Command(items[0]).Run()
+}
+""")],
+    "c27": [("c27_accessor.go", """package cases
+
+import (
+	"os"
+	"os/exec"
+)
+
+type Box struct {
+	cmd string
+}
+
+func (b *Box) SetCmd(value string) {
+	b.cmd = value
+}
+
+func (b *Box) GetCmd() string {
+	return b.cmd
+}
+
+func run() {
+	holder := &Box{}
+	holder.SetCmd(os.Getenv("CMD"))
+	exec.Command(holder.GetCmd()).Run()
+}
+""")],
+    "c28": [("c28_global.go", """package cases
+
+import (
+	"os"
+	"os/exec"
+)
+
+var cmd string
+
+func store() {
+	cmd = os.Getenv("CMD")
+}
+
+func run() {
+	store()
+	exec.Command(cmd).Run()
+}
+""")],
+    "c29": [("c29_concatenated.go", """package cases
+
+import (
+	"os"
+	"os/exec"
+)
+
+func run() {
+	exec.Command("ls " + os.Getenv("CMD")).Run()
+}
+""")],
+    "c30": [("c30_nested_field.go", """package cases
+
+import (
+	"os"
+	"os/exec"
+)
+
+type Inner struct {
+	cmd string
+}
+
+type Outer struct {
+	inner Inner
+}
+
+func run() {
+	outer := Outer{}
+	outer.inner.cmd = os.Getenv("CMD")
+	exec.Command(outer.inner.cmd).Run()
+}
+""")],
 }
 
 
@@ -369,7 +456,7 @@ def main():
     count = 0
     for case_id in sorted(CASES):
         for name, source in CASES[case_id]:
-            # Every case's top-level names carry the case id, so the twenty-four
+            # Every case's top-level names carry the case id, so the thirty
             # cases can share one package without overwriting each other.
             source = naming.rename(source, case_id.upper(), naming.GO_IDS)
             with io.open(os.path.join(ROOT, name), "w", encoding="utf-8",

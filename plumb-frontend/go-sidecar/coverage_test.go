@@ -123,7 +123,7 @@ func use() {
 // flows into the variable would leave no trace, and the finding that depends
 // on it would be absent while the scan reports success.
 func TestPackageLevelVariableAndInitFunctionAreLowered(t *testing.T) {
-	fset, file, info, pkg := typeCheckSource(t, `
+	const source = `
 package sample
 
 var greeting = "hello"
@@ -131,7 +131,13 @@ var greeting = "hello"
 func init() {
 	greeting = "world"
 }
-`)
+
+func read() string {
+	return greeting
+}
+`
+
+	fset, file, info, pkg := typeCheckSource(t, source)
 
 	loaded := &loadedPackage{
 		spec:  &PackageSpec{ImportPath: "sample"},
@@ -152,32 +158,60 @@ func init() {
 			initializer.EnclosingClass, "sample")
 	}
 
-	// The variable is written under its QUALIFIED name, so that the
-	// functions of every file of the package read and write the same
-	// TAC variable.
+	// A package-level variable is a FIELD of the scope that owns it: the
+	// write is a field store into the package, and the read is a field load
+	// from it. The owner is the SAME variable in every function of the
+	// package -- its name and its type are the package's path -- so the two
+	// ends name one slot, and the engine's cross-function field tracker can
+	// follow the value from one function to the next.
 	wrote := false
 	for _, instruction := range initializer.Instructions {
-		if instruction.Kind == KindMove && instruction.Dest != nil &&
-			instruction.Dest.Name == "sample.greeting" {
-			wrote = true
+		if instruction.Kind != KindFieldStore || instruction.FieldName != "greeting" {
+			continue
 		}
+		if instruction.Lhs1 == nil || instruction.Lhs1.Name != "Scope_go_sample" {
+			t.Errorf("the package variable was written into %+v, want the package scope", instruction.Lhs1)
+			continue
+		}
+		if instruction.Lhs1.Type == nil || instruction.Lhs1.Type.Name != "sample" {
+			t.Errorf("the package scope's type is %+v, want the package path %q",
+				instruction.Lhs1.Type, "sample")
+			continue
+		}
+		wrote = true
 	}
 	if !wrote {
 		t.Errorf("the package variable was not initialised: %+v", initializer.Instructions)
 	}
 
-	// And the init function's body is in the same function.
+	// And the init function's body is in the same function, and it writes
+	// into the same slot.
 	assigned := false
 	for _, instruction := range initializer.Instructions {
-		if instruction.Kind == KindMove && instruction.Dest != nil &&
-			instruction.Dest.Name == "sample.greeting" &&
-			instruction.Lhs1 != nil && instruction.Lhs1.Kind == "CONST" &&
-			instruction.Lhs1.Value == "world" {
+		if instruction.Kind == KindFieldStore && instruction.FieldName == "greeting" &&
+			instruction.Lhs1 != nil && instruction.Lhs1.Name == "Scope_go_sample" &&
+			instruction.Dest != nil && instruction.Dest.Kind == "CONST" &&
+			instruction.Dest.Value == "world" {
 			assigned = true
 		}
 	}
 	if !assigned {
 		t.Errorf("the init function's assignment was not lowered: %+v", initializer.Instructions)
+	}
+
+	// The READ names the same slot: a field load from the same owner. A
+	// write and a read that do not name one slot are two variables, and the
+	// value the init function stored would never reach the reader.
+	read := functionNamed(t, translateSource(t, source), "read")
+	readFromScope := false
+	for _, instruction := range read.Instructions {
+		if instruction.Kind == KindFieldLoad && instruction.FieldName == "greeting" &&
+			instruction.Lhs1 != nil && instruction.Lhs1.Name == "Scope_go_sample" {
+			readFromScope = true
+		}
+	}
+	if !readFromScope {
+		t.Errorf("the package variable was not read from the package scope: %+v", read.Instructions)
 	}
 }
 

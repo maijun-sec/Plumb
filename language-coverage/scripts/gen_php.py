@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The PHP case corpus: 24 cases.
+"""The PHP case corpus: 30 cases.
 
 usage: gen_php.py
 """
@@ -247,6 +247,70 @@ class Runner {
     }
 }
 """)],
+    "c26": [("c26_local_container.php", """<?php
+function run() {
+    $items = [];
+    $items[] = $_ENV["CMD"] ?? "";
+    system($items[0]);
+}
+""")],
+    "c27": [("c27_accessor.php", """<?php
+class Box {
+    public $cmd = "";
+
+    public function setCmd($value) {
+        $this->cmd = $value;
+    }
+
+    public function getCmd() {
+        return $this->cmd;
+    }
+}
+
+function run() {
+    $holder = new Box();
+    $holder->setCmd($_ENV["CMD"] ?? "");
+    system($holder->getCmd());
+}
+""")],
+    "c28": [("c28_global.php", """<?php
+class Box {
+    public static $cmd = "";
+
+    public static function store() {
+        self::$cmd = $_ENV["CMD"] ?? "";
+    }
+
+    public static function run() {
+        self::store();
+        system(self::$cmd);
+    }
+}
+""")],
+    "c29": [("c29_concatenated.php", """<?php
+function run() {
+    system("ls " . ($_ENV["CMD"] ?? ""));
+}
+""")],
+    "c30": [("c30_nested_field.php", """<?php
+class Inner {
+    public $cmd = "";
+}
+
+class Outer {
+    public $inner;
+
+    public function __construct() {
+        $this->inner = new Inner();
+    }
+}
+
+function run() {
+    $outer = new Outer();
+    $outer->inner->cmd = $_ENV["CMD"] ?? "";
+    system($outer->inner->cmd);
+}
+""")],
 }
 
 
@@ -257,7 +321,7 @@ def main():
     count = 0
     for case_id in sorted(CASES):
         for name, source in CASES[case_id]:
-            # Every case's top-level names carry the case id, so the twenty-four
+            # Every case's top-level names carry the case id, so the thirty
             # cases can share one directory without overwriting each other.
             source = naming.rename(source, case_id.upper(), naming.PHP_IDS)
             with io.open(os.path.join(ROOT, name), "w", encoding="utf-8",

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The Python case corpus: 24 cases.
+"""The Python case corpus: 30 cases.
 
 usage: gen_python.py
 """
@@ -257,6 +257,76 @@ class Runner:
 
         action()
         subprocess.run(self.cmd, shell=True)
+""")],
+    "c26": [("c26_local_container.py", """import os
+import subprocess
+
+
+def run():
+    items = []
+    items.append(os.environ.get("CMD", ""))
+    subprocess.run(items[0], shell=True)
+""")],
+    "c27": [("c27_accessor.py", """import os
+import subprocess
+
+
+class Box:
+    def __init__(self):
+        self.cmd = ""
+
+    def set_cmd(self, value):
+        self.cmd = value
+
+    def get_cmd(self):
+        return self.cmd
+
+
+def run():
+    holder = Box()
+    holder.set_cmd(os.environ.get("CMD", ""))
+    subprocess.run(holder.get_cmd(), shell=True)
+""")],
+    "c28": [("c28_global.py", """import os
+import subprocess
+
+cmd = ""
+
+
+def store():
+    global cmd
+    cmd = os.environ.get("CMD", "")
+
+
+def run():
+    store()
+    subprocess.run(cmd, shell=True)
+""")],
+    "c29": [("c29_concatenated.py", """import os
+import subprocess
+
+
+def run():
+    subprocess.run("ls " + os.environ.get("CMD", ""), shell=True)
+""")],
+    "c30": [("c30_nested_field.py", """import os
+import subprocess
+
+
+class Inner:
+    def __init__(self):
+        self.cmd = ""
+
+
+class Outer:
+    def __init__(self):
+        self.inner = Inner()
+
+
+def run():
+    outer = Outer()
+    outer.inner.cmd = os.environ.get("CMD", "")
+    subprocess.run(outer.inner.cmd, shell=True)
 """)],
 }
 

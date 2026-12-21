@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Write the twenty-four cases of every language, then measure them.
+"""Write the thirty cases of every language, then measure them.
 
 usage:
     python scripts/gen_all.py

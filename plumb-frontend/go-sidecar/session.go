@@ -650,6 +650,7 @@ func translatePackageInit(fset *token.FileSet, pkg *loadedPackage, file *ast.Fil
 			// A name that is the blank one has no operand, and a name
 			// that could not be resolved has none either.
 			operands := make([]*Operand, len(value.Names))
+			variables := make([]*types.Var, len(value.Names))
 			for index, name := range value.Names {
 				if name.Name == "_" {
 					continue
@@ -663,8 +664,9 @@ func translatePackageInit(fset *token.FileSet, pkg *loadedPackage, file *ast.Fil
 				// so that the functions of every file of the package read
 				// and write the SAME TAC variable.
 				operands[index] = t.binding(variable)
+				variables[index] = variable
 			}
-			t.emitPackageVariable(value, operands)
+			t.emitPackageVariable(value, variables, operands)
 		}
 	}
 
@@ -727,7 +729,7 @@ func translatePackageInit(fset *token.FileSet, pkg *loadedPackage, file *ast.Fil
 // name, and once as a call for the second -- so the function ran twice, and
 // every rule that counts calls, or that reasons about a call's effects, saw
 // two of them. It is emitted once now, with the results bound to the names.
-func (t *translator) emitPackageVariable(spec *ast.ValueSpec, operands []*Operand) {
+func (t *translator) emitPackageVariable(spec *ast.ValueSpec, variables []*types.Var, operands []*Operand) {
 	if len(spec.Values) == 0 {
 		return
 	}
@@ -739,6 +741,13 @@ func (t *translator) emitPackageVariable(spec *ast.ValueSpec, operands []*Operan
 				continue
 			}
 			evaluated := t.valueOf(value)
+			// The initialisation of a package-level variable lands in the
+			// package's scope, so that the functions of the package read the
+			// same slot the initialiser filled.
+			if index < len(variables) &&
+				t.writePackageVariable(variables[index], evaluated, spec.Pos()) {
+				continue
+			}
 			t.emit(Instruction{Kind: KindMove, Dest: operands[index], Lhs1: evaluated}, spec.Pos())
 		}
 		return

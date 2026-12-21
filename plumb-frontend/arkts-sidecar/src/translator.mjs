@@ -373,6 +373,19 @@ class FunctionState {
 }
 
 /**
+ * Turn a name into something that can be part of a TAC variable name.
+ *
+ * <p>The characters that are not letters or digits become underscores, so a
+ * module name like "src/app" becomes "src_app".
+ *
+ * @param {string} name the name to sanitize
+ * @returns {string} the sanitized name
+ */
+function sanitizeIdentifier(name) {
+  return String(name ?? "").replace(/[^A-Za-z0-9_]/g, "_");
+}
+
+/**
  * The translator.
  *
  * <p>One instance lowers one source file.
@@ -403,6 +416,13 @@ export class Translator {
     this.text = options.text ?? "";
     this.lineStarts = computeLineStarts(this.text);
     this.imports = new Map();
+    // The names this module declares at the top level as VALUES.
+    //
+    // They are shared by every function of the module, so they live in the
+    // module's scope and not in the function that touches them.
+    this.moduleVariables = new Set();
+    // The variable that stands for the module's scope.
+    this.moduleScope = null;
     this.state = null;
     this.pendingFunctions = [];
     // The class hierarchy this file declares: which class extends which. The
@@ -435,6 +455,7 @@ export class Translator {
   /** The functions declared in a source file, in source order. */
   translateSourceFile() {
     this.collectModuleBindings();
+    this.collectModuleVariables();
     const functions = [];
     const moduleStatements = [];
     const flushModule = () => {
@@ -442,6 +463,9 @@ export class Translator {
         return;
       }
       const moduleFunction = this.beginFunction("__top", `${this.moduleName}.__top()`, null, true);
+      // The module's OWN code: the variables it declares live in the module's
+      // scope, not in this function's slots.
+      moduleFunction.isModuleScope = true;
       try {
         for (const statement of moduleStatements) {
           this.lowerStatement(statement);
@@ -550,6 +574,119 @@ export class Translator {
   }
 
   // ---- the modules a file reaches ---------------------------------------------------------------
+
+  /**
+   * The names this module declares at the top level as VALUES.
+   *
+   * <p>They are shared by every function of the module: one function writes
+   * one and another reads it. A variable that holds a FUNCTION is not one --
+   * it is lifted into a function of its own, and the call sites call that.
+   */
+  collectModuleVariables() {
+    this.moduleVariables = new Set();
+    for (const statement of this.sourceFile.statements ?? []) {
+      if (!ts.isVariableStatement(statement)) {
+        continue;
+      }
+      for (const declaration of statement.declarationList?.declarations ?? []) {
+        const name = declaration.name && declaration.name.text;
+        const initialiser = declaration.initializer;
+        if (!name || !initialiser) {
+          continue;
+        }
+        if (ts.isArrowFunction(initialiser) || ts.isFunctionExpression(initialiser)) {
+          continue;
+        }
+        this.moduleVariables.add(name);
+      }
+    }
+  }
+
+  /**
+   * The variable that stands for the MODULE's scope.
+   *
+   * <p>A module-level variable lives in the module, not in the function that
+   * touches it, so the module is its owner. The owner is a FIELD receiver:
+   * the write is a field store on the module and the read is a field load
+   * from it, so the two ends of the variable name one slot -- and the
+   * engine's cross-function field tracker reads that slot.
+   *
+   * <p>The owner is the SAME variable in every function of the module: its
+   * name and its type are the module's own name, so the key is the same
+   * everywhere.
+   */
+  moduleScopeOwner() {
+    if (!this.moduleScope) {
+      const identity = this.moduleName ?? "";
+      this.moduleScope = varOp(`Scope_arkts_${sanitizeIdentifier(identity)}`, {
+        kind: TYPE.CLASS,
+        name: identity,
+      });
+    }
+    this.declareLocal(this.moduleScope);
+    return this.moduleScope;
+  }
+
+  /**
+   * Whether a name is a MODULE-level variable, read from the module's scope.
+   *
+   * <p>A name the function binds itself is its own, whatever the module
+   * declares: a local shadows a module-level variable of the same name.
+   */
+  isModuleVariable(name) {
+    if (!name || !this.moduleVariables?.has(name)) {
+      return false;
+    }
+    const state = this.state;
+    if (!state) {
+      return false;
+    }
+    if (state.locals.some((local) => local.name === name)) {
+      return false;
+    }
+    if (state.params.some((parameter) => parameter.name === name)) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Read a module-level variable from the module's scope.
+   *
+   * <p>The read is a FIELD LOAD from the module, and the write that filled
+   * the variable is a FIELD STORE into it -- so the two ends name one slot.
+   */
+  readModuleVariable(name, node) {
+    const result = this.state.newTemp(this.typeOf(node));
+    this.emit({
+      kind: KIND.FIELDLOAD,
+      dest: result,
+      lhs1: this.moduleScopeOwner(),
+      fieldName: name,
+      ...this.position(node),
+    });
+    return result;
+  }
+
+  /**
+   * Write a module-level variable into the module's scope.
+   *
+   * <p>It reports whether it handled the write: a name the function binds
+   * itself is a local, and the caller writes it the ordinary way.
+   */
+  writeModuleVariable(name, value, node) {
+    if (!this.isModuleVariable(name) || !value) {
+      return false;
+    }
+    this.emit({
+      kind: KIND.FIELDSTORE,
+      dest: value,
+      lhs1: this.moduleScopeOwner(),
+      fieldName: name,
+      ...this.position(node),
+    });
+    return true;
+  }
 
   /**
    * The modules the file reaches, by the local names it bound them to.
@@ -2213,6 +2350,18 @@ export class Translator {
       const name = declaration.name && declaration.name.text ? declaration.name.text : "v";
       const type = this.typeOf(declaration);
       const variable = varOp(name, type);
+      // A MODULE-LEVEL variable lives in the module's scope, so that the
+      // functions of the module read the same slot. The module's own code is
+      // where it is declared, and a declaration inside a function is a local
+      // that shadows it.
+      if (this.state.isModuleScope && this.moduleVariables.has(name)) {
+        if (!initialiser) {
+          continue;
+        }
+        const moduleValue = this.lowerExpression(initialiser);
+        this.writeModuleVariable(name, moduleValue, declaration);
+        continue;
+      }
       this.declareLocal(variable);
       if (!initialiser) {
         continue;
@@ -2963,6 +3112,11 @@ export class Translator {
           node,
         );
         return varOp("abilityContext", TYPE.UNKNOWN);
+      }
+      // A MODULE-LEVEL variable is read from the module's scope, so that a
+      // write in another function of the module is visible here.
+      if (this.isModuleVariable(node.text)) {
+        return this.readModuleVariable(node.text, node);
       }
       return varOp(node.text, this.typeOf(node));
     }
@@ -3927,6 +4081,11 @@ export class Translator {
    */
   lowerWrite(target, value, node) {
     if (ts.isIdentifier(target)) {
+      // A MODULE-LEVEL variable is written into the module's scope, so that
+      // the functions of the module read the same slot.
+      if (this.writeModuleVariable(target.text, value, node)) {
+        return;
+      }
       const variable = varOp(target.text, this.typeOf(target));
       this.declareLocal(variable);
       this.emit({

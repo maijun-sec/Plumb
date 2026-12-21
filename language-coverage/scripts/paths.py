@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Where the coverage work lives.
 
-The corpus is GENERATED, not stored: `gen_all.py` writes the twenty-four
+The corpus is GENERATED, not stored: `gen_all.py` writes the thirty
 cases of every language into the work directory, and `bench.py` measures
 them there.  The work directory is outside the repository by default, so the
 generated sources never end up in a commit.

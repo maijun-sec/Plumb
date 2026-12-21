@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The Java case corpus: 24 cases, the reference implementation of the catalogue.
+"""The Java case corpus: 30 cases, the reference implementation of the catalogue.
 
 usage: gen_java.py
 """
@@ -340,6 +340,80 @@ public class C25CapturedWrite {
         };
         action.run();
         Runtime.getRuntime().exec(this.cmd);
+    }
+}
+""")],
+    "c26": [("C26LocalContainer.java", """package cases;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class C26LocalContainer {
+    public static void run() throws Exception {
+        List<String> items = new ArrayList<>();
+        items.add(System.getenv("CMD"));
+        Runtime.getRuntime().exec(items.get(0));
+    }
+}
+""")],
+    "c27": [("C27Accessor.java", """package cases;
+
+public class C27Accessor {
+    private String cmd;
+
+    public void setCmd(String value) {
+        this.cmd = value;
+    }
+
+    public String getCmd() {
+        return this.cmd;
+    }
+
+    public static void run() throws Exception {
+        C27Accessor holder = new C27Accessor();
+        holder.setCmd(System.getenv("CMD"));
+        Runtime.getRuntime().exec(holder.getCmd());
+    }
+}
+""")],
+    "c28": [("C28Global.java", """package cases;
+
+public class C28Global {
+    static String cmd;
+
+    static void store() {
+        cmd = System.getenv("CMD");
+    }
+
+    public static void run() throws Exception {
+        store();
+        Runtime.getRuntime().exec(cmd);
+    }
+}
+""")],
+    "c29": [("C29Concatenated.java", """package cases;
+
+public class C29Concatenated {
+    public static void run() throws Exception {
+        Runtime.getRuntime().exec("ls " + System.getenv("CMD"));
+    }
+}
+""")],
+    "c30": [("C30NestedField.java", """package cases;
+
+public class C30NestedField {
+    static class Inner {
+        String cmd;
+    }
+
+    static class Outer {
+        Inner inner = new Inner();
+    }
+
+    public static void run() throws Exception {
+        Outer outer = new Outer();
+        outer.inner.cmd = System.getenv("CMD");
+        Runtime.getRuntime().exec(outer.inner.cmd);
     }
 }
 """)],
