@@ -250,6 +250,20 @@ export function run(): void {
   return copy;
 }
 """)],
+    "c25": [("c25_captured_write", """import { exec } from "child_process";
+
+export class Runner {
+  cmd = "ls";
+
+  run(request: any): void {
+    const action = () => {
+      this.cmd = request.cmd;
+    };
+    action();
+    exec(this.cmd);
+  }
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

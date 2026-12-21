@@ -1362,6 +1362,33 @@ export class Translator {
   }
 
   /**
+   * The class whose instance a closure's `this` names.
+   *
+   * <p><b>Why an arrow function and not a function expression.</b> An arrow
+   * function takes `this` from the scope around it -- the same object, of the
+   * same class. A function expression does not: its `this` is whatever the
+   * caller passes, or nothing at all, so it names no class and keeps the
+   * unknown type.
+   *
+   * <p><b>Why the class matters.</b> A property write through `this` is
+   * recorded by the engine at the CLASS level -- the slot every read of that
+   * property on that class sees, including a read in another function -- only
+   * when `this` carries a class type. A receiver of unknown type names no
+   * class, so the write stayed inside the closure and the property it wrote
+   * was invisible to the caller: a callback that wrote a tainted value into a
+   * property of its object was reported as clean.
+   *
+   * @param {object} literal the function literal
+   * @returns {string|null} the class's simple name, or null when it has none
+   */
+  lexicalThisClass(literal) {
+    if (!literal || !isArrowFunction(literal)) return null;
+    const owner = this.state?.enclosingClass;
+    if (!owner) return null;
+    return this.simpleClassName(owner);
+  }
+
+  /**
    * The signature of a closure's own function.
    *
    * <p>The captured values are the LEADING parameters of the function, so the
@@ -1497,7 +1524,7 @@ export class Translator {
       const state = this.beginFunction(
         name,
         this.closureSignature(initialiser, name, captures),
-        null,
+        this.lexicalThisClass(initialiser),
       );
       this.guard(initialiser, () => {
         for (const capture of captures) {
@@ -1637,7 +1664,11 @@ export class Translator {
     const name = `closure$${this.inlineCounter += 1}`;
     const captures = this.capturesOf(literal);
     const previous = this.state;
-    const state = this.beginFunction(name, this.closureSignature(literal, name, captures), null);
+    const state = this.beginFunction(
+      name,
+      this.closureSignature(literal, name, captures),
+      this.lexicalThisClass(literal),
+    );
     state.synthetic = true;
     this.guard(literal, () => {
       // The captured values travel in the CLOSURE OBJECT, which is the
@@ -1728,7 +1759,11 @@ export class Translator {
     // arguments the source wrote.
     const captures = this.capturesOf(literal);
     const previous = this.state;
-    const state = this.beginFunction(name, this.closureSignature(literal, name, captures), null);
+    const state = this.beginFunction(
+      name,
+      this.closureSignature(literal, name, captures),
+      this.lexicalThisClass(literal),
+    );
     state.synthetic = true;
     this.guard(literal, () => {
       for (const capture of captures) {

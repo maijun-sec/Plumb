@@ -476,6 +476,24 @@ namespace Cases
     }
 }
 """)],
+    "c25": [("C25CapturedWrite.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public class C25CapturedWrite
+    {
+        private string cmd = "ls";
+
+        public void Run()
+        {
+            Action action = () => { cmd = Environment.GetEnvironmentVariable("CMD"); };
+            action();
+            Process.Start(cmd);
+        }
+    }
+}
+""")],
 }
 
 

@@ -460,7 +460,8 @@ final class ScalaTacTranslator {
     List<TacOperand.TacVar> params = buildParams(def);
 
     this.currentFunction = qualified;
-    this.currentEnclosingClass = enclosingClassOf(symbol);
+    this.currentEnclosingClass =
+        isClosure(def) ? enclosingClassOfClosure(symbol) : enclosingClassOf(symbol);
     this.locals.clear();
     this.holders.clear();
 
@@ -680,6 +681,53 @@ final class ScalaTacTranslator {
     } catch (RuntimeException | AssertionError ex) {
       return null;
     }
+  }
+
+  /**
+   * The CLASS a CLOSURE's body belongs to, or {@code null} when it belongs to none.
+   *
+   * <p><b>Why a closure needs its own answer.</b> The compiler makes a closure a synthetic METHOD,
+   * and that method's owner is the METHOD the closure was written in -- not the class. So the
+   * one-level answer ("the owner is a type") says "no class" for every closure, and the closure's
+   * {@code this} was typed {@code UNKNOWN}.
+   *
+   * <p><b>Why an untyped {@code this} is not a small loss.</b> The engine records a field write on
+   * {@code this} at the CLASS level -- the slot every read of that field on that class sees,
+   * including a read in another function -- only when {@code this} has a CLASS type. A receiver of
+   * an unknown type names no class, so the write stayed in the closure's own function and the field
+   * it wrote was invisible to the caller. A callback that wrote a tainted value into a field of its
+   * object was therefore reported as clean.
+   *
+   * <p><b>Why the walk up is right.</b> The closure's {@code this} IS the enclosing method's {@code
+   * this}: the same object. The class that owns it is the nearest class up the owner chain -- the
+   * method's owner -- and that is the class the enclosing method's own {@code this} is typed with,
+   * so the write and the read name one class.
+   *
+   * <p>The walk stops at the first class. A closure in a nested class belongs to the nested class,
+   * not to the outer one, and a closure in a top-level definition reaches a package object -- a
+   * term, not a class -- and gets no class, which is the truth.
+   *
+   * @param symbol the closure's symbol
+   * @return the class's qualified name, or {@code null}
+   */
+  private String enclosingClassOfClosure(Symbol symbol) {
+    try {
+      Symbol owner = symbol.denot(ctx).owner();
+      // The chain is short (a closure's owner is the method, the method's owner is the
+      // class), but a guard keeps a malformed chain from spinning.
+      for (int depth = 0; owner != null && depth < 16; depth++) {
+        // A class, a trait and a module class are types; a method and a package object
+        // are terms.
+        if (!owner.isTerm(ctx)) {
+          return fqnOf(owner);
+        }
+        owner = owner.denot(ctx).owner();
+      }
+    } catch (RuntimeException | LinkageError | AssertionError ex) {
+      // The compiler cannot answer; the closure then has no class, and its `this` keeps
+      // the unknown type.
+    }
+    return null;
   }
 
   /** The canonical signature of a definition. */

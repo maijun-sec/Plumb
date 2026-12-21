@@ -234,6 +234,19 @@ function run($cmd) {
     return $copy;
 }
 """)],
+    "c25": [("c25_captured_write.php", """<?php
+class Runner {
+    public $cmd = "ls";
+
+    function run() {
+        $action = function () {
+            $this->cmd = $_ENV["CMD"] ?? "";
+        };
+        $action();
+        system($this->cmd);
+    }
+}
+""")],
 }
 
 

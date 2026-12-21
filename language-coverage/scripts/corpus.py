@@ -25,6 +25,7 @@ BASE = {
     "c15": SQL, "c16": XSS, "c17": [OOB, UNCHECKED_INDEX], "c18": OOB,
     "c19": NULL, "c20": NULL,
     "c21": COMMAND, "c22": COMMAND, "c23": COMMAND, "c24": COMMAND,
+    "c25": COMMAND,
 }
 
 

@@ -60,6 +60,8 @@ CASES = [
      "the sink's argument is a literal"),
     ("c24", "control", "command", "none",
      "the tainted value reaches a call that is not a sink"),
+    ("c25", "funcvalue", "command", "finding",
+     "a callback writes a field of its object; the caller sends it to the sink"),
 ]
 
 BY_ID = {case[0]: case for case in CASES}

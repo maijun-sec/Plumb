@@ -65,6 +65,39 @@ GAPS = [
 # says how it is measured now.
 FIXED = [
     # (languages, case, shape, what closed it, how it is measured)
+    (["java"], "c25",
+     "a callback writes a field of its object; the caller sends it to the sink",
+     "the lambda's body is given a `this` of the enclosing class, and the "
+     "lambda's call hands the enclosing instance over as the receiver, so the "
+     "write inside the callback and the read outside it name one field",
+     "the twenty-five case corpus of the ten languages: java's c25 went from "
+     "no finding to `dfa-taint-command-injection`, and the other two hundred "
+     "and forty-nine cells came out the same"),
+    (["scala"], "c25",
+     "a callback writes a field of its object; the caller sends it to the sink",
+     "the class a closure belongs to is found by walking the owner chain up "
+     "to the class the closure was written in: a closure's owner is the "
+     "METHOD it was written in, so the one-level answer was \"no class\" and "
+     "the closure's `this` had no type at all",
+     "the twenty-five case corpus of the ten languages: scala's c25 went from "
+     "no finding to a finding, and the other two hundred and forty-nine cells "
+     "came out the same"),
+    (["ts", "js"], "c25",
+     "a callback writes a field of its object; the caller sends it to the sink",
+     "an ARROW function takes its `this` from the scope around it, so the "
+     "lifted closure keeps the enclosing class; a function expression does "
+     "not, and keeps the unknown type",
+     "the OLD side car and the NEW one over the whole corpus: c25 went from "
+     "no finding to `dfa-taint-command-injection` in both languages, and the "
+     "other twenty-four cases came out the same"),
+    (["csharp"], "c25",
+     "a callback writes a field of its object; the caller sends it to the sink",
+     "an implicit field READ is a field read of the enclosing object -- the "
+     "same one the write is -- and not a read of a variable that happens to "
+     "have the field's name",
+     "the twenty-five case corpus of the ten languages: csharp's c25 went "
+     "from no finding to `dfa-taint-command-injection`, and the other two "
+     "hundred and forty-nine cells came out the same"),
     (["ts", "js", "arkts"], "c21",
      "a callback passed as a value carries the taint into the sink",
      "the callback's body is lifted into a function of its own, and the "
@@ -795,9 +828,23 @@ def build(language_text):
         add("| " + " | ".join(language_text["cve_header"]) + " |")
         add("|" + "|".join(["---"] * len(language_text["cve_header"])) + "|")
         for row in cve_rows:
+            # The verdict of the scan, when it is not a plain reading. A sample
+            # whose scan CRASHED produced no findings because the findings were
+            # still in the pipe when the process died -- that is not a clean
+            # file, and the table must not say it is.
+            marks = []
+            if row.get("crashed"):
+                marks.append(language_text["cve_crashed"])
+            if row.get("timed_out"):
+                marks.append(language_text["cve_timed_out"])
+            if row.get("not_analysed"):
+                marks.append(language_text["cve_not_analysed"])
+            cell = ", ".join(row["rules"][:3]) or "-"
+            if marks:
+                cell = cell + " (" + "; ".join(marks) + ")"
             add("| " + " | ".join([
                 language_label(row["language"]), row["cve"], str(row["files"]),
-                str(row["dfa"]), ", ".join(row["rules"][:3]) or "-",
+                str(row["dfa"]), cell,
             ]) + " |")
         add("")
 
@@ -924,6 +971,9 @@ EN = {
                  "individually do report findings, so the per-sample numbers "
                  "are the ones that mean something."),
     "cve_header": ["language", "CVE", "files", "data-flow findings", "rules"],
+    "cve_crashed": "the scan crashed",
+    "cve_timed_out": "the scan timed out",
+    "cve_not_analysed": "a file was not analysed",
     "uncoverable_title": "## What cannot be covered, and why",
     "uncoverable_note": ("These are not gaps in the analysis but limits of "
                           "what the corpus can express in a language."),
@@ -1059,6 +1109,9 @@ ZH = {
                  "整个语言目录一次性扫，某些语言一条发现都读不出来，而同样的文件逐个扫就有"
                  "发现——所以只有逐样本的读数是有意义的。"),
     "cve_header": ["语言", "CVE", "文件数", "数据流发现", "规则"],
+    "cve_crashed": "扫描崩了",
+    "cve_timed_out": "扫描超时",
+    "cve_not_analysed": "有文件没被分析",
     "uncoverable_title": "## 覆盖不了的部分，以及原因",
     "uncoverable_note": ("这些不是分析的缺口，而是语料在某语言里表达不出来的限制。"),
     "uncoverable": [

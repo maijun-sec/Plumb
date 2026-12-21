@@ -243,6 +243,21 @@ def run():
     copy = cmd.upper()
     return copy
 """)],
+    "c25": [("c25_captured_write.py", """import os
+import subprocess
+
+
+class Runner:
+    def __init__(self):
+        self.cmd = "ls"
+
+    def run(self):
+        def action():
+            self.cmd = os.environ.get("CMD", "")
+
+        action()
+        subprocess.run(self.cmd, shell=True)
+""")],
 }
 
 

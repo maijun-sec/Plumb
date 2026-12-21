@@ -329,6 +329,20 @@ public class C24ControlNonSink {
     }
 }
 """)],
+    "c25": [("C25CapturedWrite.java", """package cases;
+
+public class C25CapturedWrite {
+    private String cmd;
+
+    public void run() throws Exception {
+        Runnable action = () -> {
+            this.cmd = System.getenv("CMD");
+        };
+        action.run();
+        Runtime.getRuntime().exec(this.cmd);
+    }
+}
+""")],
 }
 
 

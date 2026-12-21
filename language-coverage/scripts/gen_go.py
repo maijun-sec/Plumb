@@ -340,6 +340,25 @@ func run(cmd string) string {
 	return strings.ToUpper(cmd)
 }
 """)],
+    "c25": [("c25_captured_write.go", """package cases
+
+import (
+	"os"
+	"os/exec"
+)
+
+type Runner struct {
+	cmd string
+}
+
+func (r *Runner) run() {
+	action := func() {
+		r.cmd = os.Getenv("CMD")
+	}
+	action()
+	exec.Command(r.cmd).Run()
+}
+""")],
 }
 
 

@@ -682,10 +682,25 @@ public final class ExpressionTranslator {
   }
 
   private ExpressionResult translateThis(TacBuilder b) {
-    for (TacOperand.TacVar v : b.locals()) {
-      if ("this".equals(v.name())) return new ExpressionResult(v, v.type());
-    }
+    TacOperand.TacVar thisVar = thisLocalOf(b);
+    if (thisVar != null) return new ExpressionResult(thisVar, thisVar.type());
     return new ExpressionResult(TacOperand.Const.ofNull(), TacType.NULL);
+  }
+
+  /**
+   * The scope's own instance, or {@code null} when the scope has none.
+   *
+   * <p>A static method has no instance, and a lambda lowered into its own function has none until
+   * the enclosing scope gives it one.
+   *
+   * @param b the builder of the scope
+   * @return the instance variable, or {@code null}
+   */
+  private static TacOperand.TacVar thisLocalOf(TacBuilder b) {
+    for (TacOperand.TacVar v : b.locals()) {
+      if ("this".equals(v.name())) return v;
+    }
+    return null;
   }
 
   private ExpressionResult translateCast(CastExpr ce, TacBuilder b) {
@@ -2120,6 +2135,25 @@ public final class ExpressionTranslator {
     if (declaringClass != null && !declaringClass.isEmpty()) {
       lambdaB.setEnclosingClass(declaringClass);
     }
+    // The lambda's `this`.
+    //
+    // WHY THE LAMBDA NEEDS ONE.  A lambda body that is not static sees the
+    // enclosing instance, and a write to a field of that instance has to
+    // NAME it: the write and the read of the same field have to agree about
+    // which class the field belongs to, or the value never reaches the
+    // caller.  The front end used to pass a sentinel null as the receiver,
+    // so the write had no receiver at all -- the field store named `null`,
+    // the field load named the instance, and the two could never meet.  A
+    // callback that wrote a tainted value into a field of its object was
+    // therefore reported as clean.
+    //
+    // The receiver is a LOCAL of the lambda body and not a parameter: the
+    // parameters carry the lambda's own arguments and its captures, and
+    // their positions are the ones the call site already agrees on.
+    TacOperand.TacVar enclosingThis = thisLocalOf(b);
+    if (enclosingThis != null) {
+      lambdaB.addLocal(new TacOperand.TacVar("this", enclosingThis.type(), false));
+    }
     // First param: 'this' for non-static lambdas (we conservatively
     // pass null for now).
     // The translator side: parameters
@@ -2169,7 +2203,11 @@ public final class ExpressionTranslator {
     // Pass 'this' as a sentinel null in the receiver slot; the cross-
     // function engine can read it but for the first pass we don't
     // model capture.
-    argOps.add(TacOperand.Const.ofNull());
+    //
+    // The receiver of the CALL is the object the lambda was created on:
+    // the enclosing instance when the enclosing scope has one, and the
+    // sentinel null otherwise (a static scope has no instance to name).
+    argOps.add(enclosingThis != null ? enclosingThis : TacOperand.Const.ofNull());
     // The captured variables follow, in the order the lambda function
     // declares them. Passing them is what carries their taint into the
     // lambda body: without it the captured value was a synthetic UNKNOWN

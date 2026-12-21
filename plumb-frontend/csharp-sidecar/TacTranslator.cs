@@ -2739,6 +2739,32 @@ internal sealed partial class TacTranslator
         {
             return ConstantFieldValue(constant);
         }
+        // An IMPLICIT FIELD READ: `cmd` names the field of the enclosing object.
+        //
+        // The field is reached through the enclosing object, so the read is a
+        // FIELD READ -- the same shape the write is. It used to be lowered as a
+        // plain variable, and that put the two ends of the field in different
+        // places: the write was a field store on the object, the read was a
+        // read of a variable named after the field, and nothing could tell
+        // that they were the same storage. A value that reached the field
+        // through a callback therefore never reached the code that read the
+        // field back.
+        //
+        // The receiver is the SAME one the write uses -- the object the field
+        // belongs to -- so the two ends of the field name one slot.
+        if (symbol is IFieldSymbol field && !field.IsStatic)
+        {
+            var receiver = FieldReceiver(field, identifier);
+            if (receiver is not null)
+            {
+                var read = NewTemp();
+                Emit(InstructionKind.FIELDLOAD, dest: read, lhs1: receiver,
+                    fieldName: field.Name,
+                    ownerType: TypeMapper.FullName(field.ContainingType),
+                    node: identifier);
+                return read;
+            }
+        }
         return OperandFor(symbol);
     }
 

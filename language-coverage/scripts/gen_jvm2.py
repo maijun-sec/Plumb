@@ -284,6 +284,20 @@ fun run() {
 
 fun run(cmd: String): String = cmd.uppercase()
 """)],
+    "c25": [("C25CapturedWrite.kt", """package cases
+
+import java.lang.ProcessBuilder
+
+class C25CapturedWrite {
+    var cmd: String = "ls"
+
+    fun run() {
+        val action = { this.cmd = System.getenv("CMD") ?: "" }
+        action()
+        ProcessBuilder(cmd).start()
+    }
+}
+""")],
 }
 
 SCALA = {
@@ -595,6 +609,20 @@ object C23ControlLiteral {
 
 object C24ControlNonSink {
   def run(cmd: String): String = cmd.toUpperCase
+}
+""")],
+    "c25": [("C25CapturedWrite.scala", """package cases
+
+import scala.sys.process._
+
+class C25CapturedWrite {
+  var cmd: String = "ls"
+
+  def run(): Unit = {
+    val action = () => { this.cmd = sys.getenv("CMD") }
+    action()
+    ProcessBuilder(cmd).run()
+  }
 }
 """)],
 }
