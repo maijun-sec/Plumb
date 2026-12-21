@@ -18,14 +18,14 @@
 |---|---|---|---|---|---|
 | Java | 30 | 0 | 0 | 0 | 30 |
 | Kotlin | 30 | 0 | 0 | 0 | 30 |
-| Scala | 29 | 1 | 0 | 0 | 30 |
+| Scala | 30 | 0 | 0 | 0 | 30 |
 | Python | 28 | 0 | 2 | 0 | 30 |
 | PHP | 28 | 0 | 2 | 0 | 30 |
 | TypeScript | 29 | 0 | 1 | 0 | 30 |
 | JavaScript | 29 | 0 | 1 | 0 | 30 |
 | ArkTS | 29 | 0 | 1 | 0 | 30 |
-| Go | 27 | 1 | 2 | 0 | 30 |
-| C# | 27 | 1 | 2 | 0 | 30 |
+| Go | 28 | 0 | 2 | 0 | 30 |
+| C# | 28 | 0 | 2 | 0 | 30 |
 
 ## 逐语言
 
@@ -45,12 +45,9 @@
 
 ### Scala
 
-29/30 例命中，1 例漏报，0 例不适用，0 例没分析。
+30/30 例命中，0 例漏报，0 例不适用，0 例没分析。
 
-缺口：
-
-- **c30** (the tainted value is written to a field of a field) -- the field initialiser is a function of its own, and the constructor calls it without the object: the write it makes lands on no object, so the field the read goes through has no identity, and the two ends of the path are two different fields
-  - the TAC dump of the file beside the Java one, whose initialiser the compiler puts INSIDE the constructor: the two dumps have the same shape, and the Java one finds the field
+无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Python
 
@@ -84,21 +81,15 @@
 
 ### Go
 
-27/30 例命中，1 例漏报，2 例不适用，0 例没分析。
+28/30 例命中，0 例漏报，2 例不适用，0 例没分析。
 
-缺口：
-
-- **c30** (the tainted value is written to a field of a field) -- the field of the struct is a VALUE and not a reference: there is no object behind it, so the location the write names and the location the read names cannot be the same one
-  - the TAC dump of the file beside the Java one: the two dumps have the same shape, and the Java one finds the field
+无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### C#
 
-27/30 例命中，1 例漏报，2 例不适用，0 例没分析。
+28/30 例命中，0 例漏报，2 例不适用，0 例没分析。
 
-缺口：
-
-- **c30** (the tainted value is written to a field of a field) -- the side car does not lower the constructors, so the object the inner field holds is never allocated: the receiver of the write has no identity, and the two ends of the path are two different fields
-  - the TAC dump of the file beside the Java one: the two dumps have the same shape, and the Java one finds the field
+无缺口：这个语言的每个用例都达到了期望的规则。
 
 ## 目录里没有任何文件能命中的条目
 
@@ -154,10 +145,15 @@
 - **Kotlin** (c26) -- the tainted value is put in a container and read back out of it
   - the Kotlin standard library is MERGED into the packaged archive, so it is not on the classpath as a jar of its own and the session cannot resolve it. The library is taken OUT of the archive that carries it, together with the module metadata that says which packages it declares -- the session learns what a library provides from that metadata, so a copy of the classes alone is a library it can see and cannot read
   - the thirty case corpus of the ten languages: kotlin's c26 went from no finding to `dfa-taint-command-injection`, and the other two hundred and ninety-nine cells came out the same
+- **Scala, Go, C#** (c30) -- the tainted value is written to a field of a field
+  - a location inside an object is named by the PATH THAT REACHES IT: the base object's own path, then the field. The receiver of a field access is usually the result of ANOTHER field read, and whether that value has an object identity depends on whether anything ever WROTE the field -- and in these three languages the write happens where the engine cannot see it: the value is a struct field rather than a reference, the constructor's initialiser runs without the object, and the side car does not lower the constructor at all. So the intermediate field had no identity, the location had no name, and the write and the read landed in two different slots. The base path does not need that identity: it says WHICH object holds the field, and that is what the location is. The object's own path still wins when the solver knows it -- one location must have ONE name, or a program that names it two ways loses the match it just gained
+  - the thirty case corpus of the ten languages: scala's, go's and csharp's c30 went from no finding to `dfa-taint-command-injection`, and the other two hundred and ninety-seven cells came out the same
 
 ## 真实样本
 
 每个样本都是上游文件在修复该 CVE 的提交**之前**的样子，所以弱点就在分析读的那个文件里。表格写的是引擎在它上面说了什么。样本是**一个一个扫**的：整个语言目录一次性扫，某些语言一条发现都读不出来，而同样的文件逐个扫就有发现——所以只有逐样本的读数是有意义的。
+
+两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于机器的负载：同一个引擎在其中一个上读出 8345 到 8478 条，在另一个上读出 8022 到 8355 条，而且较短那一次的发现集合是较长那一次的子集。这两行只能当量级读，不能当精确数字读。
 
 | 语言 | CVE | 文件数 | 数据流发现 | 规则 |
 |---|---|---|---|---|
@@ -212,9 +208,9 @@
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8381 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51058 | 1 | 8345 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8329 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-56519 | 1 | 8221 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |

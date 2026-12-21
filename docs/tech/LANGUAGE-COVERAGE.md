@@ -18,14 +18,14 @@ The bench reads the scan's findings and the scan's own report of what it could n
 |---|---|---|---|---|---|
 | Java | 30 | 0 | 0 | 0 | 30 |
 | Kotlin | 30 | 0 | 0 | 0 | 30 |
-| Scala | 29 | 1 | 0 | 0 | 30 |
+| Scala | 30 | 0 | 0 | 0 | 30 |
 | Python | 28 | 0 | 2 | 0 | 30 |
 | PHP | 28 | 0 | 2 | 0 | 30 |
 | TypeScript | 29 | 0 | 1 | 0 | 30 |
 | JavaScript | 29 | 0 | 1 | 0 | 30 |
 | ArkTS | 29 | 0 | 1 | 0 | 30 |
-| Go | 27 | 1 | 2 | 0 | 30 |
-| C# | 27 | 1 | 2 | 0 | 30 |
+| Go | 28 | 0 | 2 | 0 | 30 |
+| C# | 28 | 0 | 2 | 0 | 30 |
 
 ## Language by language
 
@@ -45,12 +45,9 @@ No gap: every case of this language reached its expected rule.
 
 ### Scala
 
-29 of 30 cases hit, 1 missed, 0 not applicable, 0 not analysed.
+30 of 30 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
-Gaps:
-
-- **c30** (the tainted value is written to a field of a field) -- the field initialiser is a function of its own, and the constructor calls it without the object: the write it makes lands on no object, so the field the read goes through has no identity, and the two ends of the path are two different fields
-  - the TAC dump of the file beside the Java one, whose initialiser the compiler puts INSIDE the constructor: the two dumps have the same shape, and the Java one finds the field
+No gap: every case of this language reached its expected rule.
 
 ### Python
 
@@ -84,21 +81,15 @@ No gap: every case of this language reached its expected rule.
 
 ### Go
 
-27 of 30 cases hit, 1 missed, 2 not applicable, 0 not analysed.
+28 of 30 cases hit, 0 missed, 2 not applicable, 0 not analysed.
 
-Gaps:
-
-- **c30** (the tainted value is written to a field of a field) -- the field of the struct is a VALUE and not a reference: there is no object behind it, so the location the write names and the location the read names cannot be the same one
-  - the TAC dump of the file beside the Java one: the two dumps have the same shape, and the Java one finds the field
+No gap: every case of this language reached its expected rule.
 
 ### C#
 
-27 of 30 cases hit, 1 missed, 2 not applicable, 0 not analysed.
+28 of 30 cases hit, 0 missed, 2 not applicable, 0 not analysed.
 
-Gaps:
-
-- **c30** (the tainted value is written to a field of a field) -- the side car does not lower the constructors, so the object the inner field holds is never allocated: the receiver of the write has no identity, and the two ends of the path are two different fields
-  - the TAC dump of the file beside the Java one: the two dumps have the same shape, and the Java one finds the field
+No gap: every case of this language reached its expected rule.
 
 ## Entries in the sink catalogue that no file reaches
 
@@ -154,10 +145,15 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **Kotlin** (c26) -- the tainted value is put in a container and read back out of it
   - the Kotlin standard library is MERGED into the packaged archive, so it is not on the classpath as a jar of its own and the session cannot resolve it. The library is taken OUT of the archive that carries it, together with the module metadata that says which packages it declares -- the session learns what a library provides from that metadata, so a copy of the classes alone is a library it can see and cannot read
   - the thirty case corpus of the ten languages: kotlin's c26 went from no finding to `dfa-taint-command-injection`, and the other two hundred and ninety-nine cells came out the same
+- **Scala, Go, C#** (c30) -- the tainted value is written to a field of a field
+  - a location inside an object is named by the PATH THAT REACHES IT: the base object's own path, then the field. The receiver of a field access is usually the result of ANOTHER field read, and whether that value has an object identity depends on whether anything ever WROTE the field -- and in these three languages the write happens where the engine cannot see it: the value is a struct field rather than a reference, the constructor's initialiser runs without the object, and the side car does not lower the constructor at all. So the intermediate field had no identity, the location had no name, and the write and the read landed in two different slots. The base path does not need that identity: it says WHICH object holds the field, and that is what the location is. The object's own path still wins when the solver knows it -- one location must have ONE name, or a program that names it two ways loses the match it just gained
+  - the thirty case corpus of the ten languages: scala's, go's and csharp's c30 went from no finding to `dfa-taint-command-injection`, and the other two hundred and ninety-seven cells came out the same
 
 ## Real-world samples
 
 Each sample is the upstream file as it was BEFORE the fix commit that closed the CVE, so the weakness is present in the file the analysis read. The table says what the engine reported on it. The samples are scanned ONE AT A TIME: scanning a whole language directory at once reports nothing for some languages, while the same files scanned individually do report findings, so the per-sample numbers are the ones that mean something.
+
+Two of the PHP samples are 900 KB files that run into the engine's per-function time budget, so their counts depend on the machine's load: the same engine reads between 8345 and 8478 findings on one of them and between 8022 and 8355 on the other, and the finding SET of the shorter run is a subset of the longer one's. Read those two rows as a magnitude, not as an exact count.
 
 | language | CVE | files | data-flow findings | rules |
 |---|---|---|---|---|
@@ -212,9 +208,9 @@ Each sample is the upstream file as it was BEFORE the fix commit that closed the
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8381 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51058 | 1 | 8345 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8329 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-56519 | 1 | 8221 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |

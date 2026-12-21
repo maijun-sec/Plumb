@@ -52,36 +52,13 @@ CASES_ROWS = load_cases()
 # guess, and a guess in a coverage report is worse than a gap.
 #
 # The matrix behind these rows is the thirty case corpus of the ten languages:
-# three hundred cells, of which two hundred and eighty-six reach their
-# expected rule, three miss it, and eleven do not apply to the language they
+# three hundred cells, of which two hundred and eighty-nine reach their
+# expected rule, none misses it, and eleven do not apply to the language they
 # are in.  These three numbers are the totals of the last measurement -- the
 # `hits`, `misses` and `na` counts of every language in the summary the
 # coverage bench wrote -- so they move when the corpus or the engine moves.
 GAPS = [
     # (language, case, shape, root cause, evidence)
-    (["scala"], "c30",
-     "the tainted value is written to a field of a field",
-     "the field initialiser is a function of its own, and the constructor "
-     "calls it without the object: the write it makes lands on no object, so "
-     "the field the read goes through has no identity, and the two ends of "
-     "the path are two different fields",
-     "the TAC dump of the file beside the Java one, whose initialiser the "
-     "compiler puts INSIDE the constructor: the two dumps have the same "
-     "shape, and the Java one finds the field"),
-    (["go"], "c30",
-     "the tainted value is written to a field of a field",
-     "the field of the struct is a VALUE and not a reference: there is no "
-     "object behind it, so the location the write names and the location the "
-     "read names cannot be the same one",
-     "the TAC dump of the file beside the Java one: the two dumps have the "
-     "same shape, and the Java one finds the field"),
-    (["csharp"], "c30",
-     "the tainted value is written to a field of a field",
-     "the side car does not lower the constructors, so the object the inner "
-     "field holds is never allocated: the receiver of the write has no "
-     "identity, and the two ends of the path are two different fields",
-     "the TAC dump of the file beside the Java one: the two dumps have the "
-     "same shape, and the Java one finds the field"),
 ]
 
 # The gaps that were closed, with the measurement behind each one.  A closed
@@ -188,6 +165,24 @@ FIXED = [
      "the thirty case corpus of the ten languages: kotlin's c26 went from no "
      "finding to `dfa-taint-command-injection`, and the other two hundred and "
      "ninety-nine cells came out the same"),
+    (["scala", "go", "csharp"], "c30",
+     "the tainted value is written to a field of a field",
+     "a location inside an object is named by the PATH THAT REACHES IT: the base "
+     "object's own path, then the field. The receiver of a field access is "
+     "usually the result of ANOTHER field read, and whether that value has an "
+     "object identity depends on whether anything ever WROTE the field -- and in "
+     "these three languages the write happens where the engine cannot see it: the "
+     "value is a struct field rather than a reference, the constructor's "
+     "initialiser runs without the object, and the side car does not lower the "
+     "constructor at all. So the intermediate field had no identity, the location "
+     "had no name, and the write and the read landed in two different slots. The "
+     "base path does not need that identity: it says WHICH object holds the "
+     "field, and that is what the location is. The object's own path still wins "
+     "when the solver knows it -- one location must have ONE name, or a program "
+     "that names it two ways loses the match it just gained",
+     "the thirty case corpus of the ten languages: scala's, go's and csharp's c30 "
+     "went from no finding to `dfa-taint-command-injection`, and the other two "
+     "hundred and ninety-seven cells came out the same"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -1042,7 +1037,14 @@ EN = {
                  "scanning a whole language directory at once reports nothing "
                  "for some languages, while the same files scanned "
                  "individually do report findings, so the per-sample numbers "
-                 "are the ones that mean something."),
+                 "are the ones that mean something.\n\n"
+                 "Two of the PHP samples are 900 KB files that run into the "
+                 "engine's per-function time budget, so their counts depend on "
+                 "the machine's load: the same engine reads between 8345 and "
+                 "8478 findings on one of them and between 8022 and 8355 on the "
+                 "other, and the finding SET of the shorter run is a subset of "
+                 "the longer one's. Read those two rows as a magnitude, not as "
+                 "an exact count."),
     "cve_header": ["language", "CVE", "files", "data-flow findings", "rules"],
     "cve_crashed": "the scan crashed",
     "cve_timed_out": "the scan timed out",
@@ -1182,7 +1184,11 @@ ZH = {
     "cve_note": ("每个样本都是上游文件在修复该 CVE 的提交**之前**的样子，所以弱点就在分析读的"
                  "那个文件里。表格写的是引擎在它上面说了什么。样本是**一个一个扫**的："
                  "整个语言目录一次性扫，某些语言一条发现都读不出来，而同样的文件逐个扫就有"
-                 "发现——所以只有逐样本的读数是有意义的。"),
+                 "发现——所以只有逐样本的读数是有意义的。\n\n"
+                 "两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于"
+                 "机器的负载：同一个引擎在其中一个上读出 8345 到 8478 条，在另一个上读出 8022 到 "
+                 "8355 条，而且较短那一次的发现集合是较长那一次的子集。这两行只能当量级读，不能当"
+                 "精确数字读。"),
     "cve_header": ["语言", "CVE", "文件数", "数据流发现", "规则"],
     "cve_crashed": "扫描崩了",
     "cve_timed_out": "扫描超时",

@@ -28,6 +28,8 @@ import java.util.Set;
 import org.plumb.dfa.points.AbstractObject;
 import org.plumb.dfa.points.PointsToSolver;
 import org.plumb.tac.ir.TacAccessPath;
+import org.plumb.tac.ir.TacFunction;
+import org.plumb.tac.ir.TacInstruction;
 import org.plumb.tac.ir.TacOperand;
 
 /**
@@ -46,17 +48,28 @@ import org.plumb.tac.ir.TacOperand;
  * class. A variable name cannot do this, because the same variable name is reused for different
  * objects across a function, and a different variable name may hold the same object.
  *
- * <p><b>What happens when the receiver's object is unknown.</b> The builder returns an EMPTY list,
- * and the caller keeps the coarse, name-keyed behaviour. That is the conservative direction: a
- * coarse key can over-report (two objects share a slot), while a missing path can under-report (the
- * location is not tracked at all). When the engine cannot prove which object a receiver holds,
- * over-reporting is the safer of the two.
+ * <p><b>What happens when the receiver's object is unknown.</b> The builder asks for the receiver's
+ * BASE PATH instead: the path that reaches the receiver, which for a receiver that is the result of
+ * another field read is the base object's path extended by that field. When even that is unknown --
+ * the receiver is a parameter, or a temporary with no recorded definition -- the builder returns an
+ * EMPTY list, and the caller keeps the coarse, name-keyed behaviour. That is the conservative
+ * direction: a coarse key can over-report (two objects share a slot), while a missing path can
+ * under-report (the location is not tracked at all). When the engine cannot prove which object a
+ * receiver holds, over-reporting is the safer of the two.
  *
  * <p><b>Why the result may hold several paths.</b> A receiver may point at more than one object,
  * and then the field is a field of each of them. All of those locations can carry the taint, so all
  * of them have to be recorded.
  */
 public final class AccessPathBuilder {
+
+  /**
+   * How many field steps a base path may have.
+   *
+   * <p>The chain is finite in practice -- a field of a field of a field -- and the bound keeps the
+   * walk from running away on a program that reuses a name in a cycle.
+   */
+  private static final int MAX_BASE_DEPTH = 16;
 
   private AccessPathBuilder() {}
 
@@ -71,10 +84,96 @@ public final class AccessPathBuilder {
    */
   public static List<TacAccessPath> fieldPaths(
       PointsToSolver solver, String signature, TacOperand receiver, String fieldName) {
+    return fieldPaths(solver, signature, receiver, fieldName, null, null);
+  }
+
+  /**
+   * The access paths of {@code receiver.fieldName}, one per location the receiver reaches.
+   *
+   * <p><b>Why the base path exists.</b> The receiver of a field access is often not a variable the
+   * solver knows an object for: it is the RESULT of another field read. In {@code outer.inner.cmd}
+   * the receiver of {@code .cmd} is whatever {@code outer.inner} produced, and whether that value
+   * has an object identity depends on whether something ever WROTE the field -- and in three of the
+   * languages the write happens where the engine cannot see it: the value is a struct field rather
+   * than a reference, the constructor's initialiser runs without the object, or the side car does
+   * not lower the constructor at all.
+   *
+   * <p>So the receiver's own object is often unknown, and the location then has no name: the write
+   * lands in one slot and the read looks in another, and the value written is never read back.
+   *
+   * <p>The base path is the answer that does not need the missing identity. A location inside an
+   * object is named by the path that reaches it: the base object's own path, then the field. The
+   * intermediate field's VALUE is irrelevant to that name -- what matters is WHICH object holds the
+   * field, and the base path says exactly that. The write and the read then name one location even
+   * though neither of them could say which object the intermediate value is.
+   *
+   * <p><b>Why the object's own path wins.</b> When the receiver's object IS known, the path rooted
+   * at that object is the more precise answer, and it is the one the engine used before the base
+   * path existed. The base path is the fallback, not a replacement: one location must have ONE
+   * name, and a program that names the same location two ways would lose the match it just gained.
+   *
+   * @param solver the points-to solver; {@code null} means "no object information"
+   * @param signature the enclosing function's signature
+   * @param receiver the variable holding the object
+   * @param fieldName the field being accessed
+   * @param fn the enclosing function, used to find where the receiver was defined; {@code null}
+   *     means "no definition is known" and the base path is not attempted
+   * @param use the instruction that reads or writes the field, used to pick the definition that
+   *     precedes it; {@code null} means "the last definition in the function"
+   * @return the paths, or an empty list when the receiver's location is not known
+   */
+  public static List<TacAccessPath> fieldPaths(
+      PointsToSolver solver,
+      String signature,
+      TacOperand receiver,
+      String fieldName,
+      TacFunction fn,
+      TacInstruction use) {
     if (solver == null || signature == null || fieldName == null || fieldName.isEmpty()) {
       return List.of();
     }
     if (!(receiver instanceof TacOperand.TacVar recv)) {
+      return List.of();
+    }
+    Set<TacAccessPath> paths = new LinkedHashSet<>();
+    for (TacAccessPath base : basePaths(solver, signature, recv, fn, use, 0)) {
+      paths.add(base.withField(fieldName));
+    }
+    return new ArrayList<>(paths);
+  }
+
+  /**
+   * The path that reaches a value, before the last selector is applied.
+   *
+   * <p>Two answers, in this order:
+   *
+   * <ol>
+   *   <li>the receiver's own OBJECT, when the solver knows one -- the path is rooted at the
+   *       object's allocation identity, which is the most precise name a location can have;
+   *   <li>the receiver's BASE PATH, when the receiver is the result of a field read: the base's own
+   *       path, extended by the field that was read.
+   * </ol>
+   *
+   * <p>Neither answer is a guess: the first is a fact the solver holds, and the second is a fact
+   * the IR states. A receiver that is neither -- a parameter, a temporary with no recorded
+   * definition -- has no path, and the caller falls back to the coarse, name-keyed behaviour.
+   *
+   * @param solver the points-to solver
+   * @param signature the enclosing function's signature
+   * @param recv the receiver
+   * @param fn the enclosing function, or {@code null}
+   * @param use the instruction the receiver is read at, or {@code null}
+   * @param depth how many field steps the base path already has
+   * @return the base paths, empty when the receiver's location is not known
+   */
+  private static List<TacAccessPath> basePaths(
+      PointsToSolver solver,
+      String signature,
+      TacOperand.TacVar recv,
+      TacFunction fn,
+      TacInstruction use,
+      int depth) {
+    if (depth > MAX_BASE_DEPTH) {
       return List.of();
     }
     Set<AbstractObject.Obj> objects;
@@ -85,22 +184,104 @@ public final class AccessPathBuilder {
       // falls back to the coarse, name-keyed behaviour.
       return List.of();
     }
-    if (objects == null || objects.isEmpty()) {
+    Set<TacAccessPath> paths = new LinkedHashSet<>();
+    if (objects != null) {
+      for (AbstractObject.Obj o : objects) {
+        if (o == null) continue;
+        String root;
+        try {
+          root = o.label();
+        } catch (RuntimeException e) {
+          continue;
+        }
+        if (root == null || root.isEmpty()) continue;
+        paths.add(TacAccessPath.root(root));
+      }
+    }
+    if (!paths.isEmpty()) {
+      return new ArrayList<>(paths);
+    }
+    // The receiver holds no object the solver knows. It may still be the result of a field
+    // read, and then the location it names is the base's location plus that field.
+    TacInstruction definition = fieldReadDefining(fn, recv.name(), use);
+    if (definition == null) {
       return List.of();
     }
-    Set<TacAccessPath> paths = new LinkedHashSet<>();
-    for (AbstractObject.Obj o : objects) {
-      if (o == null) continue;
-      String root;
-      try {
-        root = o.label();
-      } catch (RuntimeException e) {
-        continue;
-      }
-      if (root == null || root.isEmpty()) continue;
-      paths.add(TacAccessPath.root(root).withField(fieldName));
+    if (!(definition.lhs1 instanceof TacOperand.TacVar base)) {
+      return List.of();
+    }
+    if (definition.fieldName == null || definition.fieldName.isEmpty()) {
+      return List.of();
+    }
+    for (TacAccessPath path : basePaths(solver, signature, base, fn, definition, depth + 1)) {
+      paths.add(path.withField(definition.fieldName));
     }
     return new ArrayList<>(paths);
+  }
+
+  /**
+   * The field read that defined a variable, as the use of that variable sees it.
+   *
+   * <p><b>Why the definition that PRECEDES the use.</b> A variable can be assigned more than once,
+   * and the value a use sees is the one the last assignment before it produced. Taking the last
+   * definition in the whole function would name the wrong value when the assignment comes after the
+   * use.
+   *
+   * <p><b>Why a parameter is never a definition.</b> A parameter's value comes from the caller, so
+   * the function that reads it cannot say which object it holds -- that is the caller's fact. A
+   * local that happens to share a parameter's name is a different variable, and the parameter's
+   * name wins: a wrong base path would name a location the program never writes.
+   *
+   * @param fn the enclosing function, or {@code null}
+   * @param name the variable's name
+   * @param use the instruction the variable is read at, or {@code null} for "the last one"
+   * @return the defining field read, or {@code null} when there is none
+   */
+  private static TacInstruction fieldReadDefining(TacFunction fn, String name, TacInstruction use) {
+    if (fn == null || name == null || name.isEmpty()) {
+      return null;
+    }
+    for (TacOperand.TacVar param : fn.params()) {
+      if (param != null && name.equals(param.name())) {
+        return null;
+      }
+    }
+    List<TacInstruction> instructions = fn.instructions();
+    int limit = use == null ? instructions.size() : indexOf(instructions, use);
+    TacInstruction found = null;
+    for (int i = 0; i < limit; i++) {
+      TacInstruction ins = instructions.get(i);
+      if (ins == null || ins.kind != TacInstruction.Kind.FIELDLOAD) {
+        continue;
+      }
+      if (!(ins.dest instanceof TacOperand.TacVar dest)) {
+        continue;
+      }
+      if (!name.equals(dest.name())) {
+        continue;
+      }
+      found = ins;
+    }
+    return found;
+  }
+
+  /**
+   * The index of an instruction in a function, by identity.
+   *
+   * <p>Identity, not equality: two instructions that read alike are two instructions, and the one
+   * that comes first is the one the walk has to stop at.
+   *
+   * @param instructions the function's instructions
+   * @param use the instruction to find
+   * @return its index, or the number of instructions when it is not among them
+   */
+  private static int indexOf(List<TacInstruction> instructions, TacInstruction use) {
+    for (int i = 0; i < instructions.size(); i++) {
+      if (instructions.get(i) == use) {
+        return i;
+      }
+    }
+    return instructions.size();
   }
 
   /**

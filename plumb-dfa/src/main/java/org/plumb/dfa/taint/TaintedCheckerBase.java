@@ -5724,7 +5724,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null) return;
     List<org.plumb.tac.ir.TacAccessPath> paths;
     try {
-      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, ins.fieldName);
+      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, ins.fieldName, fn, ins);
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return;
@@ -5771,7 +5771,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null || recv == null || fn == null) return;
     List<org.plumb.tac.ir.TacAccessPath> paths;
     try {
-      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, fieldName);
+      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, fieldName, fn, null);
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return;
@@ -5942,7 +5942,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null) return;
     List<org.plumb.tac.ir.TacAccessPath> paths;
     try {
-      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, ins.fieldName);
+      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, ins.fieldName, fn, ins);
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return;
@@ -5998,7 +5998,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null) return null;
     List<org.plumb.tac.ir.TacAccessPath> paths;
     try {
-      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, ins.fieldName);
+      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, ins.fieldName, fn, ins);
     } catch (RuntimeException e) {
       return null;
     }
@@ -10126,7 +10126,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null) return;
     List<org.plumb.tac.ir.TacAccessPath> paths;
     try {
-      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), arg, fop.fieldName());
+      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), arg, fop.fieldName(), fn, ins);
     } catch (RuntimeException e) {
       return;
     }
