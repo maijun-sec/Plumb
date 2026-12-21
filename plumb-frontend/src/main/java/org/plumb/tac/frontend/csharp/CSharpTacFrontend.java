@@ -229,7 +229,6 @@ public final class CSharpTacFrontend implements TacFrontend, AutoCloseable {
       if (!projectOpen) {
         return new ParseResult(List.of(), problems, defaultPrecision());
       }
-      reportMissingCompilationInputs(path, problems);
 
       Json.JsonObject response =
           request("translate", request -> request.put("path", pathKey(path)));
@@ -266,6 +265,26 @@ public final class CSharpTacFrontend implements TacFrontend, AutoCloseable {
       // a file whose functions were all SOURCE_DEGRADED as SOURCE_FULL -- the file
       // looked complete, and it was not.
       IrPrecision precision = TacFunction.aggregatePrecision(defaultPrecision(), functions);
+      // The PROJECT-WIDE caveat, reported now that the file has been read, and
+      // only for a file that carries code.
+      //
+      // WHY ONLY FOR A FILE WITH CODE. The caveat is about the PROJECT's
+      // compilation inputs, not about this file: it says that a function behind
+      // a conditional compilation block may be missing. A file with no function
+      // at all -- an enum, an interface, a file of constants -- has nothing
+      // that a missing block could hide, so the caveat has nothing to say
+      // about it.
+      //
+      // WHY IT MATTERS WHERE IT IS REPORTED. The scan reports a file as "could
+      // not be parsed and was not analysed" when the front end produced no
+      // function AND reported a problem. The caveat was reported against every
+      // file, so an enum was called unparsable -- and it was not: the sidecar
+      // read it, and it simply has no code. The scan's note was false, and a
+      // reading that counted it as a coverage hole pointed at a file that has
+      // no hole in it.
+      if (!functions.isEmpty()) {
+        reportMissingCompilationInputs(path, problems);
+      }
       // The PROGRAM-LEVEL drops: the losses that belong to the whole program
       // rather than to one function. They arrive BESIDE the functions, not
       // inside one of them, and no function owns them.
