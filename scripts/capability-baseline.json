@@ -2969,7 +2969,7 @@
     "command.sinks": [
       "^(?:node:)?child_process\\.(execSync|execFileSync|spawnSync|execFile|exec|spawn|fork)\\b(/\\d+)?",
       "^(System\\.Management\\.ManagementObject|System\\.Management\\.ManagementClass)\\.InvokeMethod(/\\d+)?",
-      "^(exec|execSync|execFileSync|spawnSync)(/\\d+)?",
+      "^(exec|execSync|execFileSync|spawnSync)\\b(/\\d+)?",
       "^(java\\.io\\.OutputStream|java\\.io\\.Writer)\\.(write|append)(/\\d+)?",
       "^(java\\.lang\\.Runtime|java\\.lang\\.System)\\.(load|loadLibrary)(/\\d+)?",
       "^(javax|jakarta)\\.activation\\.MailcapCommandMap\\.(addMailcap|\\<init\\>)(/\\d+)?",

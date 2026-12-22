@@ -1416,6 +1416,12 @@
                              allocation identity rather than a variable name. -->
                         <include>org/plumb/dfa/taint/AccessPathTaintStoreTest.java</include>
                         <include>org/plumb/dfa/taint/AccessPathBuilderTest.java</include>
+                        <!-- A location inside an object is named by the path that REACHES it:
+                             the base object's own path, then the fields. The intermediate
+                             value's identity is not needed for that, and when the engine
+                             cannot name the receiver the base path is what keeps the write and
+                             the read on ONE location. -->
+                        <include>org/plumb/dfa/taint/AccessPathBasePathTest.java</include>
                         <!-- The keyed namespace: a script language's property is
                              a KEY, not a field, so two objects of one class
                              hold two entries of one map. The engine has to
