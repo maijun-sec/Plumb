@@ -398,6 +398,14 @@ fun run(pattern: String) {
     pattern.toRegex()
 }
 """)],
+    "c36": [("C36PathSink.kt", """package cases
+
+import java.io.File
+
+fun run(file: File) {
+    file.readText()
+}
+""")],
 }
 
 SCALA = {
@@ -837,6 +845,14 @@ object C34FormatString {
 object C35RegexSink {
   def run(pattern: String): Unit = {
     java.util.regex.Pattern.compile(pattern)
+  }
+}
+""")],
+    "c36": [("C36PathSink.scala", """package cases
+
+object C36PathSink {
+  def run(path: String): Unit = {
+    new java.io.File(path)
   }
 }
 """)],

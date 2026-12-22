@@ -1294,6 +1294,7 @@
                              second argument. -->
                         <include>org/plumb/dfa/config/SinkPatternWordBoundaryTest.java</include>
                         <include>org/plumb/dfa/config/KotlinRegexReceiverPositionTest.java</include>
+                        <include>org/plumb/dfa/config/KotlinFileReadReceiverPositionTest.java</include>
                         <!-- A sink pattern can name SEVERAL argument positions as
                              carrying the taint; the old one-index model dropped
                              one of them silently. -->

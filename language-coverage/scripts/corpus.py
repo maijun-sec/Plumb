@@ -24,6 +24,8 @@ LOG = ["dfa-taint-log-injection", "dfa-taint-log-injection-family"]
 FORMAT = "dfa-taint-format-string"
 # The regex family: the tainted value is the PATTERN.
 REGEX = "dfa-taint-regex-injection"
+# The file-path family: the tainted value is the PATH.
+PATH = "dfa-taint-path-traversal"
 
 BASE = {
     "c01": COMMAND, "c02": COMMAND, "c03": COMMAND, "c04": COMMAND, "c05": COMMAND,
@@ -35,6 +37,7 @@ BASE = {
     "c25": COMMAND,
     "c26": COMMAND, "c27": COMMAND, "c28": COMMAND, "c29": COMMAND,
     "c30": COMMAND, "c31": COMMAND, "c33": LOG, "c34": FORMAT, "c35": REGEX,
+    "c36": PATH,
 }
 
 

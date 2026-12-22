@@ -341,6 +341,12 @@ export function run(template: string): void {
   new RegExp(pattern);
 }
 """)],
+    "c36": [("c36_path_sink", """import * as fs from "fs";
+
+export function run(path: string): void {
+  fs.readFileSync(path);
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

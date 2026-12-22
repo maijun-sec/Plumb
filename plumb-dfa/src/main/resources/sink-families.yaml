@@ -3232,7 +3232,7 @@ families:
         - pattern: '^kotlin\.io\.(resolveSibling|resolve)(/\d+)?'
           arg_index: 1
         - pattern: '^kotlin\.io\.read(Bytes|Text)(/\d+)?'
-          arg_index: 0
+          arg_index: -2
         - pattern: '^kotlin\.io\.copyTo(/\d+)?'
           arg_index: [0, 1]
       scala:
@@ -3736,7 +3736,7 @@ families:
           arg_index: 1
       kotlin:
         - pattern: '^kotlin\.io\.read(Bytes|Text)(/\d+)?'
-          arg_index: 0
+          arg_index: -2
       scala:
         - pattern: '^akka\.http\.(java|scala)dsl\.model\.Uri\.(create|copy|apply|effectiveHttpRequestUri|from|normalizeScheme|resolve|withScheme)(/\d+)?'
           arg_index: 0

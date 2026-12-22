@@ -345,6 +345,11 @@ def run(message):
 def run(pattern):
     re.compile(pattern)
 """)],
+    "c36": [("c36_path_sink.py", """import shutil
+
+def run(path):
+    shutil.copyfile(path, "dst")
+""")],
 }
 
 

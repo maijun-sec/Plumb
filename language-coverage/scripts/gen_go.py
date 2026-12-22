@@ -470,6 +470,14 @@ func run(pattern string) {
 	regexp.MustCompile(pattern)
 }
 """)],
+    "c36": [("c36_path_sink.go", """package cases
+
+import "os"
+
+func run(path string) {
+	os.ReadFile(path)
+}
+""")],
 }
 
 

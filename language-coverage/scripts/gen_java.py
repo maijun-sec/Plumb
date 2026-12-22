@@ -454,6 +454,16 @@ public class C35RegexSink {
     }
 }
 """)],
+    "c36": [("C36PathSink.java", """package cases;
+
+import java.io.File;
+
+public class C36PathSink {
+    public static void run(String path) {
+        new File(path);
+    }
+}
+""")],
 }
 
 

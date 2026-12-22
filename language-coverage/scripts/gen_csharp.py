@@ -657,6 +657,19 @@ namespace Cases
     }
 }
 """)],
+    "c36": [("C36PathSink.cs", """using System.IO;
+
+namespace Cases
+{
+    public static class C36PathSink
+    {
+        public static void Run(string path)
+        {
+            File.ReadAllText(path);
+        }
+    }
+}
+""")],
 }
 
 

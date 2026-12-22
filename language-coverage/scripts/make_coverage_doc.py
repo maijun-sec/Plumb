@@ -51,8 +51,8 @@ CASES_ROWS = load_cases()
 # separated the cause from the symptom; a row without a probe would be a
 # guess, and a guess in a coverage report is worse than a gap.
 #
-# The matrix behind these rows is the thirty-four case corpus of the ten
-# languages: three hundred and forty cells, of which three hundred and thirty-four reach their expected rule,
+# The matrix behind these rows is the thirty-five case corpus of the ten
+# languages: three hundred and fifty cells, of which three hundred and forty-four reach their expected rule,
 # none miss it, and six do not apply to the language it is in.  These
 # three numbers are the totals of the last measurement -- the `hits`, `misses`
 # and `na` counts of every language in the summary the coverage bench wrote --
@@ -327,6 +327,26 @@ FIXED = [
      "hundred and thirty-nine cells came out the same.  The five Kotlin CVE "
      "samples hold no regex at all, so the CVE reading cannot move on this "
      "shape and did not: the shape this round fixed is not in the corpus"),
+    (["kotlin"], "c36",
+     "the tainted value reaches the file-path sink",
+     "the Kotlin file API is called ON the file: `readText()` and "
+     "`readBytes()` are extension functions, so the source passes them no "
+     "argument at all, and the file -- the path the caller chose -- is the "
+     "RECEIVER.  The catalogue claimed argument 0, -- the first user "
+     "argument -- and a call that passes no user argument has none: the "
+     "position pointed past the end of the argument list, so the sink was "
+     "structurally unreachable.  The rule was registered, and the coverage "
+     "report claimed the CWE was handled.  The TAC keeps the receiver in the "
+     "first slot of a CALL and the user arguments after it, so the position "
+     "that holds the file is the receiver -- the same sentinel the catalogue "
+     "already uses for the sinks whose weakness is the object the call is "
+     "made on",
+     "the thirty-five case corpus of the ten languages: kotlin's c36 went "
+     "from no finding to `dfa-taint-path-traversal`, and the other three "
+     "hundred and forty-nine cells came out the same.  The other nine "
+     "languages already had a reachable path sink -- their APIs take the "
+     "path as an argument -- so their cells did not move: the capability "
+     "was there, the matrix just had not measured it"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -1128,7 +1148,7 @@ EN = {
               "here was measured; the cases, the probes and the CVE samples "
               "are listed with the measurement that produced the number."),
     "how_title": "## How the measurement is made",
-    "how": ("The corpus is thirty-four cases per language, one file per case, "
+    "how": ("The corpus is thirty-five cases per language, one file per case, "
             "all of them in one directory: a parameter reaches a sink, a "
             "helper in another file reaches a sink, a field written by a "
             "setter reaches a sink, a tainted value is replaced by a clean "
@@ -1249,7 +1269,7 @@ EN = {
     ],
     "gaplist_title": "## The gap list, and what closed each one",
     "gaplist_note": ("The sections above say what each language does with the "
-                     "thirty-four shapes. This section is the other half of "
+                     "thirty-five shapes. This section is the other half of "
                      "that measurement: everything the analysis could not do "
                      "at the time of the measurement, each item with the "
                      "measurement that found it and what closed it.\n\n"
@@ -1292,7 +1312,7 @@ EN = {
                          "which is where the worklist of the engine itself is."),
     "repro_title": "## Reproducing the measurement",
     "repro": ("The corpus and the bench live in `language-coverage/`: "
-              "`cases/<language>/` holds the thirty-four cases and the "
+              "`cases/<language>/` holds the thirty-five cases and the "
               "manifest that says which rule each case expects, "
               "`scripts/bench.py` runs the scan and prints the matrix, "
               "`scripts/make_coverage_doc.py` writes this document and its "

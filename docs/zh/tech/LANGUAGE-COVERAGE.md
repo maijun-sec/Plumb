@@ -18,16 +18,16 @@
 
 | 语言 | 命中 | 漏报 | 不适用 | 没分析 | 用例数 |
 |---|---|---|---|---|---|
-| Java | 34 | 0 | 0 | 0 | 34 |
-| Kotlin | 34 | 0 | 0 | 0 | 34 |
-| Scala | 34 | 0 | 0 | 0 | 34 |
-| Python | 33 | 0 | 1 | 0 | 34 |
-| PHP | 33 | 0 | 1 | 0 | 34 |
-| TypeScript | 33 | 0 | 1 | 0 | 34 |
-| JavaScript | 33 | 0 | 1 | 0 | 34 |
-| ArkTS | 33 | 0 | 1 | 0 | 34 |
-| Go | 33 | 0 | 1 | 0 | 34 |
-| C# | 34 | 0 | 0 | 0 | 34 |
+| Java | 35 | 0 | 0 | 0 | 35 |
+| Kotlin | 35 | 0 | 0 | 0 | 35 |
+| Scala | 35 | 0 | 0 | 0 | 35 |
+| Python | 34 | 0 | 1 | 0 | 35 |
+| PHP | 34 | 0 | 1 | 0 | 35 |
+| TypeScript | 34 | 0 | 1 | 0 | 35 |
+| JavaScript | 34 | 0 | 1 | 0 | 35 |
+| ArkTS | 34 | 0 | 1 | 0 | 35 |
+| Go | 34 | 0 | 1 | 0 | 35 |
+| C# | 35 | 0 | 0 | 0 | 35 |
 
 ## 逐语言
 
@@ -35,61 +35,61 @@
 
 ### Java
 
-34/34 例命中，0 例漏报，0 例不适用，0 例没分析。
+35/35 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Kotlin
 
-34/34 例命中，0 例漏报，0 例不适用，0 例没分析。
+35/35 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Scala
 
-34/34 例命中，0 例漏报，0 例不适用，0 例没分析。
+35/35 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Python
 
-33/34 例命中，0 例漏报，1 例不适用，0 例没分析。
+34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### PHP
 
-33/34 例命中，0 例漏报，1 例不适用，0 例没分析。
+34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### TypeScript
 
-33/34 例命中，0 例漏报，1 例不适用，0 例没分析。
+34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### JavaScript
 
-33/34 例命中，0 例漏报，1 例不适用，0 例没分析。
+34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### ArkTS
 
-33/34 例命中，0 例漏报，1 例不适用，0 例没分析。
+34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Go
 
-33/34 例命中，0 例漏报，1 例不适用，0 例没分析。
+34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### C#
 
-34/34 例命中，0 例漏报，0 例不适用，0 例没分析。
+35/35 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
@@ -180,6 +180,9 @@
 - **Kotlin** (c35) -- the tainted value reaches the regex sink
   - the pattern of a Kotlin regex is the string the call is made on: `toRegex()` is an EXTENSION function, so the source passes it no argument at all.  The catalogue's Kotlin entry claimed argument 0 -- the first user argument -- and a call that passes no user argument has none, so the position pointed past the end of the argument list and the sink was structurally unreachable: the rule was registered, and the coverage report claimed the CWE was handled.  The TAC keeps the receiver in the first slot and the user arguments after it, so the position that holds the pattern is the receiver
   - the thirty-four case corpus of the ten languages: kotlin's c35 went from no finding to `dfa-taint-regex-injection`, and the other three hundred and thirty-nine cells came out the same.  The five Kotlin CVE samples hold no regex at all, so the CVE reading cannot move on this shape and did not: the shape this round fixed is not in the corpus
+- **Kotlin** (c36) -- the tainted value reaches the file-path sink
+  - the Kotlin file API is called ON the file: `readText()` and `readBytes()` are extension functions, so the source passes them no argument at all, and the file -- the path the caller chose -- is the RECEIVER.  The catalogue claimed argument 0, -- the first user argument -- and a call that passes no user argument has none: the position pointed past the end of the argument list, so the sink was structurally unreachable.  The rule was registered, and the coverage report claimed the CWE was handled.  The TAC keeps the receiver in the first slot of a CALL and the user arguments after it, so the position that holds the file is the receiver -- the same sentinel the catalogue already uses for the sinks whose weakness is the object the call is made on
+  - the thirty-five case corpus of the ten languages: kotlin's c36 went from no finding to `dfa-taint-path-traversal`, and the other three hundred and forty-nine cells came out the same.  The other nine languages already had a reachable path sink -- their APIs take the path as an argument -- so their cells did not move: the capability was there, the matrix just had not measured it
 
 ## 真实样本
 

@@ -326,6 +326,11 @@ function run($pattern) {
     preg_match($pattern, "x");
 }
 """)],
+    "c36": [("c36_path_sink.php", """<?php
+function run($path) {
+    file_get_contents($path);
+}
+""")],
 }
 
 
