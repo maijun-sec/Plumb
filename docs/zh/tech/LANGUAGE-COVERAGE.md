@@ -21,7 +21,7 @@
 | 语言 | 命中 | 漏报 | 不适用 | 没分析 | 用例数 |
 |---|---|---|---|---|---|
 | Java | 38 | 0 | 1 | 0 | 39 |
-| Kotlin | 38 | 1 | 0 | 0 | 39 |
+| Kotlin | 39 | 0 | 0 | 0 | 39 |
 | Scala | 39 | 0 | 0 | 0 | 39 |
 | Python | 38 | 0 | 1 | 0 | 39 |
 | PHP | 38 | 0 | 1 | 0 | 39 |
@@ -43,12 +43,9 @@
 
 ### Kotlin
 
-38/39 例命中，1 例漏报，0 例不适用，0 例没分析。
+39/39 例命中，0 例漏报，0 例不适用，0 例没分析。
 
-缺口：
-
-- **c40** (the tainted value is the parameter of a closure the program returns) -- return 位置的 lambda 没有被降低，于是闭包自己的形参从来不是任何东西的形参，污点没有可以开始的地方。脚本侧车答得出这种形状，而它住在 Kotlin 前端里，不在侧车里。
-  - 十语言探针集：同一种形状在 java、scala、csharp、python、php、go、TypeScript、JavaScript 与 ArkTS 里都报出来，在 kotlin 里这个用例仍然是漏报。它记成漏报而不记成不适用：这种形状是该语言有的。
+无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Scala
 
@@ -203,6 +200,9 @@
 - **TypeScript, JavaScript, ArkTS** (c40) -- the tainted value is the parameter of a closure the program returns
   - a function literal in a RETURN position was not lowered at all.  The side cars lower a function literal in three positions -- bound to a variable, passed as a call argument, and called at once -- and a returned literal was in none of them, so it fell through to the generic branch: "a function used as a value has no TAC lowering".  The value became unknown and the BODY was not lowered, so every sink inside it was a sink nobody saw -- and a closure the program returns is the shape a framework calls: its parameter IS the request.  The returned literal is now lifted into a function of its own, with the convention the other two positions use: the values it captures are its leading parameters.  The VALUE the caller receives stays unknown -- the TAC has no closure value -- and the drop says so
   - the thirty-nine case corpus of the ten languages: ts's, js's and arkts's c40 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-seven cells came out the same.  The six languages whose catalogue already reached the shape -- java, scala, python, php, go and csharp -- did not move: the capability was there, the matrix just had not measured it.  Kotlin did not move either, and the reading says why: its front end lifts a lambda that is bound to a variable and one that is passed as an argument, but not one that is RETURNED.  The real-world samples moved: the twenty-eight script language samples of the CVEs of the last two years went from 1938 findings to 1970, and the IPX sample (CVE-2025-54387) went from one finding to six -- among them the path traversal its own CVE is, at the line that reads the file.  The weakness matrix moved with it: 85 samples, 40 measured, 20 hit (was 18), 20 gap (was 22), and the CWE-22 class from 3 hits and 8 gaps to 5 hits and 6 gaps
+- **Kotlin** (c40) -- the tainted value is the parameter of a closure the program returns
+  - a closure the program RETURNS was lowered into a function of its own, but two things kept the closure's own parameter from being a source.  The first was the call that stands for the closure's CREATION: it passed a null placeholder for the closure's own parameters, and the engine read the placeholder as a value it could prove clean -- so every call site of that parameter "passed something clean", the parameter was not a source, and the sink inside the closure was never reached.  The call now passes the values the closure CAPTURED and nothing else: the closure's own parameters are bound where the closure is CALLED, and a parameter nobody binds is a source.  The second was the parameter's TYPE: a lambda's parameter usually carries no type of its own, and without the type the call inside the body does not resolve, so the sink was not even NAMED.  The type now comes from the EXPECTED type of the lambda -- the function type it is returned as
+  - the thirty-nine case corpus of the ten languages: kotlin's c40 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-nine cells came out the same.  A thirteen-variant probe set measured the shape directly: the returned closure with an inferred and with a declared parameter type both went from silent to reported, and the guards -- a closure CALLED with a literal, a closure that captures a clean value -- stayed silent.  A second probe set asked what the engine's new rule does to the calls that pass FEWER arguments than the callee declares -- a default parameter, a varargs call, an overload set, a null argument: all six came out the same on both sides.  The real-world samples did not move: the five Kotlin samples of the CVEs of the last two years read 126 findings before the change and 126 after it, with the same rules in each sample -- the shape this round fixed is not in them.  The NEIGHBOURING shape is still open: a lambda bound to a local variable, whose parameter type the compiler has to infer -- that is L23
 
 ## 真实样本
 
@@ -482,7 +482,7 @@
 
 这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是不报。**目录缺口**是：该语言在目录里根本没有这条缺陷类的规则，所以文件读得再好规则也不会触发。**语料缺口**是测量本身的洞：样本或用例没有表达出那个形状，补上它改的是数字而不是引擎。三者里最糟的是前端根本读不了的文件——那个文件什么都不贡献，看起来却像是干净的。
 
-还没关掉的：L20, L21。不在下面那份顺序里的条目，就是还没有哪一轮关掉的缺口。
+还没关掉的：L21, L23。不在下面那份顺序里的条目，就是还没有哪一轮关掉的缺口。
 
 ### 清单
 
@@ -507,9 +507,10 @@
 | **L17** | 前端 | Scala | 编译器的类型检查报了错，于是负责降级这个文件的相位在有错时不运行 | 那个文件一个函数都不贡献，扫描把它报成「未分析」 | 一个带六个类型错误的文件的探针：改之前零个函数，改之后四十八个 |
 | **L18** | 前端 | C# | 文件的代码整个待在条件编译区域后面，而工程的预处理符号是未知的，于是那个区域根本没有被编译 | 那个文件不贡献任何函数，扫描把它报成「未分析」——而且编译器一个错都没报 | 一个真实样本：`Signature.cs` 整个在 `#if IS_SIGNING_SUPPORTED` 里面，而没被激活的区域不算错误，所以没有任何东西说这个文件没被读 |
 | **L19** | 前端 | Kotlin | 前端把属性的注解写进了一个不允许写的 map 里，抛出来的异常把整个文件一起带走了 | 那个文件不贡献任何函数，扫描把它报成「未分析」 | 一个真实样本与那个异常的栈：访问器构造器往一个不可变的 map 里写，而兜底分支把它已经读到的东西全丢了 |
-| **L20** | 前端 | Kotlin | return 位置的 lambda 没有被降低 | 闭包自己的形参不是污点源，于是污点根本没有开始 | 那个用例与十语言探针集：同一种形状在 java、scala、csharp、python、php、go、TypeScript、JavaScript 与 ArkTS 里都报出来 |
+| **L20** | 前端 | Kotlin | 被程序返回的闭包被降低了，但闭包自己的形参被「创建它的那次调用」判成干净，而闭包体里的 sink 连名字都没有 | 闭包自己的形参不是污点源，于是污点根本没有开始 | 那个用例与十语言探针集：同一种形状在 java、scala、csharp、python、php、go、TypeScript、JavaScript 与 ArkTS 里都报出来。探针集说清了它丢在哪里，而且是一处两件事：代表闭包「创建」的那次调用为闭包自己的形参传了一个 null 占位——引擎把它读成了可以证明干净的值——而形参的类型是未知的，于是闭包体里的调用解析不了，sink 连名字都没有 |
 | **L21** | 前端 | Scala | 一个工程里两个擦除签名相同的 lambda | 后一个顶掉了前一个，前一个文件丢掉了它那个 sink 本该报出的发现 | 语料发现的：加上 c40 用例——第二个类型是 `String => Unit` 的 lambda——之后，c21 用例的 command-injection 发现消失了。同一个文件把类型写成 `String => java.io.File` 时 c21 不受影响，所以决定它的是类型；现在那个用例声明 sink 真正的类型 |
 | **L22** | 前端 | PHP | 两个文件里同一种形状的两个闭包互相顶掉了 | 前一个文件丢掉了它那个 sink 本该报出的发现，而且没有任何东西说明那个文件是干净的，而不是空的 | 语料发现的：加上 c40 用例——一个被程序返回的闭包——之后，c21 用例的 command-injection 发现消失了。探针集量出了是什么决定它：两个文件各带一个闭包，前一个文件静默，后一个在报。不是匿名性——把闭包绑到变量上什么也不改变——也不是变量的名字：两个绑到不同名字的变量上的闭包照样撞。决定它的是签名，而签名里没有文件 |
+| **L23** | 前端 | Kotlin | 绑到局部变量上的 lambda 没有自己的形参类型 | 形参类型是未知的，于是取它的调用解析不了，闭包体里的 sink 连名字都没有，那个回调什么也不报 | 十三变体探针集：同一个 lambda 把形参类型写出来就报出来，把类型交给编译器推断就静默。期望类型在这里帮不上忙，而这正是它是另一种形状的原因：局部变量的类型是从 lambda 推断出来的，没有哪个上下文说出形参是什么 |
 
 ### 关闭的顺序
 
@@ -542,7 +543,7 @@
 
 #### 然后关掉的 —— 某种形状什么也不报
 
-九条。文件读了，规则没报，所以本该有的发现不见了，而扫描看起来一切正常。这一梯队内部，把便宜的目录条目排在前面，把需要新机制的形状排在后面。
+十条。文件读了，规则没报，所以本该有的发现不见了，而扫描看起来一切正常。这一梯队内部，把便宜的目录条目排在前面，把需要新机制的形状排在后面。
 
 - **L11** -- 环境变量污点源没有 Scala 文件能命中的形状
   - 三个领域用例没有污点可带，于是那条分支本身从未被测到
@@ -571,6 +572,9 @@
 - **L22** -- 两个文件里同一种形状的两个闭包互相顶掉了
   - 前一个文件丢掉了它那个 sink 本该报出的发现，而且没有任何东西说明那个文件是干净的，而不是空的
   - 是什么关掉了它： PHP 侧车把被提升的闭包按它所在的模块命名，于是这个名字在工程里唯一：`Translator.lowerClosure` 拼出这个限定名，模块是它的第一部分。TypeScript、ArkTS、Python 与 Go 侧车已经这么做了
+- **L20** -- 被程序返回的闭包被降低了，但闭包自己的形参被「创建它的那次调用」判成干净，而闭包体里的 sink 连名字都没有
+  - 闭包自己的形参不是污点源，于是污点根本没有开始
+  - 是什么关掉了它： Kotlin 前端把闭包自己的形参绑定在闭包被调用的地方，而代表闭包「创建」的那次调用只传闭包捕获的值。引擎把「带一个空接收者槽、且实参少于被调方形参」的调用读成「只绑定前导实参」：没有被绑定的形参没有判决，而没有判决的形参就是源。形参的类型取自 lambda 的期望类型——`session.getExpectedType`——于是闭包体里的调用能解析，sink 也被命名
 
 #### 最后关掉的 —— 精度，以及目录的语言偏斜
 

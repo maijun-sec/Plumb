@@ -54,7 +54,7 @@ CASES_ROWS = load_cases()
 #
 # The matrix behind these rows is the thirty-nine case corpus of the ten
 # languages: three hundred and ninety cells, of which three hundred and
-# eighty-two reach their expected rule, one misses it, and seven do not
+# eighty-three reach their expected rule, none misses it, and seven do not
 # apply to the language it is in.  These
 # three numbers are the totals of the last measurement -- the `hits`, `misses`
 # and `na` counts of every language in the summary the coverage bench wrote --
@@ -70,41 +70,10 @@ CASES_ROWS = load_cases()
 # shape is the language's, and the entry for it is missing there.  That is a
 # catalogue gap, and it is a different thing from the analysis gap the
 # construction case was.
-GAPS = [
-    # One entry per cell the matrix still misses.  A miss without a cause is
-    # a gap nobody can close, so every entry names the thing that has to
-    # change and the measurement that found it.
-    #
-    # The cause and the evidence carry both wordings: the per-language section
-    # is written twice, and a gap that reads in one language only is a gap the
-    # other reader cannot act on.
-    {
-        "languages": ("kotlin",),
-        "case": "c40",
-        "shape": "the tainted value is the parameter of a closure the program returns",
-        "cause": {
-            "en": ("a lambda in a return position was not lowered, so the "
-                   "closure's own parameter was never a parameter of anything "
-                   "and the taint had no place to start.  It is the shape the "
-                   "script side cars answer, and it lives in the Kotlin front "
-                   "end instead of a side car."),
-            "zh": ("return 位置的 lambda 没有被降低，于是闭包自己的形参从来不是"
-                   "任何东西的形参，污点没有可以开始的地方。脚本侧车答得出这种"
-                   "形状，而它住在 Kotlin 前端里，不在侧车里。"),
-        },
-        "evidence": {
-            "en": ("the ten-language probe set: the same shape is reported in "
-                   "java, scala, csharp, python, php, go, TypeScript, "
-                   "JavaScript and ArkTS, and in kotlin the case is still a "
-                   "miss.  It is recorded as a miss and not as "
-                   "not-applicable: the shape is the language's."),
-            "zh": ("十语言探针集：同一种形状在 java、scala、csharp、python、php、"
-                   "go、TypeScript、JavaScript 与 ArkTS 里都报出来，在 kotlin 里"
-                   "这个用例仍然是漏报。它记成漏报而不记成不适用：这种形状是该"
-                   "语言有的。"),
-        },
-    },
-]
+# The list is EMPTY: every cell of the corpus now reaches its expected rule.
+# The shapes that used to be missing are in FIXED below, each with the
+# measurement that closed it.
+GAPS = []
 
 # The gaps that were closed, with the measurement behind each one.  A closed
 # gap is worth recording: it says what the shape looked like before, and it
@@ -513,6 +482,37 @@ FIXED = [
      "line that reads the file.  The weakness matrix moved with it: 85 "
      "samples, 40 measured, 20 hit (was 18), 20 gap (was 22), and the CWE-22 "
      "class from 3 hits and 8 gaps to 5 hits and 6 gaps"),
+    (["kotlin"], "c40",
+     "the tainted value is the parameter of a closure the program returns",
+     "a closure the program RETURNS was lowered into a function of its own, but "
+     "two things kept the closure's own parameter from being a source.  The "
+     "first was the call that stands for the closure's CREATION: it passed a "
+     "null placeholder for the closure's own parameters, and the engine read "
+     "the placeholder as a value it could prove clean -- so every call site of "
+     "that parameter \"passed something clean\", the parameter was not a source, "
+     "and the sink inside the closure was never reached.  The call now passes "
+     "the values the closure CAPTURED and nothing else: the closure's own "
+     "parameters are bound where the closure is CALLED, and a parameter nobody "
+     "binds is a source.  The second was the parameter's TYPE: a lambda's "
+     "parameter usually carries no type of its own, and without the type the "
+     "call inside the body does not resolve, so the sink was not even NAMED.  "
+     "The type now comes from the EXPECTED type of the lambda -- the function "
+     "type it is returned as",
+     "the thirty-nine case corpus of the ten languages: kotlin's c40 went from "
+     "no finding to `dfa-taint-command-injection`, and the other three hundred "
+     "and eighty-nine cells came out the same.  A thirteen-variant probe set "
+     "measured the shape directly: the returned closure with an inferred and "
+     "with a declared parameter type both went from silent to reported, and the "
+     "guards -- a closure CALLED with a literal, a closure that captures a "
+     "clean value -- stayed silent.  A second probe set asked what the engine's "
+     "new rule does to the calls that pass FEWER arguments than the callee "
+     "declares -- a default parameter, a varargs call, an overload set, a null "
+     "argument: all six came out the same on both sides.  The real-world "
+     "samples did not move: the five Kotlin samples of the CVEs of the last two "
+     "years read 126 findings before the change and 126 after it, with the same "
+     "rules in each sample -- the shape this round fixed is not in them.  The "
+     "NEIGHBOURING shape is still open: a lambda bound to a local variable, "
+     "whose parameter type the compiler has to infer -- that is L23"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -817,16 +817,29 @@ GAPLIST = [
         "id": "L20",
         "layer": "front end",
         "where": "Kotlin",
-        "en": ("a lambda in a return position was not lowered",
+        "en": ("a closure the program RETURNS was lowered, but its own parameter "
+               "was proved clean by the call that creates it, and the sink "
+               "inside it was not even named",
                "the closure's own parameter was not a taint source, so the "
                "tainted value never started",
                "the case and the ten-language probe set: the same shape is "
                "reported in java, scala, csharp, python, php, go, "
-               "TypeScript, JavaScript and ArkTS"),
-        "zh": ("return 位置的 lambda 没有被降低",
+               "TypeScript, JavaScript and ArkTS.  The probe set said WHERE it "
+               "was lost, and it was two things at once: the call that stands "
+               "for the closure's creation passed a null placeholder for the "
+               "closure's own parameters -- which the engine read as a value it "
+               "could prove clean -- and the parameter's type was unknown, so "
+               "the call inside the body did not resolve and the sink was "
+               "never named"),
+        "zh": ("被程序返回的闭包被降低了，但闭包自己的形参被「创建它的那次调用」判成"
+               "干净，而闭包体里的 sink 连名字都没有",
                "闭包自己的形参不是污点源，于是污点根本没有开始",
                "那个用例与十语言探针集：同一种形状在 java、scala、csharp、"
-               "python、php、go、TypeScript、JavaScript 与 ArkTS 里都报出来"),
+               "python、php、go、TypeScript、JavaScript 与 ArkTS 里都报出来。"
+               "探针集说清了它丢在哪里，而且是一处两件事：代表闭包「创建」的那次"
+               "调用为闭包自己的形参传了一个 null 占位——引擎把它读成了可以证明"
+               "干净的值——而形参的类型是未知的，于是闭包体里的调用解析不了，sink "
+               "连名字都没有"),
     },
     {
         "id": "L21",
@@ -874,6 +887,29 @@ GAPLIST = [
                "把闭包绑到变量上什么也不改变——也不是变量的名字：两个绑到不同名字"
                "的变量上的闭包照样撞。决定它的是签名，而签名里没有文件"),
     },
+    {
+        "id": "L23",
+        "layer": "front end",
+        "where": "Kotlin",
+        "en": ("a lambda bound to a LOCAL VARIABLE has no type for its own "
+               "parameters",
+               "the parameter's type is unknown, so the call that takes it does "
+               "not resolve, the sink inside the body is not even named, and "
+               "the callback reports nothing at all",
+               "the thirteen-variant probe set: the same lambda with its "
+               "parameter's type spelled out is reported, and the one that "
+               "leaves the type to the compiler is silent.  The EXPECTED type "
+               "cannot help here, and that is what makes it a different shape: "
+               "a local variable's type is inferred FROM the lambda, so no "
+               "context says what the parameter is"),
+        "zh": ("绑到局部变量上的 lambda 没有自己的形参类型",
+               "形参类型是未知的，于是取它的调用解析不了，闭包体里的 sink 连名字都"
+               "没有，那个回调什么也不报",
+               "十三变体探针集：同一个 lambda 把形参类型写出来就报出来，把类型交给"
+               "编译器推断就静默。期望类型在这里帮不上忙，而这正是它是另一种形状的"
+               "原因：局部变量的类型是从 lambda 推断出来的，没有哪个上下文说出形参"
+               "是什么"),
+    },
 ]
 
 
@@ -913,15 +949,15 @@ PRIORITIES = [
     {
         "en_title": "#### Closed third -- a shape reported nothing",
         "zh_title": "#### 然后关掉的 —— 某种形状什么也不报",
-        "en_note": ("Nine items. The file was read and the rule did not fire, "
+        "en_note": ("Ten items. The file was read and the rule did not fire, "
                     "so the finding that should exist was missing while the "
                     "scan looked healthy. The order inside the tier puts the "
                     "cheap catalogue entry first and the shapes that needed a "
                     "new mechanism last."),
-        "zh_note": ("九条。文件读了，规则没报，所以本该有的发现不见了，而扫描看起来"
+        "zh_note": ("十条。文件读了，规则没报，所以本该有的发现不见了，而扫描看起来"
                     "一切正常。这一梯队内部，把便宜的目录条目排在前面，把需要新机制的"
                     "形状排在后面。"),
-        "ids": ["L11", "L5", "L7", "L6", "L8", "L9", "L10", "L12", "L22"],
+        "ids": ["L11", "L5", "L7", "L6", "L8", "L9", "L10", "L12", "L22", "L20"],
     },
     {
         "en_title": "#### Closed last -- precision, and the catalogue's language "
@@ -1138,6 +1174,22 @@ FIX = {
         "属性的注解改走构造器，而不是写进一个已经建好的函数；那个决定丢弃文件的"
         "地方现在返回已经读到的东西，并把这次丢失记成一条程序作用域的 drop",
     ),
+    "L20": (
+        "the Kotlin front end binds the closure's OWN parameters where the "
+        "closure is CALLED, and the call that stands for the closure's CREATION "
+        "passes the values the closure captured and nothing else.  The engine "
+        "reads a call that carries an empty receiver slot and passes fewer "
+        "arguments than the callee declares as a call that binds only its "
+        "leading arguments: the parameters it does not bind get no verdict, and "
+        "a parameter with no verdict is a source.  The parameter's TYPE comes "
+        "from the expected type of the lambda -- `session.getExpectedType` -- so "
+        "the call inside the body resolves and the sink is named",
+        "Kotlin 前端把闭包自己的形参绑定在闭包被调用的地方，而代表闭包「创建」的"
+        "那次调用只传闭包捕获的值。引擎把「带一个空接收者槽、且实参少于被调方形参」"
+        "的调用读成「只绑定前导实参」：没有被绑定的形参没有判决，而没有判决的形参"
+        "就是源。形参的类型取自 lambda 的期望类型——`session.getExpectedType`——"
+        "于是闭包体里的调用能解析，sink 也被命名",
+    ),
     "L22": (
         "the PHP side car names a lifted closure after the MODULE it lives "
         "in, so the name is unique in the program: `Translator.lowerClosure` "
@@ -1183,6 +1235,7 @@ WHERE_ZH = {
     "L20": "Kotlin",
     "L21": "Scala",
     "L22": "PHP",
+    "L23": "Kotlin",
 }
 
 

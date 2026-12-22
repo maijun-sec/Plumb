@@ -1646,12 +1646,25 @@ final class KotlinTacTranslator {
       params.add(param);
       paramTypes.add(type.displayName());
     }
-    for (org.jetbrains.kotlin.psi.KtParameter parameter : declared) {
+    List<TacType> expectedTypes = expectedParameterTypesOf(lambda);
+    for (int i = 0; i < declared.size(); i++) {
+      org.jetbrains.kotlin.psi.KtParameter parameter = declared.get(i);
       String name = parameter.getName();
       if (name == null || name.isEmpty()) {
         name = "arg" + params.size();
       }
       TacType type = declaredTypeOf(parameter.getTypeReference());
+      if (type.kind() == TacType.Kind.UNKNOWN && i < expectedTypes.size()) {
+        // The parameter has no type of its own: the EXPECTED type of the lambda says what it
+        // is. `fun make(): (String) -> Unit = { cmd -> ... }` -- the lambda's parameter IS a
+        // String, and the compiler knows it from the type the lambda is returned as. Without
+        // that type the parameter is unknown, the call inside the body does not resolve, the
+        // sink in the body is not even NAMED, and the closure reports nothing at all.
+        TacType expected = expectedTypes.get(i);
+        if (expected != null && expected.kind() != TacType.Kind.UNKNOWN) {
+          type = expected;
+        }
+      }
       params.add(new TacOperand.TacVar(name, type, false));
       paramTypes.add(type.displayName());
     }
@@ -1734,16 +1747,19 @@ final class KotlinTacTranslator {
         lambda, new LambdaBinding(name, params.size(), List.copyOf(captures), declared.size()));
 
     // The call site. The receiver slot holds nothing -- a lambda has no receiver -- and the
-    // closure's own parameters are not bound at the point the closure is CREATED: they are
+    // closure's OWN parameters are not bound at the point the closure is CREATED: they are
     // bound where it is CALLED, and that call is not modelled here.
+    //
+    // So the call passes the CAPTURED values and nothing else. A placeholder for the closure's
+    // own parameters would be a lie the engine reads as a fact: a null argument is a value the
+    // analysis can prove clean, so the closure's parameter would be proved clean at every call
+    // site, would not be a source, and the sink inside the closure would report nothing -- even
+    // for a closure nobody calls, whose parameter is the only thing that reaches the sink.
     List<TacOperand> args = new ArrayList<>();
     args.add(TacOperand.Const.ofNull());
     for (String capture : captures) {
       TacOperand value = locals.get(capture);
       args.add(value == null ? TacOperand.Const.ofNull() : value);
-    }
-    for (int i = 0; i < declared.size(); i++) {
-      args.add(TacOperand.Const.ofNull());
     }
     TacOperand dest = builder.newTemp(TacType.UNKNOWN);
     builder.emit(
@@ -1755,6 +1771,36 @@ final class KotlinTacTranslator {
             .column(columnOf(lambda))
             .build());
     return dest;
+  }
+
+  /**
+   * The types the EXPECTED type of a lambda gives its own parameters.
+   *
+   * <p><b>Why the expected type.</b> A lambda's parameters usually carry no type of their own: the
+   * type comes from the context the lambda is used in -- the function type it is returned as
+   * ({@code fun make(): (String) -> Unit}), or the interface it is converted to. The compiler reads
+   * the parameter's type from that context, and so does this front end.
+   *
+   * <p><b>What the type is worth.</b> A parameter of an unknown type is not just an imprecise
+   * value: the call that takes it does not resolve, so the sink it reaches is not even named, and
+   * the analysis reports nothing. The type is what turns the sink back on.
+   *
+   * @param lambda the lambda
+   * @return the parameter types, in order; empty when the expected type is not a function type
+   */
+  private List<TacType> expectedParameterTypesOf(KtLambdaExpression lambda) {
+    List<TacType> out = new ArrayList<>();
+    try {
+      KaType expected = session.getExpectedType(lambda);
+      if (expected instanceof org.jetbrains.kotlin.analysis.api.types.KaFunctionType fn) {
+        for (KaType parameter : fn.getParameterTypes()) {
+          out.add(types.map(parameter));
+        }
+      }
+    } catch (RuntimeException | LinkageError ex) {
+      // The expected type could not be resolved: the parameters keep the types they declare.
+    }
+    return out;
   }
 
   /**

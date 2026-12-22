@@ -21,7 +21,7 @@ The alias case (c39) is not applicable in Java: the shape is a binding that name
 | language | hits | missed | n/a | not analysed | cases |
 |---|---|---|---|---|---|
 | Java | 38 | 0 | 1 | 0 | 39 |
-| Kotlin | 38 | 1 | 0 | 0 | 39 |
+| Kotlin | 39 | 0 | 0 | 0 | 39 |
 | Scala | 39 | 0 | 0 | 0 | 39 |
 | Python | 38 | 0 | 1 | 0 | 39 |
 | PHP | 38 | 0 | 1 | 0 | 39 |
@@ -43,12 +43,9 @@ No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-38 of 39 cases hit, 1 missed, 0 not applicable, 0 not analysed.
+39 of 39 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
-Gaps:
-
-- **c40** (the tainted value is the parameter of a closure the program returns) -- a lambda in a return position was not lowered, so the closure's own parameter was never a parameter of anything and the taint had no place to start.  It is the shape the script side cars answer, and it lives in the Kotlin front end instead of a side car.
-  - the ten-language probe set: the same shape is reported in java, scala, csharp, python, php, go, TypeScript, JavaScript and ArkTS, and in kotlin the case is still a miss.  It is recorded as a miss and not as not-applicable: the shape is the language's.
+No gap: every case of this language reached its expected rule.
 
 ### Scala
 
@@ -203,6 +200,9 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **TypeScript, JavaScript, ArkTS** (c40) -- the tainted value is the parameter of a closure the program returns
   - a function literal in a RETURN position was not lowered at all.  The side cars lower a function literal in three positions -- bound to a variable, passed as a call argument, and called at once -- and a returned literal was in none of them, so it fell through to the generic branch: "a function used as a value has no TAC lowering".  The value became unknown and the BODY was not lowered, so every sink inside it was a sink nobody saw -- and a closure the program returns is the shape a framework calls: its parameter IS the request.  The returned literal is now lifted into a function of its own, with the convention the other two positions use: the values it captures are its leading parameters.  The VALUE the caller receives stays unknown -- the TAC has no closure value -- and the drop says so
   - the thirty-nine case corpus of the ten languages: ts's, js's and arkts's c40 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-seven cells came out the same.  The six languages whose catalogue already reached the shape -- java, scala, python, php, go and csharp -- did not move: the capability was there, the matrix just had not measured it.  Kotlin did not move either, and the reading says why: its front end lifts a lambda that is bound to a variable and one that is passed as an argument, but not one that is RETURNED.  The real-world samples moved: the twenty-eight script language samples of the CVEs of the last two years went from 1938 findings to 1970, and the IPX sample (CVE-2025-54387) went from one finding to six -- among them the path traversal its own CVE is, at the line that reads the file.  The weakness matrix moved with it: 85 samples, 40 measured, 20 hit (was 18), 20 gap (was 22), and the CWE-22 class from 3 hits and 8 gaps to 5 hits and 6 gaps
+- **Kotlin** (c40) -- the tainted value is the parameter of a closure the program returns
+  - a closure the program RETURNS was lowered into a function of its own, but two things kept the closure's own parameter from being a source.  The first was the call that stands for the closure's CREATION: it passed a null placeholder for the closure's own parameters, and the engine read the placeholder as a value it could prove clean -- so every call site of that parameter "passed something clean", the parameter was not a source, and the sink inside the closure was never reached.  The call now passes the values the closure CAPTURED and nothing else: the closure's own parameters are bound where the closure is CALLED, and a parameter nobody binds is a source.  The second was the parameter's TYPE: a lambda's parameter usually carries no type of its own, and without the type the call inside the body does not resolve, so the sink was not even NAMED.  The type now comes from the EXPECTED type of the lambda -- the function type it is returned as
+  - the thirty-nine case corpus of the ten languages: kotlin's c40 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-nine cells came out the same.  A thirteen-variant probe set measured the shape directly: the returned closure with an inferred and with a declared parameter type both went from silent to reported, and the guards -- a closure CALLED with a literal, a closure that captures a clean value -- stayed silent.  A second probe set asked what the engine's new rule does to the calls that pass FEWER arguments than the callee declares -- a default parameter, a varargs call, an overload set, a null argument: all six came out the same on both sides.  The real-world samples did not move: the five Kotlin samples of the CVEs of the last two years read 126 findings before the change and 126 after it, with the same rules in each sample -- the shape this round fixed is not in them.  The NEIGHBOURING shape is still open: a lambda bound to a local variable, whose parameter type the compiler has to infer -- that is L23
 
 ## Real-world samples
 
@@ -482,7 +482,7 @@ The sections above say what each language does with the thirty-nine shapes. This
 
 Three kinds are kept apart on purpose. An **analysis gap** is a shape the analysis reads and still reports nothing for. A **catalogue gap** is a defect class the catalogue has no rule for in that language, so the rule cannot fire however well the file is read. A **corpus gap** is a hole in what was measured: the sample or the case does not express the shape, and closing it changes the numbers rather than the engine. The worst of the three is a file the front end could not read at all, because that file contributes nothing and looks clean.
 
-Still open: L20, L21. An entry that is not in the order below is a gap no round has closed yet.
+Still open: L21, L23. An entry that is not in the order below is a gap no round has closed yet.
 
 ### The list
 
@@ -507,9 +507,10 @@ Still open: L20, L21. An entry that is not in the order below is a gap no round 
 | **L17** | front end | Scala | the compiler's type checker reported an error, and the phase that lowers the file does not run when there are errors | the file contributed no function at all, and the scan reported it as not analysed | a probe on a file with six type errors: zero functions before, forty-eight after |
 | **L18** | front end | C# | the file's code sits behind a conditional-compilation region, and the project's preprocessor symbols are unknown, so the region is never compiled | the file contributed no function, and the scan reported it as not analysed -- although the compiler reported no error at all | a real sample: `Signature.cs` is entirely inside `#if IS_SIGNING_SUPPORTED`, and an inactive region is not a mistake, so nothing says the file was not read |
 | **L19** | front end | Kotlin | the front end put a property's annotations into a map it is not allowed to write to, and the exception that raised took the whole file with it | the file contributed no function, and the scan reported it as not analysed | a real sample and the exception's stack: the accessor builder writes into an unmodifiable map, and the catch-all threw away everything it had read |
-| **L20** | front end | Kotlin | a lambda in a return position was not lowered | the closure's own parameter was not a taint source, so the tainted value never started | the case and the ten-language probe set: the same shape is reported in java, scala, csharp, python, php, go, TypeScript, JavaScript and ArkTS |
+| **L20** | front end | Kotlin | a closure the program RETURNS was lowered, but its own parameter was proved clean by the call that creates it, and the sink inside it was not even named | the closure's own parameter was not a taint source, so the tainted value never started | the case and the ten-language probe set: the same shape is reported in java, scala, csharp, python, php, go, TypeScript, JavaScript and ArkTS.  The probe set said WHERE it was lost, and it was two things at once: the call that stands for the closure's creation passed a null placeholder for the closure's own parameters -- which the engine read as a value it could prove clean -- and the parameter's type was unknown, so the call inside the body did not resolve and the sink was never named |
 | **L21** | front end | Scala | two lambdas with the same erased signature in one project | the later one took the earlier one's place, and the earlier file lost the finding its sink had produced | the corpus found it: adding the c40 case -- a second lambda whose type is `String => Unit` -- made the c21 case's command-injection finding disappear.  The same file with the type `String => java.io.File` left c21 alone, so the type is what decides it, and the case now declares the type the sink really has |
 | **L22** | front end | PHP | two closures of the same shape in two files took each other's place | the earlier file lost the finding its sink had produced, and nothing said that the file was clean rather than empty | the corpus found it: adding the c40 case -- a closure the program RETURNS -- made the c21 case's command-injection finding disappear.  A probe set measured what decides it: two files with one closure each, and the FIRST file went silent while the second reported.  It is not the anonymity -- binding the closure to a variable changes nothing -- and not the variable's name: two closures bound to variables with different names collide the same way.  What decides it is the signature, and the signature did not carry the file |
+| **L23** | front end | Kotlin | a lambda bound to a LOCAL VARIABLE has no type for its own parameters | the parameter's type is unknown, so the call that takes it does not resolve, the sink inside the body is not even named, and the callback reports nothing at all | the thirteen-variant probe set: the same lambda with its parameter's type spelled out is reported, and the one that leaves the type to the compiler is silent.  The EXPECTED type cannot help here, and that is what makes it a different shape: a local variable's type is inferred FROM the lambda, so no context says what the parameter is |
 
 ### The order they were closed in
 
@@ -542,7 +543,7 @@ Four items, and they were first because a file the front end dropped contributes
 
 #### Closed third -- a shape reported nothing
 
-Nine items. The file was read and the rule did not fire, so the finding that should exist was missing while the scan looked healthy. The order inside the tier puts the cheap catalogue entry first and the shapes that needed a new mechanism last.
+Ten items. The file was read and the rule did not fire, so the finding that should exist was missing while the scan looked healthy. The order inside the tier puts the cheap catalogue entry first and the shapes that needed a new mechanism last.
 
 - **L11** -- the environment taint source had no shape a Scala file reaches
   - three domain cases had no taint to carry, so the branch itself was never tested
@@ -571,6 +572,9 @@ Nine items. The file was read and the rule did not fire, so the finding that sho
 - **L22** -- two closures of the same shape in two files took each other's place
   - the earlier file lost the finding its sink had produced, and nothing said that the file was clean rather than empty
   - what closed it: the PHP side car names a lifted closure after the MODULE it lives in, so the name is unique in the program: `Translator.lowerClosure` builds the qualified name, and the module is its first part.  The TypeScript, ArkTS, Python and Go side cars already do this
+- **L20** -- a closure the program RETURNS was lowered, but its own parameter was proved clean by the call that creates it, and the sink inside it was not even named
+  - the closure's own parameter was not a taint source, so the tainted value never started
+  - what closed it: the Kotlin front end binds the closure's OWN parameters where the closure is CALLED, and the call that stands for the closure's CREATION passes the values the closure captured and nothing else.  The engine reads a call that carries an empty receiver slot and passes fewer arguments than the callee declares as a call that binds only its leading arguments: the parameters it does not bind get no verdict, and a parameter with no verdict is a source.  The parameter's TYPE comes from the expected type of the lambda -- `session.getExpectedType` -- so the call inside the body resolves and the sink is named
 
 #### Closed last -- precision, and the catalogue's language skew
 

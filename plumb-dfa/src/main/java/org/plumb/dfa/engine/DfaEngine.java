@@ -1658,6 +1658,23 @@ public final class DfaEngine {
           int firstArg;
           if (args.size() == callee.params().size() + 1) {
             firstArg = 1; // a receiver slot is present
+          } else if (hasEmptyReceiverSlot(args)) {
+            // The call carries an EMPTY receiver slot -- a null constant -- and passes FEWER
+            // arguments than the callee declares. The slot is there, so the leading arguments
+            // bind the leading parameters, and the parameters the call does not bind are left
+            // unbound: a call that does not bind a parameter says NOTHING about it, and says
+            // nothing is not "clean".
+            //
+            // This is what makes a closure's own parameters sources. The call that stands for
+            // the closure's CREATION binds the values the closure captured and nothing else --
+            // the closure's own parameters are bound where the closure is CALLED. So a closure
+            // nobody calls keeps its parameters unbound, and a parameter nobody binds is a
+            // source: the trust boundary really is there.
+            //
+            // The bound parameters are the ones the caller passed, so a closure that IS called
+            // with a value the analysis can prove clean still proves its parameter clean, and
+            // the call that creates it does not take that verdict away.
+            firstArg = 1;
           } else if (args.size() == callee.params().size() && qualifierOf(call.calleeSig) == null) {
             firstArg = 0; // no receiver slot: the call names no class at all
           } else {
@@ -2542,6 +2559,33 @@ public final class DfaEngine {
     if (parts == null) return null;
     // Everything BEFORE the last dot is the owner; the last segment is the method.
     return parts.owner().isEmpty() ? null : parts.owner();
+  }
+
+  /**
+   * Whether a call's first operand is an EMPTY receiver slot.
+   *
+   * <p><b>What an empty receiver slot is.</b> The IR's convention is that {@code args[0]} is always
+   * the receiver slot: an instance call puts the receiver there, and a call that has no receiver
+   * puts nothing there. "Nothing" is a null constant -- the IR's marker for a slot that holds no
+   * value.
+   *
+   * <p><b>Why the engine has to look.</b> The number of operands alone cannot say whether the slot
+   * is there: a call that passes one argument fewer than the callee declares looks the same whether
+   * the slot is there or not. A null constant in the first operand says it IS there, so the
+   * arguments that follow it bind the leading parameters -- and the parameters the call does not
+   * bind are left unbound.
+   *
+   * @param args the call's operands
+   * @return whether the first operand is an empty receiver slot
+   */
+  private static boolean hasEmptyReceiverSlot(List<org.plumb.tac.ir.TacOperand> args) {
+    if (args == null || args.isEmpty()) {
+      return false;
+    }
+    if (!(args.get(0) instanceof org.plumb.tac.ir.TacOperand.Const constant)) {
+      return false;
+    }
+    return constant.kind() == org.plumb.tac.ir.TacOperand.Const.Kind.NULL;
   }
 
   /**
