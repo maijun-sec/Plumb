@@ -51,8 +51,8 @@ CASES_ROWS = load_cases()
 # separated the cause from the symptom; a row without a probe would be a
 # guess, and a guess in a coverage report is worse than a gap.
 #
-# The matrix behind these rows is the thirty-two case corpus of the ten
-# languages: three hundred and twenty cells, of which three hundred and fourteen reach their expected rule,
+# The matrix behind these rows is the thirty-three case corpus of the ten
+# languages: three hundred and thirty cells, of which three hundred and twenty-four reach their expected rule,
 # none miss it, and six do not apply to the language it is in.  These
 # three numbers are the totals of the last measurement -- the `hits`, `misses`
 # and `na` counts of every language in the summary the coverage bench wrote --
@@ -267,6 +267,36 @@ FIXED = [
      "the thirty-two case corpus of the ten languages: csharp's c33 went from "
      "no finding to `dfa-taint-log-injection`, and the other three hundred and nineteen cells "
      "came out the same"),
+    (["kotlin"], "c34",
+     "the tainted value reaches the format-string sink",
+     "a top-level function belongs to no class, so the owner was lost and the "
+     "call named itself `format` with no owner at all -- and a catalogue "
+     "pattern is anchored to a qualified name, so the call matched no pattern "
+     "in the file.  A function that comes from a LIBRARY is owned by the "
+     "PACKAGE that declares it, which is `kotlin.text` for the standard "
+     "library's `format`, and that is the name the catalogue states",
+     "the thirty-three case corpus of the ten languages: kotlin's c34 went "
+     "from no finding to `dfa-taint-format-string`, and the other three "
+     "hundred and twenty-seven cells came out the same"),
+    (["scala"], "c34",
+     "the tainted value reaches the format-string sink",
+     "a member of an object is declared in the object's MODULE CLASS, and "
+     "the compiler names that class with a dollar sign: `java.lang.String$`.  "
+     "The catalogue anchors on the source, which says `java.lang.String`, so "
+     "the trailing dollar is dropped from the owner of a callee signature -- "
+     "and the Java entry then serves Scala, so one entry names the same call "
+     "in both languages instead of two",
+     "the thirty-three case corpus of the ten languages: scala's c34 went "
+     "from no finding to `dfa-taint-format-string`, and the other three "
+     "hundred and twenty-seven cells came out the same"),
+    (["csharp"], "c34",
+     "the tainted value reaches the format-string sink",
+     "the C# front end names the call `System.String.Format`, and the "
+     "catalogue had no entry for it: the format-string family named only "
+     "Java's call, and the family did not cover C# at all",
+     "the thirty-three case corpus of the ten languages: csharp's c34 went "
+     "from no finding to `dfa-taint-format-string`, and the other three "
+     "hundred and twenty-seven cells came out the same"),
     (["python", "php", "go", "csharp"], "c15, c16",
      "the cell was declared NOT APPLICABLE to the language, and the engine "
      "answered it all along",
@@ -1082,7 +1112,7 @@ EN = {
               "here was measured; the cases, the probes and the CVE samples "
               "are listed with the measurement that produced the number."),
     "how_title": "## How the measurement is made",
-    "how": ("The corpus is thirty-two cases per language, one file per case, "
+    "how": ("The corpus is thirty-three cases per language, one file per case, "
             "all of them in one directory: a parameter reaches a sink, a "
             "helper in another file reaches a sink, a field written by a "
             "setter reaches a sink, a tainted value is replaced by a clean "
@@ -1203,7 +1233,7 @@ EN = {
     ],
     "gaplist_title": "## The gap list, and what closed each one",
     "gaplist_note": ("The sections above say what each language does with the "
-                     "thirty-two shapes. This section is the other half of "
+                     "thirty-three shapes. This section is the other half of "
                      "that measurement: everything the analysis could not do "
                      "at the time of the measurement, each item with the "
                      "measurement that found it and what closed it.\n\n"
@@ -1246,7 +1276,7 @@ EN = {
                          "which is where the worklist of the engine itself is."),
     "repro_title": "## Reproducing the measurement",
     "repro": ("The corpus and the bench live in `language-coverage/`: "
-              "`cases/<language>/` holds the thirty-two cases and the "
+              "`cases/<language>/` holds the thirty-three cases and the "
               "manifest that says which rule each case expects, "
               "`scripts/bench.py` runs the scan and prints the matrix, "
               "`scripts/make_coverage_doc.py` writes this document and its "
@@ -1265,9 +1295,9 @@ ZH = {
               "哪条规则家族在那里成立、哪些不成立。这里每一个数字都是实测的；"
               "用例、探针与 CVE 样本都随数字一起列出。"),
     "how_title": "## 怎么量的",
-    "how": ("语料是每语言三十二个用例，每例一个文件，全放在同一个目录：形参到达 sink、"
+    "how": ("语料是每语言三十三个用例，每例一个文件，全放在同一个目录：形参到达 sink、"
             "另一个文件里的辅助函数到达 sink、setter 写的字段到达 sink、被污染的值被干净值"
-            "覆盖、回调当值用，等等。三十二个用例在各语言里形状相同，所以语言之间是在"
+            "覆盖、回调当值用，等等。三十三个用例在各语言里形状相同，所以语言之间是在"
             "同一批形状上比较的。\n\n"
             "测量台同时读扫描的发现和扫描自己报告的「哪些文件没读进去」，给每个用例四个"
             "判定之一：**命中**（期望的规则报了）、**漏报**（文件分析了但规则没报）、"
@@ -1338,7 +1368,7 @@ ZH = {
         "Python 文件也跑完了。",
     ],
     "gaplist_title": "## 缺口清单，以及是什么关掉了它",
-    "gaplist_note": ("前面几节说的是每种语言对那三十二个形状做到了哪一步。这一节是"
+    "gaplist_note": ("前面几节说的是每种语言对那三十三个形状做到了哪一步。这一节是"
                      "那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它"
                      "的那次测量，以及是什么关掉了它。\n\n"
                      "这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是"
@@ -1366,7 +1396,7 @@ ZH = {
                          "[`ENGINE-GAP-ANALYSIS.md`](../../tech/ENGINE-GAP-ANALYSIS.md)，"
                          "引擎自身的工作清单在那里。"),
     "repro_title": "## 怎么复现",
-    "repro": ("语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十二个用例和声明每个"
+    "repro": ("语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十三个用例和声明每个"
               "用例期望哪条规则的清单，`scripts/bench.py` 跑扫描并打印矩阵，"
               "`scripts/make_coverage_doc.py` 从实测数据写出本文与中文版，"
               "`scripts/make_cve_manifest.py` 写出真实样本的清单。清单里的 CWE 与摘要来自 "

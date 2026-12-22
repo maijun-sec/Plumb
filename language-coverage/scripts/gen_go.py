@@ -454,6 +454,14 @@ func run(message string) {
 	log.Printf(message)
 }
 """)],
+    "c34": [("c34_format_string.go", """package cases
+
+import "fmt"
+
+func run(format string) {
+	fmt.Sprintf(format)
+}
+""")],
 }
 
 

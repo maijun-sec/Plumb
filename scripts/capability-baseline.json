@@ -4131,6 +4131,7 @@
       "^(?:node:)?util\\.format\\b(/\\d+)?",
       "^(java\\.io\\.Writer|java\\.io\\.OutputStream)\\.(printf|format)(/\\d+)?",
       "^<unknown>\\.format\\b(/\\d+)?",
+      "^System\\.String\\.Format\\b(/\\d+)?",
       "^\\\\(printf|sprintf|vprintf|vsprintf)\\b(/\\d+)?",
       "^\\\\fprintf\\b(/\\d+)?",
       "^fmt\\.Fprintf(/\\d+)?",
@@ -4149,7 +4150,8 @@
       "^java\\.lang\\.System\\.out\\.printf(/\\d+)?",
       "^java\\.lang\\.System\\.printf(/\\d+)?",
       "^java\\.util\\.Formatter\\.format(/\\d+)?",
-      "^java\\.util\\.logging\\.Logger\\.log(/\\d+)?"
+      "^java\\.util\\.logging\\.Logger\\.log(/\\d+)?",
+      "^kotlin\\.text\\.format\\b(/\\d+)?"
     ],
     "formula-injection.sinks": [
       "^(Microsoft\\.AspNetCore\\.Mvc\\.FileContentResult|Microsoft\\.AspNetCore\\.Mvc\\.FileStreamResult|Microsoft\\.AspNetCore\\.Mvc\\.PhysicalFileResult|Microsoft\\.AspNetCore\\.Mvc\\.VirtualFileResult)\\.\\<init\\>(/\\d+)?",

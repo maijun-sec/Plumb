@@ -6,7 +6,7 @@ This document measures what the analysis reaches in each language it supports: w
 
 ## How the measurement is made
 
-The corpus is thirty-two cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
+The corpus is thirty-three cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
 
 The bench reads the scan's findings and the scan's own report of what it could not read, and it gives every case one of four verdicts: **hit** (the expected rule fired), **missed** (the file was analysed and the rule did not fire), **not applicable** (the catalogue has no rule of that family for that language), and **not analysed** (the front end could not read the file, so no verdict about the rule can be drawn). The last verdict exists because a file that was never read and a file that was read and found clean look the same in the findings.
 
@@ -18,16 +18,16 @@ The construction case (c31) is not applicable in the six languages whose catalog
 
 | language | hits | missed | n/a | not analysed | cases |
 |---|---|---|---|---|---|
-| Java | 32 | 0 | 0 | 0 | 32 |
-| Kotlin | 32 | 0 | 0 | 0 | 32 |
-| Scala | 32 | 0 | 0 | 0 | 32 |
-| Python | 31 | 0 | 1 | 0 | 32 |
-| PHP | 31 | 0 | 1 | 0 | 32 |
-| TypeScript | 31 | 0 | 1 | 0 | 32 |
-| JavaScript | 31 | 0 | 1 | 0 | 32 |
-| ArkTS | 31 | 0 | 1 | 0 | 32 |
-| Go | 31 | 0 | 1 | 0 | 32 |
-| C# | 32 | 0 | 0 | 0 | 32 |
+| Java | 33 | 0 | 0 | 0 | 33 |
+| Kotlin | 33 | 0 | 0 | 0 | 33 |
+| Scala | 33 | 0 | 0 | 0 | 33 |
+| Python | 32 | 0 | 1 | 0 | 33 |
+| PHP | 32 | 0 | 1 | 0 | 33 |
+| TypeScript | 32 | 0 | 1 | 0 | 33 |
+| JavaScript | 32 | 0 | 1 | 0 | 33 |
+| ArkTS | 32 | 0 | 1 | 0 | 33 |
+| Go | 32 | 0 | 1 | 0 | 33 |
+| C# | 33 | 0 | 0 | 0 | 33 |
 
 ## Language by language
 
@@ -35,61 +35,61 @@ Each gap below was isolated with a probe that separates the cause from the sympt
 
 ### Java
 
-32 of 32 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+33 of 33 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-32 of 32 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+33 of 33 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Scala
 
-32 of 32 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+33 of 33 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Python
 
-31 of 32 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### PHP
 
-31 of 32 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### TypeScript
 
-31 of 32 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### JavaScript
 
-31 of 32 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### ArkTS
 
-31 of 32 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Go
 
-31 of 32 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### C#
 
-32 of 32 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+33 of 33 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
@@ -165,6 +165,15 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **C#** (c33) -- the tainted value reaches the log sink
   - C# had no log sink the engine could name.  Every log entry the catalogue has for C# names a type that lives in a PACKAGE -- NLog, log4net, SubSonic, System.Diagnostics.EventLog -- and the C# side car reads the shared framework rather than the packages, so none of those calls resolve and none of those entries match: the catalogue promised a C# log sink and the engine had none.  The console is in the shared framework, and it is the log a C# program writes without a logging framework -- the same role Console.log has in TypeScript -- so the console is the C# log sink now
   - the thirty-two case corpus of the ten languages: csharp's c33 went from no finding to `dfa-taint-log-injection`, and the other three hundred and nineteen cells came out the same
+- **Kotlin** (c34) -- the tainted value reaches the format-string sink
+  - a top-level function belongs to no class, so the owner was lost and the call named itself `format` with no owner at all -- and a catalogue pattern is anchored to a qualified name, so the call matched no pattern in the file.  A function that comes from a LIBRARY is owned by the PACKAGE that declares it, which is `kotlin.text` for the standard library's `format`, and that is the name the catalogue states
+  - the thirty-three case corpus of the ten languages: kotlin's c34 went from no finding to `dfa-taint-format-string`, and the other three hundred and twenty-seven cells came out the same
+- **Scala** (c34) -- the tainted value reaches the format-string sink
+  - a member of an object is declared in the object's MODULE CLASS, and the compiler names that class with a dollar sign: `java.lang.String$`.  The catalogue anchors on the source, which says `java.lang.String`, so the trailing dollar is dropped from the owner of a callee signature -- and the Java entry then serves Scala, so one entry names the same call in both languages instead of two
+  - the thirty-three case corpus of the ten languages: scala's c34 went from no finding to `dfa-taint-format-string`, and the other three hundred and twenty-seven cells came out the same
+- **C#** (c34) -- the tainted value reaches the format-string sink
+  - the C# front end names the call `System.String.Format`, and the catalogue had no entry for it: the format-string family named only Java's call, and the family did not cover C# at all
+  - the thirty-three case corpus of the ten languages: csharp's c34 went from no finding to `dfa-taint-format-string`, and the other three hundred and twenty-seven cells came out the same
 - **Python, PHP, Go, C#** (c15, c16) -- the cell was declared NOT APPLICABLE to the language, and the engine answered it all along
   - a cell that answers is not a cell that does not apply.  The corpus declared a cell out of scope when the catalogue had no entry for the case's own callee -- and the catalogue has had those entries for a long time, so the engine has been answering the cells while the matrix said they did not apply.  The Python response-write case wrote to the standard output, which the catalogue rightly calls a LOG sink and not a response, and it now writes to a Django response instead
   - the thirty case corpus of the ten languages: the seven cells went from not applicable to `dfa-taint-sql-injection` / `dfa-taint-xss-injection` on BOTH sides of the comparison, so this is the matrix catching up with the engine and not the engine gaining something
@@ -198,7 +207,7 @@ That is worth saying plainly, because two of these samples moved in a comparison
 | Scala | CVE-2026-23904 | 1 | 8 | dfa-taint-null-deref-from-return, dfa-taint-resource-injection, dfa-taint-uncontrolled-recursion |
 | Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | Scala | CVE-2026-52680 | 1 | 32 | dfa-taint-null-deref-from-return, dfa-taint-path-traversal, dfa-taint-uncontrolled-recursion |
-| Scala | CVE-2026-62391 | 2 | 98 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-null-dereference |
+| Scala | CVE-2026-62391 | 2 | 99 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-null-dereference |
 | Python | CVE-2024-34064 | 1 | 101 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Python | CVE-2024-34069 | 2 | 63 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Python | CVE-2024-42005 | 1 | 478 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
@@ -263,7 +272,7 @@ That is worth saying plainly, because two of these samples moved in a comparison
 | C# | CVE-2024-32655 | 3 | 167 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | C# | CVE-2024-41131 | 1 | 63 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-integer-overflow |
 | C# | CVE-2024-45302 | 2 | 4 | dfa-controlflow-uncaught-throw |
-| C# | CVE-2024-48510 | 1 | 31 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-integer-overflow |
+| C# | CVE-2024-48510 | 1 | 36 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-format-string |
 
 ## What cannot be covered, and why
 
@@ -279,7 +288,7 @@ These are not gaps in the analysis but limits of what the corpus can express in 
 
 ## The gap list, and what closed each one
 
-The sections above say what each language does with the thirty-two shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
+The sections above say what each language does with the thirty-three shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
 
 Three kinds are kept apart on purpose. An **analysis gap** is a shape the analysis reads and still reports nothing for. A **catalogue gap** is a defect class the catalogue has no rule for in that language, so the rule cannot fire however well the file is read. A **corpus gap** is a hole in what was measured: the sample or the case does not express the shape, and closing it changes the numbers rather than the engine. The worst of the three is a file the front end could not read at all, because that file contributes nothing and looks clean.
 
@@ -399,4 +408,4 @@ It does not claim that closing a gap was cheap. The cost column says what was lo
 
 ## Reproducing the measurement
 
-The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-two cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.
+The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-three cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.

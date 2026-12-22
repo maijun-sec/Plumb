@@ -316,6 +316,11 @@ function run($message) {
     error_log($message);
 }
 """)],
+    "c34": [("c34_format_string.php", """<?php
+function run($format) {
+    sprintf($format);
+}
+""")],
 }
 
 

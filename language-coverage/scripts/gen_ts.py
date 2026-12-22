@@ -331,6 +331,12 @@ export function run(): void {
   console.log(message);
 }
 """)],
+    "c34": [("c34_format_string", """import { format } from "util";
+
+export function run(template: string): void {
+  format(template);
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

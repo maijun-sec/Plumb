@@ -4258,13 +4258,7 @@ final class KotlinTacTranslator {
     try {
       KaSymbol symbol = session.resolveSymbol(bin.getOperationReference());
       if (symbol instanceof KaFunctionSymbol function) {
-        org.jetbrains.kotlin.name.ClassId classId = function.getCallableId().getClassId();
-        if (classId != null && !classId.isLocal()) {
-          String rendered = classId.asSingleFqName().asString();
-          if (rendered != null && !rendered.isEmpty()) {
-            return rendered;
-          }
-        }
+        return ownerOfSymbol(function);
       }
     } catch (RuntimeException | LinkageError ex) {
       // Best effort: the bare name still carries the call graph's bare-name edge.
@@ -4720,13 +4714,7 @@ final class KotlinTacTranslator {
     try {
       KaSymbol symbol = session.resolveSymbol(reference);
       if (symbol instanceof KaCallableSymbol callable) {
-        org.jetbrains.kotlin.name.ClassId classId = callable.getCallableId().getClassId();
-        if (classId != null && !classId.isLocal()) {
-          String rendered = classId.asSingleFqName().asString();
-          if (rendered != null && !rendered.isEmpty()) {
-            return rendered;
-          }
-        }
+        return ownerOfSymbol(callable);
       }
     } catch (RuntimeException | LinkageError ex) {
       // Best effort.
@@ -5607,6 +5595,66 @@ final class KotlinTacTranslator {
   }
 
   /**
+   * The owner of a function: the class that declares it, or the package a top-level function is
+   * declared in.
+   *
+   * <p><b>WHY A TOP-LEVEL FUNCTION NEEDS A DIFFERENT OWNER.</b> A function declared at the top
+   * level of a file belongs to no class: the Kotlin model gives it a PACKAGE, and the class the JVM
+   * generates for it -- the file facade, {@code kotlin.text.StringsKt} for the standard library's
+   * {@code format} -- is a detail of the bytecode that the symbol table does not state. The class
+   * id is therefore absent, the owner was lost, and the call named itself {@code format/2}.
+   *
+   * <p>An owner that is lost is a sink that cannot be matched: the catalogue's patterns are
+   * anchored to a qualified name ({@code ^kotlin\.text\.format}), so a call with no owner matched
+   * no pattern in the file, and a Kotlin program that wrote a tainted value into a format string
+   * was reported as clean code.
+   *
+   * <p>The package is the scope the function is declared in, and it is what the catalogue anchors
+   * on. The fallback is used ONLY for a function that comes from a LIBRARY: a function declared in
+   * the analysed program keeps the name it had, because its package says nothing about who declares
+   * it.
+   *
+   * @param callable the resolved callable
+   * @return the owner, or {@code null} when there is none
+   */
+  private String ownerOfSymbol(KaCallableSymbol callable) {
+    if (callable == null) {
+      return null;
+    }
+    org.jetbrains.kotlin.name.CallableId callableId = callable.getCallableId();
+    if (callableId == null) {
+      return null;
+    }
+    org.jetbrains.kotlin.name.ClassId classId = callableId.getClassId();
+    if (classId != null && !classId.isLocal()) {
+      org.jetbrains.kotlin.name.FqName fq = classId.asSingleFqName();
+      String rendered = fq.asString();
+      if (rendered != null && !rendered.isEmpty()) {
+        return rendered;
+      }
+    }
+    if (!isLibraryOrigin(callable.getOrigin())) {
+      return null;
+    }
+    org.jetbrains.kotlin.name.FqName packageName = callableId.getPackageName();
+    if (packageName == null || packageName.isRoot()) {
+      return null;
+    }
+    String rendered = packageName.asString();
+    return rendered == null || rendered.isEmpty() ? null : rendered;
+  }
+
+  /**
+   * Whether a symbol comes from a library rather than from the program being analysed.
+   *
+   * @param origin the symbol's origin
+   * @return true when the declaration lives in a library
+   */
+  private static boolean isLibraryOrigin(KaSymbolOrigin origin) {
+    return origin == KaSymbolOrigin.LIBRARY || origin == KaSymbolOrigin.JAVA_LIBRARY;
+  }
+
+  /**
    * The fully qualified name of the class that declares the called member, or {@code null}.
    *
    * <p>Resolved through the Analysis API's symbol table: the call's reference expression resolves
@@ -5638,14 +5686,7 @@ final class KotlinTacTranslator {
       if (function == null) {
         return null;
       }
-      org.jetbrains.kotlin.name.ClassId classId = function.getCallableId().getClassId();
-      if (classId == null || classId.isLocal()) {
-        // A local function has no declaring class. There is no owner to name.
-        return null;
-      }
-      org.jetbrains.kotlin.name.FqName fq = classId.asSingleFqName();
-      String rendered = fq.asString();
-      return rendered == null || rendered.isEmpty() ? null : rendered;
+      return ownerOfSymbol(function);
     } catch (RuntimeException | LinkageError ex) {
       // Resolution is best-effort. A call whose owner cannot be determined falls back to
       // the bare name, which at least keeps the call graph's bare-name edge.

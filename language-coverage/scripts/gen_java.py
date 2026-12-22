@@ -436,6 +436,14 @@ public class C33LogSink {
     }
 }
 """)],
+    "c34": [("C34FormatString.java", """package cases;
+
+public class C34FormatString {
+    public static void run(String format) {
+        String.format(format);
+    }
+}
+""")],
 }
 
 

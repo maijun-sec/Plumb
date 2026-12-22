@@ -3209,6 +3209,37 @@ final class ScalaTacTranslator {
   }
 
   /**
+   * The owner of a module member, named the way the source writes it.
+   *
+   * <p><b>WHY THE DOLLAR IS DROPPED.</b> A static member of a Java class, and a member of a Scala
+   * object, are declared in the object's MODULE CLASS, and the compiler names that class with a
+   * dollar sign: {@code java.lang.String$}, {@code Helper$}. The dollar is a detail of the
+   * bytecode, and the source says {@code java.lang.String} and {@code Helper}.
+   *
+   * <p>Two groups of catalogue entries died of it. Every entry that names a STATIC JAVA method
+   * ({@code java.lang.String.format}) matched nothing from Scala, because the front end said {@code
+   * java.lang.String$.format} -- so one Java call needed one entry for Java and a second one for
+   * Scala, and neither was there. And the entry that names a Scala OBJECT's own member ({@code
+   * scala.Predef.println}) matched nothing either, for the same reason.
+   *
+   * <p>The catalogue anchors on the source, so the dollar is dropped. And it is dropped from the
+   * OWNER OF A CALLEE SIGNATURE only: the front end's own checks compare an owner against a name
+   * that carries the dollar ({@code scala.Array$}), and those must keep seeing it.
+   *
+   * <p>Only a TRAILING dollar is dropped. A nested class inside an object keeps its own ({@code
+   * ProcessBuilder$FileBuilder}), because that dollar is part of the name the catalogue states.
+   *
+   * @param owner the owner the compiler gave
+   * @return the owner as the source writes it
+   */
+  private static String withoutModuleMarker(String owner) {
+    if (owner == null || owner.isEmpty() || !owner.endsWith("$")) {
+      return owner;
+    }
+    return owner.substring(0, owner.length() - 1);
+  }
+
+  /**
    * The signature of a called function, in the form the sink families match: {@code
    * "java.sql.Statement.execute/1"}.
    *
@@ -3270,7 +3301,7 @@ final class ScalaTacTranslator {
     } else if (callee instanceof Trees.Ident) {
       name = ((Trees.Ident<Type>) callee).name().toString();
     }
-    String owner = ownerOf(callee);
+    String owner = withoutModuleMarker(ownerOf(callee));
     if (owner == null || owner.isEmpty()) {
       return name + "/" + argCount;
     }

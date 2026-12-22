@@ -77,6 +77,8 @@ CASES = [
      "is the command sink"),
     ("c33", "rule", "log", "finding",
      "the tainted value reaches the log sink"),
+    ("c34", "rule", "format", "finding",
+     "the tainted value reaches the format-string sink"),
 ]
 
 BY_ID = {case[0]: case for case in CASES}

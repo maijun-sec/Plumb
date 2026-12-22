@@ -3535,6 +3535,14 @@ cases:
       - "Castle.ActiveRecord.ActiveRecordStarter.GenerateDropScripts/1"
       - "Castle.ActiveRecord.ActiveRecordStarter.GenerateDropScripts/2"
   - table: sink-families
+    family: format-string.sinks
+    pattern: "^System\\.String\\.Format\\b(/\\d+)?"
+    state: alive
+    user_args: 3
+    signatures:
+      - "System.String.Format/2"
+      - "System.String.Format/3"
+  - table: sink-families
     family: formula-injection.sinks
     pattern: "^System\\.Web\\.Mvc\\.ContentResult\\.set_ContentType(/\\d+)?"
     state: alive

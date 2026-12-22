@@ -630,6 +630,19 @@ namespace Cases
     }
 }
 """)],
+    "c34": [("C34FormatString.cs", """using System;
+
+namespace Cases
+{
+    public static class C34FormatString
+    {
+        public static void Run(string format)
+        {
+            string.Format(format);
+        }
+    }
+}
+""")],
 }
 
 

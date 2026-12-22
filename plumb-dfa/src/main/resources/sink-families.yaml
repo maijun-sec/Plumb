@@ -230,7 +230,7 @@ families:
   format-string.sinks:
     cwe: CWE-134
     severity: MEDIUM
-    languages: ['java', 'kotlin', 'scala', 'go', 'typescript', 'javascript', 'arkts', 'php', 'python3']
+    languages: ['java', 'kotlin', 'scala', 'go', 'typescript', 'javascript', 'arkts', 'php', 'python3', 'csharp']
     patterns:
       # The word boundary says this entry names `format` and not
       # `formatted`: the format of a formatted() call is the receiver,
@@ -261,6 +261,18 @@ families:
         arg_index: [-2, 0, 1]
 
     by_language:
+      kotlin:
+      # The Kotlin standard library's `format` is a top-level function in
+      # the package `kotlin.text`, so the call names itself after the
+      # package that declares it.  The format string is the FIRST
+      # argument; the values after it are what the format describes.
+      - pattern: '^kotlin\.text\.format\b(/\d+)?'
+        arg_index: 0
+      csharp:
+      # `string.Format` is the static member of `System.String`, and the
+      # format string is the FIRST argument.
+      - pattern: '^System\.String\.Format\b(/\d+)?'
+        arg_index: [0, 1]
       go:
         - pattern: '^fmt\.Printf(/\d+)?'
           arg_index: 0

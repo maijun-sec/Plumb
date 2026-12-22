@@ -386,6 +386,12 @@ fun run(message: String) {
     Logger.getLogger("cases").log(Level.INFO, message)
 }
 """)],
+    "c34": [("C34FormatString.kt", """package cases
+
+fun run(format: String) {
+    String.format(format)
+}
+""")],
 }
 
 SCALA = {
@@ -809,6 +815,14 @@ import java.util.logging.Logger
 object C33LogSink {
   def run(message: String): Unit = {
     Logger.getLogger("cases").log(Level.INFO, message)
+  }
+}
+""")],
+    "c34": [("C34FormatString.scala", """package cases
+
+object C34FormatString {
+  def run(format: String): Unit = {
+    String.format(format)
   }
 }
 """)],

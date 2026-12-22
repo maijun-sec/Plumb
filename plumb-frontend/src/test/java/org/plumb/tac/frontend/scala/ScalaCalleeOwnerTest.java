@@ -165,4 +165,46 @@ class ScalaCalleeOwnerTest {
         .as("a Scala-to-Scala call must still name its owner")
         .anyMatch(s -> s.contains("."));
   }
+
+  @Test
+  @DisplayName("a call to a STATIC JAVA method names the class the source writes")
+  void staticJavaCallNamesTheClassTheSourceWrites() {
+    // A static member of a Java class lives in the class's MODULE CLASS, and the
+    // compiler names that class with a dollar sign: `java.lang.String$`. The
+    // dollar is a detail of the bytecode; the source says `java.lang.String`.
+    // The catalogue anchors on the source, so the JAVA entry serves Scala too --
+    // one entry names the same call in both languages instead of two.
+    List<String> sigs =
+        calleeSignatures(
+            """
+            object Owner:
+              def run(format: String): String = String.format(format)
+            """);
+
+    assertThat(sigs)
+        .as("the call must name the Java class as the source writes it")
+        .anyMatch(s -> s.startsWith("java.lang.String.format/"));
+  }
+
+  @Test
+  @DisplayName("a member of a Scala object names the object the source writes")
+  void scalaObjectMemberNamesTheObjectTheSourceWrites() {
+    // The same rule, on Scala's own objects: `Helper$` in the bytecode, `Helper`
+    // in the source. The catalogue names Scala objects (`scala.sys.process`
+    // and friends), and every one of those entries was unreachable while the
+    // front end spoke the bytecode's name.
+    List<String> sigs =
+        calleeSignatures(
+            """
+            object Helper:
+              def run(value: String): String = value
+
+            object Owner:
+              def run(value: String): String = Helper.run(value)
+            """);
+
+    assertThat(sigs)
+        .as("the call must name the object as the source writes it")
+        .anyMatch(s -> s.contains("Helper.run/"));
+  }
 }

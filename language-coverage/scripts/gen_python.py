@@ -337,6 +337,9 @@ def run():
 def run(message):
     logging.info(message)
 """)],
+    "c34": [("c34_format_string.py", """def run(template):
+    template.format(1)
+""")],
 }
 
 

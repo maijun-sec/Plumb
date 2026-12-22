@@ -343,4 +343,49 @@ class KotlinCalleeOwnerTest {
                     && i.calleeSig != null
                     && i.calleeSig.startsWith("Holder.<init>/"));
   }
+
+  @Test
+  @DisplayName("a call to a LIBRARY top-level function is owned by the package that declares it")
+  void libraryTopLevelFunctionIsOwnedByItsPackage() {
+    // The Kotlin standard library declares `format` as a TOP-LEVEL function in the
+    // package `kotlin.text`, so the call belongs to no class. The class id was
+    // absent, the owner was lost, and the call named itself `format` with no
+    // owner at all -- and a catalogue pattern is anchored to a qualified name, so
+    // the call matched no pattern in the file. The package is the scope the
+    // function is declared in, and it is what the catalogue anchors on.
+    List<String> sigs =
+        calleeSignatures(
+            """
+            class Owner {
+              fun run(format: String): String = String.format(format)
+            }
+            """);
+
+    assertThat(sigs)
+        .as("the call must name the package that declares the function")
+        .anyMatch(s -> s.startsWith("kotlin.text.format/"));
+  }
+
+  @Test
+  @DisplayName("a top-level function of the PROGRAM keeps its bare name")
+  void programTopLevelFunctionKeepsItsBareName() {
+    // The package says nothing about who declares a function of the analysed
+    // program, so the fallback is used only for a LIBRARY. The bare name is
+    // still what the call graph's bare-name map keys on, so the edge survives.
+    List<String> sigs =
+        calleeSignatures(
+            """
+            package cases
+
+            fun helper(value: String): String = value
+
+            class Owner {
+              fun run(value: String): String = helper(value)
+            }
+            """);
+
+    assertThat(sigs)
+        .as("a function of the program must not be owned by its package")
+        .anyMatch(s -> s.startsWith("helper/"));
+  }
 }
