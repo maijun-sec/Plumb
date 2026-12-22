@@ -698,6 +698,19 @@ namespace Cases
     }
 }
 """)],
+    "c39": [("C39AliasSink.cs", """using F = System.IO.File;
+
+namespace Cases
+{
+    public static class C39AliasSink
+    {
+        public static void Run(string path)
+        {
+            F.ReadAllText(path);
+        }
+    }
+}
+""")],
 }
 
 

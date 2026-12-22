@@ -362,6 +362,12 @@ def run(body):
     if m:
         subprocess.run(m.group(1), shell=True)
 """)],
+    "c39": [("c39_alias_sink.py", """from shutil import copyfile as cp
+
+
+def run(path):
+    cp(path, "dst")
+""")],
 }
 
 

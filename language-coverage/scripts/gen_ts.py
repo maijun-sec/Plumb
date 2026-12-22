@@ -360,6 +360,12 @@ export function run(body: string): void {
   }
 }
 """)],
+    "c39": [("c39_alias_sink", """import { promises as fsp } from "fs";
+
+export function run(path: string): void {
+  fsp.readFile(path);
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

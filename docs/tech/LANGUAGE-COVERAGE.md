@@ -16,18 +16,20 @@ The bench reads the scan's findings and the scan's own report of what it could n
 
 The construction case (c31) is not applicable in the six languages whose catalogue names no construction-shaped command sink: the shape is the language's, and the entry for it is missing there.
 
+The alias case (c39) is not applicable in Java: the shape is a binding that names another name, and Java has no syntax for one.
+
 | language | hits | missed | n/a | not analysed | cases |
 |---|---|---|---|---|---|
-| Java | 37 | 0 | 0 | 0 | 37 |
-| Kotlin | 37 | 0 | 0 | 0 | 37 |
-| Scala | 37 | 0 | 0 | 0 | 37 |
-| Python | 36 | 0 | 1 | 0 | 37 |
-| PHP | 36 | 0 | 1 | 0 | 37 |
-| TypeScript | 36 | 0 | 1 | 0 | 37 |
-| JavaScript | 36 | 0 | 1 | 0 | 37 |
-| ArkTS | 36 | 0 | 1 | 0 | 37 |
-| Go | 36 | 0 | 1 | 0 | 37 |
-| C# | 37 | 0 | 0 | 0 | 37 |
+| Java | 37 | 0 | 1 | 0 | 38 |
+| Kotlin | 38 | 0 | 0 | 0 | 38 |
+| Scala | 38 | 0 | 0 | 0 | 38 |
+| Python | 37 | 0 | 1 | 0 | 38 |
+| PHP | 37 | 0 | 1 | 0 | 38 |
+| TypeScript | 37 | 0 | 1 | 0 | 38 |
+| JavaScript | 37 | 0 | 1 | 0 | 38 |
+| ArkTS | 37 | 0 | 1 | 0 | 38 |
+| Go | 37 | 0 | 1 | 0 | 38 |
+| C# | 38 | 0 | 0 | 0 | 38 |
 
 ## Language by language
 
@@ -35,61 +37,61 @@ Each gap below was isolated with a probe that separates the cause from the sympt
 
 ### Java
 
-37 of 37 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-37 of 37 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+38 of 38 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Scala
 
-37 of 37 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+38 of 38 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Python
 
-36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### PHP
 
-36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### TypeScript
 
-36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### JavaScript
 
-36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### ArkTS
 
-36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Go
 
-36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### C#
 
-37 of 37 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+38 of 38 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
@@ -189,6 +191,9 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **Java, Kotlin, Scala, C#, TypeScript, JavaScript, ArkTS, Go** (c38) -- the value a regular expression captures carries the taint of the text
   - a regular expression that is run against text produces a MATCH, and the match HOLDS the text: what the capture groups read out of it are pieces of that text.  The catalogue had no rule for either hop -- the text did not reach the match, and the match did not reach the group -- so the taint stopped at the call, and a program that parsed an untrusted request with a regular expression looked like a program that never used the request.  Two catalogue families say it now: the matcher carries the text's taint to the match, and the match carries its taint to the capture group.  The argument that holds the text differs per language -- the JVM's `matcher` takes it first, Python's `re.search` takes the PATTERN first -- so the family holds one bucket per language.  The C# `Regex.Match` rule also moves: it sat behind a rule that named the PATTERN, and the first rule that matches is the one that counts, so the rule that named the text was dead
   - the thirty-seven case corpus of the ten languages: java's, kotlin's, scala's, csharp's, ts's, js's, arkts's and go's c38 went from no finding to `dfa-taint-command-injection`, and the other three hundred and sixty-two cells came out the same.  Python's and PHP's cells did not move: their capture already reached the sink through the engine's conservative "a call it cannot interpret may carry taint" fallback, so the capability was there and the matrix had not measured it
+- **TypeScript, JavaScript, ArkTS** (c39) -- the tainted value reaches the sink through a binding that names another name
+  - an import binds a local name to something of a module, and the name it is bound to is not always the name the catalogue knows.  A namespace import binds it to the MODULE, and the owner of such a call has always been the module.  A NAMED import binds it to an EXPORT -- `import { promises as fsp } from "fs"` binds `fsp` to the export `promises` -- and an export has no CLASS, so every step that asks for a class came back empty and the call was left with NO owner.  A call with no owner names every method of that name in every module, so no catalogue rule could claim it: a program that read a file under a directory the caller chose looked like a program that reads no file at all.  The owner of such a call is now the module and the export it names -- `fs/promises` -- which is the spelling the catalogue already uses for the promise API, so the aliased call reaches the SAME rule the direct import reaches, under the SAME callee key.  The binding is asked for LAST, after the class: a named import can bind a class too, and then the class is the name a catalogue matches
+  - the thirty-eight case corpus of the ten languages: ts's, js's and arkts's c39 went from no finding to `dfa-taint-path-traversal`, and the other three hundred and seventy-seven cells came out the same.  The six languages whose catalogue already reached the shape -- kotlin, scala, csharp, python, php and go -- did not move: the capability was there, the matrix just had not measured it.  The real-world samples did not move either, and the reading says why: the alias shape occurs in twelve places of the twenty-eight script-language samples, but every sample that uses it is stopped by another shape -- the parameter of a NESTED function is not a taint source, and the IPX sample's tainted segment is the parameter of the closure its factory returns
 
 ## Real-world samples
 

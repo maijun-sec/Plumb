@@ -422,6 +422,14 @@ fun run(body: String) {
     Runtime.getRuntime().exec(m.group(1))
 }
 """)],
+    "c39": [("C39AliasSink.kt", """package cases
+
+import java.io.File as F
+
+fun run(path: String) {
+    F(path)
+}
+""")],
 }
 
 SCALA = {
@@ -886,6 +894,16 @@ object C38RegexCapture {
   def run(body: String): Unit = {
     val m = "name=([^&]+)".r.findFirstMatchIn(body)
     Runtime.getRuntime().exec(m.get.group(1))
+  }
+}
+""")],
+    "c39": [("C39AliasSink.scala", """package cases
+
+import java.io.{File => F}
+
+object C39AliasSink {
+  def run(path: String): Unit = {
+    new F(path)
   }
 }
 """)],

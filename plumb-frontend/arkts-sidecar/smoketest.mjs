@@ -52,10 +52,12 @@ struct ProfilePage {
 const MODULE_SOURCE = `
 import { parse } from '@ohos.util.json';
 import * as json from '@ohos.util.json';
+import { promises as fsp } from 'fs';
 
 export function run(text: string): void {
   parse(text);
   json.stringify(text);
+  fsp.readFile(text);
 }
 `;
 
@@ -508,6 +510,10 @@ async function main() {
     check(
       signatures.some((s) => s.startsWith("@ohos.util.json.stringify/")),
       `a namespace member must name the module it came from: ${JSON.stringify(signatures)}`,
+    );
+    check(
+      signatures.some((s) => s.startsWith("fs/promises.readFile/")),
+      `a named import used as a RECEIVER must name the module and the export it names: ${JSON.stringify(signatures)}`,
     );
     check(
       !signatures.some((s) => s.startsWith("Modules.")),

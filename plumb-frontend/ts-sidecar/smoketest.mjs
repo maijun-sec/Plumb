@@ -65,12 +65,14 @@ export function runIife(request: any): any {
 const MODULE_SOURCE = `
 import { exec, execFile as spawner } from "child_process";
 import * as vm from "vm";
+import { promises as fsp } from "fs";
 
 export function run(cmd: string): void {
   exec(cmd);
   spawner(cmd);
   vm.runInNewContext(cmd);
   eval(cmd);
+  fsp.readFile(cmd);
 }
 `;
 
@@ -515,6 +517,10 @@ async function main() {
     check(
       signatures.some((s) => s.startsWith("eval.eval/")),
       `a global free function belongs to the global it came from, and names it as its owner: ${JSON.stringify(signatures)}`,
+    );
+    check(
+      signatures.some((s) => s.startsWith("fs/promises.readFile/")),
+      `a named import used as a RECEIVER must name the module and the export it names: ${JSON.stringify(signatures)}`,
     );
     check(
       !signatures.some((s) => s.startsWith("modules.exec") || s.startsWith("modules.runInNewContext")),

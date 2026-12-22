@@ -342,6 +342,13 @@ function run($body) {
     exec($parts[0]);
 }
 """)],
+    "c39": [("c39_alias_sink.php", """<?php
+use function file_get_contents as read_file;
+
+function run($path) {
+    read_file($path);
+}
+""")],
 }
 
 

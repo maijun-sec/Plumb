@@ -395,6 +395,35 @@ FIXED = [
      "not move: their capture already reached the sink through the engine's "
      "conservative \"a call it cannot interpret may carry taint\" fallback, "
      "so the capability was there and the matrix had not measured it"),
+    (["ts", "js", "arkts"],
+     "c39",
+     "the tainted value reaches the sink through a binding that names another name",
+     "an import binds a local name to something of a module, and the name it is "
+     "bound to is not always the name the catalogue knows.  A namespace import "
+     "binds it to the MODULE, and the owner of such a call has always been the "
+     "module.  A NAMED import binds it to an EXPORT -- `import { promises as fsp } "
+     "from \"fs\"` binds `fsp` to the export `promises` -- and an export has no "
+     "CLASS, so every step that asks for a class came back empty and the call was "
+     "left with NO owner.  A call with no owner names every method of that name in "
+     "every module, so no catalogue rule could claim it: a program that read a file "
+     "under a directory the caller chose looked like a program that reads no file "
+     "at all.  The owner of such a call is now the module and the export it names "
+     "-- `fs/promises` -- which is the spelling the catalogue already uses for the "
+     "promise API, so the aliased call reaches the SAME rule the direct import "
+     "reaches, under the SAME callee key.  The binding is asked for LAST, after "
+     "the class: a named import can bind a class too, and then the class is the "
+     "name a catalogue matches",
+     "the thirty-eight case corpus of the ten languages: ts's, js's and arkts's "
+     "c39 went from no finding to `dfa-taint-path-traversal`, and the other three "
+     "hundred and seventy-seven cells came out the same.  The six languages whose "
+     "catalogue already reached the shape -- kotlin, scala, csharp, python, php "
+     "and go -- did not move: the capability was there, the matrix just had not "
+     "measured it.  The real-world samples did not move either, and the reading "
+     "says why: the alias shape occurs in twelve places of the twenty-eight "
+     "script-language samples, but every sample that uses it is stopped by "
+     "another shape -- the parameter of a NESTED function is not a taint source, "
+     "and the IPX sample's tainted segment is the parameter of the closure its "
+     "factory returns"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -1278,7 +1307,10 @@ EN = {
                     "The construction case (c31) is not applicable in the six "
                     "languages whose catalogue names no construction-shaped "
                     "command sink: the shape is the language's, and the entry "
-                    "for it is missing there."),
+                    "for it is missing there.\n\n"
+                    "The alias case (c39) is not applicable in Java: the shape is "
+                    "a binding that names another name, and Java has no syntax "
+                    "for one."),
     "matrix_header": ["language", "hits", "missed", "n/a", "not analysed",
                       "cases"],
     "per_language_title": "## Language by language",
@@ -1487,7 +1519,9 @@ ZH = {
     "matrix_note": ("`命中` 是期望规则报出来的用例数；`漏报` 是文件分析了但规则没报的用例数；"
                     "`不适用` 是该语言没有这条规则的用例数；`没分析` 是文件根本读不进去的用例数。\n\n"
                     "构造用例（c31）在目录里没有构造型命令 sink 的六个语言里不适用："
-                    "形状是那个语言的形状，而目录里少的就是它那条条目。"),
+                    "形状是那个语言的形状，而目录里少的就是它那条条目。\n\n"
+                    "别名用例（c39）在 Java 里不适用：这个形状是「一个绑定指向另一个名字」，"
+                    "而 Java 没有这种语法。"),
     "matrix_header": ["语言", "命中", "漏报", "不适用", "没分析", "用例数"],
     "per_language_title": "## 逐语言",
     "per_language_note": ("下面每一条缺口都用一个探针把「原因」和「现象」分开了，所以每条缺口"

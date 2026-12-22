@@ -5106,6 +5106,12 @@ export class Translator {
       if (declared) {
         return this.qualifiedClassName(declared, node);
       }
+      // The receiver's name is BOUND to an export of a module, and the owner is the module
+      // and the export it names.  See `ownerOfExportBinding` for why this is asked for last.
+      const exported = this.ownerOfExportBinding(base);
+      if (exported) {
+        return exported;
+      }
       return null;
     }
     if (expression && ts.isIdentifier(expression)) {
@@ -5127,6 +5133,37 @@ export class Translator {
       return null;
     }
     return null;
+  }
+
+  /**
+   * The owner a NAMED import's binding names: the module and the export.
+   *
+   * <p><b>Why a binding that names an export needs an owner of its own.</b> An import binds a
+   * local name to something of a module.  A namespace import binds it to the MODULE, and the
+   * owner has always been the module.  A NAMED import binds it to an EXPORT:
+   * `import { promises as fsp } from "node:fs"` binds `fsp` to the export `promises`, so
+   * `fsp.stat` is the module's `promises.stat`.
+   *
+   * <p>An export has no CLASS, and the owner of a receiver is a class -- so every step that
+   * asks for a class came back empty, and the call was left with NO owner.  A call with no
+   * owner names every method of that name in every module, so no catalogue rule could claim
+   * it: a program that reads a file under a directory the caller chose looked like a program
+   * that reads no file at all.
+   *
+   * <p><b>Why this is the LAST answer and not the first.</b> A named import can also bind a
+   * CLASS -- `import { File } from "./file"` -- and then the class is the name a catalogue
+   * matches.  The class is asked for first, and the binding is asked for only after the
+   * class, the primitive wrapper, the known global and the declared type have all come back
+   * empty.
+   *
+   * @param {object} base the receiver of the call
+   * @return the owner, or null when the receiver is not such a binding
+   */
+  ownerOfExportBinding(base) {
+    if (!ts.isIdentifier(base)) return null;
+    const binding = this.imports.get(base.text);
+    if (!binding || binding.isNamespace || !binding.exported) return null;
+    return `${binding.module}/${binding.exported}`;
   }
 
   /** The owner of a call whose callee is an expression, such as a tag. */
@@ -5164,6 +5201,12 @@ export class Translator {
       }
       if (ts.isIdentifier(base) && GLOBAL_OWNERS.has(base.text)) {
         return base.text;
+      }
+      // The receiver's name is BOUND to an export of a module, and the owner is the module
+      // and the export it names.  See `ownerOfExportBinding` for why this is asked for last.
+      const exported = this.ownerOfExportBinding(base);
+      if (exported) {
+        return exported;
       }
     }
     return null;

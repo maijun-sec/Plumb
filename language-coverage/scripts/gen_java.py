@@ -499,7 +499,11 @@ def main():
                 handle.write(source)
             count += 1
     print("%s: %d cases, %d files" % (ROOT, len(CASES), count))
-    write_manifest(ROOT, manifest_for(sql=True, xss=True))
+    # c39 asks for a BINDING that names another name -- an import under
+    # another name -- and this language has no syntax for one.  The shape
+    # does not apply here, and the entry for it is missing.
+    write_manifest(ROOT, manifest_for(sql=True, xss=True,
+                               extra={"c39": None}))
     return 0
 
 

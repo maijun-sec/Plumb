@@ -498,6 +498,14 @@ func run(body string) {
 	exec.Command("sh", "-c", m[1]).Run()
 }
 """)],
+    "c39": [("c39_alias_sink.go", """package cases
+
+import osalias "os"
+
+func run(path string) {
+	osalias.ReadFile(path)
+}
+""")],
 }
 
 
