@@ -412,6 +412,16 @@ fun run(message: String) {
     println(message)
 }
 """)],
+    "c38": [("C38RegexCapture.kt", """package cases
+
+import java.util.regex.Matcher
+import java.util.regex.Pattern
+
+fun run(body: String) {
+    val m = Pattern.compile("name=([^&]+)").matcher(body)
+    Runtime.getRuntime().exec(m.group(1))
+}
+""")],
 }
 
 SCALA = {
@@ -867,6 +877,15 @@ object C36PathSink {
 object C37ConsoleSink {
   def run(message: String): Unit = {
     println(message)
+  }
+}
+""")],
+    "c38": [("C38RegexCapture.scala", """package cases
+
+object C38RegexCapture {
+  def run(body: String): Unit = {
+    val m = "name=([^&]+)".r.findFirstMatchIn(body)
+    Runtime.getRuntime().exec(m.get.group(1))
   }
 }
 """)],

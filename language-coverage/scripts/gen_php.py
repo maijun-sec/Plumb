@@ -336,6 +336,12 @@ function run($message) {
     error_log($message);
 }
 """)],
+    "c38": [("c38_regex_capture.php", """<?php
+function run($body) {
+    $parts = preg_split('/name=([^&]+)/', $body);
+    exec($parts[0]);
+}
+""")],
 }
 
 

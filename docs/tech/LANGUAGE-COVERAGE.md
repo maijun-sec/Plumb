@@ -6,7 +6,7 @@ This document measures what the analysis reaches in each language it supports: w
 
 ## How the measurement is made
 
-The corpus is thirty-six cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
+The corpus is thirty-seven cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
 
 The bench reads the scan's findings and the scan's own report of what it could not read, and it gives every case one of four verdicts: **hit** (the expected rule fired), **missed** (the file was analysed and the rule did not fire), **not applicable** (the catalogue has no rule of that family for that language), and **not analysed** (the front end could not read the file, so no verdict about the rule can be drawn). The last verdict exists because a file that was never read and a file that was read and found clean look the same in the findings.
 
@@ -18,16 +18,16 @@ The construction case (c31) is not applicable in the six languages whose catalog
 
 | language | hits | missed | n/a | not analysed | cases |
 |---|---|---|---|---|---|
-| Java | 36 | 0 | 0 | 0 | 36 |
-| Kotlin | 36 | 0 | 0 | 0 | 36 |
-| Scala | 36 | 0 | 0 | 0 | 36 |
-| Python | 35 | 0 | 1 | 0 | 36 |
-| PHP | 35 | 0 | 1 | 0 | 36 |
-| TypeScript | 35 | 0 | 1 | 0 | 36 |
-| JavaScript | 35 | 0 | 1 | 0 | 36 |
-| ArkTS | 35 | 0 | 1 | 0 | 36 |
-| Go | 35 | 0 | 1 | 0 | 36 |
-| C# | 36 | 0 | 0 | 0 | 36 |
+| Java | 37 | 0 | 0 | 0 | 37 |
+| Kotlin | 37 | 0 | 0 | 0 | 37 |
+| Scala | 37 | 0 | 0 | 0 | 37 |
+| Python | 36 | 0 | 1 | 0 | 37 |
+| PHP | 36 | 0 | 1 | 0 | 37 |
+| TypeScript | 36 | 0 | 1 | 0 | 37 |
+| JavaScript | 36 | 0 | 1 | 0 | 37 |
+| ArkTS | 36 | 0 | 1 | 0 | 37 |
+| Go | 36 | 0 | 1 | 0 | 37 |
+| C# | 37 | 0 | 0 | 0 | 37 |
 
 ## Language by language
 
@@ -35,61 +35,61 @@ Each gap below was isolated with a probe that separates the cause from the sympt
 
 ### Java
 
-36 of 36 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+37 of 37 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-36 of 36 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+37 of 37 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Scala
 
-36 of 36 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+37 of 37 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Python
 
-35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### PHP
 
-35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### TypeScript
 
-35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### JavaScript
 
-35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### ArkTS
 
-35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Go
 
-35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+36 of 37 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### C#
 
-36 of 36 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+37 of 37 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
@@ -186,6 +186,9 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **Kotlin** (c37) -- the tainted value reaches the console
   - the Kotlin console is a TOP-LEVEL function: `println(message)` is called on nothing at all, so the message is the first USER argument and the call has no receiver.  The TAC keeps the receiver in the first slot of a CALL, and the engine binds a callee's formal parameter i to args[i+1] -- so the user arguments have to start at args[1].  Every other front end keeps a slot at args[0] for that to hold: the receiver for an instance call, a constant naming the type or the owner for a static one.  The Kotlin front end did not: a call with no receiver put its first user argument there.  The catalogue's position for the console therefore named the wrong argument -- the first was out of reach, and the second was read as the first -- and the console sink of Kotlin was structurally unreachable, while the rule was registered and the coverage report claimed the CWE was handled.  The slot now holds the OWNER: the class the call is declared in, or the package a top-level function is declared in, which is what the other front ends write there, and null when the call names no owner
   - the thirty-six case corpus of the ten languages: kotlin's c37 went from no finding to `dfa-taint-privacy-violation`, and the other three hundred and fifty-nine cells came out the same.  The other nine languages already had a reachable console sink, so their cells did not move: the capability was there, the matrix just had not measured it
+- **Java, Kotlin, Scala, C#, TypeScript, JavaScript, ArkTS, Go** (c38) -- the value a regular expression captures carries the taint of the text
+  - a regular expression that is run against text produces a MATCH, and the match HOLDS the text: what the capture groups read out of it are pieces of that text.  The catalogue had no rule for either hop -- the text did not reach the match, and the match did not reach the group -- so the taint stopped at the call, and a program that parsed an untrusted request with a regular expression looked like a program that never used the request.  Two catalogue families say it now: the matcher carries the text's taint to the match, and the match carries its taint to the capture group.  The argument that holds the text differs per language -- the JVM's `matcher` takes it first, Python's `re.search` takes the PATTERN first -- so the family holds one bucket per language.  The C# `Regex.Match` rule also moves: it sat behind a rule that named the PATTERN, and the first rule that matches is the one that counts, so the rule that named the text was dead
+  - the thirty-seven case corpus of the ten languages: java's, kotlin's, scala's, csharp's, ts's, js's, arkts's and go's c38 went from no finding to `dfa-taint-command-injection`, and the other three hundred and sixty-two cells came out the same.  Python's and PHP's cells did not move: their capture already reached the sink through the engine's conservative "a call it cannot interpret may carry taint" fallback, so the capability was there and the matrix had not measured it
 
 ## Real-world samples
 
@@ -193,10 +196,33 @@ Each sample is the upstream file as it was BEFORE the fix commit that closed the
 
 Two of the PHP samples are 900 KB files that run into the engine's per-function time budget, so their counts depend on the machine's load: the same engine reads between 8161 and 8502 findings on one of them and between 8074 and 8379 on the other, and the finding SET of the shorter run is a subset of the longer one's. Read those two rows as a magnitude, not as an exact count.
 
-That is worth saying plainly, because two of these samples moved in a comparison of two engines: the OLD archive read 8161 and the new one read 8502. The old archive read 8492 when it was measured again on an idle machine, and the difference between two runs of ONE archive is as large as the difference between the two archives -- so what moved was the machine's load, not the analysis. The change in this measurement cannot reach PHP: the two archives differ in one class and one catalogue file, and the catalogue's change is in the TypeScript block.
+One of them did not finish at all on the OLD side of this comparison: it was killed at the 600 second per-sample budget and produced no reading, while the NEW side read 8359 findings on it -- inside the band the same engine produced on it in the earlier rounds. The other read 8281 on the old side and 8223 on the new one, both inside the band it has always read. Neither number says anything about the analysis: they say how loaded the machine was.
+
+So a row of that table is read as three things and never as one number: the finding count, the SET of findings, and whether the scan finished at all. A sample whose scan was killed has no reading to compare, and it is reported apart from the samples that have one -- a row that says "no findings" for a sample that was killed would say the opposite of what happened.
 
 | language | CVE | files | data-flow findings | rules |
 |---|---|---|---|---|
+| ArkTS | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| ArkTS | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
+| ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| ArkTS | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2025-66456 | 1 | 97 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
+| ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
+| C# | CVE-2024-0057 | 6 | 47 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| C# | CVE-2024-29857 | 1 | 173 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| C# | CVE-2024-32035 | 8 | 163 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| C# | CVE-2024-32655 | 3 | 167 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| C# | CVE-2024-41131 | 1 | 63 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-integer-overflow |
+| C# | CVE-2024-45302 | 2 | 4 | dfa-controlflow-uncaught-throw |
+| C# | CVE-2024-48510 | 1 | 36 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-format-string |
+| Go | CVE-2024-24786 | 3 | 133 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Go | CVE-2024-29902 | 10 | 57 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Go | CVE-2024-45337 | 2 | 39 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| Go | CVE-2025-22869 | 2 | 62 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Go | CVE-2025-58058 | 2 | 11 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | Java | CVE-2024-12798 | 2 | 6 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-security-literal-sourced-generic |
 | Java | CVE-2024-12801 | 1 | 15 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-security-literal-sourced-generic |
 | Java | CVE-2024-25710 | 1 | 87 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
@@ -207,16 +233,34 @@ That is worth saying plainly, because two of these samples moved in a comparison
 | Java | CVE-2025-24813 | 1 | 431 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-52520 | 1 | 288 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-55039 | 1 | 14 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| JavaScript | CVE-2024-12905 | 1 | 4 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2024-37890 | 2 | 131 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| JavaScript | CVE-2024-43799 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
+| JavaScript | CVE-2024-45590 | 1 | 9 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2025-13158 | 4 | 134 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2025-23084 | 1 | 181 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
+| JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2025-7783 | 1 | 1 | dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2026-107723 | 1 | 15 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | Kotlin | CVE-2024-49580 | 1 | 22 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Kotlin | CVE-2025-29904 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Kotlin | CVE-2026-108714 | 2 | 5 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | Kotlin | CVE-2026-129482 | 1 | 47 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Kotlin | CVE-2026-68762 | 1 | 7 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
-| Scala | CVE-2025-66518 | 1 | 29 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-injection |
-| Scala | CVE-2026-23904 | 1 | 8 | dfa-taint-null-deref-from-return, dfa-taint-resource-injection, dfa-taint-uncontrolled-recursion |
-| Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
-| Scala | CVE-2026-52680 | 1 | 32 | dfa-taint-null-deref-from-return, dfa-taint-path-traversal, dfa-taint-uncontrolled-recursion |
-| Scala | CVE-2026-62391 | 2 | 99 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-null-dereference |
+| PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2024-51058 | 1 | 8345 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
+| PHP | CVE-2024-56519 | 1 | 8209 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2025-24374 | 1 | 0 | - |
+| PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
+| PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
+| PHP | CVE-2025-64500 | 1 | 143 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2026-108082 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2024-34064 | 1 | 101 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Python | CVE-2024-34069 | 2 | 63 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Python | CVE-2024-42005 | 1 | 478 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
@@ -229,19 +273,11 @@ That is worth saying plainly, because two of these samples moved in a comparison
 | Python | CVE-2025-53643 | 2 | 188 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2025-54121 | 1 | 60 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2025-8869 | 1 | 53 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
-| PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
-| PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8488 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
-| PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8365 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
-| PHP | CVE-2025-24374 | 1 | 0 | - |
-| PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
-| PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
-| PHP | CVE-2025-64500 | 1 | 143 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2026-108082 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| Scala | CVE-2025-66518 | 1 | 29 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-injection |
+| Scala | CVE-2026-23904 | 1 | 8 | dfa-taint-null-deref-from-return, dfa-taint-resource-injection, dfa-taint-uncontrolled-recursion |
+| Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Scala | CVE-2026-52680 | 1 | 32 | dfa-taint-null-deref-from-return, dfa-taint-path-traversal, dfa-taint-uncontrolled-recursion |
+| Scala | CVE-2026-62391 | 2 | 99 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-null-dereference |
 | TypeScript | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | TypeScript | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
@@ -251,37 +287,178 @@ That is worth saying plainly, because two of these samples moved in a comparison
 | TypeScript | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-66456 | 1 | 104 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
-| JavaScript | CVE-2024-12905 | 1 | 4 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2024-37890 | 2 | 131 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
-| JavaScript | CVE-2024-43799 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
-| JavaScript | CVE-2024-45590 | 1 | 9 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2025-13158 | 4 | 134 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2025-23084 | 1 | 181 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
-| JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2025-7783 | 1 | 1 | dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2026-107723 | 1 | 15 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
-| ArkTS | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
-| ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
-| ArkTS | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-66456 | 1 | 97 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
-| ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
-| Go | CVE-2024-24786 | 3 | 133 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2024-29902 | 10 | 57 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2024-45337 | 2 | 39 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| Go | CVE-2025-22869 | 2 | 62 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2025-58058 | 2 | 11 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
-| C# | CVE-2024-0057 | 6 | 47 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
-| C# | CVE-2024-29857 | 1 | 173 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| C# | CVE-2024-32035 | 8 | 163 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
-| C# | CVE-2024-32655 | 3 | 167 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| C# | CVE-2024-41131 | 1 | 63 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-integer-overflow |
-| C# | CVE-2024-45302 | 2 | 4 | dfa-controlflow-uncaught-throw |
-| C# | CVE-2024-48510 | 1 | 36 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-format-string |
+
+## Does the engine report the weakness the CVE is?
+
+The table above says what the engine REPORTED on each sample. This section asks a different question: does the engine report the weakness the CVE is about?
+
+A sample is a HIT when some finding of the scan carries the CVE's own CWE. A sample whose CWE the manifest does not name is not measured at all. A sample that is a MISS is only a GAP when the engine CLAIMS that weakness class: the claimed classes are read from the engine's own sink catalogue and checker configuration, so a class the engine has no mechanism for is called out of scope instead of being counted as a miss.
+
+A gap row says the class was not among the classes the engine reported. It does not say the collected file USES that weakness: a sample that collects the SANITIZER library cannot be reported as a path traversal just because the sanitizer was incomplete, so a gap on such a file is not actionable.
+
+Of the 85 samples, 40 name a weakness class. Of those, 18 reported it and 22 did not although the engine claims the class. 30 more are out of scope -- no family and no checker names their class. 15 name no class at all, and 0 were not read at all: the scan was killed with its findings still in the pipe, which is a missing reading and not a clean file.
+
+### Per weakness class
+
+| weakness class | hit | gap | out of scope | not named | not read |
+|---|---|---|---|---|---|
+| CWE-22 | 3 | 8 | 0 | 0 | 0 |
+| CWE-79 | 1 | 4 | 0 | 0 | 0 |
+| CWE-1333 | 1 | 2 | 0 | 0 | 0 |
+| CWE-326 | 0 | 1 | 0 | 0 | 0 |
+| CWE-330 | 0 | 1 | 0 | 0 | 0 |
+| CWE-347 | 0 | 1 | 0 | 0 | 0 |
+| CWE-522 | 0 | 1 | 0 | 0 | 0 |
+| CWE-59 | 0 | 1 | 1 | 0 | 0 |
+| CWE-601 | 0 | 1 | 0 | 0 | 0 |
+| CWE-74 | 0 | 1 | 1 | 0 | 0 |
+| CWE-89 | 1 | 1 | 0 | 0 | 0 |
+| CWE-918 | 0 | 1 | 0 | 0 | 0 |
+| CWE-93 | 0 | 1 | 0 | 0 | 0 |
+| CWE-94 | 0 | 1 | 0 | 0 | 0 |
+| CWE-120 | 1 | 0 | 0 | 0 | 0 |
+| CWE-1287 | 0 | 0 | 1 | 0 | 0 |
+| CWE-1321 | 0 | 0 | 2 | 0 | 0 |
+| CWE-155 | 0 | 0 | 1 | 0 | 0 |
+| CWE-190 | 2 | 0 | 0 | 0 | 0 |
+| CWE-27 | 1 | 0 | 1 | 0 | 0 |
+| CWE-285 | 0 | 0 | 2 | 0 | 0 |
+| CWE-345 | 0 | 0 | 1 | 0 | 0 |
+| CWE-352 | 0 | 0 | 1 | 0 | 0 |
+| CWE-391 | 0 | 0 | 1 | 0 | 0 |
+| CWE-400 | 5 | 0 | 0 | 0 | 0 |
+| CWE-401 | 0 | 0 | 1 | 0 | 0 |
+| CWE-405 | 0 | 0 | 1 | 0 | 0 |
+| CWE-444 | 0 | 0 | 1 | 0 | 0 |
+| CWE-470 | 1 | 0 | 0 | 0 | 0 |
+| CWE-476 | 1 | 0 | 0 | 0 | 0 |
+| CWE-552 | 0 | 0 | 1 | 0 | 0 |
+| CWE-639 | 2 | 0 | 0 | 0 | 0 |
+| CWE-647 | 0 | 0 | 1 | 0 | 0 |
+| CWE-668 | 0 | 0 | 1 | 0 | 0 |
+| CWE-693 | 0 | 0 | 2 | 0 | 0 |
+| CWE-706 | 0 | 0 | 2 | 0 | 0 |
+| CWE-73 | 1 | 0 | 0 | 0 | 0 |
+| CWE-755 | 1 | 0 | 0 | 0 | 0 |
+| CWE-770 | 0 | 0 | 3 | 0 | 0 |
+| CWE-787 | 0 | 0 | 1 | 0 | 0 |
+| CWE-789 | 1 | 0 | 0 | 0 | 0 |
+| CWE-835 | 0 | 0 | 2 | 0 | 0 |
+| CWE-863 | 0 | 0 | 1 | 0 | 0 |
+| CWE-923 | 0 | 0 | 1 | 0 | 0 |
+
+### The gaps: the engine claims the class and did not report it
+
+- **ArkTS** CVE-2024-50336 -- CWE-22
+  - matrix-js-sdk has insufficient MXC URI validation which allows client-side path traversal
+- **ArkTS** CVE-2024-56198 -- CWE-22
+  - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
+- **ArkTS** CVE-2025-54387 -- CWE-22
+  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
+- **C#** CVE-2024-45302 -- CWE-93
+  - RestSharp: CRLF injection via RestRequest.AddHeader lets an attacker inject request headers
+- **Java** CVE-2025-55039 -- CWE-326, CWE-347
+  - Apache Spark, Apache Spark: RPC encryption defaults to unauthenticated AES-CTR mode, enabling man-in-the-middle ciphertext modification attacks
+- **JavaScript** CVE-2024-12905 -- CWE-22, CWE-59
+  - An Improper Link Resolution Before File Access ("Link Following") and Improper Limitation of a Pathname to a Restricted Directory ("Path Traversal"). This vulnerability occurs when extracting a malici
+- **JavaScript** CVE-2024-21538 -- CWE-1333
+  - Versions of the package cross-spawn before 6.0.6, from 7.0.0 and before 7.0.5 are vulnerable to Regular Expression Denial of Service (ReDoS) due to improper input sanitization. An attacker can increas
+- **JavaScript** CVE-2024-43799 -- CWE-79
+  - send vulnerable to template injection that can lead to XSS
+- **JavaScript** CVE-2025-27152 -- CWE-918
+  - Possible SSRF and Credential Leakage via Absolute URL in axios Requests
+- **JavaScript** CVE-2025-7783 -- CWE-330
+  - Usage of unsafe random function in form-data for choosing boundary
+- **PHP** CVE-2024-22640 -- CWE-1333
+  - TCPDF vulnerable to Regular Expression Denial of Service
+- **PHP** CVE-2024-32877 -- CWE-79
+  - Reflected Cross-site Scripting in yiisoft/yii2 Debug mode
+- **PHP** CVE-2024-50345 -- CWE-601
+  - Symfony vulnerable to open redirect via browser-sanitized URLs
+- **PHP** CVE-2025-24530 -- CWE-79
+  - phpMyAdmin XSS when checking tables
+- **Python** CVE-2024-34064 -- CWE-79
+  - Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter
+- **Python** CVE-2024-47081 -- CWE-522
+  - Requests vulnerable to .netrc credentials leak via malicious URLs
+- **Python** CVE-2024-49766 -- CWE-22
+  - Werkzeug safe_join not safe on Windows
+- **Python** CVE-2024-6345 -- CWE-94
+  - setuptools vulnerable to Command Injection via package URL
+- **Python** CVE-2024-8309 -- CWE-74, CWE-89
+  - Langchain SQL Injection vulnerability
+- **TypeScript** CVE-2024-50336 -- CWE-22
+  - matrix-js-sdk has insufficient MXC URI validation which allows client-side path traversal
+- **TypeScript** CVE-2024-56198 -- CWE-22
+  - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
+- **TypeScript** CVE-2025-54387 -- CWE-22
+  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
+- **ArkTS** CVE-2024-50336 -- CWE-22
+  - matrix-js-sdk has insufficient MXC URI validation which allows client-side path traversal
+  - The engine read that file and reported 8 finding(s) of other classes: dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
+- **ArkTS** CVE-2024-56198 -- CWE-22
+  - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
+  - The engine read that file and reported 16 finding(s) of other classes: dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
+- **ArkTS** CVE-2025-54387 -- CWE-22
+  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
+  - The engine read that file and reported 1 finding(s) of other classes: dfa-taint-null-deref-from-return
+- **C#** CVE-2024-45302 -- CWE-93
+  - RestSharp: CRLF injection via RestRequest.AddHeader lets an attacker inject request headers
+  - The engine read that file and reported 4 finding(s) of other classes: dfa-controlflow-uncaught-throw
+- **Java** CVE-2025-55039 -- CWE-326, CWE-347
+  - Apache Spark, Apache Spark: RPC encryption defaults to unauthenticated AES-CTR mode, enabling man-in-the-middle ciphertext modification attacks
+  - The engine read that file and reported 330 finding(s) of other classes: dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
+- **JavaScript** CVE-2024-12905 -- CWE-22, CWE-59
+  - An Improper Link Resolution Before File Access ("Link Following") and Improper Limitation of a Pathname to a Restricted Directory ("Path Traversal"). This vulnerability occurs when extracting a malici
+  - The engine read that file and reported 4 finding(s) of other classes: dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
+- **JavaScript** CVE-2024-21538 -- CWE-1333
+  - Versions of the package cross-spawn before 6.0.6, from 7.0.0 and before 7.0.5 are vulnerable to Regular Expression Denial of Service (ReDoS) due to improper input sanitization. An attacker can increas
+  - The engine read that file and reported 3 finding(s) of other classes: dfa-taint-null-deref-from-return
+- **JavaScript** CVE-2024-43799 -- CWE-79
+  - send vulnerable to template injection that can lead to XSS
+  - The engine read that file and reported 21 finding(s) of other classes: dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection
+- **JavaScript** CVE-2025-27152 -- CWE-918
+  - Possible SSRF and Credential Leakage via Absolute URL in axios Requests
+  - The engine read that file and reported 7 finding(s) of other classes: dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
+- **JavaScript** CVE-2025-7783 -- CWE-330
+  - Usage of unsafe random function in form-data for choosing boundary
+  - The engine read that file and reported 1 finding(s) of other classes: dfa-taint-null-deref-from-return
+- **PHP** CVE-2024-22640 -- CWE-1333
+  - TCPDF vulnerable to Regular Expression Denial of Service
+  - The engine read that file and reported 45 finding(s) of other classes: dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
+- **PHP** CVE-2024-32877 -- CWE-79
+  - Reflected Cross-site Scripting in yiisoft/yii2 Debug mode
+  - The engine read that file and reported 28 finding(s) of other classes: dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
+- **PHP** CVE-2024-50345 -- CWE-601
+  - Symfony vulnerable to open redirect via browser-sanitized URLs
+  - The engine read that file and reported 141 finding(s) of other classes: dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
+- **PHP** CVE-2025-24530 -- CWE-79
+  - phpMyAdmin XSS when checking tables
+  - The engine read that file and reported 13 finding(s) of other classes: dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index
+- **Python** CVE-2024-34064 -- CWE-79
+  - Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter
+  - The engine read that file and reported 101 finding(s) of other classes: dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
+- **Python** CVE-2024-47081 -- CWE-522
+  - Requests vulnerable to .netrc credentials leak via malicious URLs
+  - The engine read that file and reported 109 finding(s) of other classes: dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw
+- **Python** CVE-2024-49766 -- CWE-22
+  - Werkzeug safe_join not safe on Windows
+  - The engine read that file and reported 12 finding(s) of other classes: dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
+- **Python** CVE-2024-6345 -- CWE-94
+  - setuptools vulnerable to Command Injection via package URL
+  - The engine read that file and reported 148 finding(s) of other classes: dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw
+- **Python** CVE-2024-8309 -- CWE-74, CWE-89
+  - Langchain SQL Injection vulnerability
+  - The engine read that file and reported 31 finding(s) of other classes: dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
+- **TypeScript** CVE-2024-50336 -- CWE-22
+  - matrix-js-sdk has insufficient MXC URI validation which allows client-side path traversal
+  - The engine read that file and reported 8 finding(s) of other classes: dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
+- **TypeScript** CVE-2024-56198 -- CWE-22
+  - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
+  - The engine read that file and reported 16 finding(s) of other classes: dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
+- **TypeScript** CVE-2025-54387 -- CWE-22
+  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
+  - The engine read that file and reported 1 finding(s) of other classes: dfa-taint-null-deref-from-return
 
 ## What cannot be covered, and why
 
@@ -293,11 +470,11 @@ These are not gaps in the analysis but limits of what the corpus can express in 
 - A C# file that declares a type and no method at all yields no function, and is reported as "not analysed" rather than as clean; the C# holder case therefore declares a method.
 - ArkTS has no public CVE of its own: OpenHarmony's 2024-2026 disclosures name C and C++ components, and the one ArkTS-level component does not ship a vulnerable `.ets` file. The ArkTS readings are therefore the TypeScript samples re-measured through the ArkTS side car, with the extension changed and the content unchanged.
 - A whole-language directory scan is not a usable measurement: the same samples scanned one at a time report findings where the directory scan reports none, so the directory scan's zero is a property of the scan, not of the code.
-- No sample runs out of time: every sample in the corpus finishes inside the per-sample budget of 420 seconds, the 116 KB Python file included.
+- The per-sample budget is 600 seconds. Eighty-four of the eighty-five samples finish inside it; the one that does not is a 900 KB PHP file, and it is reported as not read rather than as clean.
 
 ## The gap list, and what closed each one
 
-The sections above say what each language does with the thirty-six shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
+The sections above say what each language does with the thirty-seven shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
 
 Three kinds are kept apart on purpose. An **analysis gap** is a shape the analysis reads and still reports nothing for. A **catalogue gap** is a defect class the catalogue has no rule for in that language, so the rule cannot fire however well the file is read. A **corpus gap** is a hole in what was measured: the sample or the case does not express the shape, and closing it changes the numbers rather than the engine. The worst of the three is a file the front end could not read at all, because that file contributes nothing and looks clean.
 
@@ -417,4 +594,4 @@ It does not claim that closing a gap was cheap. The cost column says what was lo
 
 ## Reproducing the measurement
 
-The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-six cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.
+The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-seven cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.

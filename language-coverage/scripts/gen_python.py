@@ -353,6 +353,15 @@ def run(path):
     "c37": [("c37_console_sink.py", """def run(message):
     print(message)
 """)],
+    "c38": [("c38_regex_capture.py", """import re
+import subprocess
+
+
+def run(body):
+    m = re.search(r"name=([^&]+)", body)
+    if m:
+        subprocess.run(m.group(1), shell=True)
+""")],
 }
 
 

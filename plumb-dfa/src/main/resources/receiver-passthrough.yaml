@@ -1132,3 +1132,34 @@ families:
       # is optional too.
       - '^\\?(?:[\w]+\\)*(?:[\w]*::)?(__toString)\b(/\d+)?'
       - '^\\?(?:[\w]+\\)*(?:[\w]*::)?(getMessage|getTraceAsString)\b(/\d+)?'
+  # ===== The capture group is a PIECE of the text =====
+  #
+  # `matcher.group(1)` reads one capture group out of the match.  The group's
+  # text is part of the text the matcher was given, so the group's taint is
+  # the matcher's taint -- and the matcher's taint is the text's taint (see
+  # the `regex-match-passthrough` family of the argument table).
+  #
+  # Without this the captured value looks like a constant: the taint stops at
+  # the regular expression, and everything the program parsed out of the
+  # request looks clean.
+  regex-capture-getter:
+    enabled: true
+    languages: [java, kotlin, scala, groovy, csharp, python3]
+    patterns:
+      # The JVM's `Matcher.group(n)`.
+      - '^(?:[\w.]+\.)?Matcher\.group\b(/\d+)?'
+    by_language:
+      scala:
+        # The match is a `MatchData`, and the owner of the method is the
+        # companion object of `Regex` -- whose name carries a dollar sign.
+        - '^scala\.util\.matching\.Regex\$\.MatchData\.group\b(/\d+)?'
+      csharp:
+        # The group collection holds the groups, a group holds its text, and
+        # the text of a group is a piece of the text that was matched.
+        - '^System\.Text\.RegularExpressions\.Match\.get_Groups(/\d+)?'
+        - '^System\.Text\.RegularExpressions\.GroupCollection\.get_Item(/\d+)?'
+        - '^System\.Text\.RegularExpressions\.Capture\.get_Value(/\d+)?'
+      python3:
+        # The owner of a Match object is a class the side car cannot name, so
+        # the owner is the placeholder it uses for that case.
+        - '^<unknown>\.group\b(/\d+)?'

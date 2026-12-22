@@ -486,6 +486,18 @@ func run(message string) {
 	fmt.Println(message)
 }
 """)],
+    "c38": [("c38_regex_capture.go", """package cases
+
+import (
+	"os/exec"
+	"regexp"
+)
+
+func run(body string) {
+	m := regexp.MustCompile(`name=([^&]+)`).FindStringSubmatch(body)
+	exec.Command("sh", "-c", m[1]).Run()
+}
+""")],
 }
 
 

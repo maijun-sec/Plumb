@@ -227,10 +227,6 @@ families:
         arg_index: 0
       - pattern: '^System\.Text\.RegularExpressions\.Regex\.Replace\b(/\d+)?'
         arg_index: 2
-      - pattern: '^System\.Text\.RegularExpressions\.Regex\.(Replace|Match|Matches|Split)(/\d+)?'
-        arg_index: 1
-      - pattern: '^System\.Text\.RegularExpressions\.Regex\.(Replace|Match|Matches|Split)(/\d+)?'
-        arg_index: 0
       - pattern: '^System\.Text\.RegularExpressions\.Regex\.(Escape|Unescape)(/\d+)?'
         arg_index: 0
       - pattern: '^System\.Text\.Json\.Nodes\.JsonNode\.(ParseAsync|Parse)(/\d+)?'
@@ -935,3 +931,58 @@ families:
         arg_index: any
       - pattern: '^\\?(?:[\w]+\\)*(preg_replace|preg_replace_callback)\b(/\d+)?'
         arg_index: [1, 2]
+  # ===== The match object HOLDS the text it matched =====
+  #
+  # A regular expression that is run against text produces a MATCH, and the
+  # match holds the text it was given: what the capture groups read out of it
+  # are pieces of that text.  Without this the match comes back clean, the
+  # capture reads like a constant, and a program that parses an untrusted
+  # request with a regular expression looks like a program that never used the
+  # request.
+  #
+  # The text is the argument that differs per language: the JVM's `matcher`
+  # takes the text first, Python's `re.search` takes the PATTERN first, and
+  # the C# `Regex.Match` takes the text first and the pattern second.
+  regex-match-passthrough:
+    enabled: true
+    languages: [java, kotlin, scala, groovy, csharp, python3, php, go,
+                typescript, javascript, arkts]
+    patterns:
+      # The JVM's `Pattern.matcher(text)`: the text is the first argument.
+      - pattern: '^(?:[\w.]+\.)?Pattern\.matcher\b(/\d+)?'
+        arg_index: 0
+    by_language:
+      scala:
+        # `Regex.findFirstMatchIn(text)` answers an Option that HOLDS the
+        # match, so the text's taint reaches the Option.
+        - pattern: '^scala\.util\.matching\.Regex\.findFirstMatchIn\b(/\d+)?'
+          arg_index: 0
+      csharp:
+        # `Regex.Match(text, pattern)` answers the part of the TEXT that the
+        # pattern matched, and `Regex.Split(text, pattern)` answers the pieces
+        # of the TEXT: both hold the text they were run against.
+        #
+        # These two rules used to sit in the C# library family, and the first
+        # one named the PATTERN -- so the rule that named the text was DEAD,
+        # and a match built from an untrusted request looked clean.
+        - pattern: '^System\.Text\.RegularExpressions\.Regex\.(Match|Matches|Split)\b(/\d+)?'
+          arg_index: 0
+      python3:
+        # A Python regex call takes the PATTERN as its first argument, so the
+        # text is the second one.
+        - pattern: '^re\.(match|fullmatch|search|findall|finditer)\b(/\d+)?'
+          arg_index: 1
+      php:
+        # `preg_split(pattern, subject)` answers the pieces of the subject,
+        # and a piece of the subject is the subject's text.
+        - pattern: '^\\?(?:[\w]+\\)*(preg_split)\b(/\d+)?'
+          arg_index: 1
+      go:
+        # The receiver is the compiled pattern; the text is the argument.
+        - pattern: '^regexp\.Regexp\.Find(All)?StringSubmatch\b(/\d+)?'
+          arg_index: 0
+      typescript,javascript,arkts:
+        # The receiver is the regular expression and the argument is the text
+        # it is run against.
+        - pattern: '^RegExp\.exec\b(/\d+)?'
+          arg_index: 0

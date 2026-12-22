@@ -85,6 +85,8 @@ CASES = [
      "the tainted value reaches the file-path sink"),
     ("c37", "rule", "log", "finding",
      "the tainted value reaches the console"),
+    ("c38", "rule", "command", "finding",
+     "the value a regular expression captures carries the taint of the text"),
 ]
 
 BY_ID = {case[0]: case for case in CASES}

@@ -152,9 +152,24 @@ def row_of(language, cve_id, files, findings, failed, degraded, timed_out,
            parse_problems, crashed=False):
     """The reading of one sample."""
     dfa = [f for f in findings if str(f.get("rule_id") or "").startswith("dfa-")]
+    # EVERY rule the sample produced, with the CWE ids it carries.  The
+    # `detail` list keeps the data-flow findings only, so a rule that is not
+    # one of them -- an AST rule, a style rule -- is invisible there.  The
+    # weakness matrix asks whether the sample produced a finding of the
+    # CVE's own weakness class, and that question is about ALL the rules.
+    rule_cwes = {}
+    for finding in findings:
+        rule_id = str(finding.get("rule_id") or "")
+        if not rule_id:
+            continue
+        cwes = rule_cwes.setdefault(rule_id, set())
+        for cwe in finding.get("cwe") or []:
+            cwes.add(str(cwe))
     return {"language": language, "cve": cve_id, "files": len(files),
             "findings": len(findings), "dfa": len(dfa),
             "rules": sorted({str(f.get("rule_id")) for f in dfa}),
+            "rule_cwes": {rule: sorted(cwes)
+                          for rule, cwes in sorted(rule_cwes.items())},
             "not_analysed": sorted(
                 os.path.basename(f) for f in files
                 if os.path.normcase(os.path.basename(f)) in failed),

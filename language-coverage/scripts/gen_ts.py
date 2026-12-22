@@ -351,6 +351,15 @@ export function run(path: string): void {
   console.log(message);
 }
 """)],
+    "c38": [("c38_regex_capture", """import { exec } from "child_process";
+
+export function run(body: string): void {
+  const m = /name=([^&]+)/.exec(body);
+  if (m) {
+    exec(m[1]);
+  }
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

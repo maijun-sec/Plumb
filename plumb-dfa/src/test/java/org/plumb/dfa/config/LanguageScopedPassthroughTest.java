@@ -274,6 +274,26 @@ class LanguageScopedPassthroughTest {
               - '^((?:[\\w.]+\\.)*)Dictionary\\.get(/\\d+)?'
       """;
 
+  /**
+   * A bucket that names two languages, and the family covers only one of them.
+   *
+   * <p>The loader drops the language the family does not cover and keeps the one it does, so the
+   * bucket is half alive -- and the half that is alive is the reason the shipped tables have to
+   * name only languages the family covers.
+   */
+  private static final String RECEIVER_WITH_HALF_DEAD_BUCKET =
+      """
+      families:
+        collection-getters:
+          enabled: true
+          languages: [java, kotlin, scala, groovy, javascript]
+          patterns:
+            - '^((?:[\\w.]+\\.)*)Map\\.get(/\\d+)?'
+          by_language:
+            csharp,javascript:
+              - '^((?:[\\w.]+\\.)*)Dictionary\\.get(/\\d+)?'
+      """;
+
   /** The argument table's shape: the pattern carries the position it names. */
   private static final String ARGUMENT_WITH_BUCKET =
       """
@@ -331,6 +351,23 @@ class LanguageScopedPassthroughTest {
   }
 
   @Test
+  @DisplayName("a bucket that names several languages is judged language by language")
+  void aBucketThatNamesSeveralLanguagesIsJudgedLanguageByLanguage() throws IOException {
+    EngineConfig config = loadTables("half-dead-bucket", RECEIVER_WITH_HALF_DEAD_BUCKET, null);
+
+    assertThat(
+            config.isReceiverPassthroughEligible(
+                "System.Collections.Generic.Dictionary.get/1", SourceLanguage.JAVASCRIPT))
+        .as("the bucket names JavaScript and the family covers it, so the bucket fires there")
+        .isTrue();
+    assertThat(
+            config.isReceiverPassthroughEligible(
+                "System.Collections.Generic.Dictionary.get/1", SourceLanguage.CSHARP))
+        .as("the same bucket names C#, and the family does not cover it, so that name is dropped")
+        .isFalse();
+  }
+
+  @Test
   @DisplayName("the argument table's buckets work the same way")
   void theArgumentTablesBucketsWorkTheSameWay() throws IOException {
     EngineConfig config = loadTables("argument-bucket", null, ARGUMENT_WITH_BUCKET);
@@ -360,20 +397,30 @@ class LanguageScopedPassthroughTest {
         Map<?, ?> spec = (Map<?, ?>) family.getValue();
         Object buckets = spec.get("by_language");
         if (!(buckets instanceof Map)) continue;
-        List<String> declared = new ArrayList<>();
+        List<SourceLanguage> declared = new ArrayList<>();
         Object languages = spec.get("languages");
         if (languages instanceof List) {
           for (Object language : (List<?>) languages) {
-            declared.add(String.valueOf(language));
+            declared.add(SourceLanguage.parse(String.valueOf(language)));
           }
         }
         for (Object bucket : ((Map<?, ?>) buckets).keySet()) {
-          assertThat(declared)
-              .as(
-                  "%s: the bucket '%s' has to be among the family's own languages, or the family"
-                      + " never applies there and the bucket can never fire",
-                  file, bucket)
-              .contains(String.valueOf(bucket));
+          // A bucket may name SEVERAL languages -- the script languages are read by one front
+          // end, so the symbols their code can mention are one list -- and the loader judges
+          // every name on its own: the languages the family does not cover are dropped, the
+          // rest keep the rule.  So every language the bucket NAMES has to be a language the
+          // family covers, or that language's copy of the rule is a rule that never fires.
+          for (String named : String.valueOf(bucket).split(",")) {
+            String name = named.trim();
+            if (name.isEmpty()) continue;
+            assertThat(declared)
+                .as(
+                    "%s: the bucket '%s' names '%s', which has to be among the family's own"
+                        + " languages (%s), or the family never applies there and the bucket can"
+                        + " never fire",
+                    file, bucket, name, declared)
+                .contains(SourceLanguage.parse(name));
+          }
         }
       }
     }

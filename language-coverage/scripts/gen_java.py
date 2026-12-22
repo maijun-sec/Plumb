@@ -472,6 +472,18 @@ public class C37ConsoleSink {
     }
 }
 """)],
+    "c38": [("C38RegexCapture.java", """package cases;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class C38RegexCapture {
+    public static void run(String body) throws Exception {
+        Matcher m = Pattern.compile("name=([^&]+)").matcher(body);
+        Runtime.getRuntime().exec(m.group(1));
+    }
+}
+""")],
 }
 
 

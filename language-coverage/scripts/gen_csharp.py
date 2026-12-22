@@ -683,6 +683,21 @@ namespace Cases
     }
 }
 """)],
+    "c38": [("C38RegexCapture.cs", """using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+namespace Cases
+{
+    public static class C38RegexCapture
+    {
+        public static void Run(string body)
+        {
+            var m = Regex.Match(body, "name=([^&]+)");
+            Process.Start(m.Groups[1].Value, "");
+        }
+    }
+}
+""")],
 }
 
 

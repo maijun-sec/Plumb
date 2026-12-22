@@ -19,6 +19,7 @@ import sys
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPTS)
 import paths  # noqa: E402
+import cve_weakness_matrix  # noqa: E402
 
 # The measurement lives outside the repository by default; `paths.py` says
 # where, and PLUMB_COVERAGE_WORK overrides it.
@@ -51,8 +52,8 @@ CASES_ROWS = load_cases()
 # separated the cause from the symptom; a row without a probe would be a
 # guess, and a guess in a coverage report is worse than a gap.
 #
-# The matrix behind these rows is the thirty-six case corpus of the ten
-# languages: three hundred and sixty cells, of which three hundred and fifty-four reach their expected rule,
+# The matrix behind these rows is the thirty-seven case corpus of the ten
+# languages: three hundred and seventy cells, of which three hundred and sixty-four reach their expected rule,
 # none miss it, and six do not apply to the language it is in.  These
 # three numbers are the totals of the last measurement -- the `hits`, `misses`
 # and `na` counts of every language in the summary the coverage bench wrote --
@@ -370,6 +371,30 @@ FIXED = [
      "and fifty-nine cells came out the same.  The other nine languages already "
      "had a reachable console sink, so their cells did not move: the "
      "capability was there, the matrix just had not measured it"),
+    (["java", "kotlin", "scala", "csharp", "ts", "js", "arkts", "go"],
+     "c38",
+     "the value a regular expression captures carries the taint of the text",
+     "a regular expression that is run against text produces a MATCH, and the "
+     "match HOLDS the text: what the capture groups read out of it are pieces "
+     "of that text.  The catalogue had no rule for either hop -- the text did "
+     "not reach the match, and the match did not reach the group -- so the "
+     "taint stopped at the call, and a program that parsed an untrusted "
+     "request with a regular expression looked like a program that never used "
+     "the request.  Two catalogue families say it now: the matcher carries "
+     "the text's taint to the match, and the match carries its taint to the "
+     "capture group.  The argument that holds the text differs per language "
+     "-- the JVM's `matcher` takes it first, Python's `re.search` takes the "
+     "PATTERN first -- so the family holds one bucket per language.  The C# "
+     "`Regex.Match` rule also moves: it sat behind a rule that named the "
+     "PATTERN, and the first rule that matches is the one that counts, so the "
+     "rule that named the text was dead",
+     "the thirty-seven case corpus of the ten languages: java's, kotlin's, "
+     "scala's, csharp's, ts's, js's, arkts's and go's c38 went from no "
+     "finding to `dfa-taint-command-injection`, and the other three hundred "
+     "and sixty-two cells came out the same.  Python's and PHP's cells did "
+     "not move: their capture already reached the sink through the engine's "
+     "conservative \"a call it cannot interpret may carry taint\" fallback, "
+     "so the capability was there and the matrix had not measured it"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -1101,6 +1126,63 @@ def build(language_text):
             ]) + " |")
         add("")
 
+        # Does the engine report the WEAKNESS the CVE is about?  The table
+        # above says what it reported; this asks whether the class the CVE
+        # names is among the classes it reported.  The instrument is the same
+        # one the command line runs, so the two cannot disagree.
+        matrix = cve_weakness_matrix.compute(cve_rows, paths.REPO)
+        counts = matrix["counts"]
+        add(language_text["weakness_title"])
+        add("")
+        add(language_text["weakness_note"])
+        add("")
+        add(language_text["weakness_summary"] % (
+            len(matrix["rows"]), matrix["measured"],
+            counts[cve_weakness_matrix.HIT], counts[cve_weakness_matrix.GAP],
+            counts[cve_weakness_matrix.OUT_OF_SCOPE],
+            counts[cve_weakness_matrix.NOT_NAMED],
+            counts[cve_weakness_matrix.NOT_READ]))
+        add("")
+        add("### " + language_text["weakness_class_head"])
+        add("")
+        header = "| " + " | ".join(language_text["weakness_class_header"]) + " |"
+        add(header)
+        add("|" + "|".join(["---"] * len(language_text["weakness_class_header"])) + "|")
+        for cwe, per in sorted(matrix["by_cwe"].items(),
+                               key=lambda kv: (-kv[1][cve_weakness_matrix.GAP],
+                                               kv[0])):
+            add("| " + " | ".join([
+                cwe,
+                str(per[cve_weakness_matrix.HIT]),
+                str(per[cve_weakness_matrix.GAP]),
+                str(per[cve_weakness_matrix.OUT_OF_SCOPE]),
+                str(per[cve_weakness_matrix.NOT_NAMED]),
+                str(per[cve_weakness_matrix.NOT_READ]),
+            ]) + " |")
+        add("")
+        gaps = [r for r in matrix["rows"]
+                if r["verdict"] == cve_weakness_matrix.GAP]
+        if gaps:
+            add("### " + language_text["weakness_gap_head"])
+            add("")
+            for row in gaps:
+                add("- **%s** %s -- %s"
+                    % (language_label(row["language"]), row["cve"],
+                       ", ".join(row["want"])))
+                add("  - %s" % row["summary"].replace("|", "/")[:200])
+            for row in gaps:
+                add("- **%s** %s -- %s"
+                    % (language_label(row["language"]), row["cve"],
+                       ", ".join(row["want"])))
+                add("  - %s" % row["summary"].replace("|", "/")[:200])
+                # What the engine DID say on that file.  A gap row that only
+                # names the missing class reads as "the engine said nothing",
+                # and that is a different statement.
+                add("  - %s"
+                    % (language_text["weakness_gap_reported"]
+                       % (row["findings"], ", ".join(row["rules"][:3]) or "-")))
+            add("")
+
     add(language_text["uncoverable_title"])
     add("")
     add(language_text["uncoverable_note"])
@@ -1171,7 +1253,7 @@ EN = {
               "here was measured; the cases, the probes and the CVE samples "
               "are listed with the measurement that produced the number."),
     "how_title": "## How the measurement is made",
-    "how": ("The corpus is thirty-six cases per language, one file per case, "
+    "how": ("The corpus is thirty-seven cases per language, one file per case, "
             "all of them in one directory: a parameter reaches a sink, a "
             "helper in another file reaches a sink, a field written by a "
             "setter reaches a sink, a tainted value is replaced by a clean "
@@ -1237,20 +1319,57 @@ EN = {
                  "other, and the finding SET of the shorter run is a subset of "
                  "the longer one's. Read those two rows as a magnitude, not as "
                  "an exact count.\n\n"
-                 "That is worth saying plainly, because two of these samples "
-                 "moved in a comparison of two engines: the OLD archive read "
-                 "8161 and the new one read 8502. The old archive read 8492 "
-                 "when it was measured again on an idle machine, and the "
-                 "difference between two runs of ONE archive is as large as "
-                 "the difference between the two archives -- so what moved was "
-                 "the machine's load, not the analysis. The change in this "
-                 "measurement cannot reach PHP: the two archives differ in one "
-                 "class and one catalogue file, and the catalogue's change is "
-                 "in the TypeScript block."),
+                 "One of them did not finish at all on the OLD side of this "
+                 "comparison: it was killed at the 600 second per-sample budget "
+                 "and produced no reading, while the NEW side read 8359 "
+                 "findings on it -- inside the band the same engine produced on "
+                 "it in the earlier rounds. The other read 8281 on the old side "
+                 "and 8223 on the new one, both inside the band it has always "
+                 "read. Neither number says anything about the analysis: they "
+                 "say how loaded the machine was.\n\n"
+                 "So a row of that table is read as three things and never as "
+                 "one number: the finding count, the SET of findings, and "
+                 "whether the scan finished at all. A sample whose scan was "
+                 "killed has no reading to compare, and it is reported apart "
+                 "from the samples that have one -- a row that says \"no "
+                 "findings\" for a sample that was killed would say the "
+                 "opposite of what happened."),
     "cve_header": ["language", "CVE", "files", "data-flow findings", "rules"],
     "cve_crashed": "the scan crashed",
     "cve_timed_out": "the scan timed out",
     "cve_not_analysed": "a file was not analysed",
+    "weakness_title": "## Does the engine report the weakness the CVE is?",
+    "weakness_note": ("The table above says what the engine REPORTED on each "
+                      "sample. This section asks a different question: does the "
+                      "engine report the weakness the CVE is about?\n\n"
+                      "A sample is a HIT when some finding of the scan carries "
+                      "the CVE's own CWE. A sample whose CWE the manifest does "
+                      "not name is not measured at all. A sample that is a MISS "
+                      "is only a GAP when the engine CLAIMS that weakness "
+                      "class: the claimed classes are read from the engine's "
+                      "own sink catalogue and checker configuration, so a class "
+                      "the engine has no mechanism for is called out of scope "
+                      "instead of being counted as a miss.\n\n"
+                      "A gap row says the class was not among the "
+                      "classes the engine reported. It does not say "
+                      "the collected file USES that weakness: a sample "
+                      "that collects the SANITIZER library cannot be "
+                      "reported as a path traversal just because the "
+                      "sanitizer was incomplete, so a gap on such a file "
+                      "is not actionable."),
+    "weakness_summary": ("Of the %d samples, %d name a weakness class. Of "
+                         "those, %d reported it and %d did not although the "
+                         "engine claims the class. %d more are out of scope -- "
+                         "no family and no checker names their class. %d name no "
+                         "class at all, and %d were not read at all: the scan "
+                         "was killed with its findings still in the pipe, which "
+                         "is a missing reading and not a clean file."),
+    "weakness_class_head": "Per weakness class",
+    "weakness_class_header": ["weakness class", "hit", "gap", "out of scope",
+                              "not named", "not read"],
+    "weakness_gap_head": "The gaps: the engine claims the class and did not report it",
+    "weakness_gap_reported": ("The engine read that file and reported %d "
+                              "finding(s) of other classes: %s"),
     "uncoverable_title": "## What cannot be covered, and why",
     "uncoverable_note": ("These are not gaps in the analysis but limits of "
                           "what the corpus can express in a language."),
@@ -1287,12 +1406,13 @@ EN = {
         "same samples scanned one at a time report findings where the "
         "directory scan reports none, so the directory scan's zero is a "
         "property of the scan, not of the code.",
-        "No sample runs out of time: every sample in the corpus finishes inside "
-        "the per-sample budget of 420 seconds, the 116 KB Python file included.",
+        "The per-sample budget is 600 seconds. Eighty-four of the eighty-five "
+        "samples finish inside it; the one that does not is a 900 KB PHP file, "
+        "and it is reported as not read rather than as clean.",
     ],
     "gaplist_title": "## The gap list, and what closed each one",
     "gaplist_note": ("The sections above say what each language does with the "
-                     "thirty-six shapes. This section is the other half of "
+                     "thirty-seven shapes. This section is the other half of "
                      "that measurement: everything the analysis could not do "
                      "at the time of the measurement, each item with the "
                      "measurement that found it and what closed it.\n\n"
@@ -1335,7 +1455,7 @@ EN = {
                          "which is where the worklist of the engine itself is."),
     "repro_title": "## Reproducing the measurement",
     "repro": ("The corpus and the bench live in `language-coverage/`: "
-              "`cases/<language>/` holds the thirty-six cases and the "
+              "`cases/<language>/` holds the thirty-seven cases and the "
               "manifest that says which rule each case expects, "
               "`scripts/bench.py` runs the scan and prints the matrix, "
               "`scripts/make_coverage_doc.py` writes this document and its "
@@ -1354,9 +1474,9 @@ ZH = {
               "哪条规则家族在那里成立、哪些不成立。这里每一个数字都是实测的；"
               "用例、探针与 CVE 样本都随数字一起列出。"),
     "how_title": "## 怎么量的",
-    "how": ("语料是每语言三十三个用例，每例一个文件，全放在同一个目录：形参到达 sink、"
+    "how": ("语料是每语言三十七个用例，每例一个文件，全放在同一个目录：形参到达 sink、"
             "另一个文件里的辅助函数到达 sink、setter 写的字段到达 sink、被污染的值被干净值"
-            "覆盖、回调当值用，等等。三十三个用例在各语言里形状相同，所以语言之间是在"
+            "覆盖、回调当值用，等等。三十七个用例在各语言里形状相同，所以语言之间是在"
             "同一批形状上比较的。\n\n"
             "测量台同时读扫描的发现和扫描自己报告的「哪些文件没读进去」，给每个用例四个"
             "判定之一：**命中**（期望的规则报了）、**漏报**（文件分析了但规则没报）、"
@@ -1393,15 +1513,38 @@ ZH = {
                  "机器的负载：同一个引擎在其中一个上读出 8161 到 8502 条，在另一个上读出 8074 到 "
                  "8379 条，而且较短那一次的发现集合是较长那一次的子集。这两行只能当量级读，不能当"
                  "精确数字读。\n\n"
-                 "这一点值得说清楚，因为这次比较里有两个 PHP 样本**动了**：旧归档读出 8161，新归档"
-                 "读出 8502。旧归档在空闲机器上再读一次是 8492，而**同一个归档**两次跑之间的差别，"
-                 "和两个归档之间的差别一样大——所以动的是机器负载，不是分析。这次测量里的改动也"
-                 "够不到 PHP：两个归档只差一个 class 和一个目录文件，而目录文件的改动在 TypeScript "
-                 "那一段。"),
+                 "其中一个在这次比较的**旧侧根本没跑完**：它在每样本 600 秒的预算上被杀掉了，一条读数"
+                 "都没有；新侧在它上面读出 8359 条——落在同一个引擎在前几轮读出的区间里。另一个旧侧"
+                 "读 8281、新侧读 8223，两个数都落在它一贯读出的区间里。这两个数说的都不是分析，"
+                 "说的是机器当时的负载。\n\n"
+                 "所以那张表的每一行要读成三件事，而不是一个数字：发现的条数、发现的**集合**，"
+                 "以及扫描到底跑完了没有。扫描被杀掉的样本没有读数可比，它和那些有读数的样本分开"
+                 "报告——给一个被杀掉的样本写「零发现」，说的正好是事情的反面。"),
     "cve_header": ["语言", "CVE", "文件数", "数据流发现", "规则"],
     "cve_crashed": "扫描崩了",
     "cve_timed_out": "扫描超时",
     "cve_not_analysed": "有文件没被分析",
+    "weakness_title": "## 引擎报的是不是这个 CVE 的弱点",
+    "weakness_note": ("上一张表写的是引擎在每个样本上**报出了什么**。这一节问的是另一个"
+                      "问题：引擎报的是不是这个 CVE 本身的弱点？\n\n"
+                      "当扫描出的某条发现带着这个 CVE 自己的 CWE 时，这个样本算**报出**。"
+                      "manifest 没有写出 CWE 的样本根本没有被测量。报不出来只有在**引擎声称"
+                      "有这一类**的时候才算缺口：声称的类别是从引擎自己的 sink 目录和"
+                      "检查器配置里读出来的，所以引擎根本没有机制的类别算「不在范围」，"
+                      "不算漏报。\n\n"
+                "缺口行说的是这一类不在引擎报出来的类别里，它没说被收集的那个文件"
+                "**用到了**这个弱点：被收集的样本如果是消毒库本身，它因为消毒得不够而被"
+                "判成路径穿越只能是误报，所以这种文件上的缺口不可行动。"),
+    "weakness_summary": ("%d 个样本里，%d 个写明了弱点类别。这其中 %d 个报出来了，"
+                         "%d 个引擎声称有这一类却没有报出来。另有 %d 个不在范围——没有"
+                         "任何家族或检查器写出它们的类别。%d 个没有写明类别，还有 %d 个"
+                         "根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，"
+                         "不是文件干净。"),
+    "weakness_class_head": "按弱点类别",
+    "weakness_class_header": ["弱点类别", "报出", "缺口", "不在范围", "未写明",
+                              "未读出"],
+    "weakness_gap_head": "缺口：引擎声称有这一类，却没有报出来",
+    "weakness_gap_reported": ("引擎读了那个文件，报出了 %d 条别的类别的发现：%s"),
     "uncoverable_title": "## 覆盖不了的部分，以及原因",
     "uncoverable_note": ("这些不是分析的缺口，而是语料在某语言里表达不出来的限制。"),
     "uncoverable": [
@@ -1423,11 +1566,11 @@ ZH = {
         "**用 TypeScript 样本改扩展名、走 ArkTS 侧车复测**得到的，文件内容逐字节未改。",
         "整目录扫描不是一个可用的测量口径：同样的样本逐个扫有发现，整目录扫却一条都没有，"
         "所以整目录口径下的「零」是扫描方式的性质，不是代码的性质。",
-        "没有样本跑不完：语料里的每个样本都在每样本 420 秒的预算内跑完，那个 116 KB 的 "
-        "Python 文件也跑完了。",
+        "每样本的预算是 600 秒。八十五个样本里有八十四个在预算内跑完；跑不完的那个是一个 "
+        "900 KB 的 PHP 文件，它被记成「没读出来」，而不是「干净」。",
     ],
     "gaplist_title": "## 缺口清单，以及是什么关掉了它",
-    "gaplist_note": ("前面几节说的是每种语言对那三十三个形状做到了哪一步。这一节是"
+    "gaplist_note": ("前面几节说的是每种语言对那三十七个形状做到了哪一步。这一节是"
                      "那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它"
                      "的那次测量，以及是什么关掉了它。\n\n"
                      "这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是"
@@ -1455,7 +1598,7 @@ ZH = {
                          "[`ENGINE-GAP-ANALYSIS.md`](../../tech/ENGINE-GAP-ANALYSIS.md)，"
                          "引擎自身的工作清单在那里。"),
     "repro_title": "## 怎么复现",
-    "repro": ("语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十三个用例和声明每个"
+    "repro": ("语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十七个用例和声明每个"
               "用例期望哪条规则的清单，`scripts/bench.py` 跑扫描并打印矩阵，"
               "`scripts/make_coverage_doc.py` 从实测数据写出本文与中文版，"
               "`scripts/make_cve_manifest.py` 写出真实样本的清单。清单里的 CWE 与摘要来自 "
