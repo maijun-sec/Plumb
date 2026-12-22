@@ -54,8 +54,8 @@ CASES_ROWS = load_cases()
 #
 # The matrix behind these rows is the thirty-nine case corpus of the ten
 # languages: three hundred and ninety cells, of which three hundred and
-# eighty-one reach their expected rule, two miss it, and seven do not apply
-# to the language it is in.  These
+# eighty-two reach their expected rule, one misses it, and seven do not
+# apply to the language it is in.  These
 # three numbers are the totals of the last measurement -- the `hits`, `misses`
 # and `na` counts of every language in the summary the coverage bench wrote --
 # so they move when the corpus or the engine moves.
@@ -102,33 +102,6 @@ GAPS = [
                    "go、TypeScript、JavaScript 与 ArkTS 里都报出来，在 kotlin 里"
                    "这个用例仍然是漏报。它记成漏报而不记成不适用：这种形状是该"
                    "语言有的。"),
-        },
-    },
-    {
-        "languages": ("php",),
-        "case": "c21",
-        "shape": "a callback passed as a value carries the taint into the sink",
-        "cause": {
-            "en": ("two anonymous closures in one project took each other's "
-                   "place: the returned closure of the c40 case and the "
-                   "callback of the c21 case are both named by a per-file "
-                   "counter, so the two files collided on one name and the "
-                   "later file took the earlier one's place"),
-            "zh": ("一个工程里两个匿名闭包互相顶掉了：c40 用例里被返回的闭包与 "
-                   "c21 用例里的回调都是按每个文件的计数器命名的，于是两个文件 "
-                   "在同一个名字上撞上了，后一个文件顶走了前一个的位置"),
-        },
-        "evidence": {
-            "en": ("the corpus found it: adding the c40 case made the c21 "
-                   "case's command-injection finding disappear.  The same "
-                   "closure bound to a variable before it is returned left c21 "
-                   "alone, so the name is what decides it -- and the c40 case "
-                   "keeps the anonymous shape on purpose, because binding it "
-                   "would hide the collision instead of closing it"),
-            "zh": ("语料发现的：加上 c40 用例之后，c21 用例的 command-injection "
-                   "发现消失了。同一个闭包先绑到变量上再 return 时 c21 不受"
-                   "影响，所以决定它的是名字——而 c40 用例故意保留匿名的形状，"
-                   "因为绑到变量上会把这次撞名藏起来，而不是关掉它"),
         },
     },
 ]
@@ -484,6 +457,32 @@ FIXED = [
      "another shape -- the parameter of a NESTED function is not a taint source, "
      "and the IPX sample's tainted segment is the parameter of the closure its "
      "factory returns"),
+    (["php"], "c21",
+     "a callback passed as a value carries the taint into the sink",
+     "the PHP side car named a lifted closure after the class it was in, "
+     "after the namespace, or after the word \"global\", and never after the "
+     "FILE it lives in: the counter that names the closures counts the "
+     "closures of ONE file.  The function table is keyed by the signature, "
+     "and the key of a function without an enclosing class is its signature "
+     "alone -- so two files that each have a closure of the same shape named "
+     "the same function, the later one took the earlier one's place, and the "
+     "earlier file's closure BODY was gone from the program, with no drop "
+     "and nothing to say so.  The sink inside it was a sink nobody saw, and "
+     "the file that held it looked clean.  The name now carries the module, "
+     "which is what tells the two apart -- the rule the TypeScript, ArkTS, "
+     "Python and Go side cars already follow",
+     "the thirty-nine case corpus of the ten languages: php's c21 went from "
+     "no finding to `dfa-taint-command-injection`, and the other three "
+     "hundred and eighty-nine cells came out the same.  The probe set "
+     "measured the shape directly: two files with one closure each, where "
+     "the FIRST file went silent and the second reported -- and the same "
+     "two files through the TypeScript side car kept both.  The real-world "
+     "samples did not move: the thirteen PHP samples of the CVEs of the last "
+     "two years, the same jar and the same 600 second budget, read 17553 "
+     "findings before the change and 17541 after it, and the one sample that "
+     "moved is the nine hundred kilobyte file moving the way it always "
+     "moves -- the same rules at other lines, which is the time budget and "
+     "not the analysis"),
     (["ts", "js", "arkts"],
      "c40",
      "the tainted value is the parameter of a closure the program returns",
@@ -853,17 +852,27 @@ GAPLIST = [
         "id": "L22",
         "layer": "front end",
         "where": "PHP",
-        "en": ("two anonymous closures in one project took each other's place",
-               "the earlier file lost the finding its sink had produced",
+        "en": ("two closures of the same shape in two files took each other's "
+               "place",
+               "the earlier file lost the finding its sink had produced, and "
+               "nothing said that the file was clean rather than empty",
                "the corpus found it: adding the c40 case -- a closure the "
                "program RETURNS -- made the c21 case's command-injection "
-               "finding disappear.  The same closure bound to a variable "
-               "first left c21 alone, so the name is what decides it"),
-        "zh": ("一个工程里两个匿名闭包互相顶掉了",
-               "前一个文件丢掉了它那个 sink 本该报出的发现",
+               "finding disappear.  A probe set measured what decides it: "
+               "two files with one closure each, and the FIRST file went "
+               "silent while the second reported.  It is not the anonymity -- "
+               "binding the closure to a variable changes nothing -- and not "
+               "the variable's name: two closures bound to variables with "
+               "different names collide the same way.  What decides it is "
+               "the signature, and the signature did not carry the file"),
+        "zh": ("两个文件里同一种形状的两个闭包互相顶掉了",
+               "前一个文件丢掉了它那个 sink 本该报出的发现，而且没有任何东西说"
+               "明那个文件是干净的，而不是空的",
                "语料发现的：加上 c40 用例——一个被程序返回的闭包——之后，c21 "
-               "用例的 command-injection 发现消失了。同一个闭包先绑到变量上时 "
-               "c21 不受影响，所以决定它的是名字"),
+               "用例的 command-injection 发现消失了。探针集量出了是什么决定它："
+               "两个文件各带一个闭包，前一个文件静默，后一个在报。不是匿名性——"
+               "把闭包绑到变量上什么也不改变——也不是变量的名字：两个绑到不同名字"
+               "的变量上的闭包照样撞。决定它的是签名，而签名里没有文件"),
     },
 ]
 
@@ -904,15 +913,15 @@ PRIORITIES = [
     {
         "en_title": "#### Closed third -- a shape reported nothing",
         "zh_title": "#### 然后关掉的 —— 某种形状什么也不报",
-        "en_note": ("Eight items. The file was read and the rule did not fire, "
+        "en_note": ("Nine items. The file was read and the rule did not fire, "
                     "so the finding that should exist was missing while the "
                     "scan looked healthy. The order inside the tier puts the "
                     "cheap catalogue entry first and the shapes that needed a "
                     "new mechanism last."),
-        "zh_note": ("八条。文件读了，规则没报，所以本该有的发现不见了，而扫描看起来"
+        "zh_note": ("九条。文件读了，规则没报，所以本该有的发现不见了，而扫描看起来"
                     "一切正常。这一梯队内部，把便宜的目录条目排在前面，把需要新机制的"
                     "形状排在后面。"),
-        "ids": ["L11", "L5", "L7", "L6", "L8", "L9", "L10", "L12"],
+        "ids": ["L11", "L5", "L7", "L6", "L8", "L9", "L10", "L12", "L22"],
     },
     {
         "en_title": "#### Closed last -- precision, and the catalogue's language "
@@ -1128,6 +1137,15 @@ FIX = {
         "now returns what was read and records the loss as a program-scope drop",
         "属性的注解改走构造器，而不是写进一个已经建好的函数；那个决定丢弃文件的"
         "地方现在返回已经读到的东西，并把这次丢失记成一条程序作用域的 drop",
+    ),
+    "L22": (
+        "the PHP side car names a lifted closure after the MODULE it lives "
+        "in, so the name is unique in the program: `Translator.lowerClosure` "
+        "builds the qualified name, and the module is its first part.  "
+        "The TypeScript, ArkTS, Python and Go side cars already do this",
+        "PHP 侧车把被提升的闭包按它所在的模块命名，于是这个名字在工程里唯一："
+        "`Translator.lowerClosure` 拼出这个限定名，模块是它的第一部分。"
+        "TypeScript、ArkTS、Python 与 Go 侧车已经这么做了",
     ),
 }
 

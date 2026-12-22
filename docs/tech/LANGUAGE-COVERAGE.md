@@ -24,7 +24,7 @@ The alias case (c39) is not applicable in Java: the shape is a binding that name
 | Kotlin | 38 | 1 | 0 | 0 | 39 |
 | Scala | 39 | 0 | 0 | 0 | 39 |
 | Python | 38 | 0 | 1 | 0 | 39 |
-| PHP | 37 | 1 | 1 | 0 | 39 |
+| PHP | 38 | 0 | 1 | 0 | 39 |
 | TypeScript | 38 | 0 | 1 | 0 | 39 |
 | JavaScript | 38 | 0 | 1 | 0 | 39 |
 | ArkTS | 38 | 0 | 1 | 0 | 39 |
@@ -64,12 +64,9 @@ No gap: every case of this language reached its expected rule.
 
 ### PHP
 
-37 of 39 cases hit, 1 missed, 1 not applicable, 0 not analysed.
+38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
-Gaps:
-
-- **c21** (a callback passed as a value carries the taint into the sink) -- two anonymous closures in one project took each other's place: the returned closure of the c40 case and the callback of the c21 case are both named by a per-file counter, so the two files collided on one name and the later file took the earlier one's place
-  - the corpus found it: adding the c40 case made the c21 case's command-injection finding disappear.  The same closure bound to a variable before it is returned left c21 alone, so the name is what decides it -- and the c40 case keeps the anonymous shape on purpose, because binding it would hide the collision instead of closing it
+No gap: every case of this language reached its expected rule.
 
 ### TypeScript
 
@@ -200,6 +197,9 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **TypeScript, JavaScript, ArkTS** (c39) -- the tainted value reaches the sink through a binding that names another name
   - an import binds a local name to something of a module, and the name it is bound to is not always the name the catalogue knows.  A namespace import binds it to the MODULE, and the owner of such a call has always been the module.  A NAMED import binds it to an EXPORT -- `import { promises as fsp } from "fs"` binds `fsp` to the export `promises` -- and an export has no CLASS, so every step that asks for a class came back empty and the call was left with NO owner.  A call with no owner names every method of that name in every module, so no catalogue rule could claim it: a program that read a file under a directory the caller chose looked like a program that reads no file at all.  The owner of such a call is now the module and the export it names -- `fs/promises` -- which is the spelling the catalogue already uses for the promise API, so the aliased call reaches the SAME rule the direct import reaches, under the SAME callee key.  The binding is asked for LAST, after the class: a named import can bind a class too, and then the class is the name a catalogue matches
   - the thirty-eight case corpus of the ten languages: ts's, js's and arkts's c39 went from no finding to `dfa-taint-path-traversal`, and the other three hundred and seventy-seven cells came out the same.  The six languages whose catalogue already reached the shape -- kotlin, scala, csharp, python, php and go -- did not move: the capability was there, the matrix just had not measured it.  The real-world samples did not move either, and the reading says why: the alias shape occurs in twelve places of the twenty-eight script-language samples, but every sample that uses it is stopped by another shape -- the parameter of a NESTED function is not a taint source, and the IPX sample's tainted segment is the parameter of the closure its factory returns
+- **PHP** (c21) -- a callback passed as a value carries the taint into the sink
+  - the PHP side car named a lifted closure after the class it was in, after the namespace, or after the word "global", and never after the FILE it lives in: the counter that names the closures counts the closures of ONE file.  The function table is keyed by the signature, and the key of a function without an enclosing class is its signature alone -- so two files that each have a closure of the same shape named the same function, the later one took the earlier one's place, and the earlier file's closure BODY was gone from the program, with no drop and nothing to say so.  The sink inside it was a sink nobody saw, and the file that held it looked clean.  The name now carries the module, which is what tells the two apart -- the rule the TypeScript, ArkTS, Python and Go side cars already follow
+  - the thirty-nine case corpus of the ten languages: php's c21 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-nine cells came out the same.  The probe set measured the shape directly: two files with one closure each, where the FIRST file went silent and the second reported -- and the same two files through the TypeScript side car kept both.  The real-world samples did not move: the thirteen PHP samples of the CVEs of the last two years, the same jar and the same 600 second budget, read 17553 findings before the change and 17541 after it, and the one sample that moved is the nine hundred kilobyte file moving the way it always moves -- the same rules at other lines, which is the time budget and not the analysis
 - **TypeScript, JavaScript, ArkTS** (c40) -- the tainted value is the parameter of a closure the program returns
   - a function literal in a RETURN position was not lowered at all.  The side cars lower a function literal in three positions -- bound to a variable, passed as a call argument, and called at once -- and a returned literal was in none of them, so it fell through to the generic branch: "a function used as a value has no TAC lowering".  The value became unknown and the BODY was not lowered, so every sink inside it was a sink nobody saw -- and a closure the program returns is the shape a framework calls: its parameter IS the request.  The returned literal is now lifted into a function of its own, with the convention the other two positions use: the values it captures are its leading parameters.  The VALUE the caller receives stays unknown -- the TAC has no closure value -- and the drop says so
   - the thirty-nine case corpus of the ten languages: ts's, js's and arkts's c40 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-seven cells came out the same.  The six languages whose catalogue already reached the shape -- java, scala, python, php, go and csharp -- did not move: the capability was there, the matrix just had not measured it.  Kotlin did not move either, and the reading says why: its front end lifts a lambda that is bound to a variable and one that is passed as an argument, but not one that is RETURNED.  The real-world samples moved: the twenty-eight script language samples of the CVEs of the last two years went from 1938 findings to 1970, and the IPX sample (CVE-2025-54387) went from one finding to six -- among them the path traversal its own CVE is, at the line that reads the file.  The weakness matrix moved with it: 85 samples, 40 measured, 20 hit (was 18), 20 gap (was 22), and the CWE-22 class from 3 hits and 8 gaps to 5 hits and 6 gaps
@@ -267,9 +267,9 @@ So a row of that table is read as three things and never as one number: the find
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8345 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51058 | 1 | 8466 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8209 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-56519 | 1 | 8355 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
@@ -482,7 +482,7 @@ The sections above say what each language does with the thirty-nine shapes. This
 
 Three kinds are kept apart on purpose. An **analysis gap** is a shape the analysis reads and still reports nothing for. A **catalogue gap** is a defect class the catalogue has no rule for in that language, so the rule cannot fire however well the file is read. A **corpus gap** is a hole in what was measured: the sample or the case does not express the shape, and closing it changes the numbers rather than the engine. The worst of the three is a file the front end could not read at all, because that file contributes nothing and looks clean.
 
-Still open: L20, L21, L22. An entry that is not in the order below is a gap no round has closed yet.
+Still open: L20, L21. An entry that is not in the order below is a gap no round has closed yet.
 
 ### The list
 
@@ -509,7 +509,7 @@ Still open: L20, L21, L22. An entry that is not in the order below is a gap no r
 | **L19** | front end | Kotlin | the front end put a property's annotations into a map it is not allowed to write to, and the exception that raised took the whole file with it | the file contributed no function, and the scan reported it as not analysed | a real sample and the exception's stack: the accessor builder writes into an unmodifiable map, and the catch-all threw away everything it had read |
 | **L20** | front end | Kotlin | a lambda in a return position was not lowered | the closure's own parameter was not a taint source, so the tainted value never started | the case and the ten-language probe set: the same shape is reported in java, scala, csharp, python, php, go, TypeScript, JavaScript and ArkTS |
 | **L21** | front end | Scala | two lambdas with the same erased signature in one project | the later one took the earlier one's place, and the earlier file lost the finding its sink had produced | the corpus found it: adding the c40 case -- a second lambda whose type is `String => Unit` -- made the c21 case's command-injection finding disappear.  The same file with the type `String => java.io.File` left c21 alone, so the type is what decides it, and the case now declares the type the sink really has |
-| **L22** | front end | PHP | two anonymous closures in one project took each other's place | the earlier file lost the finding its sink had produced | the corpus found it: adding the c40 case -- a closure the program RETURNS -- made the c21 case's command-injection finding disappear.  The same closure bound to a variable first left c21 alone, so the name is what decides it |
+| **L22** | front end | PHP | two closures of the same shape in two files took each other's place | the earlier file lost the finding its sink had produced, and nothing said that the file was clean rather than empty | the corpus found it: adding the c40 case -- a closure the program RETURNS -- made the c21 case's command-injection finding disappear.  A probe set measured what decides it: two files with one closure each, and the FIRST file went silent while the second reported.  It is not the anonymity -- binding the closure to a variable changes nothing -- and not the variable's name: two closures bound to variables with different names collide the same way.  What decides it is the signature, and the signature did not carry the file |
 
 ### The order they were closed in
 
@@ -542,7 +542,7 @@ Four items, and they were first because a file the front end dropped contributes
 
 #### Closed third -- a shape reported nothing
 
-Eight items. The file was read and the rule did not fire, so the finding that should exist was missing while the scan looked healthy. The order inside the tier puts the cheap catalogue entry first and the shapes that needed a new mechanism last.
+Nine items. The file was read and the rule did not fire, so the finding that should exist was missing while the scan looked healthy. The order inside the tier puts the cheap catalogue entry first and the shapes that needed a new mechanism last.
 
 - **L11** -- the environment taint source had no shape a Scala file reaches
   - three domain cases had no taint to carry, so the branch itself was never tested
@@ -568,6 +568,9 @@ Eight items. The file was read and the rule did not fire, so the finding that sh
 - **L12** -- the array bounds rule did not fire on Scala's array access
   - the tainted-index shape reported nothing
   - what closed it: nothing in the engine: the front end now gives the engine the `ARRAYLOAD` shape it already understood, and the existing bounds rule fires on it
+- **L22** -- two closures of the same shape in two files took each other's place
+  - the earlier file lost the finding its sink had produced, and nothing said that the file was clean rather than empty
+  - what closed it: the PHP side car names a lifted closure after the MODULE it lives in, so the name is unique in the program: `Translator.lowerClosure` builds the qualified name, and the module is its first part.  The TypeScript, ArkTS, Python and Go side cars already do this
 
 #### Closed last -- precision, and the catalogue's language skew
 

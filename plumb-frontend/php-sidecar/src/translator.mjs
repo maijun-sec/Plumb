@@ -3216,7 +3216,18 @@ export class Translator {
     this.closureCounter += 1;
     const name = `closure$${this.closureCounter}`;
     const owner = this.closureOwner();
-    const qualified = `${owner}$${name}`;
+    // The name has to be unique in the PROGRAM, and the file is what tells
+    // two closures apart.  The function table is keyed by the signature, and
+    // the key of a function without an enclosing class is its signature
+    // alone: two files that each have a closure of the same shape named the
+    // same function, the later one took the earlier one's place, and the
+    // earlier file's closure body was gone from the program -- with no drop
+    // and nothing to say so.  The sink inside it was a sink nobody saw.
+    //
+    // The module names the file the closure lives in, and the owner says
+    // what inside the file owns it.  The TypeScript, ArkTS, Python and Go
+    // side cars name a lifted closure after its module for the same reason.
+    const qualified = `${this.moduleName}$${owner}$${name}`;
     // An arrow function has no `use` list: the parser gives none, because its
     // captures are implicit.  The list has to be worked out from the body.
     const uses = node.kind === "arrowfunc" ? this.implicitCapturesOf(node) : (node.uses ?? []);

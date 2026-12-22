@@ -801,6 +801,19 @@ async function main() {
       );
     }
 
+    // A lifted closure is named after the FILE it lives in.  The function
+    // table is keyed by the signature, and the key of a function without an
+    // enclosing class is its signature alone: two files that each have a
+    // closure of the same shape named the same function, the later one took
+    // the earlier one's place, and the earlier file's body was gone from the
+    // program -- with no drop and nothing to say so.  The sink inside it was
+    // a sink nobody saw.
+    const closureSignatures = closures.map((f) => f.signature);
+    check(
+      closureSignatures.every((s) => typeof s === "string" && s.startsWith("controls$")),
+      `a lifted closure must be named after the file it lives in: ${JSON.stringify(closureSignatures)}`,
+    );
+
     // The yielded value is EVALUATED: a generator that threw its value away
     // would lose the taint that came in with it. The states of a generator
     // cannot be split into functions of their own, and the difference is

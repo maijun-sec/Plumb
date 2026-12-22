@@ -24,7 +24,7 @@
 | Kotlin | 38 | 1 | 0 | 0 | 39 |
 | Scala | 39 | 0 | 0 | 0 | 39 |
 | Python | 38 | 0 | 1 | 0 | 39 |
-| PHP | 37 | 1 | 1 | 0 | 39 |
+| PHP | 38 | 0 | 1 | 0 | 39 |
 | TypeScript | 38 | 0 | 1 | 0 | 39 |
 | JavaScript | 38 | 0 | 1 | 0 | 39 |
 | ArkTS | 38 | 0 | 1 | 0 | 39 |
@@ -64,12 +64,9 @@
 
 ### PHP
 
-37/39 例命中，1 例漏报，1 例不适用，0 例没分析。
+38/39 例命中，0 例漏报，1 例不适用，0 例没分析。
 
-缺口：
-
-- **c21** (a callback passed as a value carries the taint into the sink) -- 一个工程里两个匿名闭包互相顶掉了：c40 用例里被返回的闭包与 c21 用例里的回调都是按每个文件的计数器命名的，于是两个文件 在同一个名字上撞上了，后一个文件顶走了前一个的位置
-  - 语料发现的：加上 c40 用例之后，c21 用例的 command-injection 发现消失了。同一个闭包先绑到变量上再 return 时 c21 不受影响，所以决定它的是名字——而 c40 用例故意保留匿名的形状，因为绑到变量上会把这次撞名藏起来，而不是关掉它
+无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### TypeScript
 
@@ -200,6 +197,9 @@
 - **TypeScript, JavaScript, ArkTS** (c39) -- the tainted value reaches the sink through a binding that names another name
   - an import binds a local name to something of a module, and the name it is bound to is not always the name the catalogue knows.  A namespace import binds it to the MODULE, and the owner of such a call has always been the module.  A NAMED import binds it to an EXPORT -- `import { promises as fsp } from "fs"` binds `fsp` to the export `promises` -- and an export has no CLASS, so every step that asks for a class came back empty and the call was left with NO owner.  A call with no owner names every method of that name in every module, so no catalogue rule could claim it: a program that read a file under a directory the caller chose looked like a program that reads no file at all.  The owner of such a call is now the module and the export it names -- `fs/promises` -- which is the spelling the catalogue already uses for the promise API, so the aliased call reaches the SAME rule the direct import reaches, under the SAME callee key.  The binding is asked for LAST, after the class: a named import can bind a class too, and then the class is the name a catalogue matches
   - the thirty-eight case corpus of the ten languages: ts's, js's and arkts's c39 went from no finding to `dfa-taint-path-traversal`, and the other three hundred and seventy-seven cells came out the same.  The six languages whose catalogue already reached the shape -- kotlin, scala, csharp, python, php and go -- did not move: the capability was there, the matrix just had not measured it.  The real-world samples did not move either, and the reading says why: the alias shape occurs in twelve places of the twenty-eight script-language samples, but every sample that uses it is stopped by another shape -- the parameter of a NESTED function is not a taint source, and the IPX sample's tainted segment is the parameter of the closure its factory returns
+- **PHP** (c21) -- a callback passed as a value carries the taint into the sink
+  - the PHP side car named a lifted closure after the class it was in, after the namespace, or after the word "global", and never after the FILE it lives in: the counter that names the closures counts the closures of ONE file.  The function table is keyed by the signature, and the key of a function without an enclosing class is its signature alone -- so two files that each have a closure of the same shape named the same function, the later one took the earlier one's place, and the earlier file's closure BODY was gone from the program, with no drop and nothing to say so.  The sink inside it was a sink nobody saw, and the file that held it looked clean.  The name now carries the module, which is what tells the two apart -- the rule the TypeScript, ArkTS, Python and Go side cars already follow
+  - the thirty-nine case corpus of the ten languages: php's c21 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-nine cells came out the same.  The probe set measured the shape directly: two files with one closure each, where the FIRST file went silent and the second reported -- and the same two files through the TypeScript side car kept both.  The real-world samples did not move: the thirteen PHP samples of the CVEs of the last two years, the same jar and the same 600 second budget, read 17553 findings before the change and 17541 after it, and the one sample that moved is the nine hundred kilobyte file moving the way it always moves -- the same rules at other lines, which is the time budget and not the analysis
 - **TypeScript, JavaScript, ArkTS** (c40) -- the tainted value is the parameter of a closure the program returns
   - a function literal in a RETURN position was not lowered at all.  The side cars lower a function literal in three positions -- bound to a variable, passed as a call argument, and called at once -- and a returned literal was in none of them, so it fell through to the generic branch: "a function used as a value has no TAC lowering".  The value became unknown and the BODY was not lowered, so every sink inside it was a sink nobody saw -- and a closure the program returns is the shape a framework calls: its parameter IS the request.  The returned literal is now lifted into a function of its own, with the convention the other two positions use: the values it captures are its leading parameters.  The VALUE the caller receives stays unknown -- the TAC has no closure value -- and the drop says so
   - the thirty-nine case corpus of the ten languages: ts's, js's and arkts's c40 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-seven cells came out the same.  The six languages whose catalogue already reached the shape -- java, scala, python, php, go and csharp -- did not move: the capability was there, the matrix just had not measured it.  Kotlin did not move either, and the reading says why: its front end lifts a lambda that is bound to a variable and one that is passed as an argument, but not one that is RETURNED.  The real-world samples moved: the twenty-eight script language samples of the CVEs of the last two years went from 1938 findings to 1970, and the IPX sample (CVE-2025-54387) went from one finding to six -- among them the path traversal its own CVE is, at the line that reads the file.  The weakness matrix moved with it: 85 samples, 40 measured, 20 hit (was 18), 20 gap (was 22), and the CWE-22 class from 3 hits and 8 gaps to 5 hits and 6 gaps
@@ -267,9 +267,9 @@
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8345 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51058 | 1 | 8466 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8209 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-56519 | 1 | 8355 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
@@ -482,7 +482,7 @@
 
 这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是不报。**目录缺口**是：该语言在目录里根本没有这条缺陷类的规则，所以文件读得再好规则也不会触发。**语料缺口**是测量本身的洞：样本或用例没有表达出那个形状，补上它改的是数字而不是引擎。三者里最糟的是前端根本读不了的文件——那个文件什么都不贡献，看起来却像是干净的。
 
-还没关掉的：L20, L21, L22。不在下面那份顺序里的条目，就是还没有哪一轮关掉的缺口。
+还没关掉的：L20, L21。不在下面那份顺序里的条目，就是还没有哪一轮关掉的缺口。
 
 ### 清单
 
@@ -509,7 +509,7 @@
 | **L19** | 前端 | Kotlin | 前端把属性的注解写进了一个不允许写的 map 里，抛出来的异常把整个文件一起带走了 | 那个文件不贡献任何函数，扫描把它报成「未分析」 | 一个真实样本与那个异常的栈：访问器构造器往一个不可变的 map 里写，而兜底分支把它已经读到的东西全丢了 |
 | **L20** | 前端 | Kotlin | return 位置的 lambda 没有被降低 | 闭包自己的形参不是污点源，于是污点根本没有开始 | 那个用例与十语言探针集：同一种形状在 java、scala、csharp、python、php、go、TypeScript、JavaScript 与 ArkTS 里都报出来 |
 | **L21** | 前端 | Scala | 一个工程里两个擦除签名相同的 lambda | 后一个顶掉了前一个，前一个文件丢掉了它那个 sink 本该报出的发现 | 语料发现的：加上 c40 用例——第二个类型是 `String => Unit` 的 lambda——之后，c21 用例的 command-injection 发现消失了。同一个文件把类型写成 `String => java.io.File` 时 c21 不受影响，所以决定它的是类型；现在那个用例声明 sink 真正的类型 |
-| **L22** | 前端 | PHP | 一个工程里两个匿名闭包互相顶掉了 | 前一个文件丢掉了它那个 sink 本该报出的发现 | 语料发现的：加上 c40 用例——一个被程序返回的闭包——之后，c21 用例的 command-injection 发现消失了。同一个闭包先绑到变量上时 c21 不受影响，所以决定它的是名字 |
+| **L22** | 前端 | PHP | 两个文件里同一种形状的两个闭包互相顶掉了 | 前一个文件丢掉了它那个 sink 本该报出的发现，而且没有任何东西说明那个文件是干净的，而不是空的 | 语料发现的：加上 c40 用例——一个被程序返回的闭包——之后，c21 用例的 command-injection 发现消失了。探针集量出了是什么决定它：两个文件各带一个闭包，前一个文件静默，后一个在报。不是匿名性——把闭包绑到变量上什么也不改变——也不是变量的名字：两个绑到不同名字的变量上的闭包照样撞。决定它的是签名，而签名里没有文件 |
 
 ### 关闭的顺序
 
@@ -542,7 +542,7 @@
 
 #### 然后关掉的 —— 某种形状什么也不报
 
-八条。文件读了，规则没报，所以本该有的发现不见了，而扫描看起来一切正常。这一梯队内部，把便宜的目录条目排在前面，把需要新机制的形状排在后面。
+九条。文件读了，规则没报，所以本该有的发现不见了，而扫描看起来一切正常。这一梯队内部，把便宜的目录条目排在前面，把需要新机制的形状排在后面。
 
 - **L11** -- 环境变量污点源没有 Scala 文件能命中的形状
   - 三个领域用例没有污点可带，于是那条分支本身从未被测到
@@ -568,6 +568,9 @@
 - **L12** -- 数组越界规则在 Scala 的数组访问上不触发
   - 被污染下标那种形状什么也不报
   - 是什么关掉了它： 引擎侧什么也没改：前端把引擎本来就认识的 `ARRAYLOAD` 形状给了它，既有的越界规则就在它上面开火了
+- **L22** -- 两个文件里同一种形状的两个闭包互相顶掉了
+  - 前一个文件丢掉了它那个 sink 本该报出的发现，而且没有任何东西说明那个文件是干净的，而不是空的
+  - 是什么关掉了它： PHP 侧车把被提升的闭包按它所在的模块命名，于是这个名字在工程里唯一：`Translator.lowerClosure` 拼出这个限定名，模块是它的第一部分。TypeScript、ArkTS、Python 与 Go 侧车已经这么做了
 
 #### 最后关掉的 —— 精度，以及目录的语言偏斜
 
