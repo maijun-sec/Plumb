@@ -6,7 +6,7 @@ This document measures what the analysis reaches in each language it supports: w
 
 ## How the measurement is made
 
-The corpus is thirty-five cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
+The corpus is thirty-six cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
 
 The bench reads the scan's findings and the scan's own report of what it could not read, and it gives every case one of four verdicts: **hit** (the expected rule fired), **missed** (the file was analysed and the rule did not fire), **not applicable** (the catalogue has no rule of that family for that language), and **not analysed** (the front end could not read the file, so no verdict about the rule can be drawn). The last verdict exists because a file that was never read and a file that was read and found clean look the same in the findings.
 
@@ -18,16 +18,16 @@ The construction case (c31) is not applicable in the six languages whose catalog
 
 | language | hits | missed | n/a | not analysed | cases |
 |---|---|---|---|---|---|
-| Java | 35 | 0 | 0 | 0 | 35 |
-| Kotlin | 35 | 0 | 0 | 0 | 35 |
-| Scala | 35 | 0 | 0 | 0 | 35 |
-| Python | 34 | 0 | 1 | 0 | 35 |
-| PHP | 34 | 0 | 1 | 0 | 35 |
-| TypeScript | 34 | 0 | 1 | 0 | 35 |
-| JavaScript | 34 | 0 | 1 | 0 | 35 |
-| ArkTS | 34 | 0 | 1 | 0 | 35 |
-| Go | 34 | 0 | 1 | 0 | 35 |
-| C# | 35 | 0 | 0 | 0 | 35 |
+| Java | 36 | 0 | 0 | 0 | 36 |
+| Kotlin | 36 | 0 | 0 | 0 | 36 |
+| Scala | 36 | 0 | 0 | 0 | 36 |
+| Python | 35 | 0 | 1 | 0 | 36 |
+| PHP | 35 | 0 | 1 | 0 | 36 |
+| TypeScript | 35 | 0 | 1 | 0 | 36 |
+| JavaScript | 35 | 0 | 1 | 0 | 36 |
+| ArkTS | 35 | 0 | 1 | 0 | 36 |
+| Go | 35 | 0 | 1 | 0 | 36 |
+| C# | 36 | 0 | 0 | 0 | 36 |
 
 ## Language by language
 
@@ -35,61 +35,61 @@ Each gap below was isolated with a probe that separates the cause from the sympt
 
 ### Java
 
-35 of 35 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+36 of 36 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-35 of 35 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+36 of 36 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Scala
 
-35 of 35 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+36 of 36 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Python
 
-34 of 35 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### PHP
 
-34 of 35 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### TypeScript
 
-34 of 35 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### JavaScript
 
-34 of 35 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### ArkTS
 
-34 of 35 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Go
 
-34 of 35 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+35 of 36 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### C#
 
-35 of 35 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+36 of 36 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
@@ -183,6 +183,9 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **Kotlin** (c36) -- the tainted value reaches the file-path sink
   - the Kotlin file API is called ON the file: `readText()` and `readBytes()` are extension functions, so the source passes them no argument at all, and the file -- the path the caller chose -- is the RECEIVER.  The catalogue claimed argument 0, -- the first user argument -- and a call that passes no user argument has none: the position pointed past the end of the argument list, so the sink was structurally unreachable.  The rule was registered, and the coverage report claimed the CWE was handled.  The TAC keeps the receiver in the first slot of a CALL and the user arguments after it, so the position that holds the file is the receiver -- the same sentinel the catalogue already uses for the sinks whose weakness is the object the call is made on
   - the thirty-five case corpus of the ten languages: kotlin's c36 went from no finding to `dfa-taint-path-traversal`, and the other three hundred and forty-nine cells came out the same.  The other nine languages already had a reachable path sink -- their APIs take the path as an argument -- so their cells did not move: the capability was there, the matrix just had not measured it
+- **Kotlin** (c37) -- the tainted value reaches the console
+  - the Kotlin console is a TOP-LEVEL function: `println(message)` is called on nothing at all, so the message is the first USER argument and the call has no receiver.  The TAC keeps the receiver in the first slot of a CALL, and the engine binds a callee's formal parameter i to args[i+1] -- so the user arguments have to start at args[1].  Every other front end keeps a slot at args[0] for that to hold: the receiver for an instance call, a constant naming the type or the owner for a static one.  The Kotlin front end did not: a call with no receiver put its first user argument there.  The catalogue's position for the console therefore named the wrong argument -- the first was out of reach, and the second was read as the first -- and the console sink of Kotlin was structurally unreachable, while the rule was registered and the coverage report claimed the CWE was handled.  The slot now holds the OWNER: the class the call is declared in, or the package a top-level function is declared in, which is what the other front ends write there, and null when the call names no owner
+  - the thirty-six case corpus of the ten languages: kotlin's c37 went from no finding to `dfa-taint-privacy-violation`, and the other three hundred and fifty-nine cells came out the same.  The other nine languages already had a reachable console sink, so their cells did not move: the capability was there, the matrix just had not measured it
 
 ## Real-world samples
 
@@ -204,11 +207,11 @@ That is worth saying plainly, because two of these samples moved in a comparison
 | Java | CVE-2025-24813 | 1 | 431 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-52520 | 1 | 288 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-55039 | 1 | 14 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Kotlin | CVE-2024-49580 | 1 | 24 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
-| Kotlin | CVE-2025-29904 | 1 | 44 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Kotlin | CVE-2026-108714 | 2 | 11 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
-| Kotlin | CVE-2026-129482 | 1 | 52 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Kotlin | CVE-2026-68762 | 1 | 13 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Kotlin | CVE-2024-49580 | 1 | 22 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| Kotlin | CVE-2025-29904 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Kotlin | CVE-2026-108714 | 2 | 5 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Kotlin | CVE-2026-129482 | 1 | 47 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Kotlin | CVE-2026-68762 | 1 | 7 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | Scala | CVE-2025-66518 | 1 | 29 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-injection |
 | Scala | CVE-2026-23904 | 1 | 8 | dfa-taint-null-deref-from-return, dfa-taint-resource-injection, dfa-taint-uncontrolled-recursion |
 | Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
@@ -294,7 +297,7 @@ These are not gaps in the analysis but limits of what the corpus can express in 
 
 ## The gap list, and what closed each one
 
-The sections above say what each language does with the thirty-five shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
+The sections above say what each language does with the thirty-six shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
 
 Three kinds are kept apart on purpose. An **analysis gap** is a shape the analysis reads and still reports nothing for. A **catalogue gap** is a defect class the catalogue has no rule for in that language, so the rule cannot fire however well the file is read. A **corpus gap** is a hole in what was measured: the sample or the case does not express the shape, and closing it changes the numbers rather than the engine. The worst of the three is a file the front end could not read at all, because that file contributes nothing and looks clean.
 
@@ -414,4 +417,4 @@ It does not claim that closing a gap was cheap. The cost column says what was lo
 
 ## Reproducing the measurement
 
-The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-five cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.
+The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-six cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.

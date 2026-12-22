@@ -51,8 +51,8 @@ CASES_ROWS = load_cases()
 # separated the cause from the symptom; a row without a probe would be a
 # guess, and a guess in a coverage report is worse than a gap.
 #
-# The matrix behind these rows is the thirty-five case corpus of the ten
-# languages: three hundred and fifty cells, of which three hundred and forty-four reach their expected rule,
+# The matrix behind these rows is the thirty-six case corpus of the ten
+# languages: three hundred and sixty cells, of which three hundred and fifty-four reach their expected rule,
 # none miss it, and six do not apply to the language it is in.  These
 # three numbers are the totals of the last measurement -- the `hits`, `misses`
 # and `na` counts of every language in the summary the coverage bench wrote --
@@ -347,6 +347,29 @@ FIXED = [
      "languages already had a reachable path sink -- their APIs take the "
      "path as an argument -- so their cells did not move: the capability "
      "was there, the matrix just had not measured it"),
+    (["kotlin"], "c37",
+     "the tainted value reaches the console",
+     "the Kotlin console is a TOP-LEVEL function: `println(message)` is called "
+     "on nothing at all, so the message is the first USER argument and the call "
+     "has no receiver.  The TAC keeps the receiver in the first slot of a CALL, "
+     "and the engine binds a callee's formal parameter i to args[i+1] -- so the "
+     "user arguments have to start at args[1].  Every other front end keeps a "
+     "slot at args[0] for that to hold: the receiver for an instance call, a "
+     "constant naming the type or the owner for a static one.  The Kotlin front "
+     "end did not: a call with no receiver put its first user argument there.  "
+     "The catalogue's position for the console therefore named the wrong "
+     "argument -- the first was out of reach, and the second was read as the "
+     "first -- and the console sink of Kotlin was structurally unreachable, "
+     "while the rule was registered and the coverage report claimed the CWE "
+     "was handled.  The slot now holds the OWNER: the class the call is "
+     "declared in, or the package a top-level function is declared in, which is "
+     "what the other front ends write there, and null when the call names no "
+     "owner",
+     "the thirty-six case corpus of the ten languages: kotlin's c37 went from "
+     "no finding to `dfa-taint-privacy-violation`, and the other three hundred "
+     "and fifty-nine cells came out the same.  The other nine languages already "
+     "had a reachable console sink, so their cells did not move: the "
+     "capability was there, the matrix just had not measured it"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -1148,7 +1171,7 @@ EN = {
               "here was measured; the cases, the probes and the CVE samples "
               "are listed with the measurement that produced the number."),
     "how_title": "## How the measurement is made",
-    "how": ("The corpus is thirty-five cases per language, one file per case, "
+    "how": ("The corpus is thirty-six cases per language, one file per case, "
             "all of them in one directory: a parameter reaches a sink, a "
             "helper in another file reaches a sink, a field written by a "
             "setter reaches a sink, a tainted value is replaced by a clean "
@@ -1269,7 +1292,7 @@ EN = {
     ],
     "gaplist_title": "## The gap list, and what closed each one",
     "gaplist_note": ("The sections above say what each language does with the "
-                     "thirty-five shapes. This section is the other half of "
+                     "thirty-six shapes. This section is the other half of "
                      "that measurement: everything the analysis could not do "
                      "at the time of the measurement, each item with the "
                      "measurement that found it and what closed it.\n\n"
@@ -1312,7 +1335,7 @@ EN = {
                          "which is where the worklist of the engine itself is."),
     "repro_title": "## Reproducing the measurement",
     "repro": ("The corpus and the bench live in `language-coverage/`: "
-              "`cases/<language>/` holds the thirty-five cases and the "
+              "`cases/<language>/` holds the thirty-six cases and the "
               "manifest that says which rule each case expects, "
               "`scripts/bench.py` runs the scan and prints the matrix, "
               "`scripts/make_coverage_doc.py` writes this document and its "

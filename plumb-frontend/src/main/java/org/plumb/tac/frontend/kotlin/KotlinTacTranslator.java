@@ -5076,11 +5076,17 @@ final class KotlinTacTranslator {
           // The result of `requireNotNull` is non-null by contract, so its type is the
           // argument's type marked non-null.
           TacOperand dest = builder.newTemp(nonNullOf(expressionTypeOf(argExpr)));
+          String owner = ownerOfCall(call, receiver);
           builder.emit(
               TacInstruction.builder(TacInstruction.Kind.CALL)
                   .dest(dest)
-                  .calleeSig(calleeSignature(calleeName, receiver, arity, call))
-                  .args(List.of(value == null ? TacOperand.Const.ofNull() : value))
+                  .calleeSig(calleeSignature(calleeName, owner, arity))
+                  .args(
+                      withReceiver(
+                          List.of(value == null ? TacOperand.Const.ofNull() : value),
+                          receiver,
+                          null,
+                          owner))
                   .line(lineOf(call))
                   .column(columnOf(call))
                   .build());
@@ -5133,11 +5139,12 @@ final class KotlinTacTranslator {
     List<TacOperand> args = translateArguments(call);
     TacType resultType = expressionTypeOf(call);
     TacOperand dest = builder.newTemp(resultType);
+    String owner = ownerOfCall(call, receiver);
     builder.emit(
         TacInstruction.builder(TacInstruction.Kind.CALL)
             .dest(dest)
-            .calleeSig(calleeSignature(calleeName, receiver, arity, call))
-            .args(withReceiver(args, receiver, receiverOperand))
+            .calleeSig(calleeSignature(calleeName, owner, arity))
+            .args(withReceiver(args, receiver, receiverOperand, owner))
             .line(lineOf(call))
             .column(columnOf(call))
             .build());
@@ -5356,11 +5363,20 @@ final class KotlinTacTranslator {
    * follow. The DFA's null-dereference checker reads the receiver from {@code args[0]} for a {@code
    * CALL}: without it, a method call on a possibly-null receiver is not reported at all.
    *
+   * <p><b>Why the slot is there even when there is no receiver.</b> The engine binds a callee's
+   * formal parameter i to {@code args[i+1]}, and it resolves a catalogue position the same way, so
+   * the user arguments have to start at {@code args[1]}. A call with no receiver -- a top-level
+   * function, a static member -- used to put its first user argument at {@code args[0]}, and every
+   * position the catalogue declared for it named the wrong argument: the first was out of reach,
+   * and the second was read as the first. The slot now holds the OWNER -- the class the call is
+   * declared in, or the package a top-level function is declared in -- which is what the other
+   * front ends write there, and null when the call names no owner.
+   *
    * <p>The callee signature's arity stays the <i>argument</i> count, so the receiver does not
    * change the call graph's edge.
    */
   private List<TacOperand> withReceiver(
-      List<TacOperand> args, KtExpression receiver, TacOperand receiverOperand) {
+      List<TacOperand> args, KtExpression receiver, TacOperand receiverOperand, String owner) {
     if (receiverOperand != null) {
       List<TacOperand> withSlot = new ArrayList<>(args.size() + 1);
       withSlot.add(receiverOperand);
@@ -5368,7 +5384,14 @@ final class KotlinTacTranslator {
       return withSlot;
     }
     if (receiver == null) {
-      return args;
+      // No receiver: the slot stands for the owner of the call.
+      List<TacOperand> out = new ArrayList<>(args.size() + 1);
+      out.add(
+          owner == null || owner.isEmpty()
+              ? TacOperand.Const.ofNull()
+              : TacOperand.Const.ofString(owner));
+      out.addAll(args);
+      return out;
     }
     TacOperand recv = translateExpression(receiver);
     List<TacOperand> out = new ArrayList<>(args.size() + 1);
@@ -5443,16 +5466,31 @@ final class KotlinTacTranslator {
    * resolves to the same {@code java.sql.Statement} owner the Java frontend produces, so both
    * languages reach the same family.
    */
-  private String calleeSignature(
-      String calleeName, KtExpression receiver, int arity, KtCallExpression call) {
-    String owner = ownerOf(call);
-    if (owner == null || owner.isEmpty()) {
-      owner = containerOwner(receiver);
-    }
+  private String calleeSignature(String calleeName, String owner, int arity) {
     if (owner == null || owner.isEmpty()) {
       return calleeName + "/" + arity;
     }
     return owner + "." + calleeName + "/" + arity;
+  }
+
+  /**
+   * The owner of a call: the class that declares it, or the package a top-level function is
+   * declared in.
+   *
+   * <p>It is the SAME owner the callee signature names, and the receiver slot of a call that has no
+   * receiver carries it -- so the name of the call and the slot that stands for its receiver cannot
+   * disagree about who the call is made on.
+   *
+   * @param call the call
+   * @param receiver the receiver the call is made on, or {@code null} for an unqualified call
+   * @return the owner, or {@code null} when the call names none
+   */
+  private String ownerOfCall(KtCallExpression call, KtExpression receiver) {
+    String owner = ownerOf(call);
+    if (owner == null || owner.isEmpty()) {
+      owner = containerOwner(receiver);
+    }
+    return owner;
   }
 
   /**

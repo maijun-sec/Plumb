@@ -350,6 +350,9 @@ def run(pattern):
 def run(path):
     shutil.copyfile(path, "dst")
 """)],
+    "c37": [("c37_console_sink.py", """def run(message):
+    print(message)
+""")],
 }
 
 

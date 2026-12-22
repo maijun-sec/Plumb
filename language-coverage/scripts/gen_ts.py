@@ -347,6 +347,10 @@ export function run(path: string): void {
   fs.readFileSync(path);
 }
 """)],
+    "c37": [("c37_console_sink", """export function run(message: string): void {
+  console.log(message);
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

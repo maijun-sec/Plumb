@@ -331,6 +331,11 @@ function run($path) {
     file_get_contents($path);
 }
 """)],
+    "c37": [("c37_console_sink.php", """<?php
+function run($message) {
+    error_log($message);
+}
+""")],
 }
 
 

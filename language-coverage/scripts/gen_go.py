@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
-from corpus import manifest_for, write_manifest  # noqa: E402
+from corpus import PRIVACY, manifest_for, write_manifest  # noqa: E402
 import naming  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -478,6 +478,14 @@ func run(path string) {
 	os.ReadFile(path)
 }
 """)],
+    "c37": [("c37_console_sink.go", """package cases
+
+import "fmt"
+
+func run(message string) {
+	fmt.Println(message)
+}
+""")],
 }
 
 
@@ -507,7 +515,7 @@ def main():
     # case does not apply here: the shape is the language's, and the
     # entry for it is missing.
     write_manifest(ROOT, manifest_for(sql=True, xss=True,
-                               extra={"c31": None}))
+                               extra={"c31": None, "c37": PRIVACY}))
     return 0
 
 

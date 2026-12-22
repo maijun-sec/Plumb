@@ -18,16 +18,16 @@
 
 | 语言 | 命中 | 漏报 | 不适用 | 没分析 | 用例数 |
 |---|---|---|---|---|---|
-| Java | 35 | 0 | 0 | 0 | 35 |
-| Kotlin | 35 | 0 | 0 | 0 | 35 |
-| Scala | 35 | 0 | 0 | 0 | 35 |
-| Python | 34 | 0 | 1 | 0 | 35 |
-| PHP | 34 | 0 | 1 | 0 | 35 |
-| TypeScript | 34 | 0 | 1 | 0 | 35 |
-| JavaScript | 34 | 0 | 1 | 0 | 35 |
-| ArkTS | 34 | 0 | 1 | 0 | 35 |
-| Go | 34 | 0 | 1 | 0 | 35 |
-| C# | 35 | 0 | 0 | 0 | 35 |
+| Java | 36 | 0 | 0 | 0 | 36 |
+| Kotlin | 36 | 0 | 0 | 0 | 36 |
+| Scala | 36 | 0 | 0 | 0 | 36 |
+| Python | 35 | 0 | 1 | 0 | 36 |
+| PHP | 35 | 0 | 1 | 0 | 36 |
+| TypeScript | 35 | 0 | 1 | 0 | 36 |
+| JavaScript | 35 | 0 | 1 | 0 | 36 |
+| ArkTS | 35 | 0 | 1 | 0 | 36 |
+| Go | 35 | 0 | 1 | 0 | 36 |
+| C# | 36 | 0 | 0 | 0 | 36 |
 
 ## 逐语言
 
@@ -35,61 +35,61 @@
 
 ### Java
 
-35/35 例命中，0 例漏报，0 例不适用，0 例没分析。
+36/36 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Kotlin
 
-35/35 例命中，0 例漏报，0 例不适用，0 例没分析。
+36/36 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Scala
 
-35/35 例命中，0 例漏报，0 例不适用，0 例没分析。
+36/36 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Python
 
-34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
+35/36 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### PHP
 
-34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
+35/36 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### TypeScript
 
-34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
+35/36 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### JavaScript
 
-34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
+35/36 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### ArkTS
 
-34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
+35/36 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Go
 
-34/35 例命中，0 例漏报，1 例不适用，0 例没分析。
+35/36 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### C#
 
-35/35 例命中，0 例漏报，0 例不适用，0 例没分析。
+36/36 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
@@ -183,6 +183,9 @@
 - **Kotlin** (c36) -- the tainted value reaches the file-path sink
   - the Kotlin file API is called ON the file: `readText()` and `readBytes()` are extension functions, so the source passes them no argument at all, and the file -- the path the caller chose -- is the RECEIVER.  The catalogue claimed argument 0, -- the first user argument -- and a call that passes no user argument has none: the position pointed past the end of the argument list, so the sink was structurally unreachable.  The rule was registered, and the coverage report claimed the CWE was handled.  The TAC keeps the receiver in the first slot of a CALL and the user arguments after it, so the position that holds the file is the receiver -- the same sentinel the catalogue already uses for the sinks whose weakness is the object the call is made on
   - the thirty-five case corpus of the ten languages: kotlin's c36 went from no finding to `dfa-taint-path-traversal`, and the other three hundred and forty-nine cells came out the same.  The other nine languages already had a reachable path sink -- their APIs take the path as an argument -- so their cells did not move: the capability was there, the matrix just had not measured it
+- **Kotlin** (c37) -- the tainted value reaches the console
+  - the Kotlin console is a TOP-LEVEL function: `println(message)` is called on nothing at all, so the message is the first USER argument and the call has no receiver.  The TAC keeps the receiver in the first slot of a CALL, and the engine binds a callee's formal parameter i to args[i+1] -- so the user arguments have to start at args[1].  Every other front end keeps a slot at args[0] for that to hold: the receiver for an instance call, a constant naming the type or the owner for a static one.  The Kotlin front end did not: a call with no receiver put its first user argument there.  The catalogue's position for the console therefore named the wrong argument -- the first was out of reach, and the second was read as the first -- and the console sink of Kotlin was structurally unreachable, while the rule was registered and the coverage report claimed the CWE was handled.  The slot now holds the OWNER: the class the call is declared in, or the package a top-level function is declared in, which is what the other front ends write there, and null when the call names no owner
+  - the thirty-six case corpus of the ten languages: kotlin's c37 went from no finding to `dfa-taint-privacy-violation`, and the other three hundred and fifty-nine cells came out the same.  The other nine languages already had a reachable console sink, so their cells did not move: the capability was there, the matrix just had not measured it
 
 ## 真实样本
 
@@ -204,11 +207,11 @@
 | Java | CVE-2025-24813 | 1 | 431 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-52520 | 1 | 288 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-55039 | 1 | 14 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Kotlin | CVE-2024-49580 | 1 | 24 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
-| Kotlin | CVE-2025-29904 | 1 | 44 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Kotlin | CVE-2026-108714 | 2 | 11 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
-| Kotlin | CVE-2026-129482 | 1 | 52 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Kotlin | CVE-2026-68762 | 1 | 13 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Kotlin | CVE-2024-49580 | 1 | 22 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| Kotlin | CVE-2025-29904 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Kotlin | CVE-2026-108714 | 2 | 5 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Kotlin | CVE-2026-129482 | 1 | 47 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Kotlin | CVE-2026-68762 | 1 | 7 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | Scala | CVE-2025-66518 | 1 | 29 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-injection |
 | Scala | CVE-2026-23904 | 1 | 8 | dfa-taint-null-deref-from-return, dfa-taint-resource-injection, dfa-taint-uncontrolled-recursion |
 | Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |

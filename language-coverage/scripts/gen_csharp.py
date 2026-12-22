@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
-from corpus import manifest_for, write_manifest  # noqa: E402
+from corpus import LOG, PRIVACY, manifest_for, write_manifest  # noqa: E402
 import naming  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -670,6 +670,19 @@ namespace Cases
     }
 }
 """)],
+    "c37": [("C37ConsoleSink.cs", """using System;
+
+namespace Cases
+{
+    public static class C37ConsoleSink
+    {
+        public static void Run(string message)
+        {
+            Console.WriteLine(message);
+        }
+    }
+}
+""")],
 }
 
 
@@ -693,7 +706,8 @@ def main():
     # reference assemblies do not carry.  The side car names the type from
     # the forwarding table of the assemblies it does have, so the sink is
     # reached and the case is covered.
-    write_manifest(ROOT, manifest_for(sql=True, xss=True))
+    write_manifest(ROOT, manifest_for(sql=True, xss=True,
+                                   extra={"c37": [LOG, PRIVACY]}))
     return 0
 
 

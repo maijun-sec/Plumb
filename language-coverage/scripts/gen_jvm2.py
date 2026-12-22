@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
-from corpus import manifest_for, write_manifest  # noqa: E402
+from corpus import PRIVACY, manifest_for, write_manifest  # noqa: E402
 import naming  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -404,6 +404,12 @@ import java.io.File
 
 fun run(file: File) {
     file.readText()
+}
+""")],
+    "c37": [("C37ConsoleSink.kt", """package cases
+
+fun run(message: String) {
+    println(message)
 }
 """)],
 }
@@ -856,6 +862,14 @@ object C36PathSink {
   }
 }
 """)],
+    "c37": [("C37ConsoleSink.scala", """package cases
+
+object C37ConsoleSink {
+  def run(message: String): Unit = {
+    println(message)
+  }
+}
+""")],
 }
 
 
@@ -885,7 +899,8 @@ def write_language(language, cases, identifiers, sink_old, sink_new, drop,
                 handle.write(source)
             count += 1
     print("%-8s %d cases, %d files" % (language, len(cases), count))
-    write_manifest(directory, manifest_for(sql=True, xss=True))
+    write_manifest(directory, manifest_for(sql=True, xss=True,
+                                     extra={"c37": PRIVACY}))
     return count
 
 

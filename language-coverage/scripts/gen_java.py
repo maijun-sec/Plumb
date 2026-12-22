@@ -464,6 +464,14 @@ public class C36PathSink {
     }
 }
 """)],
+    "c37": [("C37ConsoleSink.java", """package cases;
+
+public class C37ConsoleSink {
+    public static void run(String message) {
+        System.out.println(message);
+    }
+}
+""")],
 }
 
 
