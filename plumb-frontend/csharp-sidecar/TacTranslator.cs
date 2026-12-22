@@ -3331,7 +3331,12 @@ internal sealed partial class TacTranslator
 
     private Operand? TranslateObjectCreation(ObjectCreationExpressionSyntax creation, bool store)
     {
-        var type = TypeMapper.Map(_model.GetTypeInfo(creation).Type);
+        ITypeSymbol? created = _model.GetTypeInfo(creation).Type;
+        // A type the compiler could not bind is named by the archive that
+        // forwards it, so the object keeps its full name even when the
+        // assembly that declares it is not referenced.
+        string? forwarded = ForwardedTypes.For(_model.Compilation).NameOf(created);
+        var type = forwarded is not null ? TypeRef.Class(forwarded) : TypeMapper.Map(created);
         var arguments = new List<Operand>();
         if (creation.ArgumentList is not null)
         {
@@ -4365,6 +4370,32 @@ internal sealed partial class TacTranslator
     }
 
     /// <summary>
+    /// The name of a type's owner, for the sink catalogue to match on.
+    /// </summary>
+    /// <param name="type">the type</param>
+    /// <returns>the full name of the type</returns>
+    /// <remarks>
+    /// <para>
+    /// A type the compiler could not bind is named by the archive that
+    /// forwards it, so that a call into an absent package still reaches the
+    /// catalogue.  See <see cref="ForwardedTypes"/>.
+    /// </para>
+    /// <para>
+    /// Without the namespace, the owner was the SIMPLE name and no pattern
+    /// that names a namespace could match it: the call was real and the
+    /// catalogue could not see it.
+    /// </para>
+    /// </remarks>
+    private string OwnerName(ITypeSymbol? type)
+    {
+        if (type is null)
+        {
+            return "";
+        }
+        return ForwardedTypes.For(_model.Compilation).NameOf(type) ?? TypeMapper.FullName(type);
+    }
+
+    /// <summary>
     /// The callee signature of a constructor: <c>owner.&lt;init&gt;/arity</c>.
     /// </summary>
     /// <param name="creation">the object creation expression</param>
@@ -4404,7 +4435,7 @@ internal sealed partial class TacTranslator
         var symbol = _model.GetSymbolInfo(creation).Symbol;
         if (symbol is IMethodSymbol constructor)
         {
-            string owner = TypeMapper.FullName(constructor.ContainingType);
+            string owner = OwnerName(constructor.ContainingType);
             return $"{owner}.<init>/{constructor.Parameters.Length}";
         }
 
@@ -4424,7 +4455,7 @@ internal sealed partial class TacTranslator
         {
             return null;
         }
-        string ownerName = TypeMapper.FullName(typeInfo);
+        string ownerName = OwnerName(typeInfo);
         if (string.IsNullOrEmpty(ownerName))
         {
             return null;

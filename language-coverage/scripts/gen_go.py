@@ -470,7 +470,7 @@ def main():
                  newline="\n") as handle:
         handle.write("module example.com/cases\n\ngo 1.21\n")
     print("%s: %d cases, %d files" % (ROOT, len(CASES), count))
-    write_manifest(ROOT, manifest_for(sql=False, xss=False))
+    write_manifest(ROOT, manifest_for(sql=True, xss=True))
     return 0
 
 

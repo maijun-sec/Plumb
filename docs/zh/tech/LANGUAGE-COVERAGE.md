@@ -19,13 +19,13 @@
 | Java | 30 | 0 | 0 | 0 | 30 |
 | Kotlin | 30 | 0 | 0 | 0 | 30 |
 | Scala | 30 | 0 | 0 | 0 | 30 |
-| Python | 28 | 0 | 2 | 0 | 30 |
-| PHP | 28 | 0 | 2 | 0 | 30 |
-| TypeScript | 29 | 0 | 1 | 0 | 30 |
-| JavaScript | 29 | 0 | 1 | 0 | 30 |
-| ArkTS | 29 | 0 | 1 | 0 | 30 |
-| Go | 28 | 0 | 2 | 0 | 30 |
-| C# | 28 | 0 | 2 | 0 | 30 |
+| Python | 30 | 0 | 0 | 0 | 30 |
+| PHP | 30 | 0 | 0 | 0 | 30 |
+| TypeScript | 30 | 0 | 0 | 0 | 30 |
+| JavaScript | 30 | 0 | 0 | 0 | 30 |
+| ArkTS | 30 | 0 | 0 | 0 | 30 |
+| Go | 30 | 0 | 0 | 0 | 30 |
+| C# | 30 | 0 | 0 | 0 | 30 |
 
 ## 逐语言
 
@@ -51,43 +51,43 @@
 
 ### Python
 
-28/30 例命中，0 例漏报，2 例不适用，0 例没分析。
+30/30 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### PHP
 
-28/30 例命中，0 例漏报，2 例不适用，0 例没分析。
+30/30 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### TypeScript
 
-29/30 例命中，0 例漏报，1 例不适用，0 例没分析。
+30/30 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### JavaScript
 
-29/30 例命中，0 例漏报，1 例不适用，0 例没分析。
+30/30 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### ArkTS
 
-29/30 例命中，0 例漏报，1 例不适用，0 例没分析。
+30/30 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Go
 
-28/30 例命中，0 例漏报，2 例不适用，0 例没分析。
+30/30 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### C#
 
-28/30 例命中，0 例漏报，2 例不适用，0 例没分析。
+30/30 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
@@ -148,36 +148,26 @@
 - **Scala, Go, C#** (c30) -- the tainted value is written to a field of a field
   - a location inside an object is named by the PATH THAT REACHES IT: the base object's own path, then the field. The receiver of a field access is usually the result of ANOTHER field read, and whether that value has an object identity depends on whether anything ever WROTE the field -- and in these three languages the write happens where the engine cannot see it: the value is a struct field rather than a reference, the constructor's initialiser runs without the object, and the side car does not lower the constructor at all. So the intermediate field had no identity, the location had no name, and the write and the read landed in two different slots. The base path does not need that identity: it says WHICH object holds the field, and that is what the location is. The object's own path still wins when the solver knows it -- one location must have ONE name, or a program that names it two ways loses the match it just gained
   - the thirty case corpus of the ten languages: scala's, go's and csharp's c30 went from no finding to `dfa-taint-command-injection`, and the other two hundred and ninety-seven cells came out the same
+- **TypeScript, JavaScript, ArkTS** (c15) -- the tainted value reaches the SQL sink
+  - a NAME ends at a boundary.  The catalogue's bare `exec` entry had none, so it claimed every call whose name BEGAN with it -- `execute` and `executeQuery` among them -- and a database call was reported as a command injection (CWE-78) instead of the SQL injection it is.  The word boundary gives the entry back its own name, and the SQL family names the database calls that say what they are: `executeQuery` and `executeUpdate`, whose SQL is the first argument.  The bare `execute` is still not named: it says what the call does and not what the statement is
+  - the thirty case corpus of the ten languages: the three c15 cells went from `dfa-taint-command-injection` to `dfa-taint-sql-injection`, and the other two hundred and ninety-seven cells came out the same
+- **C#** (c15) -- the tainted value reaches the SQL sink
+  - a type the compiler could not bind is named by the archive that FORWARDS it: the shared framework's `System.Data` assembly carries a type forward for every type of the `System.Data.SqlClient` package, so the owner of the call is `System.Data.SqlClient.SqlCommand` and not the bare `SqlCommand`.  Without the namespace no catalogue pattern could match the call at all -- the call was real and the catalogue could not see it.  The same naming also hands the resource-leak rule the type it asks for, which is why the cell now reports the leak of a command that is never disposed
+  - the thirty case corpus of the ten languages: csharp's c15 went from no finding to `dfa-taint-sql-injection`, and the other two hundred and ninety-nine cells came out the same
+- **Python, PHP, Go, C#** (c15, c16) -- the cell was declared NOT APPLICABLE to the language, and the engine answered it all along
+  - a cell that answers is not a cell that does not apply.  The corpus declared a cell out of scope when the catalogue had no entry for the case's own callee -- and the catalogue has had those entries for a long time, so the engine has been answering the cells while the matrix said they did not apply.  The Python response-write case wrote to the standard output, which the catalogue rightly calls a LOG sink and not a response, and it now writes to a Django response instead
+  - the thirty case corpus of the ten languages: the seven cells went from not applicable to `dfa-taint-sql-injection` / `dfa-taint-xss-injection` on BOTH sides of the comparison, so this is the matrix catching up with the engine and not the engine gaining something
 
 ## 真实样本
 
 每个样本都是上游文件在修复该 CVE 的提交**之前**的样子，所以弱点就在分析读的那个文件里。表格写的是引擎在它上面说了什么。样本是**一个一个扫**的：整个语言目录一次性扫，某些语言一条发现都读不出来，而同样的文件逐个扫就有发现——所以只有逐样本的读数是有意义的。
 
-两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于机器的负载：同一个引擎在其中一个上读出 8345 到 8478 条，在另一个上读出 8022 到 8355 条，而且较短那一次的发现集合是较长那一次的子集。这两行只能当量级读，不能当精确数字读。
+两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于机器的负载：同一个引擎在其中一个上读出 8161 到 8502 条，在另一个上读出 8074 到 8379 条，而且较短那一次的发现集合是较长那一次的子集。这两行只能当量级读，不能当精确数字读。
+
+这一点值得说清楚，因为这次比较里有两个 PHP 样本**动了**：旧归档读出 8161，新归档读出 8502。旧归档在空闲机器上再读一次是 8492，而**同一个归档**两次跑之间的差别，和两个归档之间的差别一样大——所以动的是机器负载，不是分析。这次测量里的改动也够不到 PHP：两个归档只差一个 class 和一个目录文件，而目录文件的改动在 TypeScript 那一段。
 
 | 语言 | CVE | 文件数 | 数据流发现 | 规则 |
 |---|---|---|---|---|
-| ArkTS | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
-| ArkTS | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
-| ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
-| ArkTS | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-66456 | 1 | 97 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
-| ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
-| C# | CVE-2024-0057 | 6 | 47 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
-| C# | CVE-2024-29857 | 1 | 173 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| C# | CVE-2024-32035 | 8 | 163 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
-| C# | CVE-2024-32655 | 3 | 167 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| C# | CVE-2024-41131 | 1 | 63 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-integer-overflow |
-| C# | CVE-2024-45302 | 2 | 4 | dfa-controlflow-uncaught-throw |
-| C# | CVE-2024-48510 | 1 | 31 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-integer-overflow |
-| Go | CVE-2024-24786 | 3 | 133 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2024-29902 | 10 | 57 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2024-45337 | 2 | 39 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| Go | CVE-2025-22869 | 2 | 62 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Go | CVE-2025-58058 | 2 | 11 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | Java | CVE-2024-12798 | 2 | 6 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-security-literal-sourced-generic |
 | Java | CVE-2024-12801 | 1 | 15 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-security-literal-sourced-generic |
 | Java | CVE-2024-25710 | 1 | 87 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
@@ -188,34 +178,16 @@
 | Java | CVE-2025-24813 | 1 | 431 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-52520 | 1 | 288 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-55039 | 1 | 14 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| JavaScript | CVE-2024-12905 | 1 | 4 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2024-37890 | 2 | 131 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
-| JavaScript | CVE-2024-43799 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
-| JavaScript | CVE-2024-45590 | 1 | 9 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2025-13158 | 4 | 134 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2025-23084 | 1 | 181 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
-| JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2025-7783 | 1 | 1 | dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2026-107723 | 1 | 15 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | Kotlin | CVE-2024-49580 | 1 | 24 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Kotlin | CVE-2025-29904 | 1 | 44 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Kotlin | CVE-2026-108714 | 2 | 11 | dfa-boundary-integer-overflow, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | Kotlin | CVE-2026-129482 | 1 | 52 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Kotlin | CVE-2026-68762 | 1 | 13 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
-| PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
-| PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8345 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
-| PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8221 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
-| PHP | CVE-2025-24374 | 1 | 0 | - |
-| PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
-| PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
-| PHP | CVE-2025-64500 | 1 | 143 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2026-108082 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| Scala | CVE-2025-66518 | 1 | 29 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-injection |
+| Scala | CVE-2026-23904 | 1 | 8 | dfa-taint-null-deref-from-return, dfa-taint-resource-injection, dfa-taint-uncontrolled-recursion |
+| Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
+| Scala | CVE-2026-52680 | 1 | 32 | dfa-taint-null-deref-from-return, dfa-taint-path-traversal, dfa-taint-uncontrolled-recursion |
+| Scala | CVE-2026-62391 | 2 | 98 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-null-dereference |
 | Python | CVE-2024-34064 | 1 | 101 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Python | CVE-2024-34069 | 2 | 63 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Python | CVE-2024-42005 | 1 | 478 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
@@ -228,11 +200,19 @@
 | Python | CVE-2025-53643 | 2 | 188 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2025-54121 | 1 | 60 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2025-8869 | 1 | 53 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
-| Scala | CVE-2025-66518 | 1 | 29 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-injection |
-| Scala | CVE-2026-23904 | 1 | 8 | dfa-taint-null-deref-from-return, dfa-taint-resource-injection, dfa-taint-uncontrolled-recursion |
-| Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
-| Scala | CVE-2026-52680 | 1 | 32 | dfa-taint-null-deref-from-return, dfa-taint-path-traversal, dfa-taint-uncontrolled-recursion |
-| Scala | CVE-2026-62391 | 2 | 98 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-null-dereference |
+| PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2024-51058 | 1 | 8488 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
+| PHP | CVE-2024-56519 | 1 | 8365 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2025-24374 | 1 | 0 | - |
+| PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
+| PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
+| PHP | CVE-2025-64500 | 1 | 143 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2026-108082 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | TypeScript | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
@@ -242,6 +222,37 @@
 | TypeScript | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-66456 | 1 | 104 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
+| JavaScript | CVE-2024-12905 | 1 | 4 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2024-37890 | 2 | 131 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| JavaScript | CVE-2024-43799 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
+| JavaScript | CVE-2024-45590 | 1 | 9 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2025-13158 | 4 | 134 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2025-23084 | 1 | 181 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
+| JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2025-7783 | 1 | 1 | dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2026-107723 | 1 | 15 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| ArkTS | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
+| ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| ArkTS | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2025-66456 | 1 | 97 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
+| ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
+| Go | CVE-2024-24786 | 3 | 133 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Go | CVE-2024-29902 | 10 | 57 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Go | CVE-2024-45337 | 2 | 39 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| Go | CVE-2025-22869 | 2 | 62 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| Go | CVE-2025-58058 | 2 | 11 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| C# | CVE-2024-0057 | 6 | 47 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| C# | CVE-2024-29857 | 1 | 173 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| C# | CVE-2024-32035 | 8 | 163 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| C# | CVE-2024-32655 | 3 | 167 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| C# | CVE-2024-41131 | 1 | 63 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-integer-overflow |
+| C# | CVE-2024-45302 | 2 | 4 | dfa-controlflow-uncaught-throw |
+| C# | CVE-2024-48510 | 1 | 31 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-integer-overflow |
 
 ## 覆盖不了的部分，以及原因
 

@@ -346,7 +346,7 @@ def main():
                     handle.write(source)
                 count += 1
         print("%-8s %d cases, %d files" % (language, len(CASES), count))
-        write_manifest(directory, manifest_for(sql=False, xss=True))
+        write_manifest(directory, manifest_for(sql=True, xss=True))
     return 0
 
 

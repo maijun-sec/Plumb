@@ -52,11 +52,16 @@ CASES_ROWS = load_cases()
 # guess, and a guess in a coverage report is worse than a gap.
 #
 # The matrix behind these rows is the thirty case corpus of the ten languages:
-# three hundred cells, of which two hundred and eighty-nine reach their
-# expected rule, none misses it, and eleven do not apply to the language they
-# are in.  These three numbers are the totals of the last measurement -- the
-# `hits`, `misses` and `na` counts of every language in the summary the
-# coverage bench wrote -- so they move when the corpus or the engine moves.
+# three hundred cells, of which three hundred reach their expected rule, none
+# misses it, and none does not apply to the language it is in.  These three
+# numbers are the totals of the last measurement -- the `hits`, `misses` and
+# `na` counts of every language in the summary the coverage bench wrote -- so
+# they move when the corpus or the engine moves.
+#
+# A cell that does not apply is a cell the CORPUS declared out of scope, not
+# a cell the engine could not answer.  Seven of the eleven cells that used to
+# be declared that way were answered by the engine all along, and the corpus
+# now says so; the other four were real gaps and are closed below.
 GAPS = [
     # (language, case, shape, root cause, evidence)
 ]
@@ -183,6 +188,46 @@ FIXED = [
      "the thirty case corpus of the ten languages: scala's, go's and csharp's c30 "
      "went from no finding to `dfa-taint-command-injection`, and the other two "
      "hundred and ninety-seven cells came out the same"),
+    (["ts", "js", "arkts"], "c15",
+     "the tainted value reaches the SQL sink",
+     "a NAME ends at a boundary.  The catalogue's bare `exec` entry had none, so it "
+     "claimed every call whose name BEGAN with it -- `execute` and `executeQuery` "
+     "among them -- and a database call was reported as a command injection "
+     "(CWE-78) instead of the SQL injection it is.  The word boundary gives the "
+     "entry back its own name, and the SQL family names the database calls that "
+     "say what they are: `executeQuery` and `executeUpdate`, whose SQL is the "
+     "first argument.  The bare `execute` is still not named: it says what the "
+     "call does and not what the statement is",
+     "the thirty case corpus of the ten languages: the three c15 cells went from "
+     "`dfa-taint-command-injection` to `dfa-taint-sql-injection`, and the other "
+     "two hundred and ninety-seven cells came out the same"),
+    (["csharp"], "c15",
+     "the tainted value reaches the SQL sink",
+     "a type the compiler could not bind is named by the archive that FORWARDS it: "
+     "the shared framework's `System.Data` assembly carries a type forward for every "
+     "type of the `System.Data.SqlClient` package, so the owner of the call is "
+     "`System.Data.SqlClient.SqlCommand` and not the bare `SqlCommand`.  Without "
+     "the namespace no catalogue pattern could match the call at all -- the call "
+     "was real and the catalogue could not see it.  The same naming also hands the "
+     "resource-leak rule the type it asks for, which is why the cell now reports "
+     "the leak of a command that is never disposed",
+     "the thirty case corpus of the ten languages: csharp's c15 went from no "
+     "finding to `dfa-taint-sql-injection`, and the other two hundred and "
+     "ninety-nine cells came out the same"),
+    (["python", "php", "go", "csharp"], "c15, c16",
+     "the cell was declared NOT APPLICABLE to the language, and the engine "
+     "answered it all along",
+     "a cell that answers is not a cell that does not apply.  The corpus declared "
+     "a cell out of scope when the catalogue had no entry for the case's own "
+     "callee -- and the catalogue has had those entries for a long time, so the "
+     "engine has been answering the cells while the matrix said they did not "
+     "apply.  The Python response-write case wrote to the standard output, which "
+     "the catalogue rightly calls a LOG sink and not a response, and it now "
+     "writes to a Django response instead",
+     "the thirty case corpus of the ten languages: the seven cells went from not "
+     "applicable to `dfa-taint-sql-injection` / `dfa-taint-xss-injection` on BOTH "
+     "sides of the comparison, so this is the matrix catching up with the engine "
+     "and not the engine gaining something"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -1040,11 +1085,21 @@ EN = {
                  "are the ones that mean something.\n\n"
                  "Two of the PHP samples are 900 KB files that run into the "
                  "engine's per-function time budget, so their counts depend on "
-                 "the machine's load: the same engine reads between 8345 and "
-                 "8478 findings on one of them and between 8022 and 8355 on the "
+                 "the machine's load: the same engine reads between 8161 and "
+                 "8502 findings on one of them and between 8074 and 8379 on the "
                  "other, and the finding SET of the shorter run is a subset of "
                  "the longer one's. Read those two rows as a magnitude, not as "
-                 "an exact count."),
+                 "an exact count.\n\n"
+                 "That is worth saying plainly, because two of these samples "
+                 "moved in a comparison of two engines: the OLD archive read "
+                 "8161 and the new one read 8502. The old archive read 8492 "
+                 "when it was measured again on an idle machine, and the "
+                 "difference between two runs of ONE archive is as large as "
+                 "the difference between the two archives -- so what moved was "
+                 "the machine's load, not the analysis. The change in this "
+                 "measurement cannot reach PHP: the two archives differ in one "
+                 "class and one catalogue file, and the catalogue's change is "
+                 "in the TypeScript block."),
     "cve_header": ["language", "CVE", "files", "data-flow findings", "rules"],
     "cve_crashed": "the scan crashed",
     "cve_timed_out": "the scan timed out",
@@ -1186,9 +1241,14 @@ ZH = {
                  "整个语言目录一次性扫，某些语言一条发现都读不出来，而同样的文件逐个扫就有"
                  "发现——所以只有逐样本的读数是有意义的。\n\n"
                  "两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于"
-                 "机器的负载：同一个引擎在其中一个上读出 8345 到 8478 条，在另一个上读出 8022 到 "
-                 "8355 条，而且较短那一次的发现集合是较长那一次的子集。这两行只能当量级读，不能当"
-                 "精确数字读。"),
+                 "机器的负载：同一个引擎在其中一个上读出 8161 到 8502 条，在另一个上读出 8074 到 "
+                 "8379 条，而且较短那一次的发现集合是较长那一次的子集。这两行只能当量级读，不能当"
+                 "精确数字读。\n\n"
+                 "这一点值得说清楚，因为这次比较里有两个 PHP 样本**动了**：旧归档读出 8161，新归档"
+                 "读出 8502。旧归档在空闲机器上再读一次是 8492，而**同一个归档**两次跑之间的差别，"
+                 "和两个归档之间的差别一样大——所以动的是机器负载，不是分析。这次测量里的改动也"
+                 "够不到 PHP：两个归档只差一个 class 和一个目录文件，而目录文件的改动在 TypeScript "
+                 "那一段。"),
     "cve_header": ["语言", "CVE", "文件数", "数据流发现", "规则"],
     "cve_crashed": "扫描崩了",
     "cve_timed_out": "扫描超时",

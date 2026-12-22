@@ -182,8 +182,11 @@ def run():
     "c15": [("c15_sql_sink.py", """def run(cursor, name):
     cursor.execute("SELECT * FROM users WHERE name = '" + name + "'")
 """)],
-    "c16": [("c16_response_write.py", """def run(name):
-    print("<p>" + name + "</p>")
+    "c16": [("c16_response_write.py", """from django.http import HttpResponse
+
+
+def run(name):
+    return HttpResponse("<p>" + name + "</p>")
 """)],
     "c17": [("c17_oob_tainted_index.py", """def run(data, length):
     value = data[length]
@@ -343,7 +346,7 @@ def main():
                 handle.write(source)
             count += 1
     print("%s: %d cases, %d files" % (ROOT, len(CASES), count))
-    write_manifest(ROOT, manifest_for(sql=False, xss=False))
+    write_manifest(ROOT, manifest_for(sql=True, xss=True))
     return 0
 
 

@@ -1267,7 +1267,13 @@ families:
         # the bare form is the inline require.  `spawn` and `fork` are NOT
         # listed here: those names are common enough on their own that the
         # bare form would claim a call that is not a command at all.
-        - pattern: '^(exec|execSync|execFileSync|spawnSync)(/\d+)?'
+        #
+        # The word boundary is what makes the bare form mean `exec` and not
+        # every name that BEGINS with it.  Without it the pattern also
+        # claimed `execute` and `executeQuery`, and a call of that shape was
+        # reported as a command injection -- including the database calls,
+        # which are SQL sinks and not commands at all.
+        - pattern: '^(exec|execSync|execFileSync|spawnSync)\b(/\d+)?'
           arg_index: 0
         # `exec` and `execSync` hand the text to a shell; `execFile` and
         # `spawn` start a process without one. So only the two that read
@@ -1275,7 +1281,7 @@ families:
         - pattern: '^(?:node:)?child_process\.(execSync|exec)\b(/\d+)?'
           arg_index: 0
           breakout: shell
-        - pattern: '^(execSync|exec)(/\d+)?'
+        - pattern: '^(execSync|exec)\b(/\d+)?'
           arg_index: 0
           breakout: shell
       python3:
@@ -7430,6 +7436,18 @@ families:
         - pattern: '^select/1\b'
           arg_index: 0
         - pattern: '^run/1\b'
+          arg_index: 0
+        # The JDBC-shaped names of the database clients: a call that says it
+        # runs a QUERY, and one that says it runs an UPDATE, is a statement
+        # whatever the client's own name is.  The SQL is the first argument
+        # of each.
+        #
+        # The bare `execute` is NOT here.  The name says what the call does
+        # and not what the statement is, and a program that executes a task,
+        # a plugin or a rule is not building a query.
+        - pattern: '^executeQuery\b(/\d+)?'
+          arg_index: 0
+        - pattern: '^executeUpdate\b(/\d+)?'
           arg_index: 0
       php:
         # The SQL is the SECOND argument of the procedural APIs and the FIRST

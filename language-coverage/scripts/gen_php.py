@@ -329,7 +329,7 @@ def main():
                 handle.write(source)
             count += 1
     print("%s: %d cases, %d files" % (ROOT, len(CASES), count))
-    write_manifest(ROOT, manifest_for(sql=False, xss=False))
+    write_manifest(ROOT, manifest_for(sql=True, xss=True))
     return 0
 
 

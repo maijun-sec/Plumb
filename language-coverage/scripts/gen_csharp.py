@@ -623,10 +623,11 @@ def main():
                 handle.write(source)
             count += 1
     print("%s: %d cases, %d files" % (ROOT, len(CASES), count))
-    # The SQL case is not applicable here: the front end's reference
-    # assemblies do not carry System.Data.SqlClient, so the sink's type
-    # cannot be resolved and the file is not analysed at all.
-    write_manifest(ROOT, manifest_for(sql=False, xss=False))
+    # The SQL case names System.Data.SqlClient, a package the front end's
+    # reference assemblies do not carry.  The side car names the type from
+    # the forwarding table of the assemblies it does have, so the sink is
+    # reached and the case is covered.
+    write_manifest(ROOT, manifest_for(sql=True, xss=True))
     return 0
 
 
