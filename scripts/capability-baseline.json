@@ -5602,7 +5602,6 @@
       "^(Azure\\.Storage\\.Queues\\.QueueClient|Azure\\.Storage\\.Queues\\.QueueServiceClient)\\.\\<init\\>(/\\d+)?",
       "^(Microsoft\\.Azure\\.Cosmos\\.Table\\.CloudTable|Microsoft\\.Azure\\.Cosmos\\.Table\\.CloudTableClient)\\.\\<init\\>(/\\d+)?",
       "^(System\\.IO\\.DirectoryInfo|System\\.IO\\.FileInfo)\\.(Create|CreateText|AppendText)(/\\d+)?",
-      "^(java\\.net\\.DatagramSocket|java\\.net\\.ServerSocket|java\\.net\\.Socket)\\.\\<init\\>(/\\d+)?",
       "^(javax|jakarta)\\.faces\\.context\\.ExternalContext(Wrapper)?\\.(getResource|getResourceAsStream|getResourcePaths)(/\\d+)?",
       "^(javax|jakarta)\\.jms\\.(Queue|Topic)Requestor\\.request(/\\d+)?",
       "^(javax|jakarta)\\.jms\\.MessageProducer\\.send(/\\d+)?",
@@ -5808,7 +5807,9 @@
       "^software\\.amazon\\.awssdk\\.services\\.s3\\.model\\..*Builder\\.(bucket|key)(/\\d+)?",
       "^syscall\\.(Mkfifo|Mknod)(/\\d+)?",
       "^syscall\\.Bind(/\\d+)?",
-      "^syscall\\.BindToDevice(/\\d+)?"
+      "^syscall\\.BindToDevice(/\\d+)?",
+      "^(java\\.net\\.DatagramSocket|java\\.net\\.ServerSocket)\\.\\<init\\>(/\\d+)?",
+      "^java\\.net\\.Socket\\.\\<init\\>(/\\d+)?"
     ],
     "rpc.sources": [
       "^org\\.apache\\.dubbo\\.rpc\\.RpcContext\\.getAttachment(/\\d+)?",
@@ -7162,7 +7163,7 @@
       "^compress/flate\\.Writer\\.Write(/\\d+)?",
       "^compress/gzip\\.Writer\\.Write(/\\d+)?",
       "^compress/zlib\\.Writer\\.Write(/\\d+)?",
-      "^django\\.utils\\.html\\.mark_safe\\b(/\\d+)?",
+      "^django\\.utils\\.(html|safestring)\\.mark_safe\\b(/\\d+)?",
       "^encoding/binary\\.Write(/\\d+)?",
       "^encoding/csv\\.Writer\\.(WriteAll|Write)(/\\d+)?",
       "^encoding/json\\.Encoder\\.Encode(/\\d+)?",
