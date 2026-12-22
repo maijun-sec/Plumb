@@ -462,6 +462,14 @@ func run(format string) {
 	fmt.Sprintf(format)
 }
 """)],
+    "c35": [("c35_regex_sink.go", """package cases
+
+import "regexp"
+
+func run(pattern string) {
+	regexp.MustCompile(pattern)
+}
+""")],
 }
 
 

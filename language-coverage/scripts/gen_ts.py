@@ -337,6 +337,10 @@ export function run(template: string): void {
   format(template);
 }
 """)],
+    "c35": [("c35_regex_sink", """export function run(pattern: string): void {
+  new RegExp(pattern);
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

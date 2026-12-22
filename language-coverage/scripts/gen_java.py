@@ -444,6 +444,16 @@ public class C34FormatString {
     }
 }
 """)],
+    "c35": [("C35RegexSink.java", """package cases;
+
+import java.util.regex.Pattern;
+
+public class C35RegexSink {
+    public static void run(String pattern) {
+        Pattern.compile(pattern);
+    }
+}
+""")],
 }
 
 

@@ -79,6 +79,8 @@ CASES = [
      "the tainted value reaches the log sink"),
     ("c34", "rule", "format", "finding",
      "the tainted value reaches the format-string sink"),
+    ("c35", "rule", "regex", "finding",
+     "the tainted value reaches the regex sink"),
 ]
 
 BY_ID = {case[0]: case for case in CASES}

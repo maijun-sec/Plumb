@@ -392,6 +392,12 @@ fun run(format: String) {
     String.format(format)
 }
 """)],
+    "c35": [("C35RegexSink.kt", """package cases
+
+fun run(pattern: String) {
+    pattern.toRegex()
+}
+""")],
 }
 
 SCALA = {
@@ -823,6 +829,14 @@ object C33LogSink {
 object C34FormatString {
   def run(format: String): Unit = {
     String.format(format)
+  }
+}
+""")],
+    "c35": [("C35RegexSink.scala", """package cases
+
+object C35RegexSink {
+  def run(pattern: String): Unit = {
+    java.util.regex.Pattern.compile(pattern)
   }
 }
 """)],

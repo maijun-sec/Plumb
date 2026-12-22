@@ -643,6 +643,20 @@ namespace Cases
     }
 }
 """)],
+    "c35": [("C35RegexSink.cs", """using System;
+using System.Text.RegularExpressions;
+
+namespace Cases
+{
+    public static class C35RegexSink
+    {
+        public static void Run(string pattern)
+        {
+            new Regex(pattern);
+        }
+    }
+}
+""")],
 }
 
 

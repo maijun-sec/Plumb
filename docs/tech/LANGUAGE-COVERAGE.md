@@ -6,7 +6,7 @@ This document measures what the analysis reaches in each language it supports: w
 
 ## How the measurement is made
 
-The corpus is thirty-three cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
+The corpus is thirty-four cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
 
 The bench reads the scan's findings and the scan's own report of what it could not read, and it gives every case one of four verdicts: **hit** (the expected rule fired), **missed** (the file was analysed and the rule did not fire), **not applicable** (the catalogue has no rule of that family for that language), and **not analysed** (the front end could not read the file, so no verdict about the rule can be drawn). The last verdict exists because a file that was never read and a file that was read and found clean look the same in the findings.
 
@@ -18,16 +18,16 @@ The construction case (c31) is not applicable in the six languages whose catalog
 
 | language | hits | missed | n/a | not analysed | cases |
 |---|---|---|---|---|---|
-| Java | 33 | 0 | 0 | 0 | 33 |
-| Kotlin | 33 | 0 | 0 | 0 | 33 |
-| Scala | 33 | 0 | 0 | 0 | 33 |
-| Python | 32 | 0 | 1 | 0 | 33 |
-| PHP | 32 | 0 | 1 | 0 | 33 |
-| TypeScript | 32 | 0 | 1 | 0 | 33 |
-| JavaScript | 32 | 0 | 1 | 0 | 33 |
-| ArkTS | 32 | 0 | 1 | 0 | 33 |
-| Go | 32 | 0 | 1 | 0 | 33 |
-| C# | 33 | 0 | 0 | 0 | 33 |
+| Java | 34 | 0 | 0 | 0 | 34 |
+| Kotlin | 34 | 0 | 0 | 0 | 34 |
+| Scala | 34 | 0 | 0 | 0 | 34 |
+| Python | 33 | 0 | 1 | 0 | 34 |
+| PHP | 33 | 0 | 1 | 0 | 34 |
+| TypeScript | 33 | 0 | 1 | 0 | 34 |
+| JavaScript | 33 | 0 | 1 | 0 | 34 |
+| ArkTS | 33 | 0 | 1 | 0 | 34 |
+| Go | 33 | 0 | 1 | 0 | 34 |
+| C# | 34 | 0 | 0 | 0 | 34 |
 
 ## Language by language
 
@@ -35,61 +35,61 @@ Each gap below was isolated with a probe that separates the cause from the sympt
 
 ### Java
 
-33 of 33 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+34 of 34 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-33 of 33 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+34 of 34 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Scala
 
-33 of 33 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+34 of 34 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Python
 
-32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+33 of 34 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### PHP
 
-32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+33 of 34 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### TypeScript
 
-32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+33 of 34 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### JavaScript
 
-32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+33 of 34 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### ArkTS
 
-32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+33 of 34 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Go
 
-32 of 33 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+33 of 34 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### C#
 
-33 of 33 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+34 of 34 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
@@ -177,6 +177,9 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **Python, PHP, Go, C#** (c15, c16) -- the cell was declared NOT APPLICABLE to the language, and the engine answered it all along
   - a cell that answers is not a cell that does not apply.  The corpus declared a cell out of scope when the catalogue had no entry for the case's own callee -- and the catalogue has had those entries for a long time, so the engine has been answering the cells while the matrix said they did not apply.  The Python response-write case wrote to the standard output, which the catalogue rightly calls a LOG sink and not a response, and it now writes to a Django response instead
   - the thirty case corpus of the ten languages: the seven cells went from not applicable to `dfa-taint-sql-injection` / `dfa-taint-xss-injection` on BOTH sides of the comparison, so this is the matrix catching up with the engine and not the engine gaining something
+- **Kotlin** (c35) -- the tainted value reaches the regex sink
+  - the pattern of a Kotlin regex is the string the call is made on: `toRegex()` is an EXTENSION function, so the source passes it no argument at all.  The catalogue's Kotlin entry claimed argument 0 -- the first user argument -- and a call that passes no user argument has none, so the position pointed past the end of the argument list and the sink was structurally unreachable: the rule was registered, and the coverage report claimed the CWE was handled.  The TAC keeps the receiver in the first slot and the user arguments after it, so the position that holds the pattern is the receiver
+  - the thirty-four case corpus of the ten languages: kotlin's c35 went from no finding to `dfa-taint-regex-injection`, and the other three hundred and thirty-nine cells came out the same.  The five Kotlin CVE samples hold no regex at all, so the CVE reading cannot move on this shape and did not: the shape this round fixed is not in the corpus
 
 ## Real-world samples
 
@@ -288,7 +291,7 @@ These are not gaps in the analysis but limits of what the corpus can express in 
 
 ## The gap list, and what closed each one
 
-The sections above say what each language does with the thirty-three shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
+The sections above say what each language does with the thirty-four shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
 
 Three kinds are kept apart on purpose. An **analysis gap** is a shape the analysis reads and still reports nothing for. A **catalogue gap** is a defect class the catalogue has no rule for in that language, so the rule cannot fire however well the file is read. A **corpus gap** is a hole in what was measured: the sample or the case does not express the shape, and closing it changes the numbers rather than the engine. The worst of the three is a file the front end could not read at all, because that file contributes nothing and looks clean.
 
@@ -408,4 +411,4 @@ It does not claim that closing a gap was cheap. The cost column says what was lo
 
 ## Reproducing the measurement
 
-The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-three cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.
+The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-four cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.

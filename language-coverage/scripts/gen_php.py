@@ -321,6 +321,11 @@ function run($format) {
     sprintf($format);
 }
 """)],
+    "c35": [("c35_regex_sink.php", """<?php
+function run($pattern) {
+    preg_match($pattern, "x");
+}
+""")],
 }
 
 

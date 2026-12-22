@@ -340,6 +340,11 @@ def run(message):
     "c34": [("c34_format_string.py", """def run(template):
     template.format(1)
 """)],
+    "c35": [("c35_regex_sink.py", """import re
+
+def run(pattern):
+    re.compile(pattern)
+""")],
 }
 
 

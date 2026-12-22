@@ -1293,6 +1293,7 @@
                              also claimed "ExecContext", whose text is its
                              second argument. -->
                         <include>org/plumb/dfa/config/SinkPatternWordBoundaryTest.java</include>
+                        <include>org/plumb/dfa/config/KotlinRegexReceiverPositionTest.java</include>
                         <!-- A sink pattern can name SEVERAL argument positions as
                              carrying the taint; the old one-index model dropped
                              one of them silently. -->
