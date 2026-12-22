@@ -311,6 +311,11 @@ function run() {
     system($outer->inner->cmd);
 }
 """)],
+    "c33": [("c33_log_sink.php", """<?php
+function run($message) {
+    error_log($message);
+}
+""")],
 }
 
 

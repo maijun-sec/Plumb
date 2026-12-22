@@ -327,6 +327,10 @@ export function run(): void {
   exec(outer.inner.cmd);
 }
 """)],
+    "c33": [("c33_log_sink", """export function run(message: string): void {
+  console.log(message);
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

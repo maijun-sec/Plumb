@@ -617,6 +617,19 @@ namespace Cases
     }
 }
 """)],
+    "c33": [("C33LogSink.cs", """using System;
+
+namespace Cases
+{
+    public static class C33LogSink
+    {
+        public static void Run(string message)
+        {
+            Console.WriteLine(message);
+        }
+    }
+}
+""")],
 }
 
 

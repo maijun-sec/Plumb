@@ -331,6 +331,12 @@ def run():
     outer.inner.cmd = os.environ.get("CMD", "")
     subprocess.run(outer.inner.cmd, shell=True)
 """)],
+    "c33": [("c33_log_sink.py", """import logging
+
+
+def run(message):
+    logging.info(message)
+""")],
 }
 
 

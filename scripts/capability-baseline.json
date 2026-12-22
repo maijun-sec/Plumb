@@ -4627,7 +4627,8 @@
       "^logging\\.(debug|info|warning|error|critical|exception)\\b(/\\d+)?",
       "^logging\\.log\\b(/\\d+)?",
       "^org\\.slf4j\\.Logger\\.(error|fatal|info|trace|warn)(/\\d+)?",
-      "^org\\.slf4j\\.Logger\\.debug(/\\d+)?"
+      "^org\\.slf4j\\.Logger\\.debug(/\\d+)?",
+      "^System\\.Console\\.(Write|WriteLine)\\b(/\\d+)?"
     ],
     "login.sources": [
       "^java\\.lang\\.System\\.getProperty(/\\d+)?"

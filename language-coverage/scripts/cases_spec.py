@@ -75,6 +75,8 @@ CASES = [
     ("c31", "rule", "command", "finding",
      "the tainted value is the argument of a construction, and the construction "
      "is the command sink"),
+    ("c33", "rule", "log", "finding",
+     "the tainted value reaches the log sink"),
 ]
 
 BY_ID = {case[0]: case for case in CASES}

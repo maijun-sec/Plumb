@@ -377,6 +377,15 @@ fun run() {
     ProcessBuilder(outer.inner.cmd).start()
 }
 """)],
+    "c33": [("C33LogSink.kt", """package cases
+
+import java.util.logging.Level
+import java.util.logging.Logger
+
+fun run(message: String) {
+    Logger.getLogger("cases").log(Level.INFO, message)
+}
+""")],
 }
 
 SCALA = {
@@ -789,6 +798,17 @@ object C30NestedField {
     val outer = new Outer
     outer.inner.cmd = sys.getenv("CMD")
     ProcessBuilder(outer.inner.cmd).run()
+  }
+}
+""")],
+    "c33": [("C33LogSink.scala", """package cases
+
+import java.util.logging.Level
+import java.util.logging.Logger
+
+object C33LogSink {
+  def run(message: String): Unit = {
+    Logger.getLogger("cases").log(Level.INFO, message)
   }
 }
 """)],

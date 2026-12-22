@@ -16,7 +16,10 @@ XSS = "dfa-taint-xss-injection"
 OOB = "dfa-boundary-array-out-of-bounds"
 UNCHECKED_INDEX = "dfa-taint-unchecked-array-index"
 NULL = "dfa-taint-null-deref-from-return"
-LOG = "dfa-taint-log-injection-family"
+# The log family has two rules: the one that watches the family of the
+# ordinary log call, and the one that watches the family of the log
+# CALLS.  Go matches both, so the case names both.
+LOG = ["dfa-taint-log-injection", "dfa-taint-log-injection-family"]
 
 BASE = {
     "c01": COMMAND, "c02": COMMAND, "c03": COMMAND, "c04": COMMAND, "c05": COMMAND,
@@ -27,7 +30,7 @@ BASE = {
     "c21": COMMAND, "c22": COMMAND, "c23": COMMAND, "c24": COMMAND,
     "c25": COMMAND,
     "c26": COMMAND, "c27": COMMAND, "c28": COMMAND, "c29": COMMAND,
-    "c30": COMMAND, "c31": COMMAND,
+    "c30": COMMAND, "c31": COMMAND, "c33": LOG,
 }
 
 

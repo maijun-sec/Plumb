@@ -18251,6 +18251,23 @@ cases:
     signatures:
       - "System.Net.Dns.GetHostName/0"
   - table: sink-families
+    family: log.sinks
+    pattern: "^System\\.Console\\.(Write|WriteLine)\\b(/\\d+)?"
+    state: alive
+    user_args: 5
+    signatures:
+      - "System.Console.Write/1"
+      - "System.Console.Write/2"
+      - "System.Console.Write/3"
+      - "System.Console.Write/4"
+      - "System.Console.Write/5"
+      - "System.Console.WriteLine/0"
+      - "System.Console.WriteLine/1"
+      - "System.Console.WriteLine/2"
+      - "System.Console.WriteLine/3"
+      - "System.Console.WriteLine/4"
+      - "System.Console.WriteLine/5"
+  - table: sink-families
     family: login.sources
     pattern: "^System\\.Console\\.ReadKey(/\\d+)?"
     state: alive

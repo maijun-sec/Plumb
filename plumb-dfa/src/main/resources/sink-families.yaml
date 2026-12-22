@@ -296,7 +296,7 @@ families:
   log.sinks:
     cwe: CWE-117
     severity: MEDIUM
-    languages: ['java', 'kotlin', 'scala', 'go', 'typescript', 'javascript', 'arkts', 'python3', 'php']
+    languages: ['java', 'kotlin', 'scala', 'csharp', 'go', 'typescript', 'javascript', 'arkts', 'python3', 'php']
     patterns:
       - pattern: '^java\.util\.logging\.Logger\.info(/\d+)?'
       - pattern: '^java\.util\.logging\.Logger\.warning(/\d+)?'
@@ -314,6 +314,16 @@ families:
       - pattern: '^(java\.io\.Writer|java\.io\.OutputStream)\.(println|write.*)(/\d+)?'
         arg_index: [-2, 0]
     by_language:
+      csharp:
+        # The console is the log a C# program writes without a logging
+        # framework -- the same role Console.log has in TypeScript. The
+        # catalogue's other C# log entries name types that live in PACKAGES
+        # (NLog, log4net, SubSonic, System.Diagnostics.EventLog), and the side
+        # car reads the shared framework rather than the packages, so none of
+        # those calls resolve and none of those entries match. The console is
+        # in the shared framework, so the call resolves.
+        - pattern: '^System\.Console\.(Write|WriteLine)\b(/\d+)?'
+          arg_index: 0
       go:
         - pattern: '^log\.Print(/\d+)?'
           arg_index: -4

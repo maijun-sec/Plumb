@@ -446,6 +446,14 @@ func run() {
 	exec.Command(outer.inner.cmd).Run()
 }
 """)],
+    "c33": [("c33_log_sink.go", """package cases
+
+import "log"
+
+func run(message string) {
+	log.Printf(message)
+}
+""")],
 }
 
 

@@ -425,6 +425,17 @@ public class C30NestedField {
     }
 }
 """)],
+    "c33": [("C33LogSink.java", """package cases;
+
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+public class C33LogSink {
+    public static void run(String message) {
+        Logger.getLogger("cases").log(Level.INFO, message);
+    }
+}
+""")],
 }
 
 
