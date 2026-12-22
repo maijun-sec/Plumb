@@ -72,6 +72,9 @@ CASES = [
      "the tainted value is concatenated into the command string"),
     ("c30", "points-to", "command", "finding",
      "the tainted value is written to a field of a field"),
+    ("c31", "rule", "command", "finding",
+     "the tainted value is the argument of a construction, and the construction "
+     "is the command sink"),
 ]
 
 BY_ID = {case[0]: case for case in CASES}

@@ -5117,7 +5117,8 @@ final class KotlinTacTranslator {
           TacInstruction.builder(TacInstruction.Kind.NEW)
               .dest(dest)
               .ctorType(constructed)
-              .calleeSig(calleeSignature(calleeName, receiver, arity, call))
+              .calleeSig(
+                  constructorSignature(constructed, ownerOfConstruction(call, constructed), arity))
               .args(translateArguments(call))
               .line(lineOf(call))
               .column(columnOf(call))
@@ -5633,7 +5634,7 @@ final class KotlinTacTranslator {
       // for an infix/operator call), NOT a KtCallableReferenceExpression -- the
       // latter is the `::` method-reference form. Resolving the CALL ELEMENT is
       // the API that answers "which function is this call calling?".
-      KaFunctionSymbol function = session.resolveSymbol(call);
+      KaFunctionSymbol function = resolveCallSymbol(call);
       if (function == null) {
         return null;
       }
@@ -5652,6 +5653,157 @@ final class KotlinTacTranslator {
     }
   }
 
+  /**
+   * The callee signature of a CONSTRUCTION: {@code owner.<init>/arity}.
+   *
+   * <p><b>WHY A CONSTRUCTION IS NAMED {@code <init>}.</b> A construction is a call, and the
+   * catalogue matches a call by the name the call gives the callee. Every callee key spells a
+   * construction {@code owner.<init>/arity} -- that is the IR's own convention, and the Java,
+   * Scala, C#, PHP and Python front ends all follow it.
+   *
+   * <p>The Kotlin front end wrote the CLASS's own name instead: a construction of {@code
+   * java.lang.ProcessBuilder} was named {@code ProcessBuilder/1} -- the class's own name, with no
+   * owner at all. No catalogue pattern names that shape, so every constructor pattern was
+   * unreachable from Kotlin: the catalogue's {@code java.lang.ProcessBuilder.<init>} -- and every
+   * other constructor entry -- matched nothing, and a Kotlin program that built a file, a process
+   * or a socket was reported as clean code.
+   *
+   * <p>So the name is {@code <init>} here too. The OWNER is the class being constructed: it comes
+   * from the resolved symbol when there is one, and from the constructed type when there is not.
+   * The two name the same class, and the second is what is left when the first could not be
+   * resolved.
+   *
+   * @param constructed the type being constructed, or {@code null}
+   * @param owner the owner the resolved symbol names, or {@code null}
+   * @param arity the number of arguments the construction passes
+   * @return the callee signature, in the {@code owner.<init>/arity} form
+   */
+  private static String constructorSignature(TacType constructed, String owner, int arity) {
+    String ownerName = owner;
+    if ((ownerName == null || ownerName.isEmpty()) && constructed != null) {
+      // The type is a class only when the front end worked the class out. An UNKNOWN type has
+      // no name to give, and a name made of its placeholder would match nothing.
+      ownerName = constructed.classNameOrNull();
+    }
+    if (ownerName == null || ownerName.isEmpty()) {
+      return "<init>/" + arity;
+    }
+    return ownerName + ".<init>/" + arity;
+  }
+
+  /**
+   * The owner of a CONSTRUCTION: the class being constructed.
+   *
+   * <p>Four sources, in order. The resolved call symbol names the class when the Analysis API
+   * resolves the construction; the CALLEE's own symbol names it when it does not -- a name
+   * reference in a construction's position resolves to the CLASS, and that is the class the
+   * construction builds. The CONSTRUCTED TYPE names it when the front end worked the type out: a
+   * library class is named by its full name, and the catalogue's patterns are anchored to that full
+   * name. The callee's SIMPLE name is what is left, and it is the right answer for a class of the
+   * program's own: the front end cannot type it, and the constructor's own declaration names it by
+   * its simple name -- so the call names it the same way, and the call graph connects the two.
+   *
+   * @param call the construction
+   * @param constructed the type being constructed, or {@code null}
+   * @return the class being constructed, or {@code null} when it cannot be determined
+   */
+  private String ownerOfConstruction(KtCallExpression call, TacType constructed) {
+    String owner = ownerOf(call);
+    if (owner != null && !owner.isEmpty()) {
+      return owner;
+    }
+    owner = ownerOfConstructedClass(call);
+    if (owner != null && !owner.isEmpty()) {
+      return owner;
+    }
+    if (constructed != null && constructed.kind() == TacType.Kind.CLASS) {
+      String name = constructed.classNameOrNull();
+      if (name != null && !name.isEmpty()) {
+        return name;
+      }
+    }
+    return simpleNameOfCallee(call);
+  }
+
+  /**
+   * The simple name of the class a construction names.
+   *
+   * <p>The name the CALLEE carries is the class's own name, and it is the name the class's
+   * declaration is published under. The call graph matches an owner by its simple name, so naming
+   * the construction this way is what connects the call to the constructor's body.
+   *
+   * @param call the construction
+   * @return the class's simple name, or {@code null} when the callee names none
+   */
+  private static String simpleNameOfCallee(KtCallExpression call) {
+    if (call == null) {
+      return null;
+    }
+    KtExpression callee = call.getCalleeExpression();
+    if (callee instanceof KtDotQualifiedExpression dot) {
+      callee = dot.getSelectorExpression();
+    }
+    if (!(callee instanceof KtNameReferenceExpression ref)) {
+      return null;
+    }
+    String name = ref.getReferencedName();
+    return name == null || name.isEmpty() ? null : name;
+  }
+
+  /**
+   * The class a construction names, read from the CALLEE's symbol.
+   *
+   * <p>The Analysis API does not resolve a CONSTRUCTION through the call expression: the call
+   * resolves to nothing, and the class is one level down, in the callee. A name reference in a
+   * construction's position resolves to the class it names, and a constructor symbol names the
+   * class it constructs.
+   *
+   * @param call the construction
+   * @return the class being constructed, or {@code null} when it cannot be determined
+   */
+  private String ownerOfConstructedClass(KtCallExpression call) {
+    if (call == null) {
+      return null;
+    }
+    try {
+      KtExpression callee = call.getCalleeExpression();
+      if (callee == null) {
+        return null;
+      }
+      // The Analysis API resolves each kind of callee through its own API, and
+      // each of them names the class: a constructor callee names the class it
+      // constructs, a qualified expression names what it selects, and a name
+      // reference names the class it points at.
+      KaSymbol symbol;
+      if (callee instanceof org.jetbrains.kotlin.psi.KtConstructorCalleeExpression ctor) {
+        symbol = session.resolveSymbol(ctor);
+      } else if (callee instanceof KtDotQualifiedExpression dot) {
+        symbol = session.resolveSymbol(dot);
+      } else if (callee instanceof KtNameReferenceExpression ref) {
+        symbol = session.resolveSymbol(ref);
+      } else {
+        return null;
+      }
+      org.jetbrains.kotlin.name.ClassId classId = null;
+      if (symbol instanceof KaClassSymbol clazz) {
+        classId = clazz.getClassId();
+      } else if (symbol
+          instanceof org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol constructor) {
+        classId = constructor.getCallableId().getClassId();
+      }
+      if (classId == null || classId.isLocal()) {
+        // A local class has no name to give. There is no owner to name.
+        return null;
+      }
+      String rendered = classId.asSingleFqName().asString();
+      return rendered == null || rendered.isEmpty() ? null : rendered;
+    } catch (RuntimeException | LinkageError ex) {
+      // Resolution is best-effort: a construction whose class cannot be determined keeps the
+      // bare name, which matches nothing rather than matching the wrong family.
+      return null;
+    }
+  }
+
   /** Whether the call names one of the Kotlin standard library's null-check helpers. */
   private static boolean isNullCheckHelper(String name) {
     return "requireNotNull".equals(name) || "checkNotNull".equals(name);
@@ -5661,18 +5813,30 @@ final class KotlinTacTranslator {
    * Whether the call is a constructor invocation.
    *
    * <p>The PSI tells us exactly when it can: a constructor call's callee is a {@link
-   * org.jetbrains.kotlin.psi.KtConstructorCalleeExpression}, not a name reference. When the PSI
-   * cannot tell -- a name reference whose target did not resolve -- Kotlin's naming convention is
-   * the fallback: a capitalised name is a class.
+   * org.jetbrains.kotlin.psi.KtConstructorCalleeExpression}, not a name reference.
+   *
+   * <p><b>The SYMBOL decides when the symbol table answers.</b> A call that resolves to a
+   * constructor IS a construction, and a call that resolves to a plain function is not -- whatever
+   * its name looks like. The name's shape is only a fallback: it is a guess, and a guess that names
+   * a FUNCTION as a construction gives the catalogue the wrong key to match.
+   *
+   * <p>When the PSI cannot tell -- a name reference whose target did not resolve -- Kotlin's naming
+   * convention is the fallback: a capitalised name is a class.
    */
-  private static boolean isConstructorCall(KtCallExpression call) {
+  private boolean isConstructorCall(KtCallExpression call) {
     KtExpression callee = call.getCalleeExpression();
     if (callee instanceof org.jetbrains.kotlin.psi.KtConstructorCalleeExpression) {
       return true;
     }
     if (callee instanceof KtDotQualifiedExpression dot) {
-      return dot.getSelectorExpression()
-          instanceof org.jetbrains.kotlin.psi.KtConstructorCalleeExpression;
+      if (dot.getSelectorExpression()
+          instanceof org.jetbrains.kotlin.psi.KtConstructorCalleeExpression) {
+        return true;
+      }
+    }
+    KaFunctionSymbol symbol = resolveCallSymbol(call);
+    if (symbol != null) {
+      return symbol instanceof org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol;
     }
     if (!(callee instanceof KtNameReferenceExpression ref)) {
       return false;
@@ -5686,6 +5850,26 @@ final class KotlinTacTranslator {
     // table, and the frontend resolves the name against the symbol table before
     // lowering; this is the fallback when resolution failed.
     return Character.isUpperCase(name.charAt(0));
+  }
+
+  /**
+   * The symbol a call resolves to, or {@code null} when it does not resolve.
+   *
+   * <p>Resolution is best-effort: a call the symbol table cannot answer yields {@code null}, and
+   * the caller falls back to the name.
+   *
+   * @param call the call
+   * @return the symbol the call resolves to, or {@code null}
+   */
+  private KaFunctionSymbol resolveCallSymbol(KtCallExpression call) {
+    if (call == null) {
+      return null;
+    }
+    try {
+      return session.resolveSymbol(call);
+    } catch (RuntimeException | LinkageError ex) {
+      return null;
+    }
   }
 
   // ------------------------------------------------------------------

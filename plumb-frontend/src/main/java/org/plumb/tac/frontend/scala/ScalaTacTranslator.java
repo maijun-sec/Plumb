@@ -3440,7 +3440,12 @@ final class ScalaTacTranslator {
   private TacOperand translateNew(
       Trees.New<Type> newTree, List<Trees.Tree<Type>> args, Trees.Tree<Type> tree) {
     List<TacOperand> operands = new ArrayList<>();
-    for (Trees.Tree<Type> arg : args) {
+    // A Java varargs constructor arrives as a SEQUENCE of the elements, and the sequence is
+    // unpacked the way every other call unpacks it -- see arrayLiteralElements. Without the
+    // unpacking the construction kept no arguments at all: `new ProcessBuilder(cmd)` became
+    // `new ProcessBuilder()`, the tainted value never reached the construction, and every
+    // rule that looks at a construction's arguments saw nothing.
+    for (Trees.Tree<Type> arg : arrayLiteralElements(args)) {
       TacOperand value = translateExpr(arg);
       if (value != null) {
         operands.add(value);

@@ -145,4 +145,43 @@ class ScalaConstructorSignatureTest {
         .as("no signature may use dotc's hash separator")
         .noneMatch(s -> s.contains("#"));
   }
+
+  @Test
+  @DisplayName("a construction keeps the arguments of a Java varargs constructor")
+  void constructionKeepsItsVarargsArguments() {
+    // Scala 3 sees a Java varargs parameter as a SEQUENCE, and the compiler hands the
+    // sequence over as one argument. The construction used to take the sequence as it came
+    // and could not lower it, so the construction kept NO arguments: `new
+    // ProcessBuilder(cmd)` became `new ProcessBuilder()`, the tainted value never reached
+    // the construction, and every rule that reads a construction's arguments saw nothing.
+    //
+    // The sequence is unpacked the way every other call unpacks it, so the elements are the
+    // construction's arguments.
+    ScalaTestSupport support = new ScalaTestSupport();
+    List<TacFunction> functions =
+        support
+            .parse(
+                """
+                import java.lang.ProcessBuilder
+
+                class Owner:
+                  def run(cmd: String): Unit =
+                    val pb = new ProcessBuilder(cmd)
+                """)
+            .functions();
+
+    List<TacInstruction> constructions = new ArrayList<>();
+    for (TacFunction fn : functions) {
+      for (TacInstruction ins : fn.instructions()) {
+        if (ins.kind == TacInstruction.Kind.NEW) {
+          constructions.add(ins);
+        }
+      }
+    }
+
+    assertThat(constructions).as("the source must produce a construction").isNotEmpty();
+    assertThat(constructions.get(0).args)
+        .as("the construction must keep the argument the sequence carried")
+        .isNotEmpty();
+  }
 }

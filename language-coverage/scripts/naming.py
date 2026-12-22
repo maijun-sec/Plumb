@@ -63,11 +63,21 @@ def drop_lines(source, needles):
 
 # The command sink each language's front end can actually name.
 #
-# [measured] Java's front end names a constructor call `java.lang.ProcessBuilder.<init>/1`,
-# which the catalogue has, so Java uses the constructor.  Kotlin's and Scala's
-# front ends do NOT name a constructor call with an owner -- `ProcessBuilder(...)`
-# and `Regex(...)` reach no sink at all in those two languages -- so those two
-# use the JVM call whose owner every front end resolves.
+# [measured] A construction is named `owner.<init>/arity`: that is the IR's own
+# convention, and the Java, Scala, C#, PHP and Python front ends all follow it.
+# The Kotlin front end wrote the CLASS's own name instead, so a Kotlin
+# construction matched no catalogue entry -- so the Kotlin cases used the JVM
+# call whose owner every front end resolves.
+#
+# The Kotlin front end now names a construction the way the convention says.
+# The corpus still uses the JVM call, because the corpus keeps ONE shape
+# across the three JVM languages and the languages are compared on the same
+# shape; the CONSTRUCTION shape has its own case (c31), where the value is
+# passed to a construction and the construction is the sink.
+#
+# Scala's front end names a companion object's factory by its MODULE CLASS
+# (`scala.sys.process.ProcessBuilder$.apply`), and the catalogue names the class
+# (`scala.sys.process.ProcessBuilder.apply`), so Scala still uses the JVM call.
 KOTLIN_SINK_OLD = re.compile(r"ProcessBuilder\((.*)\)\.start\(\)")
 KOTLIN_SINK_NEW = r"Runtime.getRuntime().exec(\1)"
 SCALA_SINK_OLD = re.compile(r"ProcessBuilder\((.*)\)\.run\(\)")

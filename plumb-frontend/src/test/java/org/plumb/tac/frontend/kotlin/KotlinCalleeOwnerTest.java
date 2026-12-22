@@ -272,4 +272,75 @@ class KotlinCalleeOwnerTest {
     }
     assertThat(sawCall).as("the source must produce a CALL").isTrue();
   }
+
+  @Test
+  @DisplayName("a construction is named owner.<init>/arity")
+  void constructionIsNamedByItsOwnerAndInit() {
+    // A construction is a call, and the catalogue matches a call by the name the call gives
+    // the callee. Every callee key spells a construction `owner.<init>/arity` -- that is the
+    // IR's own convention, and the shape the Java, Scala, C#, PHP and Python front ends all
+    // write.
+    //
+    // The Kotlin front end wrote the CLASS's own name instead: a construction of
+    // `java.lang.ProcessBuilder` was named `ProcessBuilder/1` -- the class's own name, with
+    // no owner at all. No catalogue pattern names that shape, so every constructor pattern
+    // was unreachable from Kotlin -- and a Kotlin program that built a file, a process or a
+    // socket was reported as clean code.
+    List<TacInstruction> instructions =
+        new KotlinTestSupport()
+                .parse(
+                    """
+                    import java.lang.ProcessBuilder
+
+                    class Owner {
+                      fun run(cmd: String) {
+                        ProcessBuilder(cmd)
+                      }
+                    }
+                    """)
+                .functions()
+                .stream()
+                .flatMap(fn -> fn.instructions().stream())
+                .toList();
+
+    assertThat(instructions)
+        .as("the construction must name the class and the constructor")
+        .anyMatch(
+            i ->
+                i.kind == TacInstruction.Kind.NEW
+                    && i.calleeSig != null
+                    && i.calleeSig.startsWith("java.lang.ProcessBuilder.<init>/"));
+  }
+
+  @Test
+  @DisplayName("a construction of the program's own class names that class")
+  void ownClassConstructionNamesTheClass() {
+    // The owner of a construction is the class being constructed. A Kotlin class in the
+    // default package is named by its own name, so the construction is `Holder.<init>/1` --
+    // and that is the key the call graph matches the constructor's own declaration under, so
+    // the call reaches the constructor's body.
+    List<TacInstruction> instructions =
+        new KotlinTestSupport()
+                .parse(
+                    """
+                    class Holder(val cmd: String)
+
+                    fun run(cmd: String) {
+                      val holder = Holder(cmd)
+                      holder.cmd
+                    }
+                    """)
+                .functions()
+                .stream()
+                .flatMap(fn -> fn.instructions().stream())
+                .toList();
+
+    assertThat(instructions)
+        .as("the construction must name the class that is constructed")
+        .anyMatch(
+            i ->
+                i.kind == TacInstruction.Kind.NEW
+                    && i.calleeSig != null
+                    && i.calleeSig.startsWith("Holder.<init>/"));
+  }
 }

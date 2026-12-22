@@ -578,6 +578,19 @@ namespace Cases
     }
 }
 """)],
+    "c31": [("C31ConstructorSink.cs", """using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C31ConstructorSink
+    {
+        public static void Run(string cmd)
+        {
+            var info = new ProcessStartInfo(cmd);
+        }
+    }
+}
+""")],
     "c30": [("C30NestedField.cs", """using System;
 using System.Diagnostics;
 

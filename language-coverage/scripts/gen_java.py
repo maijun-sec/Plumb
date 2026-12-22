@@ -399,6 +399,14 @@ public class C29Concatenated {
     }
 }
 """)],
+    "c31": [("C31ConstructorSink.java", """package cases;
+
+public class C31ConstructorSink {
+    public static void run(String cmd) throws Exception {
+        new ProcessBuilder(cmd);
+    }
+}
+""")],
     "c30": [("C30NestedField.java", """package cases;
 
 public class C30NestedField {

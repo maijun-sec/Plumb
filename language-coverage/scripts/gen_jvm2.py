@@ -351,6 +351,14 @@ fun run() {
     ProcessBuilder("ls " + (System.getenv("CMD") ?: "")).start()
 }
 """)],
+    "c31": [("C31ConstructorSink.kt", """package cases
+
+import java.lang.ProcessBuilder
+
+fun run(cmd: String) {
+    ProcessBuilder(cmd)
+}
+""")],
     "c30": [("C30NestedField.kt", """package cases
 
 import java.lang.ProcessBuilder
@@ -753,6 +761,14 @@ import scala.sys.process._
 object C29Concatenated {
   def run(): Unit = {
     ProcessBuilder("ls " + sys.getenv("CMD")).run()
+  }
+}
+""")],
+    "c31": [("C31ConstructorSink.scala", """package cases
+
+object C31ConstructorSink {
+  def run(cmd: String): Unit = {
+    new java.lang.ProcessBuilder(cmd)
   }
 }
 """)],

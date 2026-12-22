@@ -470,7 +470,12 @@ def main():
                  newline="\n") as handle:
         handle.write("module example.com/cases\n\ngo 1.21\n")
     print("%s: %d cases, %d files" % (ROOT, len(CASES), count))
-    write_manifest(ROOT, manifest_for(sql=True, xss=True))
+    # c31 asks for a CONSTRUCTION that the catalogue names as a
+    # command sink.  This language's catalogue names none, so the
+    # case does not apply here: the shape is the language's, and the
+    # entry for it is missing.
+    write_manifest(ROOT, manifest_for(sql=True, xss=True,
+                               extra={"c31": None}))
     return 0
 
 

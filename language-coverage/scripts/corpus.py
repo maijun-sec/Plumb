@@ -27,7 +27,7 @@ BASE = {
     "c21": COMMAND, "c22": COMMAND, "c23": COMMAND, "c24": COMMAND,
     "c25": COMMAND,
     "c26": COMMAND, "c27": COMMAND, "c28": COMMAND, "c29": COMMAND,
-    "c30": COMMAND,
+    "c30": COMMAND, "c31": COMMAND,
 }
 
 

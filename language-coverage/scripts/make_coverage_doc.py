@@ -51,17 +51,23 @@ CASES_ROWS = load_cases()
 # separated the cause from the symptom; a row without a probe would be a
 # guess, and a guess in a coverage report is worse than a gap.
 #
-# The matrix behind these rows is the thirty case corpus of the ten languages:
-# three hundred cells, of which three hundred reach their expected rule, none
-# misses it, and none does not apply to the language it is in.  These three
-# numbers are the totals of the last measurement -- the `hits`, `misses` and
-# `na` counts of every language in the summary the coverage bench wrote -- so
-# they move when the corpus or the engine moves.
+# The matrix behind these rows is the thirty-one case corpus of the ten
+# languages: three hundred and ten cells, of which three hundred and four reach their expected rule,
+# none miss it, and six do not apply to the language it is in.  These
+# three numbers are the totals of the last measurement -- the `hits`, `misses`
+# and `na` counts of every language in the summary the coverage bench wrote --
+# so they move when the corpus or the engine moves.
 #
 # A cell that does not apply is a cell the CORPUS declared out of scope, not
 # a cell the engine could not answer.  Seven of the eleven cells that used to
 # be declared that way were answered by the engine all along, and the corpus
 # now says so; the other four were real gaps and are closed below.
+#
+# The six cells that do not apply now are the construction case in the six
+# languages whose catalogue names no construction-shaped command sink: the
+# shape is the language's, and the entry for it is missing there.  That is a
+# catalogue gap, and it is a different thing from the analysis gap the
+# construction case was.
 GAPS = [
     # (language, case, shape, root cause, evidence)
 ]
@@ -214,6 +220,39 @@ FIXED = [
      "the thirty case corpus of the ten languages: csharp's c15 went from no "
      "finding to `dfa-taint-sql-injection`, and the other two hundred and "
      "ninety-nine cells came out the same"),
+    (["kotlin"], "c31",
+     "the tainted value is the argument of a construction, and the construction "
+     "is the command sink",
+     "a construction is a call, and the catalogue matches a call by the name "
+     "the call gives the callee.  Every callee key spells a construction "
+     "`owner.<init>/arity` -- that is the IR's own convention, and the Java, "
+     "Scala, C# and Python front ends all follow it.  The Kotlin front end "
+     "wrote the CLASS's own name instead, and it had no owner to write: a "
+     "construction of `java.lang.ProcessBuilder` was named `ProcessBuilder/1`.  "
+     "No catalogue pattern names that shape, so no constructor pattern could "
+     "match it, and a Kotlin program that built a file, a process or a socket "
+     "was reported as clean code.  The construction is named "
+     "`owner.<init>/arity` now, with the owner taken from the resolved symbol, "
+     "then from the constructed type, then from the callee's own name -- the "
+     "name the constructor's own declaration is published under, so the call "
+     "reaches the constructor's body",
+     "the thirty-one case corpus of the ten languages: kotlin's c31 went from "
+     "no finding to `dfa-taint-command-injection`, and the other three hundred and eight "
+     "cells came out the same"),
+    (["scala"], "c31",
+     "the tainted value is the argument of a construction, and the construction "
+     "is the command sink",
+     "Scala 3 sees a Java varargs parameter as a SEQUENCE, and the compiler "
+     "hands the sequence over as one argument.  The construction took the "
+     "sequence as it came and could not lower it, so it kept NO arguments: "
+     "`new ProcessBuilder(cmd)` became `new ProcessBuilder()`.  The "
+     "construction was there and the tainted value was not, so every rule that "
+     "reads a construction's arguments saw nothing.  The sequence is unpacked "
+     "the way every other call unpacks it -- the same helper the array "
+     "literals and the collection factories use",
+     "the thirty-one case corpus of the ten languages: scala's c31 went from "
+     "no finding to `dfa-taint-command-injection`, and the other three hundred and eight "
+     "cells came out the same"),
     (["python", "php", "go", "csharp"], "c15, c16",
      "the cell was declared NOT APPLICABLE to the language, and the engine "
      "answered it all along",
@@ -244,12 +283,13 @@ CATALOG_GAPS = [
      "this is the entry Scala 3 needs: `stringToProcess(cmd)` is the way a "
      "Scala 3 program builds a process",
      "add the entry with `arg_index: 0`"),
-    ("kotlin", "every entry that names a constructor, e.g. "
-     "`^java\\.lang\\.ProcessBuilder\\.<init>`",
-     "the Kotlin front end does not resolve the OWNER of a constructor call, "
-     "so the callee it writes carries no owner and matches no entry",
-     "the front end has to name the constructor's owner, or the entries have "
-     "to be written for the bare name"),
+    ("kotlin", "`^kotlin\\.process\\.ProcessKt\\.ProcessBuilder` and "
+     "`^kotlin\\.text\\.StringsKt\\.startProcess`",
+     "no Kotlin standard library provides those symbols: the `kotlin.process` "
+     "package is in NONE of them -- not in 1.5, not in 1.8, not in 2.3 -- and "
+     "no version of `kotlin.text.StringsKt` has a `startProcess`",
+     "the entries name a shape no Kotlin program can have, so they are a "
+     "promise the catalogue cannot keep"),
 ]
 
 
@@ -1028,7 +1068,7 @@ EN = {
               "here was measured; the cases, the probes and the CVE samples "
               "are listed with the measurement that produced the number."),
     "how_title": "## How the measurement is made",
-    "how": ("The corpus is thirty cases per language, one file per case, "
+    "how": ("The corpus is thirty-one cases per language, one file per case, "
             "all of them in one directory: a parameter reaches a sink, a "
             "helper in another file reaches a sink, a field written by a "
             "setter reaches a sink, a tainted value is replaced by a clean "
@@ -1049,7 +1089,11 @@ EN = {
                     "`missed` counts the cases whose file was analysed and "
                     "whose rule did not fire; `n/a` counts the cases whose "
                     "rule does not exist for that language; `not analysed` "
-                    "counts the cases whose file could not be read at all."),
+                    "counts the cases whose file could not be read at all.\n\n"
+                    "The construction case (c31) is not applicable in the six "
+                    "languages whose catalogue names no construction-shaped "
+                    "command sink: the shape is the language's, and the entry "
+                    "for it is missing there."),
     "matrix_header": ["language", "hits", "missed", "n/a", "not analysed",
                       "cases"],
     "per_language_title": "## Language by language",
@@ -1145,7 +1189,7 @@ EN = {
     ],
     "gaplist_title": "## The gap list, and what closed each one",
     "gaplist_note": ("The sections above say what each language does with the "
-                     "thirty shapes. This section is the other half of "
+                     "thirty-one shapes. This section is the other half of "
                      "that measurement: everything the analysis could not do "
                      "at the time of the measurement, each item with the "
                      "measurement that found it and what closed it.\n\n"
@@ -1188,7 +1232,7 @@ EN = {
                          "which is where the worklist of the engine itself is."),
     "repro_title": "## Reproducing the measurement",
     "repro": ("The corpus and the bench live in `language-coverage/`: "
-              "`cases/<language>/` holds the thirty cases and the "
+              "`cases/<language>/` holds the thirty-one cases and the "
               "manifest that says which rule each case expects, "
               "`scripts/bench.py` runs the scan and prints the matrix, "
               "`scripts/make_coverage_doc.py` writes this document and its "
@@ -1207,9 +1251,9 @@ ZH = {
               "哪条规则家族在那里成立、哪些不成立。这里每一个数字都是实测的；"
               "用例、探针与 CVE 样本都随数字一起列出。"),
     "how_title": "## 怎么量的",
-    "how": ("语料是每语言三十个用例，每例一个文件，全放在同一个目录：形参到达 sink、"
+    "how": ("语料是每语言三十一个用例，每例一个文件，全放在同一个目录：形参到达 sink、"
             "另一个文件里的辅助函数到达 sink、setter 写的字段到达 sink、被污染的值被干净值"
-            "覆盖、回调当值用，等等。三十个用例在各语言里形状相同，所以语言之间是在"
+            "覆盖、回调当值用，等等。三十一个用例在各语言里形状相同，所以语言之间是在"
             "同一批形状上比较的。\n\n"
             "测量台同时读扫描的发现和扫描自己报告的「哪些文件没读进去」，给每个用例四个"
             "判定之一：**命中**（期望的规则报了）、**漏报**（文件分析了但规则没报）、"
@@ -1218,7 +1262,9 @@ ZH = {
             "文件，在发现列表里长得一模一样。"),
     "matrix_title": "## 矩阵",
     "matrix_note": ("`命中` 是期望规则报出来的用例数；`漏报` 是文件分析了但规则没报的用例数；"
-                    "`不适用` 是该语言没有这条规则的用例数；`没分析` 是文件根本读不进去的用例数。"),
+                    "`不适用` 是该语言没有这条规则的用例数；`没分析` 是文件根本读不进去的用例数。\n\n"
+                    "构造用例（c31）在目录里没有构造型命令 sink 的六个语言里不适用："
+                    "形状是那个语言的形状，而目录里少的就是它那条条目。"),
     "matrix_header": ["语言", "命中", "漏报", "不适用", "没分析", "用例数"],
     "per_language_title": "## 逐语言",
     "per_language_note": ("下面每一条缺口都用一个探针把「原因」和「现象」分开了，所以每条缺口"
@@ -1278,7 +1324,7 @@ ZH = {
         "Python 文件也跑完了。",
     ],
     "gaplist_title": "## 缺口清单，以及是什么关掉了它",
-    "gaplist_note": ("前面几节说的是每种语言对那三十个形状做到了哪一步。这一节是"
+    "gaplist_note": ("前面几节说的是每种语言对那三十一个形状做到了哪一步。这一节是"
                      "那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它"
                      "的那次测量，以及是什么关掉了它。\n\n"
                      "这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是"
@@ -1306,7 +1352,7 @@ ZH = {
                          "[`ENGINE-GAP-ANALYSIS.md`](../../tech/ENGINE-GAP-ANALYSIS.md)，"
                          "引擎自身的工作清单在那里。"),
     "repro_title": "## 怎么复现",
-    "repro": ("语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十个用例和声明每个"
+    "repro": ("语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十一个用例和声明每个"
               "用例期望哪条规则的清单，`scripts/bench.py` 跑扫描并打印矩阵，"
               "`scripts/make_coverage_doc.py` 从实测数据写出本文与中文版，"
               "`scripts/make_cve_manifest.py` 写出真实样本的清单。清单里的 CWE 与摘要来自 "
