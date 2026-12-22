@@ -6,7 +6,7 @@
 
 ## 怎么量的
 
-语料是每语言三十七个用例，每例一个文件，全放在同一个目录：形参到达 sink、另一个文件里的辅助函数到达 sink、setter 写的字段到达 sink、被污染的值被干净值覆盖、回调当值用，等等。三十七个用例在各语言里形状相同，所以语言之间是在同一批形状上比较的。
+语料是每语言三十九个用例，每例一个文件，全放在同一个目录：形参到达 sink、另一个文件里的辅助函数到达 sink、setter 写的字段到达 sink、被污染的值被干净值覆盖、回调当值用，等等。三十九个用例在各语言里形状相同，所以语言之间是在同一批形状上比较的。
 
 测量台同时读扫描的发现和扫描自己报告的「哪些文件没读进去」，给每个用例四个判定之一：**命中**（期望的规则报了）、**漏报**（文件分析了但规则没报）、**不适用**（目录里该语言没有这条规则的家族）、**没分析**（前端读不了这个文件，所以关于规则得不出任何判定）。最后这个判定是必要的：没读过的文件和读了但干净的文件，在发现列表里长得一模一样。
 
@@ -20,16 +20,16 @@
 
 | 语言 | 命中 | 漏报 | 不适用 | 没分析 | 用例数 |
 |---|---|---|---|---|---|
-| Java | 37 | 0 | 1 | 0 | 38 |
-| Kotlin | 38 | 0 | 0 | 0 | 38 |
-| Scala | 38 | 0 | 0 | 0 | 38 |
-| Python | 37 | 0 | 1 | 0 | 38 |
-| PHP | 37 | 0 | 1 | 0 | 38 |
-| TypeScript | 37 | 0 | 1 | 0 | 38 |
-| JavaScript | 37 | 0 | 1 | 0 | 38 |
-| ArkTS | 37 | 0 | 1 | 0 | 38 |
-| Go | 37 | 0 | 1 | 0 | 38 |
-| C# | 38 | 0 | 0 | 0 | 38 |
+| Java | 38 | 0 | 1 | 0 | 39 |
+| Kotlin | 38 | 1 | 0 | 0 | 39 |
+| Scala | 39 | 0 | 0 | 0 | 39 |
+| Python | 38 | 0 | 1 | 0 | 39 |
+| PHP | 37 | 1 | 1 | 0 | 39 |
+| TypeScript | 38 | 0 | 1 | 0 | 39 |
+| JavaScript | 38 | 0 | 1 | 0 | 39 |
+| ArkTS | 38 | 0 | 1 | 0 | 39 |
+| Go | 38 | 0 | 1 | 0 | 39 |
+| C# | 39 | 0 | 0 | 0 | 39 |
 
 ## 逐语言
 
@@ -37,61 +37,67 @@
 
 ### Java
 
-37/38 例命中，0 例漏报，1 例不适用，0 例没分析。
+38/39 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Kotlin
 
-38/38 例命中，0 例漏报，0 例不适用，0 例没分析。
+38/39 例命中，1 例漏报，0 例不适用，0 例没分析。
 
-无缺口：这个语言的每个用例都达到了期望的规则。
+缺口：
+
+- **c40** (the tainted value is the parameter of a closure the program returns) -- return 位置的 lambda 没有被降低，于是闭包自己的形参从来不是任何东西的形参，污点没有可以开始的地方。脚本侧车答得出这种形状，而它住在 Kotlin 前端里，不在侧车里。
+  - 十语言探针集：同一种形状在 java、scala、csharp、python、php、go、TypeScript、JavaScript 与 ArkTS 里都报出来，在 kotlin 里这个用例仍然是漏报。它记成漏报而不记成不适用：这种形状是该语言有的。
 
 ### Scala
 
-38/38 例命中，0 例漏报，0 例不适用，0 例没分析。
+39/39 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Python
 
-37/38 例命中，0 例漏报，1 例不适用，0 例没分析。
+38/39 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### PHP
 
-37/38 例命中，0 例漏报，1 例不适用，0 例没分析。
+37/39 例命中，1 例漏报，1 例不适用，0 例没分析。
 
-无缺口：这个语言的每个用例都达到了期望的规则。
+缺口：
+
+- **c21** (a callback passed as a value carries the taint into the sink) -- 一个工程里两个匿名闭包互相顶掉了：c40 用例里被返回的闭包与 c21 用例里的回调都是按每个文件的计数器命名的，于是两个文件 在同一个名字上撞上了，后一个文件顶走了前一个的位置
+  - 语料发现的：加上 c40 用例之后，c21 用例的 command-injection 发现消失了。同一个闭包先绑到变量上再 return 时 c21 不受影响，所以决定它的是名字——而 c40 用例故意保留匿名的形状，因为绑到变量上会把这次撞名藏起来，而不是关掉它
 
 ### TypeScript
 
-37/38 例命中，0 例漏报，1 例不适用，0 例没分析。
+38/39 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### JavaScript
 
-37/38 例命中，0 例漏报，1 例不适用，0 例没分析。
+38/39 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### ArkTS
 
-37/38 例命中，0 例漏报，1 例不适用，0 例没分析。
+38/39 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### Go
 
-37/38 例命中，0 例漏报，1 例不适用，0 例没分析。
+38/39 例命中，0 例漏报，1 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
 ### C#
 
-38/38 例命中，0 例漏报，0 例不适用，0 例没分析。
+39/39 例命中，0 例漏报，0 例不适用，0 例没分析。
 
 无缺口：这个语言的每个用例都达到了期望的规则。
 
@@ -194,6 +200,9 @@
 - **TypeScript, JavaScript, ArkTS** (c39) -- the tainted value reaches the sink through a binding that names another name
   - an import binds a local name to something of a module, and the name it is bound to is not always the name the catalogue knows.  A namespace import binds it to the MODULE, and the owner of such a call has always been the module.  A NAMED import binds it to an EXPORT -- `import { promises as fsp } from "fs"` binds `fsp` to the export `promises` -- and an export has no CLASS, so every step that asks for a class came back empty and the call was left with NO owner.  A call with no owner names every method of that name in every module, so no catalogue rule could claim it: a program that read a file under a directory the caller chose looked like a program that reads no file at all.  The owner of such a call is now the module and the export it names -- `fs/promises` -- which is the spelling the catalogue already uses for the promise API, so the aliased call reaches the SAME rule the direct import reaches, under the SAME callee key.  The binding is asked for LAST, after the class: a named import can bind a class too, and then the class is the name a catalogue matches
   - the thirty-eight case corpus of the ten languages: ts's, js's and arkts's c39 went from no finding to `dfa-taint-path-traversal`, and the other three hundred and seventy-seven cells came out the same.  The six languages whose catalogue already reached the shape -- kotlin, scala, csharp, python, php and go -- did not move: the capability was there, the matrix just had not measured it.  The real-world samples did not move either, and the reading says why: the alias shape occurs in twelve places of the twenty-eight script-language samples, but every sample that uses it is stopped by another shape -- the parameter of a NESTED function is not a taint source, and the IPX sample's tainted segment is the parameter of the closure its factory returns
+- **TypeScript, JavaScript, ArkTS** (c40) -- the tainted value is the parameter of a closure the program returns
+  - a function literal in a RETURN position was not lowered at all.  The side cars lower a function literal in three positions -- bound to a variable, passed as a call argument, and called at once -- and a returned literal was in none of them, so it fell through to the generic branch: "a function used as a value has no TAC lowering".  The value became unknown and the BODY was not lowered, so every sink inside it was a sink nobody saw -- and a closure the program returns is the shape a framework calls: its parameter IS the request.  The returned literal is now lifted into a function of its own, with the convention the other two positions use: the values it captures are its leading parameters.  The VALUE the caller receives stays unknown -- the TAC has no closure value -- and the drop says so
+  - the thirty-nine case corpus of the ten languages: ts's, js's and arkts's c40 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-seven cells came out the same.  The six languages whose catalogue already reached the shape -- java, scala, python, php, go and csharp -- did not move: the capability was there, the matrix just had not measured it.  Kotlin did not move either, and the reading says why: its front end lifts a lambda that is bound to a variable and one that is passed as an argument, but not one that is RETURNED.  The real-world samples moved: the twenty-eight script language samples of the CVEs of the last two years went from 1938 findings to 1970, and the IPX sample (CVE-2025-54387) went from one finding to six -- among them the path traversal its own CVE is, at the line that reads the file.  The weakness matrix moved with it: 85 samples, 40 measured, 20 hit (was 18), 20 gap (was 22), and the CWE-22 class from 3 hits and 8 gaps to 5 hits and 6 gaps
 
 ## 真实样本
 
@@ -212,8 +221,8 @@
 | ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
-| ArkTS | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2025-49223 | 2 | 116 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| ArkTS | CVE-2025-54387 | 1 | 6 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-path-traversal |
 | ArkTS | CVE-2025-66456 | 1 | 97 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
 | C# | CVE-2024-0057 | 6 | 47 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
@@ -238,11 +247,11 @@
 | Java | CVE-2025-24813 | 1 | 431 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-52520 | 1 | 288 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-55039 | 1 | 14 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| JavaScript | CVE-2024-12905 | 1 | 4 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2024-12905 | 1 | 10 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2024-37890 | 2 | 131 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| JavaScript | CVE-2024-37890 | 2 | 132 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | JavaScript | CVE-2024-43799 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
-| JavaScript | CVE-2024-45590 | 1 | 9 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2024-45590 | 1 | 10 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-13158 | 4 | 134 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-23084 | 1 | 181 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
@@ -288,8 +297,8 @@
 | TypeScript | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-13437 | 1 | 27 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | TypeScript | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| TypeScript | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
-| TypeScript | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
+| TypeScript | CVE-2025-49223 | 2 | 116 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| TypeScript | CVE-2025-54387 | 1 | 6 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-path-traversal |
 | TypeScript | CVE-2025-66456 | 1 | 104 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
 
@@ -301,13 +310,13 @@
 
 缺口行说的是这一类不在引擎报出来的类别里，它没说被收集的那个文件**用到了**这个弱点：被收集的样本如果是消毒库本身，它因为消毒得不够而被判成路径穿越只能是误报，所以这种文件上的缺口不可行动。
 
-85 个样本里，40 个写明了弱点类别。这其中 18 个报出来了，22 个引擎声称有这一类却没有报出来。另有 30 个不在范围——没有任何家族或检查器写出它们的类别。15 个没有写明类别，还有 0 个根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，不是文件干净。
+85 个样本里，40 个写明了弱点类别。这其中 20 个报出来了，20 个引擎声称有这一类却没有报出来。另有 30 个不在范围——没有任何家族或检查器写出它们的类别。15 个没有写明类别，还有 0 个根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，不是文件干净。
 
 ### 按弱点类别
 
 | 弱点类别 | 报出 | 缺口 | 不在范围 | 未写明 | 未读出 |
 |---|---|---|---|---|---|
-| CWE-22 | 3 | 8 | 0 | 0 | 0 |
+| CWE-22 | 5 | 6 | 0 | 0 | 0 |
 | CWE-79 | 1 | 4 | 0 | 0 | 0 |
 | CWE-1333 | 1 | 2 | 0 | 0 | 0 |
 | CWE-326 | 0 | 1 | 0 | 0 | 0 |
@@ -358,8 +367,6 @@
   - matrix-js-sdk has insufficient MXC URI validation which allows client-side path traversal
 - **ArkTS** CVE-2024-56198 -- CWE-22
   - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
-- **ArkTS** CVE-2025-54387 -- CWE-22
-  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
 - **C#** CVE-2024-45302 -- CWE-93
   - RestSharp: CRLF injection via RestRequest.AddHeader lets an attacker inject request headers
 - **Java** CVE-2025-55039 -- CWE-326, CWE-347
@@ -396,17 +403,12 @@
   - matrix-js-sdk has insufficient MXC URI validation which allows client-side path traversal
 - **TypeScript** CVE-2024-56198 -- CWE-22
   - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
-- **TypeScript** CVE-2025-54387 -- CWE-22
-  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
 - **ArkTS** CVE-2024-50336 -- CWE-22
   - matrix-js-sdk has insufficient MXC URI validation which allows client-side path traversal
   - 引擎读了那个文件，报出了 8 条别的类别的发现：dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
 - **ArkTS** CVE-2024-56198 -- CWE-22
   - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
   - 引擎读了那个文件，报出了 16 条别的类别的发现：dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
-- **ArkTS** CVE-2025-54387 -- CWE-22
-  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
-  - 引擎读了那个文件，报出了 1 条别的类别的发现：dfa-taint-null-deref-from-return
 - **C#** CVE-2024-45302 -- CWE-93
   - RestSharp: CRLF injection via RestRequest.AddHeader lets an attacker inject request headers
   - 引擎读了那个文件，报出了 4 条别的类别的发现：dfa-controlflow-uncaught-throw
@@ -415,7 +417,7 @@
   - 引擎读了那个文件，报出了 330 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
 - **JavaScript** CVE-2024-12905 -- CWE-22, CWE-59
   - An Improper Link Resolution Before File Access ("Link Following") and Improper Limitation of a Pathname to a Restricted Directory ("Path Traversal"). This vulnerability occurs when extracting a malici
-  - 引擎读了那个文件，报出了 4 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
+  - 引擎读了那个文件，报出了 10 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
 - **JavaScript** CVE-2024-21538 -- CWE-1333
   - Versions of the package cross-spawn before 6.0.6, from 7.0.0 and before 7.0.5 are vulnerable to Regular Expression Denial of Service (ReDoS) due to improper input sanitization. An attacker can increas
   - 引擎读了那个文件，报出了 3 条别的类别的发现：dfa-taint-null-deref-from-return
@@ -461,9 +463,6 @@
 - **TypeScript** CVE-2024-56198 -- CWE-22
   - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
   - 引擎读了那个文件，报出了 16 条别的类别的发现：dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
-- **TypeScript** CVE-2025-54387 -- CWE-22
-  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
-  - 引擎读了那个文件，报出了 1 条别的类别的发现：dfa-taint-null-deref-from-return
 
 ## 覆盖不了的部分，以及原因
 
@@ -479,9 +478,11 @@
 
 ## 缺口清单，以及是什么关掉了它
 
-前面几节说的是每种语言对那三十七个形状做到了哪一步。这一节是那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它的那次测量，以及是什么关掉了它。
+前面几节说的是每种语言对那三十九个形状做到了哪一步。这一节是那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它的那次测量，以及是什么关掉了它。
 
 这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是不报。**目录缺口**是：该语言在目录里根本没有这条缺陷类的规则，所以文件读得再好规则也不会触发。**语料缺口**是测量本身的洞：样本或用例没有表达出那个形状，补上它改的是数字而不是引擎。三者里最糟的是前端根本读不了的文件——那个文件什么都不贡献，看起来却像是干净的。
+
+还没关掉的：L20, L21, L22。不在下面那份顺序里的条目，就是还没有哪一轮关掉的缺口。
 
 ### 清单
 
@@ -506,6 +507,9 @@
 | **L17** | 前端 | Scala | 编译器的类型检查报了错，于是负责降级这个文件的相位在有错时不运行 | 那个文件一个函数都不贡献，扫描把它报成「未分析」 | 一个带六个类型错误的文件的探针：改之前零个函数，改之后四十八个 |
 | **L18** | 前端 | C# | 文件的代码整个待在条件编译区域后面，而工程的预处理符号是未知的，于是那个区域根本没有被编译 | 那个文件不贡献任何函数，扫描把它报成「未分析」——而且编译器一个错都没报 | 一个真实样本：`Signature.cs` 整个在 `#if IS_SIGNING_SUPPORTED` 里面，而没被激活的区域不算错误，所以没有任何东西说这个文件没被读 |
 | **L19** | 前端 | Kotlin | 前端把属性的注解写进了一个不允许写的 map 里，抛出来的异常把整个文件一起带走了 | 那个文件不贡献任何函数，扫描把它报成「未分析」 | 一个真实样本与那个异常的栈：访问器构造器往一个不可变的 map 里写，而兜底分支把它已经读到的东西全丢了 |
+| **L20** | 前端 | Kotlin | return 位置的 lambda 没有被降低 | 闭包自己的形参不是污点源，于是污点根本没有开始 | 那个用例与十语言探针集：同一种形状在 java、scala、csharp、python、php、go、TypeScript、JavaScript 与 ArkTS 里都报出来 |
+| **L21** | 前端 | Scala | 一个工程里两个擦除签名相同的 lambda | 后一个顶掉了前一个，前一个文件丢掉了它那个 sink 本该报出的发现 | 语料发现的：加上 c40 用例——第二个类型是 `String => Unit` 的 lambda——之后，c21 用例的 command-injection 发现消失了。同一个文件把类型写成 `String => java.io.File` 时 c21 不受影响，所以决定它的是类型；现在那个用例声明 sink 真正的类型 |
+| **L22** | 前端 | PHP | 一个工程里两个匿名闭包互相顶掉了 | 前一个文件丢掉了它那个 sink 本该报出的发现 | 语料发现的：加上 c40 用例——一个被程序返回的闭包——之后，c21 用例的 command-injection 发现消失了。同一个闭包先绑到变量上时 c21 不受影响，所以决定它的是名字 |
 
 ### 关闭的顺序
 
@@ -599,4 +603,4 @@
 
 ## 怎么复现
 
-语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十七个用例和声明每个用例期望哪条规则的清单，`scripts/bench.py` 跑扫描并打印矩阵，`scripts/make_coverage_doc.py` 从实测数据写出本文与中文版，`scripts/make_cve_manifest.py` 写出真实样本的清单。清单里的 CWE 与摘要来自 OSV 的原始记录；修复提交来自上游仓库自己的历史，是携带该文件修复的那次提交。
+语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十九个用例和声明每个用例期望哪条规则的清单，`scripts/bench.py` 跑扫描并打印矩阵，`scripts/make_coverage_doc.py` 从实测数据写出本文与中文版，`scripts/make_cve_manifest.py` 写出真实样本的清单。清单里的 CWE 与摘要来自 OSV 的原始记录；修复提交来自上游仓库自己的历史，是携带该文件修复的那次提交。

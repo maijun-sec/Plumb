@@ -12,6 +12,15 @@ self-contained so its support verdict can be read and re-measured on its own.
 | `05-real-cve-derived` | CVE-shaped real-world cases |
 | `06-framework-orms` | Spring JDBC and MyBatis sinks, with the dependency jars absent from the analysis classpath; Spring, Quarkus REST and Micronaut annotation-bound entry points; request beans whose fields carry the binding annotation |
 | `07-unchecked-return` | CWE-252: a return value that cannot influence anything, in all three discard shapes; and the void methods that have no return value to discard |
+| `08-alias-field-sensitive` | The question is whether a value's taint survives the trip through a field. |
+| `09-domain-sensitive-fields` | The question is whether the range domain answers the question the USE asks, or the question the DECLARATION asks. |
+| `10-interprocedural-context` | The question is what the caller can learn about the callee. |
+| `11-resource-lifecycle` | The question is whether the fact that decides the report lives somewhere the analysis can reach. |
+| `12-multilang-hard-cases` | The question is whether the same analysis difficulties survive in the languages that matter. |
+| `13-python-string-format` | The question is whether Python's `%` is a formatting or a division. |
+| `14-receiver-instance-separation` | The question is whether two objects of one class are two locations. |
+| `15-nested-member-paths` | The question is whether a member of a member is a location. |
+| `16-keyed-entry-value` | The question is whether the value of a keyed entry survives the container it was written into. |
 
 ## Support matrix (measured)
 

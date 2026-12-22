@@ -89,6 +89,8 @@ CASES = [
      "the value a regular expression captures carries the taint of the text"),
     ("c39", "rule", "path", "finding",
      "the tainted value reaches the sink through a binding that names another name"),
+    ("c40", "rule", "command", "finding",
+     "the tainted value is the parameter of a closure the program returns"),
 ]
 
 BY_ID = {case[0]: case for case in CASES}

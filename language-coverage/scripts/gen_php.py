@@ -349,6 +349,13 @@ function run($path) {
     read_file($path);
 }
 """)],
+    "c40": [("c40_returned_closure.php", """<?php
+function make_handler() {
+    return function ($cmd) {
+        exec($cmd);
+    };
+}
+""")],
 }
 
 

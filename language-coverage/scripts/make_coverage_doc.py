@@ -52,9 +52,10 @@ CASES_ROWS = load_cases()
 # separated the cause from the symptom; a row without a probe would be a
 # guess, and a guess in a coverage report is worse than a gap.
 #
-# The matrix behind these rows is the thirty-seven case corpus of the ten
-# languages: three hundred and seventy cells, of which three hundred and sixty-four reach their expected rule,
-# none miss it, and six do not apply to the language it is in.  These
+# The matrix behind these rows is the thirty-nine case corpus of the ten
+# languages: three hundred and ninety cells, of which three hundred and
+# eighty-one reach their expected rule, two miss it, and seven do not apply
+# to the language it is in.  These
 # three numbers are the totals of the last measurement -- the `hits`, `misses`
 # and `na` counts of every language in the summary the coverage bench wrote --
 # so they move when the corpus or the engine moves.
@@ -70,7 +71,66 @@ CASES_ROWS = load_cases()
 # catalogue gap, and it is a different thing from the analysis gap the
 # construction case was.
 GAPS = [
-    # (language, case, shape, root cause, evidence)
+    # One entry per cell the matrix still misses.  A miss without a cause is
+    # a gap nobody can close, so every entry names the thing that has to
+    # change and the measurement that found it.
+    #
+    # The cause and the evidence carry both wordings: the per-language section
+    # is written twice, and a gap that reads in one language only is a gap the
+    # other reader cannot act on.
+    {
+        "languages": ("kotlin",),
+        "case": "c40",
+        "shape": "the tainted value is the parameter of a closure the program returns",
+        "cause": {
+            "en": ("a lambda in a return position was not lowered, so the "
+                   "closure's own parameter was never a parameter of anything "
+                   "and the taint had no place to start.  It is the shape the "
+                   "script side cars answer, and it lives in the Kotlin front "
+                   "end instead of a side car."),
+            "zh": ("return 位置的 lambda 没有被降低，于是闭包自己的形参从来不是"
+                   "任何东西的形参，污点没有可以开始的地方。脚本侧车答得出这种"
+                   "形状，而它住在 Kotlin 前端里，不在侧车里。"),
+        },
+        "evidence": {
+            "en": ("the ten-language probe set: the same shape is reported in "
+                   "java, scala, csharp, python, php, go, TypeScript, "
+                   "JavaScript and ArkTS, and in kotlin the case is still a "
+                   "miss.  It is recorded as a miss and not as "
+                   "not-applicable: the shape is the language's."),
+            "zh": ("十语言探针集：同一种形状在 java、scala、csharp、python、php、"
+                   "go、TypeScript、JavaScript 与 ArkTS 里都报出来，在 kotlin 里"
+                   "这个用例仍然是漏报。它记成漏报而不记成不适用：这种形状是该"
+                   "语言有的。"),
+        },
+    },
+    {
+        "languages": ("php",),
+        "case": "c21",
+        "shape": "a callback passed as a value carries the taint into the sink",
+        "cause": {
+            "en": ("two anonymous closures in one project took each other's "
+                   "place: the returned closure of the c40 case and the "
+                   "callback of the c21 case are both named by a per-file "
+                   "counter, so the two files collided on one name and the "
+                   "later file took the earlier one's place"),
+            "zh": ("一个工程里两个匿名闭包互相顶掉了：c40 用例里被返回的闭包与 "
+                   "c21 用例里的回调都是按每个文件的计数器命名的，于是两个文件 "
+                   "在同一个名字上撞上了，后一个文件顶走了前一个的位置"),
+        },
+        "evidence": {
+            "en": ("the corpus found it: adding the c40 case made the c21 "
+                   "case's command-injection finding disappear.  The same "
+                   "closure bound to a variable before it is returned left c21 "
+                   "alone, so the name is what decides it -- and the c40 case "
+                   "keeps the anonymous shape on purpose, because binding it "
+                   "would hide the collision instead of closing it"),
+            "zh": ("语料发现的：加上 c40 用例之后，c21 用例的 command-injection "
+                   "发现消失了。同一个闭包先绑到变量上再 return 时 c21 不受"
+                   "影响，所以决定它的是名字——而 c40 用例故意保留匿名的形状，"
+                   "因为绑到变量上会把这次撞名藏起来，而不是关掉它"),
+        },
+    },
 ]
 
 # The gaps that were closed, with the measurement behind each one.  A closed
@@ -424,6 +484,36 @@ FIXED = [
      "another shape -- the parameter of a NESTED function is not a taint source, "
      "and the IPX sample's tainted segment is the parameter of the closure its "
      "factory returns"),
+    (["ts", "js", "arkts"],
+     "c40",
+     "the tainted value is the parameter of a closure the program returns",
+     "a function literal in a RETURN position was not lowered at all.  The "
+     "side cars lower a function literal in three positions -- bound to a "
+     "variable, passed as a call argument, and called at once -- and a "
+     "returned literal was in none of them, so it fell through to the generic "
+     "branch: \"a function used as a value has no TAC lowering\".  The value "
+     "became unknown and the BODY was not lowered, so every sink inside it was "
+     "a sink nobody saw -- and a closure the program returns is the shape a "
+     "framework calls: its parameter IS the request.  The returned literal is "
+     "now lifted into a function of its own, with the convention the other two "
+     "positions use: the values it captures are its leading parameters.  The "
+     "VALUE the caller receives stays unknown -- the TAC has no closure value "
+     "-- and the drop says so",
+     "the thirty-nine case corpus of the ten languages: ts's, js's and arkts's "
+     "c40 went from no finding to `dfa-taint-command-injection`, and the "
+     "other three hundred and eighty-seven cells came out the same.  The six "
+     "languages whose catalogue already reached the shape -- java, scala, "
+     "python, php, go and csharp -- did not move: the capability was there, "
+     "the matrix just had not measured it.  Kotlin did not move either, and "
+     "the reading says why: its front end lifts a lambda that is bound to a "
+     "variable and one that is passed as an argument, but not one that is "
+     "RETURNED.  The real-world samples moved: the twenty-eight script "
+     "language samples of the CVEs of the last two years went from 1938 "
+     "findings to 1970, and the IPX sample (CVE-2025-54387) went from one "
+     "finding to six -- among them the path traversal its own CVE is, at the "
+     "line that reads the file.  The weakness matrix moved with it: 85 "
+     "samples, 40 measured, 20 hit (was 18), 20 gap (was 22), and the CWE-22 "
+     "class from 3 hits and 8 gaps to 5 hits and 6 gaps"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -724,6 +814,57 @@ GAPLIST = [
                "一个真实样本与那个异常的栈：访问器构造器往一个不可变的 map 里写，"
                "而兜底分支把它已经读到的东西全丢了"),
     },
+    {
+        "id": "L20",
+        "layer": "front end",
+        "where": "Kotlin",
+        "en": ("a lambda in a return position was not lowered",
+               "the closure's own parameter was not a taint source, so the "
+               "tainted value never started",
+               "the case and the ten-language probe set: the same shape is "
+               "reported in java, scala, csharp, python, php, go, "
+               "TypeScript, JavaScript and ArkTS"),
+        "zh": ("return 位置的 lambda 没有被降低",
+               "闭包自己的形参不是污点源，于是污点根本没有开始",
+               "那个用例与十语言探针集：同一种形状在 java、scala、csharp、"
+               "python、php、go、TypeScript、JavaScript 与 ArkTS 里都报出来"),
+    },
+    {
+        "id": "L21",
+        "layer": "front end",
+        "where": "Scala",
+        "en": ("two lambdas with the same erased signature in one project",
+               "the later one took the earlier one's place, and the earlier "
+               "file lost the finding its sink had produced",
+               "the corpus found it: adding the c40 case -- a second lambda "
+               "whose type is `String => Unit` -- made the c21 case's "
+               "command-injection finding disappear.  The same file with the "
+               "type `String => java.io.File` left c21 alone, so the type is "
+               "what decides it, and the case now declares the type the sink "
+               "really has"),
+        "zh": ("一个工程里两个擦除签名相同的 lambda",
+               "后一个顶掉了前一个，前一个文件丢掉了它那个 sink 本该报出的发现",
+               "语料发现的：加上 c40 用例——第二个类型是 `String => Unit` 的 "
+               "lambda——之后，c21 用例的 command-injection 发现消失了。同一个"
+               "文件把类型写成 `String => java.io.File` 时 c21 不受影响，所以"
+               "决定它的是类型；现在那个用例声明 sink 真正的类型"),
+    },
+    {
+        "id": "L22",
+        "layer": "front end",
+        "where": "PHP",
+        "en": ("two anonymous closures in one project took each other's place",
+               "the earlier file lost the finding its sink had produced",
+               "the corpus found it: adding the c40 case -- a closure the "
+               "program RETURNS -- made the c21 case's command-injection "
+               "finding disappear.  The same closure bound to a variable "
+               "first left c21 alone, so the name is what decides it"),
+        "zh": ("一个工程里两个匿名闭包互相顶掉了",
+               "前一个文件丢掉了它那个 sink 本该报出的发现",
+               "语料发现的：加上 c40 用例——一个被程序返回的闭包——之后，c21 "
+               "用例的 command-injection 发现消失了。同一个闭包先绑到变量上时 "
+               "c21 不受影响，所以决定它的是名字"),
+    },
 ]
 
 
@@ -1021,6 +1162,9 @@ WHERE_ZH = {
     "L17": "Scala",
     "L18": "C#",
     "L19": "Kotlin",
+    "L20": "Kotlin",
+    "L21": "Scala",
+    "L22": "PHP",
 }
 
 
@@ -1043,6 +1187,7 @@ def build(language_text):
     """Build one document.  `language_text` is the per-language wording."""
     summary = read_json(SUMMARY, {})
     cve_rows = read_json(CVE_SCAN, [])
+    lang = language_text["lang"]
     out = []
     add = out.append
 
@@ -1086,7 +1231,7 @@ def build(language_text):
         row = summary.get(language)
         if not row:
             continue
-        gaps = [g for g in GAPS if language in g[0]]
+        gaps = [g for g in GAPS if language in g["languages"]]
         add("### %s" % language_label(language))
         add("")
         add(language_text["per_language_summary"] % (
@@ -1095,9 +1240,10 @@ def build(language_text):
         if gaps:
             add(language_text["gaps_head"])
             add("")
-            for _, case_id, shape, cause, evidence in gaps:
-                add("- **%s** (%s) -- %s" % (case_id, shape, cause))
-                add("  - %s" % evidence)
+            for gap in gaps:
+                add("- **%s** (%s) -- %s"
+                    % (gap["case"], gap["shape"], gap["cause"][lang]))
+                add("  - %s" % gap["evidence"][lang])
             add("")
         else:
             if row["misses"]:
@@ -1224,6 +1370,14 @@ def build(language_text):
     add("")
     add(language_text["gaplist_note"])
     add("")
+    # The list holds the gaps that are closed and the ones that are not.
+    # A gap is closed when it is in one of the tiers below, so the line
+    # that names the open ones moves when a round closes one.
+    closed = {gap_id for tier in PRIORITIES for gap_id in tier["ids"]}
+    still_open = [row["id"] for row in GAPLIST if row["id"] not in closed]
+    if still_open:
+        add(language_text["gaplist_open"] % ", ".join(still_open))
+        add("")
     add("### " + language_text["gaplist_table_head"])
     add("")
     header = "| " + " | ".join(language_text["gaplist_header"]) + " |"
@@ -1274,6 +1428,7 @@ def build(language_text):
 
 
 EN = {
+    "lang": "en",
     "title": "# Language coverage: capability matrix and real-world samples",
     "links": "[English](../README.md) | [中文](../zh/tech/LANGUAGE-COVERAGE.md)",
     "intro": ("This document measures what the analysis reaches in each "
@@ -1282,7 +1437,7 @@ EN = {
               "here was measured; the cases, the probes and the CVE samples "
               "are listed with the measurement that produced the number."),
     "how_title": "## How the measurement is made",
-    "how": ("The corpus is thirty-seven cases per language, one file per case, "
+    "how": ("The corpus is thirty-nine cases per language, one file per case, "
             "all of them in one directory: a parameter reaches a sink, a "
             "helper in another file reaches a sink, a field written by a "
             "setter reaches a sink, a tainted value is replaced by a clean "
@@ -1443,8 +1598,10 @@ EN = {
         "and it is reported as not read rather than as clean.",
     ],
     "gaplist_title": "## The gap list, and what closed each one",
+    "gaplist_open": ("Still open: %s. An entry that is not in the order "
+                      "below is a gap no round has closed yet."),
     "gaplist_note": ("The sections above say what each language does with the "
-                     "thirty-seven shapes. This section is the other half of "
+                     "thirty-nine shapes. This section is the other half of "
                      "that measurement: everything the analysis could not do "
                      "at the time of the measurement, each item with the "
                      "measurement that found it and what closed it.\n\n"
@@ -1487,7 +1644,7 @@ EN = {
                          "which is where the worklist of the engine itself is."),
     "repro_title": "## Reproducing the measurement",
     "repro": ("The corpus and the bench live in `language-coverage/`: "
-              "`cases/<language>/` holds the thirty-seven cases and the "
+              "`cases/<language>/` holds the thirty-nine cases and the "
               "manifest that says which rule each case expects, "
               "`scripts/bench.py` runs the scan and prints the matrix, "
               "`scripts/make_coverage_doc.py` writes this document and its "
@@ -1500,15 +1657,16 @@ EN = {
 }
 
 ZH = {
+    "lang": "zh",
     "title": "# 语言覆盖度：能力矩阵与真实样本",
     "links": "[English](../../tech/LANGUAGE-COVERAGE.md) | [中文](../README.md)",
     "intro": ("本文测量分析在各个受支持语言里能走到哪一步：哪种能力在那里成立、"
               "哪条规则家族在那里成立、哪些不成立。这里每一个数字都是实测的；"
               "用例、探针与 CVE 样本都随数字一起列出。"),
     "how_title": "## 怎么量的",
-    "how": ("语料是每语言三十七个用例，每例一个文件，全放在同一个目录：形参到达 sink、"
+    "how": ("语料是每语言三十九个用例，每例一个文件，全放在同一个目录：形参到达 sink、"
             "另一个文件里的辅助函数到达 sink、setter 写的字段到达 sink、被污染的值被干净值"
-            "覆盖、回调当值用，等等。三十七个用例在各语言里形状相同，所以语言之间是在"
+            "覆盖、回调当值用，等等。三十九个用例在各语言里形状相同，所以语言之间是在"
             "同一批形状上比较的。\n\n"
             "测量台同时读扫描的发现和扫描自己报告的「哪些文件没读进去」，给每个用例四个"
             "判定之一：**命中**（期望的规则报了）、**漏报**（文件分析了但规则没报）、"
@@ -1604,7 +1762,9 @@ ZH = {
         "900 KB 的 PHP 文件，它被记成「没读出来」，而不是「干净」。",
     ],
     "gaplist_title": "## 缺口清单，以及是什么关掉了它",
-    "gaplist_note": ("前面几节说的是每种语言对那三十七个形状做到了哪一步。这一节是"
+    "gaplist_open": ("还没关掉的：%s。不在下面那份顺序里的条目，就是还没有"
+                      "哪一轮关掉的缺口。"),
+    "gaplist_note": ("前面几节说的是每种语言对那三十九个形状做到了哪一步。这一节是"
                      "那次测量的另一半：分析没能做到的全部事情，每一条都附上发现它"
                      "的那次测量，以及是什么关掉了它。\n\n"
                      "这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是"
@@ -1632,7 +1792,7 @@ ZH = {
                          "[`ENGINE-GAP-ANALYSIS.md`](../../tech/ENGINE-GAP-ANALYSIS.md)，"
                          "引擎自身的工作清单在那里。"),
     "repro_title": "## 怎么复现",
-    "repro": ("语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十七个用例和声明每个"
+    "repro": ("语料与测量台在 `language-coverage/`：`cases/<语言>/` 放三十九个用例和声明每个"
               "用例期望哪条规则的清单，`scripts/bench.py` 跑扫描并打印矩阵，"
               "`scripts/make_coverage_doc.py` 从实测数据写出本文与中文版，"
               "`scripts/make_cve_manifest.py` 写出真实样本的清单。清单里的 CWE 与摘要来自 "

@@ -368,6 +368,15 @@ def run(body):
 def run(path):
     cp(path, "dst")
 """)],
+    "c40": [("c40_returned_closure.py", """import subprocess
+
+
+def make_handler():
+    def inner(cmd):
+        subprocess.run(cmd, shell=True)
+
+    return inner
+""")],
 }
 
 

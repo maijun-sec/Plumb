@@ -506,6 +506,16 @@ func run(path string) {
 	osalias.ReadFile(path)
 }
 """)],
+    "c40": [("c40_returned_closure.go", """package cases
+
+import "os/exec"
+
+func make_handler() func(string) {
+	return func(cmd string) {
+		exec.Command(cmd).Run()
+	}
+}
+""")],
 }
 
 

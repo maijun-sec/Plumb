@@ -484,6 +484,14 @@ public class C38RegexCapture {
     }
 }
 """)],
+    "c40": [("C40ReturnedClosure.java", """package cases;
+
+public class C40ReturnedClosure {
+    public static java.util.function.Consumer<String> makeHandler() {
+        return cmd -> Runtime.getRuntime().exec(cmd);
+    }
+}
+""")],
 }
 
 

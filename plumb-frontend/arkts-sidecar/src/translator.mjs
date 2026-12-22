@@ -1854,6 +1854,75 @@ export class Translator {
     };
   }
 
+  /**
+   * A function literal the program RETURNS.
+   *
+   * <p>{@code return async (id) => { ... }} hands a function back to the
+   * caller.  The body is CODE -- it holds the sinks -- so it is lifted into a
+   * function of its own, the way a closure bound to a variable and the body of
+   * an immediately invoked function are.  Without the lift the body is not in
+   * the TAC at all: a function used as a value has no lowering, and
+   * everything the body does goes with it.
+   *
+   * <p>The VALUE the caller receives stays unknown: the TAC has no closure
+   * value, so the call that uses the returned function cannot be resolved
+   * either.  What the lift buys is the BODY -- the sinks in it are sinks, and
+   * the values that reach them are analysed.
+   *
+   * @param {object} node the return statement
+   * @returns {object|null} the lifted function, or null when the statement
+   *     does not return a function literal
+   */
+  liftReturnedClosure(node) {
+    let literal = node.expression;
+    // The returned function is usually PARENTHESIZED -- `return (id) => { ... }`
+    // -- and the brackets are not part of the function, so they come off
+    // before the literal is recognised.
+    while (literal && ts.isParenthesizedExpression(literal)) {
+      literal = literal.expression;
+    }
+    if (!literal) {
+      return null;
+    }
+    if (!ts.isArrowFunction(literal) && !ts.isFunctionExpression(literal)) {
+      return null;
+    }
+    const name = `closure$${this.inlineCounter += 1}`;
+    // The values the closure takes from the scope around it. They are the
+    // closure's LEADING parameters, and the call that reaches the closure
+    // hands them over before the arguments the source wrote.
+    const captures = this.capturesOf(literal);
+    const previous = this.state;
+    const state = this.beginFunction(
+      name,
+      this.closureSignature(literal, name, captures),
+      null,
+      true,
+    );
+    this.guard(literal, () => {
+      for (const capture of captures) {
+        state.params.push(varOp(capture.name, capture.type));
+      }
+      this.lowerParameters(literal.parameters);
+      this.lowerFunctionBody(literal.body);
+    });
+    // The captured values are handed over BY COPY, while the source shares
+    // ONE binding between the scope and the closure -- see the same drop on
+    // a closure that is bound to a variable.
+    if (captures.length > 0) {
+      this.emitDrop(
+        "closure-capture",
+        "the closure shares the variable it captures, and the TAC hands the captured value over"
+          + " by copy, so a write inside the closure does not reach the outer variable",
+        IMPACT.SEMANTICS,
+        literal,
+      );
+    }
+    const finished = this.finishFunction(state);
+    this.state = previous;
+    return finished;
+  }
+
   /** The functions that were lifted while the last function was lowered. */
   takePendingFunctions() {
     const pending = this.pendingFunctions;
@@ -2189,6 +2258,27 @@ export class Translator {
       return;
     }
     if (ts.isReturnStatement(node)) {
+      // A function literal the program RETURNS is code, and the engine has to
+      // see it as a function: the body holds the sinks.  Lifted into a
+      // function of its own, the way a closure bound to a variable and the
+      // body of an immediately invoked function are.
+      const returned = this.liftReturnedClosure(node);
+      if (returned) {
+        this.pendingFunctions.push(returned);
+        // The VALUE the caller receives is still unknown: the TAC has no
+        // closure value.
+        const value = this.emitHavoc(node.expression);
+        this.emitDrop(
+          "returned-closure",
+          "the program returns a function; the TAC has no closure value, so the value the caller"
+            + " receives is unknown",
+          IMPACT.STRUCTURE,
+          node.expression,
+        );
+        this.state.hasReturn = true;
+        this.emit({ kind: KIND.RETURN, lhs1: value, ...this.position(node) });
+        return;
+      }
       const value = node.expression ? this.lowerExpression(node.expression) : undefined;
       if (value && value.type) {
         this.state.returnType = value.type;

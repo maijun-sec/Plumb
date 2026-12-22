@@ -39,7 +39,7 @@ BASE = {
     "c25": COMMAND,
     "c26": COMMAND, "c27": COMMAND, "c28": COMMAND, "c29": COMMAND,
     "c30": COMMAND, "c31": COMMAND, "c33": LOG, "c34": FORMAT, "c35": REGEX,
-    "c36": PATH, "c37": LOG, "c38": COMMAND, "c39": PATH,
+    "c36": PATH, "c37": LOG, "c38": COMMAND, "c39": PATH, "c40": COMMAND,
 }
 
 

@@ -6,7 +6,7 @@ This document measures what the analysis reaches in each language it supports: w
 
 ## How the measurement is made
 
-The corpus is thirty-seven cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
+The corpus is thirty-nine cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
 
 The bench reads the scan's findings and the scan's own report of what it could not read, and it gives every case one of four verdicts: **hit** (the expected rule fired), **missed** (the file was analysed and the rule did not fire), **not applicable** (the catalogue has no rule of that family for that language), and **not analysed** (the front end could not read the file, so no verdict about the rule can be drawn). The last verdict exists because a file that was never read and a file that was read and found clean look the same in the findings.
 
@@ -20,16 +20,16 @@ The alias case (c39) is not applicable in Java: the shape is a binding that name
 
 | language | hits | missed | n/a | not analysed | cases |
 |---|---|---|---|---|---|
-| Java | 37 | 0 | 1 | 0 | 38 |
-| Kotlin | 38 | 0 | 0 | 0 | 38 |
-| Scala | 38 | 0 | 0 | 0 | 38 |
-| Python | 37 | 0 | 1 | 0 | 38 |
-| PHP | 37 | 0 | 1 | 0 | 38 |
-| TypeScript | 37 | 0 | 1 | 0 | 38 |
-| JavaScript | 37 | 0 | 1 | 0 | 38 |
-| ArkTS | 37 | 0 | 1 | 0 | 38 |
-| Go | 37 | 0 | 1 | 0 | 38 |
-| C# | 38 | 0 | 0 | 0 | 38 |
+| Java | 38 | 0 | 1 | 0 | 39 |
+| Kotlin | 38 | 1 | 0 | 0 | 39 |
+| Scala | 39 | 0 | 0 | 0 | 39 |
+| Python | 38 | 0 | 1 | 0 | 39 |
+| PHP | 37 | 1 | 1 | 0 | 39 |
+| TypeScript | 38 | 0 | 1 | 0 | 39 |
+| JavaScript | 38 | 0 | 1 | 0 | 39 |
+| ArkTS | 38 | 0 | 1 | 0 | 39 |
+| Go | 38 | 0 | 1 | 0 | 39 |
+| C# | 39 | 0 | 0 | 0 | 39 |
 
 ## Language by language
 
@@ -37,61 +37,67 @@ Each gap below was isolated with a probe that separates the cause from the sympt
 
 ### Java
 
-37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-38 of 38 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+38 of 39 cases hit, 1 missed, 0 not applicable, 0 not analysed.
 
-No gap: every case of this language reached its expected rule.
+Gaps:
+
+- **c40** (the tainted value is the parameter of a closure the program returns) -- a lambda in a return position was not lowered, so the closure's own parameter was never a parameter of anything and the taint had no place to start.  It is the shape the script side cars answer, and it lives in the Kotlin front end instead of a side car.
+  - the ten-language probe set: the same shape is reported in java, scala, csharp, python, php, go, TypeScript, JavaScript and ArkTS, and in kotlin the case is still a miss.  It is recorded as a miss and not as not-applicable: the shape is the language's.
 
 ### Scala
 
-38 of 38 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+39 of 39 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Python
 
-37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### PHP
 
-37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+37 of 39 cases hit, 1 missed, 1 not applicable, 0 not analysed.
 
-No gap: every case of this language reached its expected rule.
+Gaps:
+
+- **c21** (a callback passed as a value carries the taint into the sink) -- two anonymous closures in one project took each other's place: the returned closure of the c40 case and the callback of the c21 case are both named by a per-file counter, so the two files collided on one name and the later file took the earlier one's place
+  - the corpus found it: adding the c40 case made the c21 case's command-injection finding disappear.  The same closure bound to a variable before it is returned left c21 alone, so the name is what decides it -- and the c40 case keeps the anonymous shape on purpose, because binding it would hide the collision instead of closing it
 
 ### TypeScript
 
-37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### JavaScript
 
-37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### ArkTS
 
-37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Go
 
-37 of 38 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### C#
 
-38 of 38 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+39 of 39 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
@@ -194,6 +200,9 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **TypeScript, JavaScript, ArkTS** (c39) -- the tainted value reaches the sink through a binding that names another name
   - an import binds a local name to something of a module, and the name it is bound to is not always the name the catalogue knows.  A namespace import binds it to the MODULE, and the owner of such a call has always been the module.  A NAMED import binds it to an EXPORT -- `import { promises as fsp } from "fs"` binds `fsp` to the export `promises` -- and an export has no CLASS, so every step that asks for a class came back empty and the call was left with NO owner.  A call with no owner names every method of that name in every module, so no catalogue rule could claim it: a program that read a file under a directory the caller chose looked like a program that reads no file at all.  The owner of such a call is now the module and the export it names -- `fs/promises` -- which is the spelling the catalogue already uses for the promise API, so the aliased call reaches the SAME rule the direct import reaches, under the SAME callee key.  The binding is asked for LAST, after the class: a named import can bind a class too, and then the class is the name a catalogue matches
   - the thirty-eight case corpus of the ten languages: ts's, js's and arkts's c39 went from no finding to `dfa-taint-path-traversal`, and the other three hundred and seventy-seven cells came out the same.  The six languages whose catalogue already reached the shape -- kotlin, scala, csharp, python, php and go -- did not move: the capability was there, the matrix just had not measured it.  The real-world samples did not move either, and the reading says why: the alias shape occurs in twelve places of the twenty-eight script-language samples, but every sample that uses it is stopped by another shape -- the parameter of a NESTED function is not a taint source, and the IPX sample's tainted segment is the parameter of the closure its factory returns
+- **TypeScript, JavaScript, ArkTS** (c40) -- the tainted value is the parameter of a closure the program returns
+  - a function literal in a RETURN position was not lowered at all.  The side cars lower a function literal in three positions -- bound to a variable, passed as a call argument, and called at once -- and a returned literal was in none of them, so it fell through to the generic branch: "a function used as a value has no TAC lowering".  The value became unknown and the BODY was not lowered, so every sink inside it was a sink nobody saw -- and a closure the program returns is the shape a framework calls: its parameter IS the request.  The returned literal is now lifted into a function of its own, with the convention the other two positions use: the values it captures are its leading parameters.  The VALUE the caller receives stays unknown -- the TAC has no closure value -- and the drop says so
+  - the thirty-nine case corpus of the ten languages: ts's, js's and arkts's c40 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-seven cells came out the same.  The six languages whose catalogue already reached the shape -- java, scala, python, php, go and csharp -- did not move: the capability was there, the matrix just had not measured it.  Kotlin did not move either, and the reading says why: its front end lifts a lambda that is bound to a variable and one that is passed as an argument, but not one that is RETURNED.  The real-world samples moved: the twenty-eight script language samples of the CVEs of the last two years went from 1938 findings to 1970, and the IPX sample (CVE-2025-54387) went from one finding to six -- among them the path traversal its own CVE is, at the line that reads the file.  The weakness matrix moved with it: 85 samples, 40 measured, 20 hit (was 18), 20 gap (was 22), and the CWE-22 class from 3 hits and 8 gaps to 5 hits and 6 gaps
 
 ## Real-world samples
 
@@ -212,8 +221,8 @@ So a row of that table is read as three things and never as one number: the find
 | ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
-| ArkTS | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
+| ArkTS | CVE-2025-49223 | 2 | 116 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| ArkTS | CVE-2025-54387 | 1 | 6 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-path-traversal |
 | ArkTS | CVE-2025-66456 | 1 | 97 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
 | C# | CVE-2024-0057 | 6 | 47 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
@@ -238,11 +247,11 @@ So a row of that table is read as three things and never as one number: the find
 | Java | CVE-2025-24813 | 1 | 431 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-52520 | 1 | 288 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-55039 | 1 | 14 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| JavaScript | CVE-2024-12905 | 1 | 4 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2024-12905 | 1 | 10 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2024-37890 | 2 | 131 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| JavaScript | CVE-2024-37890 | 2 | 132 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | JavaScript | CVE-2024-43799 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
-| JavaScript | CVE-2024-45590 | 1 | 9 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2024-45590 | 1 | 10 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-13158 | 4 | 134 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-23084 | 1 | 181 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
@@ -288,8 +297,8 @@ So a row of that table is read as three things and never as one number: the find
 | TypeScript | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-13437 | 1 | 27 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | TypeScript | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| TypeScript | CVE-2025-49223 | 2 | 109 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
-| TypeScript | CVE-2025-54387 | 1 | 1 | dfa-taint-null-deref-from-return |
+| TypeScript | CVE-2025-49223 | 2 | 116 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| TypeScript | CVE-2025-54387 | 1 | 6 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-path-traversal |
 | TypeScript | CVE-2025-66456 | 1 | 104 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
 
@@ -301,13 +310,13 @@ A sample is a HIT when some finding of the scan carries the CVE's own CWE. A sam
 
 A gap row says the class was not among the classes the engine reported. It does not say the collected file USES that weakness: a sample that collects the SANITIZER library cannot be reported as a path traversal just because the sanitizer was incomplete, so a gap on such a file is not actionable.
 
-Of the 85 samples, 40 name a weakness class. Of those, 18 reported it and 22 did not although the engine claims the class. 30 more are out of scope -- no family and no checker names their class. 15 name no class at all, and 0 were not read at all: the scan was killed with its findings still in the pipe, which is a missing reading and not a clean file.
+Of the 85 samples, 40 name a weakness class. Of those, 20 reported it and 20 did not although the engine claims the class. 30 more are out of scope -- no family and no checker names their class. 15 name no class at all, and 0 were not read at all: the scan was killed with its findings still in the pipe, which is a missing reading and not a clean file.
 
 ### Per weakness class
 
 | weakness class | hit | gap | out of scope | not named | not read |
 |---|---|---|---|---|---|
-| CWE-22 | 3 | 8 | 0 | 0 | 0 |
+| CWE-22 | 5 | 6 | 0 | 0 | 0 |
 | CWE-79 | 1 | 4 | 0 | 0 | 0 |
 | CWE-1333 | 1 | 2 | 0 | 0 | 0 |
 | CWE-326 | 0 | 1 | 0 | 0 | 0 |
@@ -358,8 +367,6 @@ Of the 85 samples, 40 name a weakness class. Of those, 18 reported it and 22 did
   - matrix-js-sdk has insufficient MXC URI validation which allows client-side path traversal
 - **ArkTS** CVE-2024-56198 -- CWE-22
   - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
-- **ArkTS** CVE-2025-54387 -- CWE-22
-  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
 - **C#** CVE-2024-45302 -- CWE-93
   - RestSharp: CRLF injection via RestRequest.AddHeader lets an attacker inject request headers
 - **Java** CVE-2025-55039 -- CWE-326, CWE-347
@@ -396,17 +403,12 @@ Of the 85 samples, 40 name a weakness class. Of those, 18 reported it and 22 did
   - matrix-js-sdk has insufficient MXC URI validation which allows client-side path traversal
 - **TypeScript** CVE-2024-56198 -- CWE-22
   - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
-- **TypeScript** CVE-2025-54387 -- CWE-22
-  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
 - **ArkTS** CVE-2024-50336 -- CWE-22
   - matrix-js-sdk has insufficient MXC URI validation which allows client-side path traversal
   - The engine read that file and reported 8 finding(s) of other classes: dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
 - **ArkTS** CVE-2024-56198 -- CWE-22
   - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
   - The engine read that file and reported 16 finding(s) of other classes: dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
-- **ArkTS** CVE-2025-54387 -- CWE-22
-  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
-  - The engine read that file and reported 1 finding(s) of other classes: dfa-taint-null-deref-from-return
 - **C#** CVE-2024-45302 -- CWE-93
   - RestSharp: CRLF injection via RestRequest.AddHeader lets an attacker inject request headers
   - The engine read that file and reported 4 finding(s) of other classes: dfa-controlflow-uncaught-throw
@@ -415,7 +417,7 @@ Of the 85 samples, 40 name a weakness class. Of those, 18 reported it and 22 did
   - The engine read that file and reported 330 finding(s) of other classes: dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
 - **JavaScript** CVE-2024-12905 -- CWE-22, CWE-59
   - An Improper Link Resolution Before File Access ("Link Following") and Improper Limitation of a Pathname to a Restricted Directory ("Path Traversal"). This vulnerability occurs when extracting a malici
-  - The engine read that file and reported 4 finding(s) of other classes: dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
+  - The engine read that file and reported 10 finding(s) of other classes: dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
 - **JavaScript** CVE-2024-21538 -- CWE-1333
   - Versions of the package cross-spawn before 6.0.6, from 7.0.0 and before 7.0.5 are vulnerable to Regular Expression Denial of Service (ReDoS) due to improper input sanitization. An attacker can increas
   - The engine read that file and reported 3 finding(s) of other classes: dfa-taint-null-deref-from-return
@@ -461,9 +463,6 @@ Of the 85 samples, 40 name a weakness class. Of those, 18 reported it and 22 did
 - **TypeScript** CVE-2024-56198 -- CWE-22
   - path-sanitizer allows bypassing the existing filters to achieve path-traversal vulnerability
   - The engine read that file and reported 16 finding(s) of other classes: dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
-- **TypeScript** CVE-2025-54387 -- CWE-22
-  - IPX is Vulnerable to Path Traversal via Prefix Matching Bypass
-  - The engine read that file and reported 1 finding(s) of other classes: dfa-taint-null-deref-from-return
 
 ## What cannot be covered, and why
 
@@ -479,9 +478,11 @@ These are not gaps in the analysis but limits of what the corpus can express in 
 
 ## The gap list, and what closed each one
 
-The sections above say what each language does with the thirty-seven shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
+The sections above say what each language does with the thirty-nine shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
 
 Three kinds are kept apart on purpose. An **analysis gap** is a shape the analysis reads and still reports nothing for. A **catalogue gap** is a defect class the catalogue has no rule for in that language, so the rule cannot fire however well the file is read. A **corpus gap** is a hole in what was measured: the sample or the case does not express the shape, and closing it changes the numbers rather than the engine. The worst of the three is a file the front end could not read at all, because that file contributes nothing and looks clean.
+
+Still open: L20, L21, L22. An entry that is not in the order below is a gap no round has closed yet.
 
 ### The list
 
@@ -506,6 +507,9 @@ Three kinds are kept apart on purpose. An **analysis gap** is a shape the analys
 | **L17** | front end | Scala | the compiler's type checker reported an error, and the phase that lowers the file does not run when there are errors | the file contributed no function at all, and the scan reported it as not analysed | a probe on a file with six type errors: zero functions before, forty-eight after |
 | **L18** | front end | C# | the file's code sits behind a conditional-compilation region, and the project's preprocessor symbols are unknown, so the region is never compiled | the file contributed no function, and the scan reported it as not analysed -- although the compiler reported no error at all | a real sample: `Signature.cs` is entirely inside `#if IS_SIGNING_SUPPORTED`, and an inactive region is not a mistake, so nothing says the file was not read |
 | **L19** | front end | Kotlin | the front end put a property's annotations into a map it is not allowed to write to, and the exception that raised took the whole file with it | the file contributed no function, and the scan reported it as not analysed | a real sample and the exception's stack: the accessor builder writes into an unmodifiable map, and the catch-all threw away everything it had read |
+| **L20** | front end | Kotlin | a lambda in a return position was not lowered | the closure's own parameter was not a taint source, so the tainted value never started | the case and the ten-language probe set: the same shape is reported in java, scala, csharp, python, php, go, TypeScript, JavaScript and ArkTS |
+| **L21** | front end | Scala | two lambdas with the same erased signature in one project | the later one took the earlier one's place, and the earlier file lost the finding its sink had produced | the corpus found it: adding the c40 case -- a second lambda whose type is `String => Unit` -- made the c21 case's command-injection finding disappear.  The same file with the type `String => java.io.File` left c21 alone, so the type is what decides it, and the case now declares the type the sink really has |
+| **L22** | front end | PHP | two anonymous closures in one project took each other's place | the earlier file lost the finding its sink had produced | the corpus found it: adding the c40 case -- a closure the program RETURNS -- made the c21 case's command-injection finding disappear.  The same closure bound to a variable first left c21 alone, so the name is what decides it |
 
 ### The order they were closed in
 
@@ -599,4 +603,4 @@ It does not claim that closing a gap was cheap. The cost column says what was lo
 
 ## Reproducing the measurement
 
-The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-seven cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.
+The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-nine cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.

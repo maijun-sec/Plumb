@@ -366,6 +366,14 @@ export function run(path: string): void {
   fsp.readFile(path);
 }
 """)],
+    "c40": [("c40_returned_closure", """import { exec } from "child_process";
+
+export function make_handler(): (cmd: string) => void {
+  return (cmd: string) => {
+    exec(cmd);
+  };
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

@@ -430,6 +430,12 @@ fun run(path: String) {
     F(path)
 }
 """)],
+    "c40": [("C40ReturnedClosure.kt", """package cases
+
+fun make_handler(): (String) -> Unit {
+    return { cmd -> Runtime.getRuntime().exec(cmd) }
+}
+""")],
 }
 
 SCALA = {
@@ -904,6 +910,14 @@ import java.io.{File => F}
 object C39AliasSink {
   def run(path: String): Unit = {
     new F(path)
+  }
+}
+""")],
+    "c40": [("C40ReturnedClosure.scala", """package cases
+
+object C40ReturnedClosure {
+  def make_handler(): String => java.lang.Process = {
+    cmd => Runtime.getRuntime().exec(cmd)
   }
 }
 """)],

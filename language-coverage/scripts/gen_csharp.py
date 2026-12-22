@@ -711,6 +711,20 @@ namespace Cases
     }
 }
 """)],
+    "c40": [("C40ReturnedClosure.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C40ReturnedClosure
+    {
+        public static Action<string> MakeHandler()
+        {
+            return cmd => Process.Start(cmd, "");
+        }
+    }
+}
+""")],
 }
 
 

@@ -53,11 +53,21 @@ const MODULE_SOURCE = `
 import { parse } from '@ohos.util.json';
 import * as json from '@ohos.util.json';
 import { promises as fsp } from 'fs';
+import { spawnSync } from 'child_process';
 
 export function run(text: string): void {
   parse(text);
   json.stringify(text);
   fsp.readFile(text);
+}
+
+// A function the program RETURNS.  Its body is CODE, and it has to be in the
+// TAC: the side car used to treat the literal as a value and drop the body,
+// and the sink inside it was then a sink nobody saw.
+export function makeHandler(): (cmd: string) => void {
+  return (cmd: string) => {
+    spawnSync(cmd);
+  };
 }
 `;
 
@@ -518,6 +528,19 @@ async function main() {
     check(
       !signatures.some((s) => s.startsWith("Modules.")),
       `the file's own name must not stand in for the module: ${JSON.stringify(signatures)}`,
+    );
+
+    // A function the program RETURNS is in the TAC, with its body.  The
+    // call inside the returned closure is the one no other function of the
+    // file makes, so this cannot pass on the strength of the other shapes.
+    const everySignature = (response.functions ?? []).flatMap((f) =>
+      (f.instructions ?? [])
+        .filter((i) => i.kind === "CALL" || i.kind === "UNINTERPRETED")
+        .map((i) => i.calleeSig),
+    );
+    check(
+      everySignature.some((s) => s.startsWith("child_process.spawnSync/")),
+      `a function the program RETURNS must be in the TAC: ${JSON.stringify(everySignature)}`,
     );
 
     // A receiver with NO class to name has NO owner either: the callee key
