@@ -513,8 +513,9 @@ FIXED = [
      "samples did not move: the five Kotlin samples of the CVEs of the last two "
      "years read 126 findings before the change and 126 after it, with the same "
      "rules in each sample -- the shape this round fixed is not in them.  The "
-     "NEIGHBOURING shape is still open: a lambda bound to a local variable, "
-     "whose parameter type the compiler has to infer -- that is L23"),
+     "NEIGHBOURING shape was open then and is closed now: a lambda bound to a "
+     "local variable, whose parameter type the compiler has to infer -- that is "
+     "L23, closed in the twenty-first round"),
     (["python", "kotlin", "scala"], "c41",
      "the tainted value is formatted into the command string",
      "three mechanisms, one per language, because the three languages lose the "
@@ -1013,14 +1014,101 @@ GAPLIST = [
                "leaves the type to the compiler is silent.  The EXPECTED type "
                "cannot help here, and that is what makes it a different shape: "
                "a local variable's type is inferred FROM the lambda, so no "
-               "context says what the parameter is"),
+               "context says what the parameter is.  WHAT THE TAC SHOWED: the "
+               "call inside the body was named `exec/1` -- no owner at all -- "
+               "while the same program with the parameter's type spelled out "
+               "was named `java.lang.Runtime.exec/1`.  The owner of a call comes "
+               "from the RESOLVED symbol, and a call with no owner matches no "
+               "sink family: the families are anchored to a qualified name, so "
+               "the sink inside the closure was never named and the file "
+               "looked clean.  CLOSED by naming a call the compiler could not "
+               "resolve after the RECEIVER's type: the receiver is what the "
+               "call is made ON, its type is what the source declared, and it "
+               "is the one thing that is still there when the call itself is "
+               "not resolved.  The type is read from the expression that "
+               "CARRIES the receiver's value -- the selector of a qualified "
+               "expression -- because the Analysis API gives a type for the "
+               "selector where it does not give one for the whole qualified "
+               "expression.  WHAT IT COSTS: the receiver's type is the class "
+               "the call is made ON, not the class the method is DECLARED in; a "
+               "family anchored to the declaring class is then missed -- a "
+               "missing finding, which is recoverable -- rather than matched "
+               "against the wrong one.  MEASURED with the ten-variant Kotlin "
+               "probe, the old side against the new one: the four variants whose "
+               "closure reaches the sink with a value the analysis cannot prove "
+               "clean went from silent to reporting (`Probe.kt:4 "
+               "dfa-taint-command-injection`, CWE-78) -- the closure called with a "
+               "tainted argument, the one called with it twice, the one called "
+               "with it once and with a literal once, and the one nobody calls, "
+               "whose own parameter is the trust boundary -- while the six "
+               "controls stayed byte for byte the same (a closure called with a "
+               "literal, a closure whose sink reads a clean local, the SAM "
+               "conversion, the spelled-out parameter with and without a caller, "
+               "and the returned closure).  No variant lost a finding.  The case "
+               "corpus of the ten languages did not move -- all four hundred cells "
+               "came out the same -- because the shape is not in it: a lambda bound "
+               "to a local variable is not one of the cases, and the two Kotlin "
+               "closure cases (the SAM conversion and the returned closure) already "
+               "named their sink.  The real-world samples: of the eighty-five "
+               "samples of the CVEs of the last two years, eighty-three read the "
+               "same set of findings before the change and after it.  The two "
+               "that moved are the two 900 KB PHP files, and the change cannot be "
+               "the reason: the two jars differ in six class files -- every one of "
+               "them a Kotlin one -- and in nothing else, and a PHP scan does not "
+               "load them.  What moves "
+               "those two is the engine's own per-function time budget, and a "
+               "re-read of the same sample with the same jar proves it: the SAME "
+               "jar, the SAME command line and the SAME file read differently "
+               "twice.  The tcpdf sample of CVE-2024-56519 read 8623 findings "
+               "once and 8647 the next time.  Ten of the finding keys are in the "
+               "first reading and not in the second; forty-eight are in the "
+               "second and not in the first -- four of one rule and ten of "
+               "another -- and a rule that exists in one reading and does not "
+               "exist in the other at all.  The engine's own log says why: the "
+               "per-function time budget was exceeded twenty-nine times while "
+               "analysing one function of that file, and the scan ended with 'the "
+               "analysis was not complete'.  A reading that cuts its own work "
+               "short is a magnitude and not an exact count, so those two rows "
+               "are read as one.  That is L26"),
         "zh": ("绑到局部变量上的 lambda 没有自己的形参类型",
                "形参类型是未知的，于是取它的调用解析不了，闭包体里的 sink 连名字都"
                "没有，那个回调什么也不报",
                "十三变体探针集：同一个 lambda 把形参类型写出来就报出来，把类型交给"
                "编译器推断就静默。期望类型在这里帮不上忙，而这正是它是另一种形状的"
                "原因：局部变量的类型是从 lambda 推断出来的，没有哪个上下文说出形参"
-               "是什么"),
+               "是什么。TAC 说明了它：闭包体里的调用被写成 `exec/1`——完全没有"
+               "owner——而同一个程序把形参类型写出来时被写成 "
+               "`java.lang.Runtime.exec/1`。调用的 owner 来自解析出来的 SYMBOL，"
+               "而没有 owner 的调用匹配不上任何 sink 家族：那些家族锚在限定名上，"
+               "于是闭包里的 sink 从来没被点名，那个文件看起来是干净的。已关闭："
+               "编译器解析不了的调用改按「接收者的类型」命名——接收者是调用发生在"
+               "哪个东西上，它的类型是源码声明的，而当调用本身解析不出来时，它是"
+               "唯一还在的东西。类型从「承载接收者那个值」的表达式上读——限定表达式"
+               "的 selector——因为 Analysis API 给得出 selector 的类型，却给不出"
+               "整条限定表达式的类型。代价写在代码里：接收者的类型是调用发生在哪个"
+               "类上，不是方法声明在哪个类里；于是锚在声明类上的家族会被漏掉——漏报"
+               "可以恢复——而不是匹配到错的家族。用十变体的 Kotlin 探针测量，旧侧对"
+               "新侧：四个「闭包带着分析证明不了干净的值到达 sink」的变体从前静默"
+               "变成报出来（`Probe.kt:4 dfa-taint-command-injection`，CWE-78）——用"
+               "污点实参调用的闭包、调了它两次的闭包、调了它一次又调了一次字面量的"
+               "闭包，以及没人调用的闭包（它自己的形参就是信任边界）——而六个对照"
+               "逐字节相同（用字面量调用的闭包、sink 读的是干净局部变量的闭包、SAM "
+               "转换、把形参类型写出来的那两个变体，以及被返回的闭包）。没有一个变体"
+               "丢掉发现。十语言的用例语料没有动——四百个格子逐个相同——因为这个形状"
+               "不在里面：绑到局部变量的闭包不是用例之一，而 Kotlin 的两个闭包用例"
+               "（SAM 转换与被返回的闭包）本来就点名了自己的 sink。真实样本：最近"
+               "两年 CVE 的八十五个样本里，八十三个在改动前后读出同一组发现。动的"
+               "两个是那两个 900 KB 的 PHP 文件，而改动不可能是原因：两个 jar 只差"
+               "六个 class 文件——全是 Kotlin 的——别的什么都没差，而 PHP 扫描不会"
+               "加载它们。真正让那两个样本动的是引擎自己的按函数时间预算，而用同一个 "
+               "jar 复跑同一个样本证明了这一点：同一个 jar、同一条命令行、同一个文件，"
+               "两次读出来的东西不一样。CVE-2024-56519 那个 tcpdf 样本一次读出 8623 条，"
+               "下一次读出 8647 条。十个发现键只在第一次里，四十八个只在第二次里——其中"
+               "四个属于一条规则、十个属于另一条规则，还有一条规则在一次读数里存在、在"
+               "另一次读数里根本不存在。引擎自己的日志写了原因：那个文件里的一个函数把"
+               "按函数时间预算超了二十九次，扫描最后写着「分析没有完成」。一个把活儿"
+               "提前切掉的读数只能当量级读，不能当精确数字读，于是那两行只当一条读。"
+               "那就是 L26"),
     },
     {
         "id": "L24",
@@ -1163,7 +1251,16 @@ GAPLIST = [
                "nothing degraded -- so the reading says nothing about being "
                "cut short.  The engine even claims in its log that the "
                "analysis 'runs on one thread and the scan reports the same "
-               "findings every time', which a wall-clock budget makes false"),
+               "findings every time', which a wall-clock budget makes false.  "
+               "The same reading was taken of the OTHER 900 KB sample, the tcpdf "
+               "file of CVE-2024-56519, with the jar the twenty-first round "
+               "built: 8623 findings in one reading and 8647 in the next, with "
+               "ten finding keys in the first reading and forty-eight in the "
+               "second -- four of one rule and ten of another -- and one rule "
+               "that exists in one reading and does not exist in the other.  The "
+               "log of that run says 'PER_FUNCTION_TIME limit 30000 exceeded 29 "
+               "time(s) while analysing \\TCPDF::writeHTML(any,any,any,any,any,any):any' "
+               "and 'the analysis was not complete'"),
         "zh": ("超大函数的分析被一个**墙钟**预算切断，于是同一个文件读两次给出两个不同的读数",
                "被切断的那些发现在第二次读数里干脆不在了，而读数里没有任何东西说这次分析"
                "没做完——半个读数看起来和完整读数一模一样",
@@ -1176,7 +1273,14 @@ GAPLIST = [
                "同一段连续行上；旧 jar 的读数与新 jar 第二次读的发现集合完全相同，所以决定它"
                "的不是 jar。五次运行里扫描器自己的标志位全是干净的——没崩、没超时、没文件没被"
                "分析、没降级——读数里没有任何东西说它被切短了。引擎自己的日志甚至写着分析"
-               "「在一个线程上跑，所以扫描每次报出相同的发现」，而墙钟预算让这句话不成立"),
+               "「在一个线程上跑，所以扫描每次报出相同的发现」，而墙钟预算让这句话不成立。"
+               "同样的读数也取自另一个 900 KB 样本——CVE-2024-56519 的那个 tcpdf 文件——"
+               "用的是第二十一轮构建出来的 jar：一次读出 8623 条，下一次读出 8647 条，"
+               "十个发现键在第一次读数里、四十八个在第二次读数里——其中四个属于一条规则、"
+               "十个属于另一条规则——还有一条规则在一次读数里存在、在另一次里不存在。"
+               "那一次的日志写着「PER_FUNCTION_TIME limit 30000 exceeded 29 time(s) "
+               "while analysing \\TCPDF::writeHTML(any,any,any,any,any,any):any」"
+               "以及「the analysis was not complete」"),
     },
 ]
 
@@ -1297,6 +1401,20 @@ PRIORITIES = [
                     "的方法体从来没被分析过——里面的 sink 从来没被点名，而装着它的文件看起来"
                     "是干净的。"),
         "ids": ["L21"],
+    },
+    {
+        "en_title": "#### Closed in the twenty-first round -- a call the compiler "
+                    "could not resolve",
+        "zh_title": "#### 第二十一轮关掉的 —— 编译器解析不了的调用",
+        "en_note": ("One item. A call's owner comes from the symbol the compiler "
+                    "resolved, and a call whose argument carries no type has no "
+                    "overload to pick -- so it arrived with no owner at all, matched "
+                    "no sink family, and the sink inside a closure was never named: "
+                    "the file that held it looked clean."),
+        "zh_note": ("一条。调用的 owner 来自编译器解析出来的 symbol，而实参没有类型的调用"
+                    "没有重载可选——于是它完全没有 owner，匹配不上任何 sink 家族，闭包里的"
+                    "sink 从来没被点名：装着它的文件看起来是干净的。"),
+        "ids": ["L23"],
     },
 ]
 
@@ -1551,6 +1669,24 @@ FIX = {
         "签名）对两个同形状的闭包逐字节相同，合并只留了一个。Scala 前端用闭包的 SYMBOL "
         "算出这个身份，而调用处拿的是同一个 symbol，于是定义处与调用处用同一个名字"
         "称呼这个闭包，不会各说各的",
+    ),
+    "L23": (
+        "a call the compiler could not resolve is named after the RECEIVER's "
+        "type: the receiver is what the call is made ON, and its type is what "
+        "the source declared.  The type is read from the expression that "
+        "CARRIES the receiver's value -- the selector of a qualified "
+        "expression -- because the Analysis API gives a type for the selector "
+        "where it does not give one for the whole qualified expression.  "
+        "`KotlinTacTranslator.ownerOfCall` asks for the owner of the resolved "
+        "symbol first and falls back to the receiver's type, so a call that "
+        "resolved keeps the class that DECLARES the method and only a call "
+        "that did not resolve is named by the class it is made on",
+        "编译器解析不了的调用改按「接收者的类型」命名：接收者是调用发生在哪个东西上，"
+        "它的类型是源码声明的。类型从「承载接收者那个值」的表达式上读——限定表达式的"
+        " selector——因为 Analysis API 给得出 selector 的类型，却给不出整条限定表达式"
+        "的类型。`KotlinTacTranslator.ownerOfCall` 先问解析出来的 symbol 的 owner，"
+        "再退回接收者的类型，于是能解析的调用仍然由「声明方法的类」命名，只有解析不了"
+        "的调用才由「调用发生在哪个类上」命名",
     ),
 }
 
@@ -1930,9 +2066,13 @@ EN = {
                  "engine's per-function time budget, so their counts depend on "
                  "the machine's load: the same engine reads between 8559 and "
                  "8696 findings on one of them and between 8518 and 8647 on the "
-                 "other -- six readings of the first and five of the second, "
-                 "taken over the last rounds and over re-reads of the same file "
-                 "with the same jar. The earlier rounds read lower, because the "
+                 "other -- readings taken over the last rounds and over re-reads "
+                 "of the same file with the same jar.  The twenty-first round "
+                 "re-read the second one with the jar it had just built: 8623 "
+                 "findings once and 8647 the next time, ten finding keys in the "
+                 "first reading and forty-eight in the second, and a rule that "
+                 "is in one of them and not in the other.  The earlier rounds "
+                 "read lower, because the "
                  "engine found fewer facts then. The SET of findings moves in "
                  "BOTH directions: a shorter run has fewer findings, and on one "
                  "of the samples it also has ten the longer one does not, "
@@ -2142,8 +2282,10 @@ ZH = {
                  "发现——所以只有逐样本的读数是有意义的。\n\n"
                  "两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于"
                  "机器的负载：同一个引擎在其中一个上读出 8559 到 8696 条，在另一个上读出 8518 到 "
-                 "8647 条——前者有六次读数、后者有五次，最近几轮的读数和用**同一个 jar** 把同一个文件"
-                 "重读的读数都在里面。更早的几轮读得更低，因为那时候引擎找到的事实更少。发现的**集合**"
+                 "8647 条——这些读数来自最近几轮，也来自用**同一个 jar** 把同一个文件重读。第二十一轮"
+                 "用它刚构建出来的 jar 重读了后者：一次读出 8623 条，下一次读出 8647 条，第一次读数里有"
+                 "十个发现键、第二次里有四十八个，还有一条规则在一次读数里有、在另一次里没有。更早的几轮"
+                 "读得更低，因为那时候引擎找到的事实更少。发现的**集合**"
                  "是**双向**动的：短的那一次条数更少，而在其中一个样本上它还多出十条较长那一次没有的——"
                  "因为预算切在不同的位置，而不同的位置走到文件的不同部分。这两行只能当量级读，不能当"
                  "精确数字读。\n\n"

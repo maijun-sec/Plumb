@@ -332,10 +332,18 @@ final class KotlinTypeMapper {
    *
    * <p>Returns {@code null} for a type with no classifier (a type variable, a function type), which
    * the caller renders as {@code "?"}.
+   *
+   * <p><b>WHY A FLEXIBLE TYPE IS UNWRAPPED.</b> A Java type seen from Kotlin is FLEXIBLE -- {@code
+   * java.lang.Runtime!} -- and a flexible type is not a class type: its BOUNDS are. The bound names
+   * the class, and a Java method's return type is exactly the case where the class is what the
+   * caller is asking for.
    */
   static String classNameOf(KaType type) {
     if (type == null) {
       return null;
+    }
+    if (type instanceof org.jetbrains.kotlin.analysis.api.types.KaFlexibleType flexible) {
+      return classNameOf(flexible.getLowerBound());
     }
     if (type instanceof KaClassType ct) {
       ClassId id = ct.getClassId();

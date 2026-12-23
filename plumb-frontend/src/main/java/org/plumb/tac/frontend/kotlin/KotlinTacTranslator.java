@@ -39,6 +39,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin;
 import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol;
+import org.jetbrains.kotlin.analysis.api.types.KaClassType;
 import org.jetbrains.kotlin.analysis.api.types.KaType;
 import org.jetbrains.kotlin.psi.KtAnnotatedExpression;
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression;
@@ -5536,7 +5537,149 @@ final class KotlinTacTranslator {
     if (owner == null || owner.isEmpty()) {
       owner = containerOwner(receiver);
     }
+    if (owner == null || owner.isEmpty()) {
+      owner = ownerFromReceiverType(receiver);
+    }
     return owner;
+  }
+
+  /**
+   * The owner of a call the compiler could not resolve: the RECEIVER's type.
+   *
+   * <p><b>WHY THE OWNER IS WHAT A SINK NEEDS.</b> The catalogue's families are anchored to a
+   * qualified name ({@code ^java\.lang\.Runtime\.exec}), so a call that arrives with no owner
+   * matches no family at all: the analysis ran, produced nothing, and the file looked clean.
+   *
+   * <p><b>WHY A CALL CAN HAVE NO OWNER.</b> The owner comes from the RESOLVED symbol, and the
+   * compiler resolves a call only when it can pick an overload. A call whose argument carries no
+   * type -- the parameter of a lambda bound to a local variable, whose type the compiler has to
+   * infer and cannot -- has no overload to pick: the call does not resolve, so it has no owner, so
+   * the sink inside a closure is never named and the closure reports nothing at all.
+   *
+   * <p><b>WHY THE RECEIVER'S TYPE IS THE ANSWER.</b> The receiver is what the call is made ON, and
+   * its type is what the source declared. It is the one thing that is still there when the call
+   * itself is not resolved: the receiver's own call resolved -- it had no untyped argument -- so
+   * its type is there to be read. A name is a spelling and a type is an identity, and it is the
+   * identity the catalogue anchors on.
+   *
+   * <p><b>WHAT IT COSTS.</b> The receiver's type is the class the call is made ON, not the class
+   * the method is DECLARED in; the two differ when the method is inherited. A family anchored to
+   * the declaring class is then missed -- a missing finding, which is recoverable -- rather than
+   * matched against the wrong family.
+   *
+   * <p><b>WHERE THE TYPE IS READ.</b> The type is read from the expression that CARRIES the
+   * receiver's value. A qualified expression carries its value in its selector -- {@code
+   * Runtime.getRuntime()} is the value of {@code getRuntime()} -- so the receiver is reduced to its
+   * selector first.
+   *
+   * <p><b>WHY THE SYMBOL IS READ TOO.</b> The type that is computed is not always a class type: a
+   * Java type seen from Kotlin is FLEXIBLE ({@code java.lang.Runtime!}), and the shared reader
+   * names that from its bound. When even that names no class, the receiver's own SYMBOL is read:
+   * the symbol of the receiver's call is a library symbol, and it says what the call returns --
+   * which is the type of the receiver.
+   *
+   * @param receiver the receiver expression, or {@code null} for an unqualified call
+   * @return the owner, or {@code null} when the receiver's type names no class
+   */
+  private String ownerFromReceiverType(KtExpression receiver) {
+    KtExpression expr = valueCarryingExpression(receiver);
+    if (expr == null) {
+      return null;
+    }
+    String computed = receiverClassNameOfType(expr);
+    if (computed != null) {
+      return computed;
+    }
+    return receiverClassNameOfSymbol(expr);
+  }
+
+  /**
+   * The class the Analysis API computes the receiver's expression to be.
+   *
+   * @param expr the expression that carries the receiver's value
+   * @return the class name, or {@code null} when the type names no class
+   */
+  private String receiverClassNameOfType(KtExpression expr) {
+    try {
+      return classNameOfType(session.getExpressionType(expr));
+    } catch (RuntimeException | LinkageError ex) {
+      // The type could not be computed: the symbol of the receiver's own call is read
+      // instead.
+      return null;
+    }
+  }
+
+  /**
+   * The class the receiver's own SYMBOL says the receiver is.
+   *
+   * <p>The receiver is a call -- {@code Runtime.getRuntime()} -- and the symbol it resolves to says
+   * what that call returns. The symbol does not depend on the file's inference, so it is there even
+   * in the file whose inference failed.
+   *
+   * @param expr the expression that carries the receiver's value
+   * @return the class name, or {@code null} when the symbol names no class
+   */
+  private String receiverClassNameOfSymbol(KtExpression expr) {
+    if (!(expr instanceof KtCallExpression call)) {
+      return null;
+    }
+    KaFunctionSymbol symbol = resolveCallSymbol(call);
+    if (symbol == null) {
+      return null;
+    }
+    try {
+      return classNameOfType(symbol.getReturnType());
+    } catch (RuntimeException | LinkageError ex) {
+      return null;
+    }
+  }
+
+  /**
+   * The name of the class a type names.
+   *
+   * @param type the type, or {@code null}
+   * @return the class's fully qualified name, or {@code null} when the type names no class
+   */
+  private static String classNameOfType(KaType type) {
+    if (type instanceof KaClassType classType) {
+      org.jetbrains.kotlin.name.ClassId classId = classType.getClassId();
+      if (classId == null || classId.isLocal()) {
+        // A local class has no name to give.
+        return null;
+      }
+    }
+    String rendered = KotlinTypeMapper.classNameOf(type);
+    return rendered == null || rendered.isEmpty() ? null : rendered;
+  }
+
+  /**
+   * The expression that carries an expression's value.
+   *
+   * <p>A parenthesised expression carries the value of what it wraps, and a qualified expression
+   * carries the value of its selector. So both are reduced to the expression that holds the value,
+   * and that is the expression whose type says what the value is.
+   *
+   * @param expression the expression, or {@code null}
+   * @return the expression that carries the value, or {@code null} when there is none
+   */
+  private static KtExpression valueCarryingExpression(KtExpression expression) {
+    KtExpression expr = expression;
+    while (expr != null) {
+      if (expr instanceof org.jetbrains.kotlin.psi.KtParenthesizedExpression parenthesized) {
+        expr = parenthesized.getExpression();
+        continue;
+      }
+      if (expr instanceof org.jetbrains.kotlin.psi.KtQualifiedExpression qualified) {
+        KtExpression selector = qualified.getSelectorExpression();
+        if (selector == null) {
+          return null;
+        }
+        expr = selector;
+        continue;
+      }
+      return expr;
+    }
+    return null;
   }
 
   /**
