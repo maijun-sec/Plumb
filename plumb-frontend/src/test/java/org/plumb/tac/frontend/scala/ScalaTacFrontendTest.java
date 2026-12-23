@@ -711,7 +711,10 @@ class ScalaTacFrontendTest {
     // value. The capture is what keeps the body's taint alive.
     // The call must name the function that carries the body. If the two names differ,
     // the call graph's edge points at nothing and the body's effect is never followed.
-    TacFunction body = findEndingWith(result.functions(), "$$anonfun");
+    // The name the compiler gives the method that carries the body. It is the LAST segment of
+    // the closure's identity, so the lookup is on the segment and not on the whole name: the
+    // identity is the chain of the closure's owners, and that chain is what the round changed.
+    TacFunction body = findEndingWith(result.functions(), "$anonfun");
     assertThat(body).as("the loop body must be lowered into a function of its own").isNotNull();
 
     boolean callsTheBody =

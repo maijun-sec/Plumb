@@ -922,13 +922,56 @@ GAPLIST = [
                "command-injection finding disappear.  The same file with the "
                "type `String => java.io.File` left c21 alone, so the type is "
                "what decides it, and the case now declares the type the sink "
-               "really has"),
+               "really has.  The eight-variant probe set measured the shape: "
+               "the old side lost the first closure's own finding in every "
+               "variant where two closures share an erased signature -- two "
+               "files with one closure each, the same shape with both "
+               "closures bound to the same name, two closures in ONE file, "
+               "and two objects with a closure each in one file -- while the "
+               "four controls (one closure, a pair whose result types differ, "
+               "a pair whose parameter types differ, and a helper called by "
+               "two callers) were untouched.  The file is not what decides "
+               "it: two closures in one file collide exactly the way two "
+               "files do.  The merged key is the owner and the signature, and "
+               "the compiler names the synthetic class it lifts a closure "
+               "into after the local value the closure is bound to "
+               "(`_$action`) and the method that carries the body "
+               "`$anonfun`, so two closures of the same shape had byte for "
+               "byte the same merged key: the merge kept one and dropped the "
+               "other, and the dropped closure's body was never analysed, so "
+               "the sink inside it was never named.  CLOSED by giving a "
+               "closure the identity spelled out from its chain of OWNERS -- "
+               "the class, the method and the binding it was written in -- "
+               "with the front end computing it from the closure's symbol, "
+               "so the definition and the call site name the closure the "
+               "same way and cannot drift apart.  Measured with the "
+               "eight-variant Scala probe, the old side against the new one: "
+               "the four colliding variants went from the first closure's "
+               "finding missing to both closures reporting "
+               "(`a.scala:4 dfa-taint-command-injection`, CWE-78, with its "
+               "`dfa-taint-null-deref-from-return` beside it), the four "
+               "controls stayed byte for byte the same, and no variant lost "
+               "a finding"),
         "zh": ("一个工程里两个擦除签名相同的 lambda",
                "后一个顶掉了前一个，前一个文件丢掉了它那个 sink 本该报出的发现",
                "语料发现的：加上 c40 用例——第二个类型是 `String => Unit` 的 "
                "lambda——之后，c21 用例的 command-injection 发现消失了。同一个"
                "文件把类型写成 `String => java.io.File` 时 c21 不受影响，所以"
-               "决定它的是类型；现在那个用例声明 sink 真正的类型"),
+               "决定它的是类型；现在那个用例声明 sink 真正的类型。八个变体的探针集量出了"
+               "这个形状：旧侧在每个「两个闭包共用一个擦除签名」的变体上都丢了前一个闭包"
+               "自己的发现——两个文件各一个闭包、两个闭包绑到同一个名字、同一个文件里的两个"
+               "闭包、同一个文件里两个对象各带一个闭包——而四个对照（单个闭包、结果类型"
+               "不同的一对、形参类型不同的一对、被两个调用方调用的 helper）逐条不变。决定"
+               "它的不是文件：同一个文件里的两个闭包照样撞。合并键是 owner 加签名，而编译器"
+               "把闭包提升进去的合成类按闭包绑定的局部变量命名（`_$action`）、承载方法体的"
+               "方法叫 `$anonfun`，于是两个同形状的闭包合并键逐字节相同：合并留了一个、丢掉"
+               "另一个，被丢掉那个闭包的方法体从来没被分析过，里面的 sink 从来没被点名。已"
+               "关闭：闭包的身份改按它的 owner 链拼写——类、方法、以及它写在哪那个绑定——"
+               "由前端用闭包的 SYMBOL 算出，于是定义处与调用处用同一个名字称呼这个闭包，"
+               "不会各说各的。八个变体的 Scala 探针，旧侧对新侧：四个碰撞的变体从前一个"
+               "闭包的发现缺失变成两个闭包都报（`a.scala:4 dfa-taint-command-injection`，"
+               "CWE-78，旁边还有它的 `dfa-taint-null-deref-from-return`），四个对照逐字节"
+               "相同，没有一个变体丢掉发现"),
     },
     {
         "id": "L22",
@@ -1094,6 +1137,47 @@ GAPLIST = [
                "（`php_global_call`、`php_global_call_same`、`php_ns_pair`、"
                "`php_method_pair`、`php_two_callers`）逐条不变"),
     },
+    {
+        "id": "L26",
+        "layer": "engine",
+        "where": "every language, but only the largest files",
+        "en": ("a huge function's analysis is cut by a WALL-CLOCK budget, so the "
+               "same file read twice gives two different readings",
+               "the findings the cut removes are simply absent from the second "
+               "reading, and nothing in the reading says the analysis was "
+               "incomplete -- a reading that is half a reading looks exactly "
+               "like a whole one",
+               "the real samples: the two 900 KB PHP files of the CVEs of the "
+               "last two years.  The engine's own log says 'PER_FUNCTION_TIME "
+               "limit 30000 exceeded 121 time(s) while analysing "
+               "\\TCPDF::writeHTML(any,any,any,any,any,any):any' and 'the "
+               "analysis was not complete', and the cut lands at a different "
+               "instruction every run -- 4992, 5313, 3459 -- so the number of "
+               "findings a big file produces depends on how loaded the machine "
+               "is.  Measured: the SAME jar on the SAME file, twice, gave 8659 "
+               "and 8563 findings, and the 96 that differ are one rule in one "
+               "contiguous line range; the old jar's reading and the new jar's "
+               "second reading are the same set of findings, so the jar is not "
+               "what decides it.  The scan's own flags stayed clean in all five "
+               "runs -- not crashed, not timed out, nothing not analysed, "
+               "nothing degraded -- so the reading says nothing about being "
+               "cut short.  The engine even claims in its log that the "
+               "analysis 'runs on one thread and the scan reports the same "
+               "findings every time', which a wall-clock budget makes false"),
+        "zh": ("超大函数的分析被一个**墙钟**预算切断，于是同一个文件读两次给出两个不同的读数",
+               "被切断的那些发现在第二次读数里干脆不在了，而读数里没有任何东西说这次分析"
+               "没做完——半个读数看起来和完整读数一模一样",
+               "真实样本：最近两年 CVE 的两个 900 KB PHP 文件。引擎自己的日志写着「"
+               "PER_FUNCTION_TIME limit 30000 exceeded 121 time(s) while analysing "
+               "\\TCPDF::writeHTML(any,any,any,any,any,any):any」以及「the analysis "
+               "was not complete」，而切断点每次落在不同的指令上——4992、5313、3459——"
+               "所以一个大文件产出多少条发现，取决于机器有多忙。实测：**同一个 jar** 在"
+               "**同一个文件**上跑两次，读出 8659 和 8563 条，差掉的 96 条是同一条规则落在"
+               "同一段连续行上；旧 jar 的读数与新 jar 第二次读的发现集合完全相同，所以决定它"
+               "的不是 jar。五次运行里扫描器自己的标志位全是干净的——没崩、没超时、没文件没被"
+               "分析、没降级——读数里没有任何东西说它被切短了。引擎自己的日志甚至写着分析"
+               "「在一个线程上跑，所以扫描每次报出相同的发现」，而墙钟预算让这句话不成立"),
+    },
 ]
 
 
@@ -1198,6 +1282,21 @@ PRIORITIES = [
                     "文件成了一个函数：合并里输掉的那个文件从来没被分析过，而它看起来"
                     "是干净的。"),
         "ids": ["L25"],
+    },
+    {
+        "en_title": "#### Closed in the twentieth round -- two closures with the "
+                    "same erased signature",
+        "zh_title": "#### 第二十轮关掉的 —— 两个擦除签名相同的闭包",
+        "en_note": ("One item. A closure's name said what it was made of, not where it "
+                    "was written, so two closures whose erased signature was the same were "
+                    "ONE function: the merged program kept one of them and dropped the "
+                    "other, and the dropped one's body was never analysed -- so the sink "
+                    "inside it was never named, and the file that held it looked clean."),
+        "zh_note": ("一条。闭包的名字说的是它由什么构成，而不是它写在哪里，于是两个擦除"
+                    "签名相同的闭包成了一个函数：合并程序留下一个、丢掉另一个，被丢掉的那个"
+                    "的方法体从来没被分析过——里面的 sink 从来没被点名，而装着它的文件看起来"
+                    "是干净的。"),
+        "ids": ["L21"],
     },
 ]
 
@@ -1435,6 +1534,24 @@ FIX = {
         "被拼写的地方，于是调用图、工作表、指向分析求解器与文件归属全都跟着它走；"
         "文件归属也读这个作用域，因为两个文件共用的签名不指名任何文件",
     ),
+    "L21": (
+        "a closure's identity is the chain of its OWNERS, spelled out: the class, "
+        "the method and the binding the lambda was written in.  The compiler's own "
+        "names for a closure repeat everywhere -- the synthetic class it lifts the "
+        "lambda into is named after the local value it is bound to (`_$action`), and "
+        "the method that carries the body is named `$anonfun` -- so the merged key, "
+        "which is the owner and the signature, was byte for byte the same for two "
+        "closures of the same shape, and the merge kept only one of them.  The Scala "
+        "front end computes the identity from the closure's SYMBOL, and the call site "
+        "holds the same symbol, so the definition and the call name the closure the "
+        "same way and cannot drift apart",
+        "闭包的身份是它的 owner 链，写出来就是：类、方法、以及 lambda 写在哪那个绑定。"
+        "编译器给闭包起的名字到处重名——它把 lambda 提升进去的合成类按绑定的局部变量"
+        "命名（`_$action`），承载方法体的方法叫 `$anonfun`——于是合并键（owner + "
+        "签名）对两个同形状的闭包逐字节相同，合并只留了一个。Scala 前端用闭包的 SYMBOL "
+        "算出这个身份，而调用处拿的是同一个 symbol，于是定义处与调用处用同一个名字"
+        "称呼这个闭包，不会各说各的",
+    ),
 }
 
 
@@ -1474,6 +1591,7 @@ WHERE_ZH = {
     "L23": "Kotlin",
     "L24": "Java、Kotlin、Scala",
     "L25": "PHP",
+    "L26": "所有语言，但只有最大的文件",
 }
 
 
@@ -1810,19 +1928,31 @@ EN = {
                  "are the ones that mean something.\n\n"
                  "Two of the PHP samples are 900 KB files that run into the "
                  "engine's per-function time budget, so their counts depend on "
-                 "the machine's load: the same engine reads between 8161 and "
-                 "8502 findings on one of them and between 8074 and 8379 on the "
-                 "other, and the finding SET of the shorter run is a subset of "
-                 "the longer one's. Read those two rows as a magnitude, not as "
-                 "an exact count.\n\n"
-                 "One of them did not finish at all on the OLD side of this "
-                 "comparison: it was killed at the 600 second per-sample budget "
-                 "and produced no reading, while the NEW side read 8359 "
-                 "findings on it -- inside the band the same engine produced on "
-                 "it in the earlier rounds. The other read 8281 on the old side "
-                 "and 8223 on the new one, both inside the band it has always "
-                 "read. Neither number says anything about the analysis: they "
-                 "say how loaded the machine was.\n\n"
+                 "the machine's load: the same engine reads between 8559 and "
+                 "8696 findings on one of them and between 8518 and 8647 on the "
+                 "other -- six readings of the first and five of the second, "
+                 "taken over the last rounds and over re-reads of the same file "
+                 "with the same jar. The earlier rounds read lower, because the "
+                 "engine found fewer facts then. The SET of findings moves in "
+                 "BOTH directions: a shorter run has fewer findings, and on one "
+                 "of the samples it also has ten the longer one does not, "
+                 "because the budget cuts the analysis at a different point and "
+                 "a different point reaches a different part of the file. Read "
+                 "those two rows as a magnitude, not as an exact count.\n\n"
+                 "This comparison is the same case again: the old side read 8696 "
+                 "and 8647 on the two samples and the new side read 8563 and "
+                 "8646, and the 133 findings that differ sit inside the two "
+                 "biggest methods of the file -- 97 in `writeHTML` and 36 in "
+                 "`getHtmlDomArray` -- while the other sample differs by one "
+                 "finding. The engine's own log says why: \"PER_FUNCTION_TIME "
+                 "limit 30000 exceeded 121 time(s) while analysing "
+                 "\\TCPDF::writeHTML(any,any,any,any,any,any):any\", and the cut "
+                 "lands at a different instruction every run. The budget is 30 "
+                 "seconds per function, and where it cuts a function depends on "
+                 "how loaded the machine is. The decisive reading: the SAME "
+                 "jar, read twice on the same file, gave 8659 and 8563 -- two "
+                 "runs, one jar, 96 findings apart -- so the difference is the "
+                 "machine's load, not the change under test.\n\n"
                  "So a row of that table is read as three things and never as "
                  "one number: the finding count, the SET of findings, and "
                  "whether the scan finished at all. A sample whose scan was "
@@ -2011,13 +2141,20 @@ ZH = {
                  "整个语言目录一次性扫，某些语言一条发现都读不出来，而同样的文件逐个扫就有"
                  "发现——所以只有逐样本的读数是有意义的。\n\n"
                  "两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于"
-                 "机器的负载：同一个引擎在其中一个上读出 8161 到 8502 条，在另一个上读出 8074 到 "
-                 "8379 条，而且较短那一次的发现集合是较长那一次的子集。这两行只能当量级读，不能当"
+                 "机器的负载：同一个引擎在其中一个上读出 8559 到 8696 条，在另一个上读出 8518 到 "
+                 "8647 条——前者有六次读数、后者有五次，最近几轮的读数和用**同一个 jar** 把同一个文件"
+                 "重读的读数都在里面。更早的几轮读得更低，因为那时候引擎找到的事实更少。发现的**集合**"
+                 "是**双向**动的：短的那一次条数更少，而在其中一个样本上它还多出十条较长那一次没有的——"
+                 "因为预算切在不同的位置，而不同的位置走到文件的不同部分。这两行只能当量级读，不能当"
                  "精确数字读。\n\n"
-                 "其中一个在这次比较的**旧侧根本没跑完**：它在每样本 600 秒的预算上被杀掉了，一条读数"
-                 "都没有；新侧在它上面读出 8359 条——落在同一个引擎在前几轮读出的区间里。另一个旧侧"
-                 "读 8281、新侧读 8223，两个数都落在它一贯读出的区间里。这两个数说的都不是分析，"
-                 "说的是机器当时的负载。\n\n"
+                 "这次比较还是同一个形状：旧侧在两个样本上分别读出 8696 和 8647，新侧读出 8563 和 "
+                 "8646，而差掉的 133 条发现都在这个文件里最大的两个方法里——`writeHTML` 里 97 条、"
+                 "`getHtmlDomArray` 里 36 条；另一个样本只差一条。引擎自己的日志说了原因：「"
+                 "PER_FUNCTION_TIME limit 30000 exceeded 121 time(s) while analysing "
+                 "\\TCPDF::writeHTML(any,any,any,any,any,any):any」，而切断点每次落在不同的指令上。"
+                 "预算是每个函数 30 秒，而它切在函数的哪一步，取决于机器有多忙。决定性的读数是：**同一个 "
+                 "jar** 在同一个文件上跑两次，读出 8659 和 8563——一次运行一个 jar，两次相差 96 条发现——"
+                 "所以这个差别说的是机器的负载，不是被测的那次改动。\n\n"
                  "所以那张表的每一行要读成三件事，而不是一个数字：发现的条数、发现的**集合**，"
                  "以及扫描到底跑完了没有。扫描被杀掉的样本没有读数可比，它和那些有读数的样本分开"
                  "报告——给一个被杀掉的样本写「零发现」，说的正好是事情的反面。"),

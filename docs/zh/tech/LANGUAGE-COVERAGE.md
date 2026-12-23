@@ -211,9 +211,9 @@
 
 每个样本都是上游文件在修复该 CVE 的提交**之前**的样子，所以弱点就在分析读的那个文件里。表格写的是引擎在它上面说了什么。样本是**一个一个扫**的：整个语言目录一次性扫，某些语言一条发现都读不出来，而同样的文件逐个扫就有发现——所以只有逐样本的读数是有意义的。
 
-两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于机器的负载：同一个引擎在其中一个上读出 8161 到 8502 条，在另一个上读出 8074 到 8379 条，而且较短那一次的发现集合是较长那一次的子集。这两行只能当量级读，不能当精确数字读。
+两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于机器的负载：同一个引擎在其中一个上读出 8559 到 8696 条，在另一个上读出 8518 到 8647 条——前者有六次读数、后者有五次，最近几轮的读数和用**同一个 jar** 把同一个文件重读的读数都在里面。更早的几轮读得更低，因为那时候引擎找到的事实更少。发现的**集合**是**双向**动的：短的那一次条数更少，而在其中一个样本上它还多出十条较长那一次没有的——因为预算切在不同的位置，而不同的位置走到文件的不同部分。这两行只能当量级读，不能当精确数字读。
 
-其中一个在这次比较的**旧侧根本没跑完**：它在每样本 600 秒的预算上被杀掉了，一条读数都没有；新侧在它上面读出 8359 条——落在同一个引擎在前几轮读出的区间里。另一个旧侧读 8281、新侧读 8223，两个数都落在它一贯读出的区间里。这两个数说的都不是分析，说的是机器当时的负载。
+这次比较还是同一个形状：旧侧在两个样本上分别读出 8696 和 8647，新侧读出 8563 和 8646，而差掉的 133 条发现都在这个文件里最大的两个方法里——`writeHTML` 里 97 条、`getHtmlDomArray` 里 36 条；另一个样本只差一条。引擎自己的日志说了原因：「PER_FUNCTION_TIME limit 30000 exceeded 121 time(s) while analysing \TCPDF::writeHTML(any,any,any,any,any,any):any」，而切断点每次落在不同的指令上。预算是每个函数 30 秒，而它切在函数的哪一步，取决于机器有多忙。决定性的读数是：**同一个 jar** 在同一个文件上跑两次，读出 8659 和 8563——一次运行一个 jar，两次相差 96 条发现——所以这个差别说的是机器的负载，不是被测的那次改动。
 
 所以那张表的每一行要读成三件事，而不是一个数字：发现的条数、发现的**集合**，以及扫描到底跑完了没有。扫描被杀掉的样本没有读数可比，它和那些有读数的样本分开报告——给一个被杀掉的样本写「零发现」，说的正好是事情的反面。
 
@@ -270,9 +270,9 @@
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8682 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51058 | 1 | 8549 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8633 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-56519 | 1 | 8632 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
@@ -291,7 +291,7 @@
 | Python | CVE-2025-54121 | 1 | 60 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2025-8869 | 1 | 53 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | Scala | CVE-2025-66518 | 1 | 29 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-injection |
-| Scala | CVE-2026-23904 | 1 | 8 | dfa-taint-null-deref-from-return, dfa-taint-resource-injection, dfa-taint-uncontrolled-recursion |
+| Scala | CVE-2026-23904 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-resource-injection, dfa-taint-uncontrolled-recursion |
 | Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | Scala | CVE-2026-52680 | 1 | 32 | dfa-taint-null-deref-from-return, dfa-taint-path-traversal, dfa-taint-uncontrolled-recursion |
 | Scala | CVE-2026-62391 | 2 | 99 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-null-dereference |
@@ -485,7 +485,7 @@
 
 这里刻意把三种东西分开。**分析缺口**是：形状读进去了，规则还是不报。**目录缺口**是：该语言在目录里根本没有这条缺陷类的规则，所以文件读得再好规则也不会触发。**语料缺口**是测量本身的洞：样本或用例没有表达出那个形状，补上它改的是数字而不是引擎。三者里最糟的是前端根本读不了的文件——那个文件什么都不贡献，看起来却像是干净的。
 
-还没关掉的：L21, L23。不在下面那份顺序里的条目，就是还没有哪一轮关掉的缺口。
+还没关掉的：L23, L26。不在下面那份顺序里的条目，就是还没有哪一轮关掉的缺口。
 
 ### 清单
 
@@ -511,11 +511,12 @@
 | **L18** | 前端 | C# | 文件的代码整个待在条件编译区域后面，而工程的预处理符号是未知的，于是那个区域根本没有被编译 | 那个文件不贡献任何函数，扫描把它报成「未分析」——而且编译器一个错都没报 | 一个真实样本：`Signature.cs` 整个在 `#if IS_SIGNING_SUPPORTED` 里面，而没被激活的区域不算错误，所以没有任何东西说这个文件没被读 |
 | **L19** | 前端 | Kotlin | 前端把属性的注解写进了一个不允许写的 map 里，抛出来的异常把整个文件一起带走了 | 那个文件不贡献任何函数，扫描把它报成「未分析」 | 一个真实样本与那个异常的栈：访问器构造器往一个不可变的 map 里写，而兜底分支把它已经读到的东西全丢了 |
 | **L20** | 前端 | Kotlin | 被程序返回的闭包被降低了，但闭包自己的形参被「创建它的那次调用」判成干净，而闭包体里的 sink 连名字都没有 | 闭包自己的形参不是污点源，于是污点根本没有开始 | 那个用例与十语言探针集：同一种形状在 java、scala、csharp、python、php、go、TypeScript、JavaScript 与 ArkTS 里都报出来。探针集说清了它丢在哪里，而且是一处两件事：代表闭包「创建」的那次调用为闭包自己的形参传了一个 null 占位——引擎把它读成了可以证明干净的值——而形参的类型是未知的，于是闭包体里的调用解析不了，sink 连名字都没有 |
-| **L21** | 前端 | Scala | 一个工程里两个擦除签名相同的 lambda | 后一个顶掉了前一个，前一个文件丢掉了它那个 sink 本该报出的发现 | 语料发现的：加上 c40 用例——第二个类型是 `String => Unit` 的 lambda——之后，c21 用例的 command-injection 发现消失了。同一个文件把类型写成 `String => java.io.File` 时 c21 不受影响，所以决定它的是类型；现在那个用例声明 sink 真正的类型 |
+| **L21** | 前端 | Scala | 一个工程里两个擦除签名相同的 lambda | 后一个顶掉了前一个，前一个文件丢掉了它那个 sink 本该报出的发现 | 语料发现的：加上 c40 用例——第二个类型是 `String => Unit` 的 lambda——之后，c21 用例的 command-injection 发现消失了。同一个文件把类型写成 `String => java.io.File` 时 c21 不受影响，所以决定它的是类型；现在那个用例声明 sink 真正的类型。八个变体的探针集量出了这个形状：旧侧在每个「两个闭包共用一个擦除签名」的变体上都丢了前一个闭包自己的发现——两个文件各一个闭包、两个闭包绑到同一个名字、同一个文件里的两个闭包、同一个文件里两个对象各带一个闭包——而四个对照（单个闭包、结果类型不同的一对、形参类型不同的一对、被两个调用方调用的 helper）逐条不变。决定它的不是文件：同一个文件里的两个闭包照样撞。合并键是 owner 加签名，而编译器把闭包提升进去的合成类按闭包绑定的局部变量命名（`_$action`）、承载方法体的方法叫 `$anonfun`，于是两个同形状的闭包合并键逐字节相同：合并留了一个、丢掉另一个，被丢掉那个闭包的方法体从来没被分析过，里面的 sink 从来没被点名。已关闭：闭包的身份改按它的 owner 链拼写——类、方法、以及它写在哪那个绑定——由前端用闭包的 SYMBOL 算出，于是定义处与调用处用同一个名字称呼这个闭包，不会各说各的。八个变体的 Scala 探针，旧侧对新侧：四个碰撞的变体从前一个闭包的发现缺失变成两个闭包都报（`a.scala:4 dfa-taint-command-injection`，CWE-78，旁边还有它的 `dfa-taint-null-deref-from-return`），四个对照逐字节相同，没有一个变体丢掉发现 |
 | **L22** | 前端 | PHP | 两个文件里同一种形状的两个闭包互相顶掉了 | 前一个文件丢掉了它那个 sink 本该报出的发现，而且没有任何东西说明那个文件是干净的，而不是空的 | 语料发现的：加上 c40 用例——一个被程序返回的闭包——之后，c21 用例的 command-injection 发现消失了。探针集量出了是什么决定它：两个文件各带一个闭包，前一个文件静默，后一个在报。不是匿名性——把闭包绑到变量上什么也不改变——也不是变量的名字：两个绑到不同名字的变量上的闭包照样撞。决定它的是签名，而签名里没有文件 |
 | **L23** | 前端 | Kotlin | 绑到局部变量上的 lambda 没有自己的形参类型 | 形参类型是未知的，于是取它的调用解析不了，闭包体里的 sink 连名字都没有，那个回调什么也不报 | 十三变体探针集：同一个 lambda 把形参类型写出来就报出来，把类型交给编译器推断就静默。期望类型在这里帮不上忙，而这正是它是另一种形状的原因：局部变量的类型是从 lambda 推断出来的，没有哪个上下文说出形参是什么 |
 | **L24** | 引擎 | Java、Kotlin、Scala | 不同类里同名同参的两个方法共用同一份分析 | 只要无关文件里出现一个同名方法，原本存在的发现就会消失，而扫描不会说明原因 | Java 语料（每个用例是同一目录下的一个文件）：新用例的方法名叫 `run` 时，嵌套字段用例（c30）的 `dfa-taint-command-injection` 发现消失；改名为 `runC41` 后发现回来。引擎自己的日志说两次运行只差这一条发现——函数相同、调用点相同、入口相同。TAC 说明了原因：Java 方法的签名是 `run():void`，声明它的类放在 ENCLOSING class 里，于是引擎按签名建的表只留一份，后注册的那份覆盖前一份。语料原本是 52 个函数、25 个不同签名；语料里另外九种语言自己带限定名，实测零碰撞。已关闭：状态改按「声明它的类 + 签名」这个合并键存放——IR 本来就在用这个键——于是两个方法各自保留自己的事实。仍然按裸签名存放的是跨调用传递的那部分状态：引擎把方法的摘要按 `fn.signature()` 并进缓存，调用图的函数节点就是那个签名。这条通道上的三个变体探针没有测到丢失的发现，所以不为此立缺口 |
 | **L25** | 引擎 | PHP | 两个文件里带同样限定名的顶层函数是同一个函数，另一个文件的方法体从不被分析 | 被丢掉的那个函数里的 sink 是一条永远不报的发现，而被丢掉的文件看起来既被分析过又是干净的——扫描连「这个文件没读进来」都不说 | 合并时每个合并键只留一个函数，而合并键带的是「声明它的类」——顶层函数没有类，于是它的键就是裸签名，两个文件撞在一起。四个语言十二个变体的探针实测说清了哪些语言会丢发现、哪些不会：PHP 的成对变体只在第二个文件里报，而一个同名的碰撞者会把两个文件的发现都拿走；Python 与 TypeScript 的成对变体在两个文件里都报，因为它们的侧车把「模块」写进了顶层函数的名字。Go 不立这条：探针把两个文件放在同一个包里，而 Go 不允许一个包声明两次同一个函数——那份输入根本编译不过，所以对它不作任何断言。另一个四变体的PHP 探针把形状收得更窄：两个文件里的函数分属不同命名空间时，它们是两个函数，两个文件都报——所以碰撞的前提是同一个限定名。PHP 在一个命名空间里禁止这件事，但 function_exists() 守卫后面是允许的：同一个命名空间下的两个文件各自在守卫里声明这个函数，这是合法的 PHP，而那里第一个文件的发现不见了，只有第二个文件的报了出来。已关闭：顶层函数多带一个「声明它的作用域」——装着它的那个文件——作为身份的另一半：合并键变成「作用域 + 签名」，于是两个声明 `run()` 的文件是两个函数，两段方法体都被分析，两个文件各自点名自己的发现。调用点仍然用 PHP 自己的限定名拼写被调方，所以调用另一个文件里的全局函数仍然能到达那个函数体。八变体 PHP 探针实测（旧侧对新侧）：`php_pair` 从只有第二个文件的发现变成两个文件都有，`php_cond_pair`（两个守卫下的声明）同样从一边变成两边，`php_mix` 从一条发现都没有变成只有带 sink 的那个文件有，五个对照变体（`php_global_call`、`php_global_call_same`、`php_ns_pair`、`php_method_pair`、`php_two_callers`）逐条不变 |
+| **L26** | 引擎 | 所有语言，但只有最大的文件 | 超大函数的分析被一个**墙钟**预算切断，于是同一个文件读两次给出两个不同的读数 | 被切断的那些发现在第二次读数里干脆不在了，而读数里没有任何东西说这次分析没做完——半个读数看起来和完整读数一模一样 | 真实样本：最近两年 CVE 的两个 900 KB PHP 文件。引擎自己的日志写着「PER_FUNCTION_TIME limit 30000 exceeded 121 time(s) while analysing \TCPDF::writeHTML(any,any,any,any,any,any):any」以及「the analysis was not complete」，而切断点每次落在不同的指令上——4992、5313、3459——所以一个大文件产出多少条发现，取决于机器有多忙。实测：**同一个 jar** 在**同一个文件**上跑两次，读出 8659 和 8563 条，差掉的 96 条是同一条规则落在同一段连续行上；旧 jar 的读数与新 jar 第二次读的发现集合完全相同，所以决定它的不是 jar。五次运行里扫描器自己的标志位全是干净的——没崩、没超时、没文件没被分析、没降级——读数里没有任何东西说它被切短了。引擎自己的日志甚至写着分析「在一个线程上跑，所以扫描每次报出相同的发现」，而墙钟预算让这句话不成立 |
 
 ### 关闭的顺序
 
@@ -624,6 +625,14 @@
 - **L25** -- 两个文件里带同样限定名的顶层函数是同一个函数，另一个文件的方法体从不被分析
   - 被丢掉的那个函数里的 sink 是一条永远不报的发现，而被丢掉的文件看起来既被分析过又是干净的——扫描连「这个文件没读进来」都不说
   - 是什么关掉了它： IR 里函数的身份多了顶层函数名字的另一半：声明它的作用域，也就是装着它的那个文件。`TacFunction.declaringScope` 带着它，PHP 侧车用文件在工程根下的路径填上它，`TacProgram.mergedKey` 在没有类声明这个函数时读它。合并键是身份唯一被拼写的地方，于是调用图、工作表、指向分析求解器与文件归属全都跟着它走；文件归属也读这个作用域，因为两个文件共用的签名不指名任何文件
+
+#### 第二十轮关掉的 —— 两个擦除签名相同的闭包
+
+一条。闭包的名字说的是它由什么构成，而不是它写在哪里，于是两个擦除签名相同的闭包成了一个函数：合并程序留下一个、丢掉另一个，被丢掉的那个的方法体从来没被分析过——里面的 sink 从来没被点名，而装着它的文件看起来是干净的。
+
+- **L21** -- 一个工程里两个擦除签名相同的 lambda
+  - 后一个顶掉了前一个，前一个文件丢掉了它那个 sink 本该报出的发现
+  - 是什么关掉了它： 闭包的身份是它的 owner 链，写出来就是：类、方法、以及 lambda 写在哪那个绑定。编译器给闭包起的名字到处重名——它把 lambda 提升进去的合成类按绑定的局部变量命名（`_$action`），承载方法体的方法叫 `$anonfun`——于是合并键（owner + 签名）对两个同形状的闭包逐字节相同，合并只留了一个。Scala 前端用闭包的 SYMBOL 算出这个身份，而调用处拿的是同一个 symbol，于是定义处与调用处用同一个名字称呼这个闭包，不会各说各的
 
 ### 这份清单不声称什么
 
