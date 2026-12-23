@@ -252,7 +252,14 @@ class ScalaParameterlessCallTest {
             "scala.collection.StringOps.toInt/0",
             "scala.collection.StringOps.reverse/0",
             "scala.collection.StringOps.capitalize/0",
-            "scala.collection.StringOps.format/1",
+            // `s.format("%s", s)` is a call to a VARARGS method: the compiler puts the
+            // trailing arguments into a SEQUENCE, and the front end unpacks the sequence
+            // into the values it carries -- so the call holds BOTH of them, and its arity
+            // is the number of arguments the source passed.  It used to read "/1",
+            // because the sequence was dropped and the call kept only the first
+            // argument; that is the Java front end's convention for a varargs call
+            // already, and the Scala front end now uses the same one.
+            "scala.collection.StringOps.format/2",
             "scala.collection.StringOps.padTo/2",
             "scala.collection.StringOps.appended/1",
             "scala.collection.StringOps.mkString/0");

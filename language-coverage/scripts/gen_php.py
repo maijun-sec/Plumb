@@ -356,6 +356,11 @@ function make_handler() {
     };
 }
 """)],
+    "c41": [("c41_formatted.php", """<?php
+function run() {
+    system(sprintf("ls %s", $_ENV["CMD"] ?? ""));
+}
+""")],
 }
 
 

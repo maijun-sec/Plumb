@@ -2348,7 +2348,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
         // through to the orphan-SOURCE shape.
         restoreFieldTaintOnLoad(ins, fn, ctx);
       }
-      case BINOP -> propagateBINOP(ins);
+      case BINOP -> propagateBINOP(ins, fn, ctx);
       case ARRAYLOAD -> {
         // T1: per-element array taint.
         // Standard propagation first (whole-array
@@ -3766,8 +3766,14 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * <p>: propagates the path: when one operand is tainted, the dest inherits its path plus a fresh
    * {@code "propagate"} step. When both operands are tainted, the longer path is used (arbitrary
    * tie-break by operand order) and merged with a "BINOP" step that names both operands.
+   *
+   * <p><b>A CONTAINER operand is a source too.</b> The operator assembles a value out of its
+   * operands, and a container's text is the text of what the container HOLDS. Python's {@code "git
+   * clone %s" % (url,)} hands the operator a TUPLE: the taint is on an ELEMENT of the tuple and the
+   * tuple itself is clean, so the operand's own label said nothing and the taint stopped at the
+   * operator -- and a command built out of a formatted value looked clean.
    */
-  private void propagateBINOP(TacInstruction ins) {
+  private void propagateBINOP(TacInstruction ins, TacFunction fn, AnalysisContext ctx) {
     if (ins.dest == null || !(ins.dest instanceof TacOperand.TacVar dv)) {
       return;
     }
@@ -3795,6 +3801,42 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     }
     List<FlowStep> l1Path = (ins.lhs1 instanceof TacOperand.TacVar lv) ? taintPaths.get(lv) : null;
     List<FlowStep> l2Path = (ins.lhs2 instanceof TacOperand.TacVar rv) ? taintPaths.get(rv) : null;
+    int l1Handle =
+        ins.lhs1 instanceof TacOperand.TacVar lv ? v2TraceHandle.getOrDefault(lv, -1) : -1;
+    int l2Handle =
+        ins.lhs2 instanceof TacOperand.TacVar rv ? v2TraceHandle.getOrDefault(rv, -1) : -1;
+    // A CONTAINER operand: the value is assembled from what the container HOLDS.
+    //
+    // Python's "git clone %s" % (url,) hands the operator a TUPLE, so the taint is
+    // on an ELEMENT of the tuple and the tuple itself is clean: the operand's own
+    // label said nothing, the taint stopped at the operator, and a command built
+    // out of a formatted value looked clean.
+    //
+    // The question is asked with the same reader the iterator path asks -- "what
+    // does this container hand out?" -- so the two paths cannot answer it
+    // differently for the same container.
+    //
+    // Only an ADDITION assembles a value out of its parts. A comparison produces
+    // a BOOLEAN, and a boolean that carries a container's taint is a claim the
+    // program does not make.
+    if (ins.binop == BinaryOperator.ADD) {
+      if (l1Label == null && ins.lhs1 instanceof TacOperand.TacVar container) {
+        ArrayTaintTracker.TaintedEntry carried = elementTaintOf(container, fn, ctx);
+        if (carried != null) {
+          l1Label = carried.label();
+          l1Path = carried.path();
+          l1Handle = carried.v2Handle();
+        }
+      }
+      if (l2Label == null && ins.lhs2 instanceof TacOperand.TacVar container) {
+        ArrayTaintTracker.TaintedEntry carried = elementTaintOf(container, fn, ctx);
+        if (carried != null) {
+          l2Label = carried.label();
+          l2Path = carried.path();
+          l2Handle = carried.v2Handle();
+        }
+      }
+    }
     if (l1Label != null && l2Label != null) {
       // Two tainted parts in one value: the value carries both, so it admits the characters of
       // either. A part with no bound makes the whole thing unbounded.
@@ -3822,8 +3864,8 @@ public abstract class TaintedCheckerBase implements DfaChecker {
       // addAlias helper (which still uses
       // addNode internally and gets
       // the ALIAS role for free).
-      int lh = v2TraceHandle.getOrDefault((TacOperand.TacVar) ins.lhs1, -1);
-      int rh = v2TraceHandle.getOrDefault((TacOperand.TacVar) ins.lhs2, -1);
+      int lh = l1Handle;
+      int rh = l2Handle;
       if (lh >= 0 && rh >= 0) {
         int handle =
             v2Builder.addAlias(
@@ -3848,7 +3890,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
           new FlowStep("propagate", "", ins.line, ins.column, "", "BINOP lhs -> " + dv.name()));
       taintPaths.put(dv, java.util.Collections.unmodifiableList(newPath));
       // single-parent BINOP_ADD.
-      int lh = v2TraceHandle.getOrDefault((TacOperand.TacVar) ins.lhs1, -1);
+      int lh = l1Handle;
       if (lh >= 0) {
         int handle =
             v2Builder.addPropagate(
@@ -3872,7 +3914,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
           new FlowStep("propagate", "", ins.line, ins.column, "", "BINOP rhs -> " + dv.name()));
       taintPaths.put(dv, java.util.Collections.unmodifiableList(newPath));
       // single-parent BINOP_ADD (rhs).
-      int rh = v2TraceHandle.getOrDefault((TacOperand.TacVar) ins.lhs2, -1);
+      int rh = l2Handle;
       if (rh >= 0) {
         int handle =
             v2Builder.addPropagate(

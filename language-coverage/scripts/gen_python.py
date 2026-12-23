@@ -377,6 +377,13 @@ def make_handler():
 
     return inner
 """)],
+    "c41": [("c41_formatted.py", """import os
+import subprocess
+
+
+def run():
+    subprocess.run("ls %s" % (os.environ.get("CMD", ""),), shell=True)
+""")],
 }
 
 

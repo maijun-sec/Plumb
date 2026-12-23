@@ -516,6 +516,18 @@ func make_handler() func(string) {
 	}
 }
 """)],
+    "c41": [("c41_formatted.go", """package cases
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+)
+
+func run() {
+	exec.Command(fmt.Sprintf("ls %s", os.Getenv("CMD"))).Run()
+}
+""")],
 }
 
 

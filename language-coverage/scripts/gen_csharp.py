@@ -725,6 +725,20 @@ namespace Cases
     }
 }
 """)],
+    "c41": [("C41Formatted.cs", """using System;
+using System.Diagnostics;
+
+namespace Cases
+{
+    public static class C41Formatted
+    {
+        public static void Run()
+        {
+            Process.Start(string.Format("ls {0}", Environment.GetEnvironmentVariable("CMD")));
+        }
+    }
+}
+""")],
 }
 
 

@@ -530,6 +530,17 @@ public final class LanguageSemanticsRegistry {
         TaintBehaviour.PRESERVES,
         "kotlin.text.StringsKt.format/",
         TaintBehaviour.PRESERVES,
+        // The same function under the spelling the front end emits: `format` is a
+        // TOP-LEVEL function in the package `kotlin.text`, and a call to a
+        // library's top-level function is owned by the package that declares it.
+        //
+        // Without this entry the call was UNKNOWN, and an UNKNOWN callee carries
+        // no taint through: `"ls %s".format(value)` lost the taint at the call,
+        // and a command built out of a formatted value looked clean. The
+        // `StringsKt` spelling above is the JVM class the function compiles to;
+        // this one is the name the analysis sees.
+        "kotlin.text.format/",
+        TaintBehaviour.PRESERVES,
         "kotlin.text.StringsKt.padStart/",
         TaintBehaviour.PRESERVES,
         "kotlin.text.StringsKt.padEnd/",

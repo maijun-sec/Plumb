@@ -32,17 +32,44 @@ SCALA_IDS = ["run", "read", "maybe", "first", "second", "go",
 # type, and every type has its own name.
 CSHARP_IDS = ["Holder", "Box", "Base", "Child", "IRunner", "Shell"]
 
+# The Java front end records a method's SIGNATURE without the class that
+# declares it -- the class is the enclosing class, and the signature is
+# "name(params):ret" -- so two classes that declare the same method name and
+# the same parameters are ONE entry in the engine's per-signature tables.
+#
+# [measured] The Java corpus had 52 functions and 25 distinct signatures: 17
+# functions shared "run():void", 9 shared "run(String):void", and the pairs
+# "maybe():String", "setCmd(String):void" and "read():String" collided too.
+# The cost was a MISSING finding: with one more "run" in the directory, the
+# nested-field case (c30) lost its command-injection finding, because the
+# engine's per-signature state was shared with the function that had been
+# registered last.
+#
+# The method names therefore carry the case id, like the other languages.
+JAVA_IDS = ["run", "read", "maybe", "setCmd", "getCmd", "store", "handle",
+            "first", "second", "go", "makeHandler"]
 
-def rename(source, suffix, identifiers):
+
+def rename(source, suffix, identifiers, keep=()):
     """Give every top-level name of a case the case's own suffix.
 
     @param source     the case's source text
     @param suffix     the case id in upper case, e.g. "C07"
     @param identifiers the names to rename
+    @param keep       the member calls that name a JDK method and must keep
+                      their name -- renaming them changes what the program
+                      calls, and the file stops compiling
     @return the source text with the names renamed
     """
+    marks = []
+    for literal in keep:
+        placeholder = "\x00%d\x00" % len(marks)
+        source = source.replace(literal, placeholder)
+        marks.append((placeholder, literal))
     for name in identifiers:
         source = re.sub(r"\b%s\b" % re.escape(name), name + suffix, source)
+    for placeholder, literal in marks:
+        source = source.replace(placeholder, literal)
     return source
 
 

@@ -52,9 +52,9 @@ CASES_ROWS = load_cases()
 # separated the cause from the symptom; a row without a probe would be a
 # guess, and a guess in a coverage report is worse than a gap.
 #
-# The matrix behind these rows is the thirty-nine case corpus of the ten
-# languages: three hundred and ninety cells, of which three hundred and
-# eighty-three reach their expected rule, none misses it, and seven do not
+# The matrix behind these rows is the forty case corpus of the ten
+# languages: four hundred cells, of which three hundred and ninety-three
+# reach their expected rule, none misses it, and seven do not
 # apply to the language it is in.  These
 # three numbers are the totals of the last measurement -- the `hits`, `misses`
 # and `na` counts of every language in the summary the coverage bench wrote --
@@ -65,11 +65,13 @@ CASES_ROWS = load_cases()
 # be declared that way were answered by the engine all along, and the corpus
 # now says so; the other four were real gaps and are closed below.
 #
-# The six cells that do not apply now are the construction case in the six
-# languages whose catalogue names no construction-shaped command sink: the
-# shape is the language's, and the entry for it is missing there.  That is a
-# catalogue gap, and it is a different thing from the analysis gap the
-# construction case was.
+# The seven cells that do not apply now are six construction cases -- the
+# construction case in the six languages whose catalogue names no
+# construction-shaped command sink, where the shape is the language's and the
+# entry for it is missing -- and one case that asks for a binding under
+# another name, which the Java corpus declares out of scope because Java has
+# no syntax for one.  The construction case is a catalogue gap, and it is a
+# different thing from the analysis gap the construction case was.
 # The list is EMPTY: every cell of the corpus now reaches its expected rule.
 # The shapes that used to be missing are in FIXED below, each with the
 # measurement that closed it.
@@ -513,6 +515,73 @@ FIXED = [
      "rules in each sample -- the shape this round fixed is not in them.  The "
      "NEIGHBOURING shape is still open: a lambda bound to a local variable, "
      "whose parameter type the compiler has to infer -- that is L23"),
+    (["python", "kotlin", "scala"], "c41",
+     "the tainted value is formatted into the command string",
+     "three mechanisms, one per language, because the three languages lose the "
+     "taint in three different places.  PYTHON: the side car lowers a `%` "
+     "format into a string CONCATENATION whose right operand is the TUPLE of "
+     "the format arguments, and the taint was on the tuple's ELEMENT.  The "
+     "engine looked at the two operands themselves, and both were clean, so "
+     "the result was clean.  The engine now asks a container operand for the "
+     "taint of its elements when the operand itself carries none -- and only "
+     "for a concatenation, because a comparison produces a boolean and "
+     "carrying a container's taint there would be a claim the program does "
+     "not make.  KOTLIN: the callee is `kotlin.text.format`, and the "
+     "semantics table named the JVM class name (`kotlin.text.StringsKt.format"
+     "`) that no Kotlin program calls, so the call was unknown and the taint "
+     "stopped there; the table now carries the name the front end writes.  "
+     "SCALA: a call to a Java method with variable arguments puts the trailing "
+     "arguments in a sequence, and the front end translated that sequence as "
+     "an expression, which produced nothing -- so the arguments were DROPPED "
+     "and the call reached the sink with one argument instead of two.  The "
+     "front end now unpacks the sequence into the separate arguments the Java "
+     "and Kotlin front ends already produce.  The call's arity follows: it is "
+     "the number of arguments the SOURCE passed, which is the convention the "
+     "Java front end already used for a call with variable arguments",
+     "the forty case corpus of the ten languages: python's, kotlin's and "
+     "scala's c41 went from no finding to `dfa-taint-command-injection`, and "
+     "the other three hundred and ninety-seven cells came out the same -- "
+     "cell by cell, not in total.  Two probe sets measured the shape "
+     "directly: twelve Python variants (the `%` format with one value, with "
+     "two, with a list, with a variable, and the `os.system` call) went from "
+     "silent to reported on the five that format a value, and the seven that "
+     "do not format stayed silent; the same twelve shapes in the ten "
+     "languages went from silent to reported in kotlin and scala, which are "
+     "exactly the two languages that dropped the value, while java -- which "
+     "already reported the shape -- did not move: the capability was there, "
+     "the matrix just had not measured it.  Scala's cell also gained the "
+     "denial-of-service finding the Java variant already had, because the "
+     "call now reaches the same `String.format` the Java one reaches.  One "
+     "snapshot of the old behaviour was updated with it: the front end's own "
+     "test read the arity of a call with variable arguments the old way -- "
+     "one argument, because the sequence was dropped -- and it now reads the "
+     "number of arguments the source passed.  Reverting the front end alone "
+     "turns that test red, which is what says the change is what the reading "
+     "depends on.  The "
+     "Kotlin form that takes the format string as the RECEIVER -- "
+     "`\"ls %s\".format(value)` -- is still misread: the format-string rule "
+     "reads the callee's first argument, and in that form the first argument "
+     "is the value, so the rule reports CWE-134 on the value.  The two forms "
+     "share one callee name and the catalogue cannot tell them apart; the "
+     "corpus and the pins use the static form.  The CVE samples of the last two "
+     "years are the third measurement: ten of the eighty-five samples moved.  "
+     "Nine of them are strict SUPERSETS -- nothing the old side reported is "
+     "gone.  The tenth (the tcpdf sample of CVE-2024-51058) reaches the "
+     "per-function time budget on BOTH sides, so its reading is a truncation "
+     "tail rather than a verdict; re-measured under identical conditions the "
+     "new side reads the same twice (8559 findings) and is a strict superset "
+     "of the old side (8124) -- 435 more, none lost.  The setuptools sample "
+     "of CVE-2024-6345 gained four "
+     "command injections, at the line the CVE names (`package_index.py:888`, "
+     "the `os.system(\"git clone --quiet %s %s\" % (url, filename))`) and three "
+     "more.  The python, php, TypeScript and ArkTS samples gained findings of "
+     "rules that were already there -- an unchecked array index, an integer "
+     "overflow, a header injection, a path traversal, an SSRF -- because the "
+     "taint now crosses a container.  Six languages did not move at all.  The "
+     "weakness matrix did not move either, and that is a taxonomy fact rather "
+     "than a missing finding: the CVE is filed under CWE-94 (code injection), "
+     "the command family claims CWE-78 and CWE-77, and the matrix compares "
+     "the names literally"),
 ]
 
 # The catalogue (sink-families.yaml) entries that no language can reach.
@@ -910,6 +979,40 @@ GAPLIST = [
                "原因：局部变量的类型是从 lambda 推断出来的，没有哪个上下文说出形参"
                "是什么"),
     },
+    {
+        "id": "L24",
+        "layer": "engine",
+        "where": "Java, Kotlin, Scala",
+        "en": ("two methods of the same name and the same parameters, in "
+               "different classes, share ONE analysis",
+               "a finding that was there is gone as soon as an unrelated file "
+               "declares a method of the same name, and the scan does not say "
+               "why",
+               "the Java corpus, where the cases are files of one directory: "
+               "with the new case's method named `run` the nested-field case "
+               "(c30) lost its `dfa-taint-command-injection` finding, and "
+               "naming it `runC41` gave the finding back.  The engine's own "
+               "log says the two runs differ by that one finding and by "
+               "nothing else -- the same functions, the same call sites, the "
+               "same entry points.  The TAC says why: a Java method's "
+               "signature is `run():void` and the class that declares it is "
+               "the ENCLOSING class, so the engine's per-signature tables "
+               "hold one entry for all of them and the last one registered "
+               "wins.  The corpus was 52 functions and 25 distinct "
+               "signatures; the other nine languages of the corpus spell the "
+               "name themselves and measured zero collisions"),
+        "zh": ("不同类里同名同参的两个方法共用同一份分析",
+               "只要无关文件里出现一个同名方法，原本存在的发现就会消失，而扫描"
+               "不会说明原因",
+               "Java 语料（每个用例是同一目录下的一个文件）：新用例的方法名叫 "
+               "`run` 时，嵌套字段用例（c30）的 `dfa-taint-command-injection` "
+               "发现消失；改名为 `runC41` 后发现回来。引擎自己的日志说两次运行"
+               "只差这一条发现——函数相同、调用点相同、入口相同。TAC 说明了原因："
+               "Java 方法的签名是 `run():void`，声明它的类放在 ENCLOSING class "
+               "里，于是引擎按签名建的表只留一份，后注册的那份覆盖前一份。语料"
+               "原本是 52 个函数、25 个不同签名；语料里另外九种语言自己带限定名，"
+               "实测零碰撞"),
+    },
 ]
 
 
@@ -1236,6 +1339,7 @@ WHERE_ZH = {
     "L21": "Scala",
     "L22": "PHP",
     "L23": "Kotlin",
+    "L24": "Java、Kotlin、Scala",
 }
 
 
@@ -1508,7 +1612,7 @@ EN = {
               "here was measured; the cases, the probes and the CVE samples "
               "are listed with the measurement that produced the number."),
     "how_title": "## How the measurement is made",
-    "how": ("The corpus is thirty-nine cases per language, one file per case, "
+    "how": ("The corpus is forty cases per language, one file per case, "
             "all of them in one directory: a parameter reaches a sink, a "
             "helper in another file reaches a sink, a field written by a "
             "setter reaches a sink, a tainted value is replaced by a clean "
@@ -1672,7 +1776,7 @@ EN = {
     "gaplist_open": ("Still open: %s. An entry that is not in the order "
                       "below is a gap no round has closed yet."),
     "gaplist_note": ("The sections above say what each language does with the "
-                     "thirty-nine shapes. This section is the other half of "
+                     "forty shapes. This section is the other half of "
                      "that measurement: everything the analysis could not do "
                      "at the time of the measurement, each item with the "
                      "measurement that found it and what closed it.\n\n"
@@ -1715,7 +1819,7 @@ EN = {
                          "which is where the worklist of the engine itself is."),
     "repro_title": "## Reproducing the measurement",
     "repro": ("The corpus and the bench live in `language-coverage/`: "
-              "`cases/<language>/` holds the thirty-nine cases and the "
+              "`cases/<language>/` holds the forty cases and the "
               "manifest that says which rule each case expects, "
               "`scripts/bench.py` runs the scan and prints the matrix, "
               "`scripts/make_coverage_doc.py` writes this document and its "

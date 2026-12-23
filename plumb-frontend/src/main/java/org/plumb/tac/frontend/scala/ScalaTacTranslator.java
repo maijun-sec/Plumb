@@ -2270,7 +2270,7 @@ final class ScalaTacTranslator {
       Trees.Select<Type> select, List<Trees.Tree<Type>> args, Trees.Apply<Type> apply) {
     // The elements. They arrive as the varargs sequence the compiler encodes
     // them in, and the sequence is unpacked into the elements themselves.
-    List<Trees.Tree<Type>> elements = arrayLiteralElements(args);
+    List<Trees.Tree<Type>> elements = unpackedArguments(args);
     List<TacOperand> values = new ArrayList<>();
     for (Trees.Tree<Type> element : elements) {
       TacOperand value = translateExpr(element);
@@ -2325,7 +2325,7 @@ final class ScalaTacTranslator {
    * @return the array
    */
   private TacOperand translateArrayLiteral(Trees.Apply<Type> apply, List<Trees.Tree<Type>> args) {
-    List<Trees.Tree<Type>> elements = arrayLiteralElements(args);
+    List<Trees.Tree<Type>> elements = unpackedArguments(args);
     TacType arrayType = types.map(apply.tpe());
     TacType component = TacType.UNKNOWN;
     if (arrayType != null && arrayType.kind() == TacType.Kind.ARRAY) {
@@ -2361,17 +2361,21 @@ final class ScalaTacTranslator {
   }
 
   /**
-   * The elements of an array literal.
+   * The arguments of a call, with the VARARGS sequence unpacked into the values it carries.
    *
    * <p><b>Why the last argument is unpacked.</b> The compiler encodes a varargs call as the
    * arguments that come before the varargs parameter, followed by the varargs parameter as a
    * SEQUENCE. "Array(1, 2, 3)" therefore arrives as the element 1 and the sequence [2, 3], and the
    * sequence is where the rest of the elements are.
    *
+   * <p><b>Why every call needs it.</b> The sequence is not an expression the front end can lower,
+   * so an argument that stayed a sequence was DROPPED: the call carried fewer arguments than the
+   * source passed, and the values it carried were gone.
+   *
    * @param args the call's arguments
-   * @return the elements, in order
+   * @return the values the call passes, in order
    */
-  private static List<Trees.Tree<Type>> arrayLiteralElements(List<Trees.Tree<Type>> args) {
+  private static List<Trees.Tree<Type>> unpackedArguments(List<Trees.Tree<Type>> args) {
     List<Trees.Tree<Type>> elements = new ArrayList<>();
     for (int i = 0; i < args.size(); i++) {
       Trees.Tree<Type> arg = args.get(i);
@@ -3049,7 +3053,23 @@ final class ScalaTacTranslator {
 
     // The arguments, in the order the CALLEE declares them.
     List<Trees.Tree<Type>> ordered = orderArguments(fun, args);
-    for (Trees.Tree<Type> arg : ordered) {
+    // A VARARGS parameter: the compiler encodes the values that go into it as a
+    // SEQUENCE, and the sequence is the ONE argument the parameter takes. The
+    // sequence is unpacked here, so the call carries the values the source
+    // passed -- one slot each -- and every rule that looks at a call's arguments
+    // sees them.
+    //
+    // Without this the sequence was not lowered at all: the expression could
+    // not be lowered, so the argument was DROPPED, and everything that went
+    // through it was lost with it. `String.format("%s", value)` passed only the
+    // format string, so the taint of `value` never reached the string the
+    // format built -- and a command built out of a formatted value looked
+    // clean.
+    //
+    // The Java front end passes the values of a Java varargs parameter as
+    // separate arguments, so this is the same shape under the same name.
+    List<Trees.Tree<Type>> arguments = unpackedArguments(ordered);
+    for (Trees.Tree<Type> arg : arguments) {
       Trees.Tree<Type> valueTree = arg;
       if (arg instanceof Trees.NamedArg) {
         // A named argument carries its value one level down.
@@ -3065,7 +3085,7 @@ final class ScalaTacTranslator {
     // calling convention (it is the dispatch receiver), so `a.b(x)` has arity 1.
     // The arity is what the sink patterns' trailing `(/\d+)?` group matches against,
     // so it has to be the real argument count.
-    String callee = calleeSignature(fun, ordered.size());
+    String callee = calleeSignature(fun, arguments.size());
     Symbol symbol = fun.symbol(ctx);
 
     // An INLINE method: the compiler copies its body into every call site, and the copy is
@@ -3472,11 +3492,11 @@ final class ScalaTacTranslator {
       Trees.New<Type> newTree, List<Trees.Tree<Type>> args, Trees.Tree<Type> tree) {
     List<TacOperand> operands = new ArrayList<>();
     // A Java varargs constructor arrives as a SEQUENCE of the elements, and the sequence is
-    // unpacked the way every other call unpacks it -- see arrayLiteralElements. Without the
+    // unpacked the way every other call unpacks it -- see unpackedArguments. Without the
     // unpacking the construction kept no arguments at all: `new ProcessBuilder(cmd)` became
     // `new ProcessBuilder()`, the tainted value never reached the construction, and every
     // rule that looks at a construction's arguments saw nothing.
-    for (Trees.Tree<Type> arg : arrayLiteralElements(args)) {
+    for (Trees.Tree<Type> arg : unpackedArguments(args)) {
       TacOperand value = translateExpr(arg);
       if (value != null) {
         operands.add(value);

@@ -436,6 +436,14 @@ fun make_handler(): (String) -> Unit {
     return { cmd -> Runtime.getRuntime().exec(cmd) }
 }
 """)],
+    "c41": [("C41Formatted.kt", """package cases
+
+import java.lang.ProcessBuilder
+
+fun run() {
+    ProcessBuilder(String.format("ls %s", System.getenv("CMD") ?: "")).start()
+}
+""")],
 }
 
 SCALA = {
@@ -918,6 +926,16 @@ object C39AliasSink {
 object C40ReturnedClosure {
   def make_handler(): String => java.lang.Process = {
     cmd => Runtime.getRuntime().exec(cmd)
+  }
+}
+""")],
+    "c41": [("C41Formatted.scala", """package cases
+
+import scala.sys.process._
+
+object C41Formatted {
+  def run(): Unit = {
+    ProcessBuilder(String.format("ls %s", sys.getenv("CMD"))).run()
   }
 }
 """)],

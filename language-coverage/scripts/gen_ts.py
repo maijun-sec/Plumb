@@ -374,6 +374,12 @@ export function make_handler(): (cmd: string) => void {
   };
 }
 """)],
+    "c41": [("c41_formatted", """import { exec } from "child_process";
+
+export function run(): void {
+  exec(`ls ${process.env.CMD ?? ""}`);
+}
+""")],
 }
 
 EXTENSIONS = {"ts": ".ts", "js": ".js", "arkts": ".ets"}

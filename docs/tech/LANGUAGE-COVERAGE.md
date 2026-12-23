@@ -6,7 +6,7 @@ This document measures what the analysis reaches in each language it supports: w
 
 ## How the measurement is made
 
-The corpus is thirty-nine cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
+The corpus is forty cases per language, one file per case, all of them in one directory: a parameter reaches a sink, a helper in another file reaches a sink, a field written by a setter reaches a sink, a tainted value is replaced by a clean one, a callback is passed as a value, and so on. The cases are the same in every language, so the languages are compared on the same shapes.
 
 The bench reads the scan's findings and the scan's own report of what it could not read, and it gives every case one of four verdicts: **hit** (the expected rule fired), **missed** (the file was analysed and the rule did not fire), **not applicable** (the catalogue has no rule of that family for that language), and **not analysed** (the front end could not read the file, so no verdict about the rule can be drawn). The last verdict exists because a file that was never read and a file that was read and found clean look the same in the findings.
 
@@ -20,16 +20,16 @@ The alias case (c39) is not applicable in Java: the shape is a binding that name
 
 | language | hits | missed | n/a | not analysed | cases |
 |---|---|---|---|---|---|
-| Java | 38 | 0 | 1 | 0 | 39 |
-| Kotlin | 39 | 0 | 0 | 0 | 39 |
-| Scala | 39 | 0 | 0 | 0 | 39 |
-| Python | 38 | 0 | 1 | 0 | 39 |
-| PHP | 38 | 0 | 1 | 0 | 39 |
-| TypeScript | 38 | 0 | 1 | 0 | 39 |
-| JavaScript | 38 | 0 | 1 | 0 | 39 |
-| ArkTS | 38 | 0 | 1 | 0 | 39 |
-| Go | 38 | 0 | 1 | 0 | 39 |
-| C# | 39 | 0 | 0 | 0 | 39 |
+| Java | 39 | 0 | 1 | 0 | 40 |
+| Kotlin | 40 | 0 | 0 | 0 | 40 |
+| Scala | 40 | 0 | 0 | 0 | 40 |
+| Python | 39 | 0 | 1 | 0 | 40 |
+| PHP | 39 | 0 | 1 | 0 | 40 |
+| TypeScript | 39 | 0 | 1 | 0 | 40 |
+| JavaScript | 39 | 0 | 1 | 0 | 40 |
+| ArkTS | 39 | 0 | 1 | 0 | 40 |
+| Go | 39 | 0 | 1 | 0 | 40 |
+| C# | 40 | 0 | 0 | 0 | 40 |
 
 ## Language by language
 
@@ -37,61 +37,61 @@ Each gap below was isolated with a probe that separates the cause from the sympt
 
 ### Java
 
-38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+39 of 40 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Kotlin
 
-39 of 39 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+40 of 40 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Scala
 
-39 of 39 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+40 of 40 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Python
 
-38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+39 of 40 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### PHP
 
-38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+39 of 40 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### TypeScript
 
-38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+39 of 40 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### JavaScript
 
-38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+39 of 40 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### ArkTS
 
-38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+39 of 40 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### Go
 
-38 of 39 cases hit, 0 missed, 1 not applicable, 0 not analysed.
+39 of 40 cases hit, 0 missed, 1 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
 ### C#
 
-39 of 39 cases hit, 0 missed, 0 not applicable, 0 not analysed.
+40 of 40 cases hit, 0 missed, 0 not applicable, 0 not analysed.
 
 No gap: every case of this language reached its expected rule.
 
@@ -203,6 +203,9 @@ These shapes were gaps when this measurement was first made, and they are not ga
 - **Kotlin** (c40) -- the tainted value is the parameter of a closure the program returns
   - a closure the program RETURNS was lowered into a function of its own, but two things kept the closure's own parameter from being a source.  The first was the call that stands for the closure's CREATION: it passed a null placeholder for the closure's own parameters, and the engine read the placeholder as a value it could prove clean -- so every call site of that parameter "passed something clean", the parameter was not a source, and the sink inside the closure was never reached.  The call now passes the values the closure CAPTURED and nothing else: the closure's own parameters are bound where the closure is CALLED, and a parameter nobody binds is a source.  The second was the parameter's TYPE: a lambda's parameter usually carries no type of its own, and without the type the call inside the body does not resolve, so the sink was not even NAMED.  The type now comes from the EXPECTED type of the lambda -- the function type it is returned as
   - the thirty-nine case corpus of the ten languages: kotlin's c40 went from no finding to `dfa-taint-command-injection`, and the other three hundred and eighty-nine cells came out the same.  A thirteen-variant probe set measured the shape directly: the returned closure with an inferred and with a declared parameter type both went from silent to reported, and the guards -- a closure CALLED with a literal, a closure that captures a clean value -- stayed silent.  A second probe set asked what the engine's new rule does to the calls that pass FEWER arguments than the callee declares -- a default parameter, a varargs call, an overload set, a null argument: all six came out the same on both sides.  The real-world samples did not move: the five Kotlin samples of the CVEs of the last two years read 126 findings before the change and 126 after it, with the same rules in each sample -- the shape this round fixed is not in them.  The NEIGHBOURING shape is still open: a lambda bound to a local variable, whose parameter type the compiler has to infer -- that is L23
+- **Python, Kotlin, Scala** (c41) -- the tainted value is formatted into the command string
+  - three mechanisms, one per language, because the three languages lose the taint in three different places.  PYTHON: the side car lowers a `%` format into a string CONCATENATION whose right operand is the TUPLE of the format arguments, and the taint was on the tuple's ELEMENT.  The engine looked at the two operands themselves, and both were clean, so the result was clean.  The engine now asks a container operand for the taint of its elements when the operand itself carries none -- and only for a concatenation, because a comparison produces a boolean and carrying a container's taint there would be a claim the program does not make.  KOTLIN: the callee is `kotlin.text.format`, and the semantics table named the JVM class name (`kotlin.text.StringsKt.format`) that no Kotlin program calls, so the call was unknown and the taint stopped there; the table now carries the name the front end writes.  SCALA: a call to a Java method with variable arguments puts the trailing arguments in a sequence, and the front end translated that sequence as an expression, which produced nothing -- so the arguments were DROPPED and the call reached the sink with one argument instead of two.  The front end now unpacks the sequence into the separate arguments the Java and Kotlin front ends already produce.  The call's arity follows: it is the number of arguments the SOURCE passed, which is the convention the Java front end already used for a call with variable arguments
+  - the forty case corpus of the ten languages: python's, kotlin's and scala's c41 went from no finding to `dfa-taint-command-injection`, and the other three hundred and ninety-seven cells came out the same -- cell by cell, not in total.  Two probe sets measured the shape directly: twelve Python variants (the `%` format with one value, with two, with a list, with a variable, and the `os.system` call) went from silent to reported on the five that format a value, and the seven that do not format stayed silent; the same twelve shapes in the ten languages went from silent to reported in kotlin and scala, which are exactly the two languages that dropped the value, while java -- which already reported the shape -- did not move: the capability was there, the matrix just had not measured it.  Scala's cell also gained the denial-of-service finding the Java variant already had, because the call now reaches the same `String.format` the Java one reaches.  One snapshot of the old behaviour was updated with it: the front end's own test read the arity of a call with variable arguments the old way -- one argument, because the sequence was dropped -- and it now reads the number of arguments the source passed.  Reverting the front end alone turns that test red, which is what says the change is what the reading depends on.  The Kotlin form that takes the format string as the RECEIVER -- `"ls %s".format(value)` -- is still misread: the format-string rule reads the callee's first argument, and in that form the first argument is the value, so the rule reports CWE-134 on the value.  The two forms share one callee name and the catalogue cannot tell them apart; the corpus and the pins use the static form.  The CVE samples of the last two years are the third measurement: ten of the eighty-five samples moved.  Nine of them are strict SUPERSETS -- nothing the old side reported is gone.  The tenth (the tcpdf sample of CVE-2024-51058) reaches the per-function time budget on BOTH sides, so its reading is a truncation tail rather than a verdict; re-measured under identical conditions the new side reads the same twice (8559 findings) and is a strict superset of the old side (8124) -- 435 more, none lost.  The setuptools sample of CVE-2024-6345 gained four command injections, at the line the CVE names (`package_index.py:888`, the `os.system("git clone --quiet %s %s" % (url, filename))`) and three more.  The python, php, TypeScript and ArkTS samples gained findings of rules that were already there -- an unchecked array index, an integer overflow, a header injection, a path traversal, an SSRF -- because the taint now crosses a container.  Six languages did not move at all.  The weakness matrix did not move either, and that is a taxonomy fact rather than a missing finding: the CVE is filed under CWE-94 (code injection), the command family claims CWE-78 and CWE-77, and the matrix compares the names literally
 
 ## Real-world samples
 
@@ -216,12 +219,12 @@ So a row of that table is read as three things and never as one number: the find
 
 | language | CVE | files | data-flow findings | rules |
 |---|---|---|---|---|
-| ArkTS | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| ArkTS | CVE-2024-46982 | 1 | 375 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | ArkTS | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | ArkTS | CVE-2025-13437 | 1 | 28 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | ArkTS | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| ArkTS | CVE-2025-49223 | 2 | 116 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| ArkTS | CVE-2025-49223 | 2 | 118 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | ArkTS | CVE-2025-54387 | 1 | 6 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-path-traversal |
 | ArkTS | CVE-2025-66456 | 1 | 97 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | ArkTS | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
@@ -267,9 +270,9 @@ So a row of that table is read as three things and never as one number: the find
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8466 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51058 | 1 | 8548 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8355 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-56519 | 1 | 8633 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
@@ -277,14 +280,14 @@ So a row of that table is read as three things and never as one number: the find
 | PHP | CVE-2026-108082 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2024-34064 | 1 | 101 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Python | CVE-2024-34069 | 2 | 63 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| Python | CVE-2024-42005 | 1 | 478 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| Python | CVE-2024-42005 | 1 | 479 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | Python | CVE-2024-45230 | 1 | 52 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-assignment-in-conditional |
-| Python | CVE-2024-47081 | 1 | 109 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
+| Python | CVE-2024-47081 | 1 | 110 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2024-49766 | 1 | 12 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | Python | CVE-2024-56326 | 1 | 17 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
-| Python | CVE-2024-6345 | 1 | 148 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| Python | CVE-2024-6345 | 1 | 152 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2024-8309 | 2 | 31 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| Python | CVE-2025-53643 | 2 | 188 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
+| Python | CVE-2025-53643 | 2 | 196 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2025-54121 | 1 | 60 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2025-8869 | 1 | 53 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | Scala | CVE-2025-66518 | 1 | 29 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-injection |
@@ -292,12 +295,12 @@ So a row of that table is read as three things and never as one number: the find
 | Scala | CVE-2026-46682 | 1 | 9 | dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | Scala | CVE-2026-52680 | 1 | 32 | dfa-taint-null-deref-from-return, dfa-taint-path-traversal, dfa-taint-uncontrolled-recursion |
 | Scala | CVE-2026-62391 | 2 | 99 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-null-dereference |
-| TypeScript | CVE-2024-46982 | 1 | 373 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
+| TypeScript | CVE-2024-46982 | 1 | 375 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | TypeScript | CVE-2024-50336 | 1 | 8 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2024-56198 | 1 | 16 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | TypeScript | CVE-2025-13437 | 1 | 27 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-data-leak |
 | TypeScript | CVE-2025-29927 | 2 | 75 | dfa-taint-assignment-in-conditional, dfa-taint-header-injection, dfa-taint-null-deref-from-return |
-| TypeScript | CVE-2025-49223 | 2 | 116 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
+| TypeScript | CVE-2025-49223 | 2 | 118 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-54387 | 1 | 6 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-path-traversal |
 | TypeScript | CVE-2025-66456 | 1 | 104 | dfa-boundary-array-out-of-bounds, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | TypeScript | CVE-2025-69874 | 1 | 5 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-resource-exhaustion |
@@ -447,13 +450,13 @@ Of the 85 samples, 40 name a weakness class. Of those, 20 reported it and 20 did
   - The engine read that file and reported 101 finding(s) of other classes: dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
 - **Python** CVE-2024-47081 -- CWE-522
   - Requests vulnerable to .netrc credentials leak via malicious URLs
-  - The engine read that file and reported 109 finding(s) of other classes: dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw
+  - The engine read that file and reported 110 finding(s) of other classes: dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw
 - **Python** CVE-2024-49766 -- CWE-22
   - Werkzeug safe_join not safe on Windows
   - The engine read that file and reported 12 finding(s) of other classes: dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
 - **Python** CVE-2024-6345 -- CWE-94
   - setuptools vulnerable to Command Injection via package URL
-  - The engine read that file and reported 148 finding(s) of other classes: dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw
+  - The engine read that file and reported 152 finding(s) of other classes: dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw
 - **Python** CVE-2024-8309 -- CWE-74, CWE-89
   - Langchain SQL Injection vulnerability
   - The engine read that file and reported 31 finding(s) of other classes: dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
@@ -478,11 +481,11 @@ These are not gaps in the analysis but limits of what the corpus can express in 
 
 ## The gap list, and what closed each one
 
-The sections above say what each language does with the thirty-nine shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
+The sections above say what each language does with the forty shapes. This section is the other half of that measurement: everything the analysis could not do at the time of the measurement, each item with the measurement that found it and what closed it.
 
 Three kinds are kept apart on purpose. An **analysis gap** is a shape the analysis reads and still reports nothing for. A **catalogue gap** is a defect class the catalogue has no rule for in that language, so the rule cannot fire however well the file is read. A **corpus gap** is a hole in what was measured: the sample or the case does not express the shape, and closing it changes the numbers rather than the engine. The worst of the three is a file the front end could not read at all, because that file contributes nothing and looks clean.
 
-Still open: L21, L23. An entry that is not in the order below is a gap no round has closed yet.
+Still open: L21, L23, L24. An entry that is not in the order below is a gap no round has closed yet.
 
 ### The list
 
@@ -511,6 +514,7 @@ Still open: L21, L23. An entry that is not in the order below is a gap no round 
 | **L21** | front end | Scala | two lambdas with the same erased signature in one project | the later one took the earlier one's place, and the earlier file lost the finding its sink had produced | the corpus found it: adding the c40 case -- a second lambda whose type is `String => Unit` -- made the c21 case's command-injection finding disappear.  The same file with the type `String => java.io.File` left c21 alone, so the type is what decides it, and the case now declares the type the sink really has |
 | **L22** | front end | PHP | two closures of the same shape in two files took each other's place | the earlier file lost the finding its sink had produced, and nothing said that the file was clean rather than empty | the corpus found it: adding the c40 case -- a closure the program RETURNS -- made the c21 case's command-injection finding disappear.  A probe set measured what decides it: two files with one closure each, and the FIRST file went silent while the second reported.  It is not the anonymity -- binding the closure to a variable changes nothing -- and not the variable's name: two closures bound to variables with different names collide the same way.  What decides it is the signature, and the signature did not carry the file |
 | **L23** | front end | Kotlin | a lambda bound to a LOCAL VARIABLE has no type for its own parameters | the parameter's type is unknown, so the call that takes it does not resolve, the sink inside the body is not even named, and the callback reports nothing at all | the thirteen-variant probe set: the same lambda with its parameter's type spelled out is reported, and the one that leaves the type to the compiler is silent.  The EXPECTED type cannot help here, and that is what makes it a different shape: a local variable's type is inferred FROM the lambda, so no context says what the parameter is |
+| **L24** | engine | Java, Kotlin, Scala | two methods of the same name and the same parameters, in different classes, share ONE analysis | a finding that was there is gone as soon as an unrelated file declares a method of the same name, and the scan does not say why | the Java corpus, where the cases are files of one directory: with the new case's method named `run` the nested-field case (c30) lost its `dfa-taint-command-injection` finding, and naming it `runC41` gave the finding back.  The engine's own log says the two runs differ by that one finding and by nothing else -- the same functions, the same call sites, the same entry points.  The TAC says why: a Java method's signature is `run():void` and the class that declares it is the ENCLOSING class, so the engine's per-signature tables hold one entry for all of them and the last one registered wins.  The corpus was 52 functions and 25 distinct signatures; the other nine languages of the corpus spell the name themselves and measured zero collisions |
 
 ### The order they were closed in
 
@@ -610,4 +614,4 @@ It does not claim that closing a gap was cheap. The cost column says what was lo
 
 ## Reproducing the measurement
 
-The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the thirty-nine cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.
+The corpus and the bench live in `language-coverage/`: `cases/<language>/` holds the forty cases and the manifest that says which rule each case expects, `scripts/bench.py` runs the scan and prints the matrix, `scripts/make_coverage_doc.py` writes this document and its Chinese counterpart from the measured data, and `scripts/make_cve_manifest.py` writes the manifest of the real-world samples. The manifest's CWE and summary come from OSV's own records; the fix commit comes from the upstream repository's history, and is the commit that carries the fix for the sampled file.
