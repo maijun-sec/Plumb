@@ -5753,6 +5753,16 @@ public abstract class TaintedCheckerBase implements DfaChecker {
    * @param recvName the resolved receiver name
    * @param ctx the analysis context
    */
+  /**
+   * The identity of {@code fn}: the key the points-to solver files its per-function state under.
+   *
+   * <p>The bare signature does not name a method on its own -- two classes may declare a method
+   * with the same name and the same parameters -- so the declaring class is part of the key.
+   */
+  private static String identityOf(TacFunction fn) {
+    return org.plumb.dfa.points.PointsToSolver.identityOf(fn);
+  }
+
   private void recordCleanFieldWrite(
       TacInstruction ins,
       TacFunction fn,
@@ -5766,7 +5776,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null) return;
     List<org.plumb.tac.ir.TacAccessPath> paths;
     try {
-      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, ins.fieldName, fn, ins);
+      paths = AccessPathBuilder.fieldPaths(solver, identityOf(fn), recv, ins.fieldName, fn, ins);
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return;
@@ -5813,7 +5823,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null || recv == null || fn == null) return;
     List<org.plumb.tac.ir.TacAccessPath> paths;
     try {
-      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, fieldName, fn, null);
+      paths = AccessPathBuilder.fieldPaths(solver, identityOf(fn), recv, fieldName, fn, null);
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return;
@@ -5984,7 +5994,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null) return;
     List<org.plumb.tac.ir.TacAccessPath> paths;
     try {
-      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, ins.fieldName, fn, ins);
+      paths = AccessPathBuilder.fieldPaths(solver, identityOf(fn), recv, ins.fieldName, fn, ins);
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return;
@@ -6016,7 +6026,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     org.plumb.dfa.points.PointsToSolver solver = ctx.pointsToSolver();
     if (solver == null) return false;
     try {
-      return !solver.pointsToAcrossContexts(fn.signature(), recv).isEmpty();
+      return !solver.pointsToAcrossContexts(identityOf(fn), recv).isEmpty();
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return false;
@@ -6040,7 +6050,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null) return null;
     List<org.plumb.tac.ir.TacAccessPath> paths;
     try {
-      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), recv, ins.fieldName, fn, ins);
+      paths = AccessPathBuilder.fieldPaths(solver, identityOf(fn), recv, ins.fieldName, fn, ins);
     } catch (RuntimeException e) {
       return null;
     }
@@ -6695,7 +6705,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     org.plumb.dfa.points.PointsToSolver solver = ctx.pointsToSolver();
     if (solver == null) return false;
     try {
-      return !solver.pointsToAcrossContexts(fn.signature(), recv).isEmpty();
+      return !solver.pointsToAcrossContexts(identityOf(fn), recv).isEmpty();
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return false;
@@ -6841,7 +6851,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     org.plumb.dfa.points.PointsToSolver solver = ctx == null ? null : ctx.pointsToSolver();
     if (solver == null) return List.of();
     try {
-      return AccessPathBuilder.mapPaths(solver, fn.signature(), recv, selector);
+      return AccessPathBuilder.mapPaths(solver, identityOf(fn), recv, selector);
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return List.of();
@@ -8451,7 +8461,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     }
     if (objects.isEmpty()) return;
     try {
-      solver.addPointsTo(fn.signature(), dest, objects);
+      solver.addPointsTo(identityOf(fn), dest, objects);
     } catch (RuntimeException e) {
       // A points-to update that fails costs the refinement, not the analysis.
     }
@@ -9051,7 +9061,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null) return Set.of();
     try {
       Set<org.plumb.dfa.points.AbstractObject.Obj> objects =
-          solver.pointsToAcrossContexts(fn.signature(), recv);
+          solver.pointsToAcrossContexts(identityOf(fn), recv);
       if (objects.isEmpty()) return Set.of();
       Set<String> out = new LinkedHashSet<>();
       for (org.plumb.dfa.points.AbstractObject.Obj object : objects) {
@@ -10168,7 +10178,7 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     if (solver == null) return;
     List<org.plumb.tac.ir.TacAccessPath> paths;
     try {
-      paths = AccessPathBuilder.fieldPaths(solver, fn.signature(), arg, fop.fieldName(), fn, ins);
+      paths = AccessPathBuilder.fieldPaths(solver, identityOf(fn), arg, fop.fieldName(), fn, ins);
     } catch (RuntimeException e) {
       return;
     }

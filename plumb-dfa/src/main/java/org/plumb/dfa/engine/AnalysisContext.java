@@ -235,7 +235,7 @@ public final class AnalysisContext {
   }
 
   /**
-   * Every local of {@code signature} that may be the same <em>object or reference</em> as {@code
+   * Every local of {@code fn} that may be the same <em>object or reference</em> as {@code
    * receiver}, combining both analyses.
    *
    * <p>Union of {@link #aliasesOf} (points-to: reaches through fields and containers, conservative)
@@ -246,14 +246,15 @@ public final class AnalysisContext {
    * <p>An empty result means "no alias information", not "no aliases".
    */
   public java.util.Set<org.plumb.tac.ir.TacOperand.TacVar> aliasClassOf(
-      String signature, org.plumb.tac.ir.TacOperand.TacVar receiver) {
+      org.plumb.tac.ir.TacFunction fn, org.plumb.tac.ir.TacOperand.TacVar receiver) {
     java.util.Set<org.plumb.tac.ir.TacOperand.TacVar> out = new java.util.LinkedHashSet<>();
-    if (signature == null || receiver == null) return out;
+    if (fn == null || receiver == null) return out;
+    String identity = org.plumb.dfa.points.PointsToSolver.identityOf(fn);
     org.plumb.dfa.points.CopyEquivalence eq = this.copyEquivalence;
     if (eq != null) {
-      out.addAll(eq.classOf(signature, receiver));
+      out.addAll(eq.classOf(identity, receiver));
     }
-    out.addAll(aliasesOf(signature, receiver));
+    out.addAll(aliasesOf(fn, receiver));
     return out;
   }
 
@@ -744,36 +745,41 @@ public final class AnalysisContext {
   }
 
   /**
-   * Convenience: may these two locals of {@code signature} be the same object?
+   * Convenience: may these two locals of {@code fn} be the same object?
    *
    * <p>Returns {@code false} when no alias map is installed or when either reference is unknown --
    * "unknown" must never be reported as "aliases", or every checker that consults this inverts its
    * own precision.
    */
   public boolean mayAlias(
-      String signature,
+      org.plumb.tac.ir.TacFunction fn,
       org.plumb.tac.ir.TacOperand.TacVar a,
       org.plumb.tac.ir.TacOperand.TacVar b) {
     org.plumb.dfa.points.PointsToSolver s = this.pointsToSolver;
-    return s != null && s.mayAlias(signature, a, b);
+    return s != null
+        && fn != null
+        && s.mayAlias(org.plumb.dfa.points.PointsToSolver.identityOf(fn), a, b);
   }
 
   /**
-   * every local of {@code signature} that may be the same object as {@code receiver}.
+   * every local of {@code fn} that may be the same object as {@code receiver}.
    *
    * <p>Returns an <em>empty</em> set when no alias map is installed or the receiver is unknown.
    * That empty set means "no alias information", not "no aliases" — a checker must fall back to its
    * behaviour without alias data rather than conclude the reference is provably unshared.
    */
   public java.util.Set<org.plumb.tac.ir.TacOperand.TacVar> aliasesOf(
-      String signature, org.plumb.tac.ir.TacOperand.TacVar receiver) {
+      org.plumb.tac.ir.TacFunction fn, org.plumb.tac.ir.TacOperand.TacVar receiver) {
     org.plumb.dfa.points.PointsToSolver s = this.pointsToSolver;
-    if (s == null || receiver == null) return java.util.Set.of();
-    return s.aliasesOf(signature, receiver, org.plumb.dfa.points.AbstractObject.Context.empty());
+    if (s == null || fn == null || receiver == null) return java.util.Set.of();
+    return s.aliasesOf(
+        org.plumb.dfa.points.PointsToSolver.identityOf(fn),
+        receiver,
+        org.plumb.dfa.points.AbstractObject.Context.empty());
   }
 
   /**
-   * the abstract objects a local of {@code signature} may point at.
+   * the abstract objects a local of {@code fn} may point at.
    *
    * <p>Added because a consumer that transfers a guard along aliases needs more than "may these two
    * be the same object": it has to know whether the guarded name's fact set <em>covers</em> the
@@ -785,10 +791,13 @@ public final class AnalysisContext {
    * means "no information" rather than "points to nothing".
    */
   public java.util.Set<org.plumb.dfa.points.AbstractObject.Obj> pointsTo(
-      String signature, org.plumb.tac.ir.TacOperand.TacVar v) {
+      org.plumb.tac.ir.TacFunction fn, org.plumb.tac.ir.TacOperand.TacVar v) {
     org.plumb.dfa.points.PointsToSolver s = this.pointsToSolver;
-    if (s == null || v == null) return java.util.Set.of();
-    return s.pointsTo(signature, v, org.plumb.dfa.points.AbstractObject.Context.empty());
+    if (s == null || fn == null || v == null) return java.util.Set.of();
+    return s.pointsTo(
+        org.plumb.dfa.points.PointsToSolver.identityOf(fn),
+        v,
+        org.plumb.dfa.points.AbstractObject.Context.empty());
   }
 
   /**
@@ -799,10 +808,14 @@ public final class AnalysisContext {
    * this answers false. Only the engine's own guard tracker and the points-to solver's explicit
    * null facts together make a reference provably safe.
    */
-  public boolean mayBeNull(String signature, org.plumb.tac.ir.TacOperand.TacVar v) {
+  public boolean mayBeNull(org.plumb.tac.ir.TacFunction fn, org.plumb.tac.ir.TacOperand.TacVar v) {
     org.plumb.dfa.points.PointsToSolver s = this.pointsToSolver;
     return s != null
-        && s.mayBeNull(signature, v, org.plumb.dfa.points.AbstractObject.Context.empty());
+        && fn != null
+        && s.mayBeNull(
+            org.plumb.dfa.points.PointsToSolver.identityOf(fn),
+            v,
+            org.plumb.dfa.points.AbstractObject.Context.empty());
   }
 
   /**

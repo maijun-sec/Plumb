@@ -119,12 +119,16 @@ class R1108AliasNullGuardTest {
     java.util.Set<TacOperand.TacVar> out =
         new java.util.LinkedHashSet<>(
             solver.aliasesOf(
-                fn.signature(), a, org.plumb.dfa.points.AbstractObject.Context.empty()));
+                org.plumb.dfa.points.PointsToSolver.identityOf(fn),
+                a,
+                org.plumb.dfa.points.AbstractObject.Context.empty()));
     // Copy equivalence: `b = a` makes the two names the same reference regardless of whether
     // either has a points-to set. A parameter has none by construction (nobody calls the entry
     // method), so the points-to-only answer is empty and the alias question would be unanswerable
     // for exactly the commonest case: a guarded parameter.
-    out.addAll(org.plumb.dfa.points.CopyEquivalence.of(p.functions()).classOf(fn.signature(), a));
+    out.addAll(
+        org.plumb.dfa.points.CopyEquivalence.of(p.functions())
+            .classOf(org.plumb.dfa.points.PointsToSolver.identityOf(fn), a));
     return out;
   }
 

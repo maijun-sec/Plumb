@@ -32,23 +32,21 @@ SCALA_IDS = ["run", "read", "maybe", "first", "second", "go",
 # type, and every type has its own name.
 CSHARP_IDS = ["Holder", "Box", "Base", "Child", "IRunner", "Shell"]
 
-# The Java front end records a method's SIGNATURE without the class that
-# declares it -- the class is the enclosing class, and the signature is
-# "name(params):ret" -- so two classes that declare the same method name and
-# the same parameters are ONE entry in the engine's per-signature tables.
+# The Java cases do NOT need renaming.  A Java method's signature does not
+# name the class that declares it -- the class is the ENCLOSING class --
+# and the engine used to file its per-function state under that signature,
+# so two classes that declared the same method name were one entry and one
+# case's reading depended on which other case was registered last.
 #
 # [measured] The Java corpus had 52 functions and 25 distinct signatures: 17
 # functions shared "run():void", 9 shared "run(String):void", and the pairs
 # "maybe():String", "setCmd(String):void" and "read():String" collided too.
 # The cost was a MISSING finding: with one more "run" in the directory, the
-# nested-field case (c30) lost its command-injection finding, because the
-# engine's per-signature state was shared with the function that had been
-# registered last.
+# nested-field case (c30) lost its command-injection finding.
 #
-# The method names therefore carry the case id, like the other languages.
-JAVA_IDS = ["run", "read", "maybe", "setCmd", "getCmd", "store", "handle",
-            "first", "second", "go", "makeHandler"]
-
+# The engine files that state under the declaring class and the signature
+# together now, and every Java case's class carries the case id, so the
+# cases no longer have to be renamed apart.
 
 def rename(source, suffix, identifiers, keep=()):
     """Give every top-level name of a case the case's own suffix.

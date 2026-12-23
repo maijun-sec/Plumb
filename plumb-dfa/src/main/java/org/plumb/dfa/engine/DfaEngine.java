@@ -3360,7 +3360,7 @@ public final class DfaEngine {
     if (solver == null) return summary;
     java.util.Set<org.plumb.dfa.points.AbstractObject.Obj> objects;
     try {
-      objects = solver.returnObjectsOf(fn.signature());
+      objects = solver.returnObjectsOf(org.plumb.dfa.points.PointsToSolver.identityOf(fn));
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return summary;

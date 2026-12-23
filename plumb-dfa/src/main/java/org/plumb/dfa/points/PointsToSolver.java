@@ -199,17 +199,34 @@ public final class PointsToSolver {
   /** (method, context) pairs already seeded with their allocations, so seeding happens once. */
   private final Set<ContextKey> seededContexts = new LinkedHashSet<>();
 
-  /** Method signature -> the contexts in which it has been (or must be) analysed. */
+  /** Function identity -> the contexts in which it has been (or must be) analysed. */
   private final Map<String, Set<Context>> methodContexts = new LinkedHashMap<>();
 
   /**
    * Every function seen, so the solver can iterate to a fixpoint without re-walking the program.
+   *
+   * <p><b>Keyed by the function's IDENTITY, not by its signature.</b> A JVM method's signature does
+   * not name the class that declares it -- the class is the ENCLOSING class -- so two classes that
+   * declare {@code run():void} are ONE entry in a table keyed by the signature, and the one that
+   * was registered last wins. The facts of the other method then became unreachable: the solver
+   * looked up the function, found the WRONG one, and asked it for the variables of the caller -- so
+   * the caller's own locals had no facts, and a field path through them did not resolve.
    */
   private final Map<String, TacFunction> functions = new LinkedHashMap<>();
 
   /**
-   * {@code name/arity -> declared signature}, so a CALL's {@code make/0} resolves to the function
-   * declared as {@code make():Object}. Built during {@link #solve}.
+   * The bare signature -> the function's identity, for the signatures exactly ONE function carries.
+   *
+   * <p>This is the FALLBACK for a caller that asks by the bare signature. Such a caller cannot say
+   * which of two same-named methods it means, so when two methods share the signature there is no
+   * honest answer and the lookup finds nothing. Silence is recoverable; another method's facts are
+   * not.
+   */
+  private final Map<String, String> identityBySignature = new LinkedHashMap<>();
+
+  /**
+   * {@code name/arity -> the function's identity}, so a CALL's {@code make/0} resolves to the
+   * function declared as {@code make():Object}. Built during {@link #solve}.
    */
   private final Map<String, String> byNameArity = new LinkedHashMap<>();
 
@@ -236,7 +253,7 @@ public final class PointsToSolver {
   private final Map<String, String> byQualifiedArity = new LinkedHashMap<>();
 
   /**
-   * The receiver variable of a function, by signature.
+   * The receiver variable of a function, by identity.
    *
    * <p>The receiver is a LOCAL in some languages and a PARAMETER in others: TypeScript's and Java's
    * {@code this} is a local, while Python's {@code self} is the first parameter. Which one it is
@@ -248,7 +265,7 @@ public final class PointsToSolver {
   private final Policy policy;
 
   /** Parameters of a method, indexed positionally; the argument constraints target these. */
-  private final Map<String, List<TacOperand.TacVar>> paramsBySignature = new LinkedHashMap<>();
+  private final Map<String, List<TacOperand.TacVar>> paramsByFunction = new LinkedHashMap<>();
 
   /** Sites known to allocate a resource, for consumers that care about that specifically. */
   private final Set<String> resourceAllocSites = new LinkedHashSet<>();
@@ -264,17 +281,56 @@ public final class PointsToSolver {
     return policy;
   }
 
-  /** A variable identity, optionally qualified by the context it was declared in. */
-  public record VarKey(String signature, String varName, Context context) {}
+  /**
+   * A variable identity, optionally qualified by the context it was declared in.
+   *
+   * <p>The first component is the FUNCTION's IDENTITY (see {@link #identityOf}), not its signature:
+   * two classes that declare a method of the same name hold DIFFERENT variables, and a table that
+   * merged them merged two methods' facts into one.
+   */
+  public record VarKey(String function, String varName, Context context) {}
 
   /**
    * A method analysed under one specific context.
    *
    * <p>Needed as a map key for the return flow: two invocations of the same method under 1-CFA have
-   * the same signature and different contexts, so the signature alone cannot address a return
-   * value.
+   * the same identity and different contexts, so the identity alone cannot address a return value.
    */
-  private record ContextKey(String signature, Context context) {}
+  private record ContextKey(String function, Context context) {}
+
+  /**
+   * A function's IDENTITY: the class that declares it and its signature.
+   *
+   * <p><b>Why the signature is not an identity.</b> A JVM method's signature does not name the
+   * class that declares it -- the class is the ENCLOSING class -- so two classes that declare
+   * {@code run():void} are ONE entry in a table keyed by the signature. The engine's per-function
+   * tables are keyed by this instead, so the two methods keep their own facts.
+   *
+   * <p>The spelling is the merged program's own ({@code TacProgram.mergedKey}), so the per-file
+   * view and the merged view address the same function the same way. One shape, one name.
+   *
+   * @param fn the function
+   * @return the identity
+   */
+  public static String identityOf(TacFunction fn) {
+    return org.plumb.tac.ir.TacProgram.mergedKey(fn);
+  }
+
+  /**
+   * The function a key names, when the key names one.
+   *
+   * <p>A key is either the function's identity or its bare signature. The identity always names one
+   * function. The bare signature names one function only when exactly one function carries it, and
+   * the fallback table says so.
+   *
+   * @param key the key
+   * @return the identity, or null when the key names no function
+   */
+  private String resolveKey(String key) {
+    if (key == null || key.isEmpty()) return null;
+    if (functions.containsKey(key)) return key;
+    return identityBySignature.get(key);
+  }
 
   // ── entry point ───────────────────────────────────────────────────────
 
@@ -287,20 +343,30 @@ public final class PointsToSolver {
    * enumerated up front.
    */
   public void solve(Collection<TacFunction> program) {
+    // The bare signature -> the identity, and the number of functions that carry it. A signature
+    // two functions carry has no honest single answer, so it is left out of the fallback table.
+    Map<String, String> identityBySignature = new LinkedHashMap<>();
+    Map<String, Integer> signatureClaims = new LinkedHashMap<>();
     for (TacFunction fn : program) {
       if (fn == null) continue;
-      functions.put(fn.signature(), fn);
-      paramsBySignature.put(fn.signature(), List.copyOf(fn.params()));
-      methodContexts
-          .computeIfAbsent(fn.signature(), k -> new LinkedHashSet<>())
-          .add(Context.empty());
+      String signature = fn.signature();
+      if (signature == null || signature.isEmpty()) continue;
+      identityBySignature.put(signature, identityOf(fn));
+      signatureClaims.merge(signature, 1, Integer::sum);
+    }
+    for (TacFunction fn : program) {
+      if (fn == null) continue;
+      String identity = identityOf(fn);
+      functions.put(identity, fn);
+      paramsByFunction.put(identity, List.copyOf(fn.params()));
+      methodContexts.computeIfAbsent(identity, k -> new LinkedHashSet<>()).add(Context.empty());
       String name = fn.name();
       if (name != null && !name.isEmpty()) {
         int params = fn.params().size();
         String key = name + "/" + params;
         // Prefer the first declaration so overloads resolve deterministically; the
         // callgraph, not the points-to solver, is where overload selection belongs.
-        byNameArity.putIfAbsent(key, fn.signature());
+        byNameArity.putIfAbsent(key, identity);
       }
       // The same function under the names a CALL SITE spells it with, and under the arity the
       // call passes -- which is the number of USER arguments, not the number of declared
@@ -311,13 +377,20 @@ public final class PointsToSolver {
       // receiver's objects.
       TacOperand.TacVar receiver = receiverVarOf(fn);
       if (receiver != null) {
-        receiverVars.put(fn.signature(), receiver);
+        receiverVars.put(identity, receiver);
       }
     }
+    // The fallback table: a bare signature that exactly one function carries.
+    signatureClaims.forEach(
+        (signature, claims) -> {
+          if (claims == 1) {
+            this.identityBySignature.put(signature, identityBySignature.get(signature));
+          }
+        });
     // Seed every method's trivial context. Contexts discovered later are seeded by ensureContext
     // at the moment the call edge that reveals them is followed.
-    for (String sig : new ArrayList<>(functions.keySet())) {
-      ensureContext(sig, Context.empty());
+    for (String identity : new ArrayList<>(functions.keySet())) {
+      ensureContext(identity, Context.empty());
     }
     drain();
   }
@@ -349,19 +422,19 @@ public final class PointsToSolver {
   }
 
   /** One propagation pass over one method in one context. Returns true when anything grew. */
-  private boolean propagate(String signature, Context ctx) {
-    TacFunction fn = functions.get(signature);
+  private boolean propagate(String function, Context ctx) {
+    TacFunction fn = functions.get(function);
     if (fn == null) return false;
     boolean changed = false;
     int i = 0;
     for (TacInstruction ins : fn.instructions()) {
-      changed |= step(signature, ctx, ins, i);
+      changed |= step(function, ctx, ins, i);
       i++;
     }
     return changed;
   }
 
-  private boolean step(String signature, Context ctx, TacInstruction ins, int index) {
+  private boolean step(String function, Context ctx, TacInstruction ins, int index) {
     switch (ins.kind) {
       case MOVE -> {
         if (!(ins.dest instanceof TacOperand.TacVar d)) return false;
@@ -369,15 +442,15 @@ public final class PointsToSolver {
         // plain TacVar copy would miss `b = null`, which is the single most common way a reference
         // becomes null in the corpus.
         if (ins.lhs1 instanceof TacOperand.Const c && c.kind() == TacOperand.Const.Kind.NULL) {
-          return nullVars.add(key(signature, d, ctx));
+          return nullVars.add(key(function, d, ctx));
         }
         if (ins.lhs1 instanceof TacOperand.TacVar s) {
-          boolean ch = add(key(signature, d, ctx), points(signature, s, ctx));
+          boolean ch = add(key(function, d, ctx), points(function, s, ctx));
           // Copy the null direction alongside the object direction. This is NOT a may-analysis
           // "remove on reassignment": a name is never proven non-null here, so the copied fact
           // stays a may-fact about the alias, exactly like the object sets.
-          if (nullVars.contains(key(signature, s, ctx))) {
-            ch |= nullVars.add(key(signature, d, ctx));
+          if (nullVars.contains(key(function, s, ctx))) {
+            ch |= nullVars.add(key(function, d, ctx));
           }
           return ch;
         }
@@ -394,7 +467,7 @@ public final class PointsToSolver {
         // constructor that filled it had no object to fill, and the taint that went
         // into `o.inner.v` stopped there.
         if (!(ins.dest instanceof TacOperand.TacVar d)) return false;
-        Set<Obj> allocated = points(signature, d, ctx);
+        Set<Obj> allocated = points(function, d, ctx);
         if (allocated.isEmpty()) return false;
         String ctor = constructorFunction(ins);
         if (ctor == null) return false;
@@ -409,7 +482,7 @@ public final class PointsToSolver {
         // So the binding is made only where it cannot invent that: an initialiser
         // with no arguments of its own writes only what the class knows.
         if (userArityOf(functions.get(ctor)) > 0) return false;
-        Context ctorCtx = constructionContext(signature, ctx, index, allocated);
+        Context ctorCtx = constructionContext(function, ctx, index, allocated);
         ensureContext(ctor, ctorCtx);
         return add(new VarKey(ctor, receiver.name(), qual(ctorCtx)), allocated);
       }
@@ -418,14 +491,14 @@ public final class PointsToSolver {
         boolean ch = false;
         boolean storeNull =
             ins.dest instanceof TacOperand.Const c && c.kind() == TacOperand.Const.Kind.NULL;
-        for (Obj o : points(signature, recv, ctx)) {
+        for (Obj o : points(function, recv, ctx)) {
           AbstractField slot = new AbstractField(o, fieldNameOf(ins));
           if (storeNull) {
             // record the NULL direction, not just the object direction. This is the fact
             // that lets a consumer tell "assigned null" apart from "never assigned".
             ch |= nullFields.add(slot);
           } else {
-            ch |= addField(slot, points(signature, asVar(ins.dest), ctx));
+            ch |= addField(slot, points(function, asVar(ins.dest), ctx));
           }
         }
         return ch;
@@ -434,14 +507,14 @@ public final class PointsToSolver {
         if (!(ins.dest instanceof TacOperand.TacVar d)) return false;
         if (!(ins.lhs1 instanceof TacOperand.TacVar recv)) return false;
         boolean ch = false;
-        for (Obj o : points(signature, recv, ctx)) {
+        for (Obj o : points(function, recv, ctx)) {
           AbstractField slot = new AbstractField(o, fieldNameOf(ins));
-          ch |= add(key(signature, d, ctx), fieldObjects(slot));
+          ch |= add(key(function, d, ctx), fieldObjects(slot));
           // A load of a slot that may hold null makes the destination nullable. The ANY analogue
           // is intentionally absent: unlike an unknown array index, an unknown FIELD is not
           // modelled here, so this does not over-approximate across unrelated fields.
           if (nullFields.contains(slot)) {
-            ch |= nullVars.add(key(signature, d, ctx));
+            ch |= nullVars.add(key(function, d, ctx));
           }
         }
         return ch;
@@ -457,7 +530,7 @@ public final class PointsToSolver {
                 && c.kind() == TacOperand.Const.Kind.NULL;
         if (value == null && !storeNull) return false;
         boolean ch = false;
-        for (Obj o : points(signature, arr, ctx)) {
+        for (Obj o : points(function, arr, ctx)) {
           // A subscript whose key is a STRING names an ENTRY of a keyed namespace, and an
           // entry's identity is the pair (object, key). A subscript whose key is an
           // INTEGER names a POSITION, and a position's identity is (object, index).
@@ -470,12 +543,11 @@ public final class PointsToSolver {
             ch |=
                 storeNull
                     ? nullContainerCells.add(cell)
-                    : addContainer(cell, points(signature, value, ctx));
+                    : addContainer(cell, points(function, value, ctx));
             continue;
           }
           AbstractArrayIndex cell = AbstractArrayIndex.of(o, literalIndex(ins));
-          ch |=
-              storeNull ? nullArrayCells.add(cell) : addArray(cell, points(signature, value, ctx));
+          ch |= storeNull ? nullArrayCells.add(cell) : addArray(cell, points(function, value, ctx));
         }
         return ch;
       }
@@ -483,34 +555,32 @@ public final class PointsToSolver {
         if (!(ins.dest instanceof TacOperand.TacVar d)) return false;
         if (!(ins.lhs1 instanceof TacOperand.TacVar arr)) return false;
         boolean ch = false;
-        for (Obj o : points(signature, arr, ctx)) {
+        for (Obj o : points(function, arr, ctx)) {
           if (isStringKey(ins)) {
             // The same split as the write side: a string key names an entry, and the
             // entry is read together with the container's catch-all cell -- a write
             // through a key the analysis could not resolve may have landed in it.
             ContainerCell cell = new ContainerCell(o, keyOf(ins.lhs2), true);
-            ch |= add(key(signature, d, ctx), containerObjects(cell));
+            ch |= add(key(function, d, ctx), containerObjects(cell));
             ch |=
                 add(
-                    key(signature, d, ctx),
+                    key(function, d, ctx),
                     containerObjects(new ContainerCell(o, ContainerCell.ANY_KEY, true)));
             if (nullContainerCells.contains(cell)
                 || nullContainerCells.contains(new ContainerCell(o, ContainerCell.ANY_KEY, true))) {
-              ch |= nullVars.add(key(signature, d, ctx));
+              ch |= nullVars.add(key(function, d, ctx));
             }
             continue;
           }
           ch |=
-              add(
-                  key(signature, d, ctx),
-                  arrayObjects(AbstractArrayIndex.of(o, literalIndex(ins))));
-          ch |= add(key(signature, d, ctx), arrayObjects(AbstractArrayIndex.any(o)));
+              add(key(function, d, ctx), arrayObjects(AbstractArrayIndex.of(o, literalIndex(ins))));
+          ch |= add(key(function, d, ctx), arrayObjects(AbstractArrayIndex.any(o)));
           // A key the analysis could not resolve may have named ANY entry, so every
           // entry of this object is a candidate. This is the read side of the rule that
           // makes a literal key and an unresolved key meet.
           if (!isIntKey(ins)) {
             for (ContainerCell cell : containerCellsOf(o, true)) {
-              ch |= add(key(signature, d, ctx), containerObjects(cell));
+              ch |= add(key(function, d, ctx), containerObjects(cell));
             }
           }
           // a known index must also see null written at an unknown index, mirroring the
@@ -518,7 +588,7 @@ public final class PointsToSolver {
           // null by language definition -- would be invisible.
           if (nullArrayCells.contains(AbstractArrayIndex.of(o, literalIndex(ins)))
               || nullArrayCells.contains(AbstractArrayIndex.any(o))) {
-            ch |= nullVars.add(key(signature, d, ctx));
+            ch |= nullVars.add(key(function, d, ctx));
           }
         }
         return ch;
@@ -536,7 +606,7 @@ public final class PointsToSolver {
         // So a recognised container operation is handled here and returns. Whether the signature
         // ALSO resolves to a local function does not matter -- `Map.get` is library code in both
         // readings, and its result is the cell.
-        if (applyContainerOp(signature, ctx, ins)) {
+        if (applyContainerOp(function, ctx, ins)) {
           return true;
         }
         // A call that RETURNS ITS ARGUMENT hands the argument's objects to its
@@ -544,13 +614,13 @@ public final class PointsToSolver {
         // points at nothing and the object the program wrote into and the object it read
         // out of are two different locations. The taint written into a frozen object
         // stopped between the write and the read.
-        ch |= bindReturnedArgument(signature, ctx, ins);
+        ch |= bindReturnedArgument(function, ctx, ins);
         // Arguments bind to the callee's formals, in both directions.
         String callee = resolveCallee(ins);
         if (callee == null) return ch;
-        Context calleeCtx = calleeContext(signature, ctx, ins, index);
+        Context calleeCtx = calleeContext(function, ctx, ins, index);
         ensureContext(callee, calleeCtx);
-        List<TacOperand.TacVar> formals = paramsBySignature.get(callee);
+        List<TacOperand.TacVar> formals = paramsByFunction.get(callee);
         if (formals != null) {
           // The TAC keeps the receiver at args[0]; user arguments start at args[1].
           //
@@ -578,7 +648,7 @@ public final class PointsToSolver {
               ch |=
                   add(
                       new VarKey(callee, formals.get(p).name(), qual(calleeCtx)),
-                      points(signature, actual, ctx));
+                      points(function, actual, ctx));
             }
           }
           // The receiver binds to the callee's RECEIVER variable -- `this` or `self` -- and not
@@ -597,21 +667,21 @@ public final class PointsToSolver {
             ch |=
                 add(
                     new VarKey(callee, receiver.name(), qual(calleeCtx)),
-                    points(signature, recv, ctx));
+                    points(function, recv, ctx));
           }
         }
-        ch |= bindReturn(callee, calleeCtx, signature, ctx, ins);
+        ch |= bindReturn(callee, calleeCtx, function, ctx, ins);
         // the null half of the return summary. `StringBuilder b = mayReturnNull();` was
         // previously indistinguishable from one returning a fresh object, because the return
         // store had no way to record null.
         if (ins.dest instanceof TacOperand.TacVar dst
             && nullReturns.contains(new ContextKey(callee, qual(calleeCtx)))) {
-          ch |= nullVars.add(key(signature, dst, ctx));
+          ch |= nullVars.add(key(function, dst, ctx));
         }
         return ch;
       }
       case RETURN -> {
-        ContextKey ck = new ContextKey(signature, qual(ctx));
+        ContextKey ck = new ContextKey(function, qual(ctx));
         if (ins.lhs1 instanceof TacOperand.Const c && c.kind() == TacOperand.Const.Kind.NULL) {
           // `return null` is the same shape as any other return fact.
           return nullReturns.add(ck);
@@ -619,8 +689,8 @@ public final class PointsToSolver {
         if (ins.lhs1 instanceof TacOperand.TacVar r) {
           // Keyed by the returning method's own context, so a value returned under one call
           // site's context is never visible to another's.
-          boolean ch = addReturn(ck, points(signature, r, ctx));
-          if (nullVars.contains(key(signature, r, ctx))) {
+          boolean ch = addReturn(ck, points(function, r, ctx));
+          if (nullVars.contains(key(function, r, ctx))) {
             ch |= nullReturns.add(ck);
           }
           return ch;
@@ -797,13 +867,17 @@ public final class PointsToSolver {
     return policy.isContextSensitive() ? ctx : Context.empty();
   }
 
-  private VarKey key(String signature, TacOperand.TacVar v, Context ctx) {
-    return new VarKey(signature, v.name(), qual(ctx));
+  private VarKey key(String function, TacOperand.TacVar v, Context ctx) {
+    // The key names the FUNCTION, and the function's identity is what the facts are filed under.
+    // A caller that knows only the bare signature gets the identity back when exactly one method
+    // carries it; when two do, there is no honest answer and the lookup finds nothing.
+    String identity = resolveKey(function);
+    return new VarKey(identity == null ? function : identity, v.name(), qual(ctx));
   }
 
-  private Set<Obj> points(String signature, TacOperand.TacVar v, Context ctx) {
+  private Set<Obj> points(String function, TacOperand.TacVar v, Context ctx) {
     if (v == null) return Set.of();
-    Set<Obj> s = pts.get(key(signature, v, ctx));
+    Set<Obj> s = pts.get(key(function, v, ctx));
     return s == null ? Set.of() : s;
   }
 
@@ -930,25 +1004,25 @@ public final class PointsToSolver {
    * drain still has to contribute its {@code new} sites, and doing that immediately is what keeps
    * the fixpoint monotone instead of needing a second pass.
    */
-  private void ensureContext(String signature, Context ctx) {
-    ContextKey ck = new ContextKey(signature, ctx);
+  private void ensureContext(String function, Context ctx) {
+    ContextKey ck = new ContextKey(function, ctx);
     if (!seededContexts.add(ck)) return;
-    methodContexts.computeIfAbsent(signature, k -> new LinkedHashSet<>()).add(ctx);
-    TacFunction fn = functions.get(signature);
+    methodContexts.computeIfAbsent(function, k -> new LinkedHashSet<>()).add(ctx);
+    TacFunction fn = functions.get(function);
     if (fn == null) return;
     int i = 0;
     for (TacInstruction ins : fn.instructions()) {
       if (ins.kind == TacInstruction.Kind.NEW || ins.kind == TacInstruction.Kind.NEWARRAY) {
         if (ins.dest instanceof TacOperand.TacVar d) {
           String type = ins.ctorType == null ? "java.lang.Object" : ins.ctorType.toString();
-          Obj o = Obj.at(signature, i, type, ctx);
-          add(key(signature, d, ctx), o);
+          Obj o = Obj.at(function, i, type, ctx);
+          add(key(function, d, ctx), o);
           if (isResourceType(type)) resourceAllocSites.add(o.site());
         }
       } else if (ins.kind == TacInstruction.Kind.MOVE
           && ins.dest instanceof TacOperand.TacVar d
           && ins.lhs1 instanceof TacOperand.TacVar s) {
-        add(key(signature, d, ctx), points(signature, s, ctx));
+        add(key(function, d, ctx), points(function, s, ctx));
       }
       i++;
     }
@@ -987,7 +1061,7 @@ public final class PointsToSolver {
    *
    * @return true when a fact grew
    */
-  private boolean bindReturnedArgument(String signature, Context ctx, TacInstruction ins) {
+  private boolean bindReturnedArgument(String function, Context ctx, TacInstruction ins) {
     TacOperand.TacVar dest = asVar(ins.dest);
     if (dest == null) return false;
     Integer argIndex = ReturnsItsArgument.argumentIndex(ins.calleeSig);
@@ -996,7 +1070,7 @@ public final class PointsToSolver {
     int slot = argIndex + 1;
     if (ins.args == null || slot >= ins.args.size()) return false;
     if (!(ins.args.get(slot) instanceof TacOperand.TacVar argument)) return false;
-    return add(key(signature, dest, ctx), points(signature, argument, ctx));
+    return add(key(function, dest, ctx), points(function, argument, ctx));
   }
 
   /**
@@ -1016,14 +1090,14 @@ public final class PointsToSolver {
    *     destination.
    * @return {@code false} when this is an ordinary call and the caller should continue.
    */
-  private boolean applyContainerOp(String signature, Context ctx, TacInstruction ins) {
+  private boolean applyContainerOp(String function, Context ctx, TacInstruction ins) {
     String op = containerOp(ins);
     if (op == null) return false;
-    applyContainerFacts(signature, ctx, ins, op);
+    applyContainerFacts(function, ctx, ins, op);
     return true;
   }
 
-  private void applyContainerFacts(String signature, Context ctx, TacInstruction ins, String op) {
+  private void applyContainerFacts(String function, Context ctx, TacInstruction ins, String op) {
     List<TacOperand> args = ins.args;
     if (args == null || args.size() < 2) return;
     if (!(args.get(0) instanceof TacOperand.TacVar recv)) return;
@@ -1044,12 +1118,12 @@ public final class PointsToSolver {
               && args.get(valueIdx) instanceof TacOperand.Const kc
               && kc.kind() == TacOperand.Const.Kind.NULL;
       if (storeNull) {
-        for (Obj o : points(signature, recv, ctx)) {
+        for (Obj o : points(function, recv, ctx)) {
           nullContainerCells.add(new ContainerCell(o, key, mapCell));
         }
       } else if (valueIdx < args.size() && args.get(valueIdx) instanceof TacOperand.TacVar value) {
-        Set<Obj> stored = points(signature, value, ctx);
-        for (Obj o : points(signature, recv, ctx)) {
+        Set<Obj> stored = points(function, value, ctx);
+        for (Obj o : points(function, recv, ctx)) {
           // a literal key populates ONLY its own cell.
           //
           // Writing the ANY_KEY cell as well is the "conservative" choice and it is wrong here:
@@ -1076,28 +1150,28 @@ public final class PointsToSolver {
     }
     TacOperand.TacVar dest = asVar(ins.dest);
     if (isLoad && dest != null) {
-      for (Obj o : points(signature, recv, ctx)) {
+      for (Obj o : points(function, recv, ctx)) {
         if (ContainerCell.ANY_KEY.equals(key)) {
           // An unrecognised key could be any entry, so every recorded cell of this container is a
           // candidate. This is where the conservatism lives: the write side stays exact, and the
           // imprecision is confined to accesses the IR could not pin down.
           for (ContainerCell cell : containerCellsOf(o, mapCell)) {
-            add(key(signature, dest, ctx), containerObjects(cell));
+            add(key(function, dest, ctx), containerObjects(cell));
           }
           for (ContainerCell cell : nullContainerCellsOf(o, mapCell)) {
-            nullVars.add(key(signature, dest, ctx));
+            nullVars.add(key(function, dest, ctx));
           }
         } else {
           // A literal key is exact: its own cell, plus the ANY cell holding facts written under an
           // unrecognised key. No other entry can leak in.
-          add(key(signature, dest, ctx), containerObjects(new ContainerCell(o, key, mapCell)));
+          add(key(function, dest, ctx), containerObjects(new ContainerCell(o, key, mapCell)));
           add(
-              key(signature, dest, ctx),
+              key(function, dest, ctx),
               containerObjects(new ContainerCell(o, ContainerCell.ANY_KEY, mapCell)));
           if (nullContainerCells.contains(new ContainerCell(o, key, mapCell))
               || nullContainerCells.contains(
                   new ContainerCell(o, ContainerCell.ANY_KEY, mapCell))) {
-            nullVars.add(key(signature, dest, ctx));
+            nullVars.add(key(function, dest, ctx));
           }
         }
       }
@@ -1129,12 +1203,12 @@ public final class PointsToSolver {
    * the same rule that governs the empty points-to set, and it is why this is a may-query and not a
    * proof obligation.
    */
-  public boolean mayBeNull(String signature, TacOperand.TacVar v, Context ctx) {
-    return v != null && nullVars.contains(key(signature, v, ctx));
+  public boolean mayBeNull(String function, TacOperand.TacVar v, Context ctx) {
+    return v != null && nullVars.contains(key(function, v, ctx));
   }
 
-  public boolean mayBeNull(String signature, TacOperand.TacVar v) {
-    return mayBeNull(signature, v, Context.empty());
+  public boolean mayBeNull(String function, TacOperand.TacVar v) {
+    return mayBeNull(function, v, Context.empty());
   }
 
   /** may this field slot hold null? Same "unknown is not false" contract. */
@@ -1156,23 +1230,28 @@ public final class PointsToSolver {
   }
 
   /** may this method return null in this context? */
-  public boolean returnMayBeNull(String signature, Context ctx) {
-    return signature != null && nullReturns.contains(new ContextKey(signature, qual(ctx)));
+  public boolean returnMayBeNull(String function, Context ctx) {
+    if (function == null) return false;
+    String identity = resolveKey(function);
+    if (identity == null) return false;
+    return nullReturns.contains(new ContextKey(identity, qual(ctx)));
   }
 
   /**
-   * every local of {@code signature} that may hold null.
+   * every local of {@code function} that may hold null.
    *
    * <p>Exists so a consumer does not have to iterate locals itself when it needs a suppression set.
    */
-  public Set<TacOperand.TacVar> nullableVars(String signature, Context ctx) {
+  public Set<TacOperand.TacVar> nullableVars(String function, Context ctx) {
     Set<TacOperand.TacVar> out = new java.util.LinkedHashSet<>();
-    TacFunction fn = functions.get(signature);
+    String identity = resolveKey(function);
+    if (identity == null) return out;
+    TacFunction fn = functions.get(identity);
     if (fn == null) return out;
     for (VarKey vk : nullVars) {
-      if (!vk.signature().equals(signature)) continue;
+      if (!vk.function().equals(identity)) continue;
       if (!policy.isContextSensitive() || vk.context().equals(qual(ctx))) {
-        TacOperand.TacVar v = varOf(signature, vk.varName());
+        TacOperand.TacVar v = varOf(identity, vk.varName());
         if (v != null) out.add(v);
       }
     }
@@ -1180,8 +1259,10 @@ public final class PointsToSolver {
   }
 
   /** The declared TacVar for a name in a function, or null when the function is unknown. */
-  private TacOperand.TacVar varOf(String signature, String name) {
-    TacFunction fn = functions.get(signature);
+  private TacOperand.TacVar varOf(String function, String name) {
+    String identity = resolveKey(function);
+    if (identity == null) return null;
+    TacFunction fn = functions.get(identity);
     if (fn == null) return null;
     for (TacOperand.TacVar v : fn.locals()) {
       if (v.name().equals(name)) return v;
@@ -1195,13 +1276,13 @@ public final class PointsToSolver {
   // ── queries for checkers ──────────────────────────────────────────────
 
   /** The objects a variable may point at. Never null; empty means "unknown / nothing tracked". */
-  public Set<Obj> pointsTo(String signature, TacOperand.TacVar v, Context ctx) {
-    return Set.copyOf(points(signature, v, ctx));
+  public Set<Obj> pointsTo(String function, TacOperand.TacVar v, Context ctx) {
+    return Set.copyOf(points(function, v, ctx));
   }
 
   /** Context-free convenience for a single-context analysis. */
-  public Set<Obj> pointsTo(String signature, TacOperand.TacVar v) {
-    return pointsTo(signature, v, Context.empty());
+  public Set<Obj> pointsTo(String function, TacOperand.TacVar v) {
+    return pointsTo(function, v, Context.empty());
   }
 
   /**
@@ -1221,22 +1302,28 @@ public final class PointsToSolver {
    * <p>The union is the sound over-approximation: it can name an object that one particular context
    * would not hold, but it never omits one it would.
    *
-   * @param signature the method's signature
+   * @param function the method's signature
    * @param v the variable
    * @return the objects the variable may point at in any context, or an empty set when the variable
    *     is unknown
    */
-  public Set<Obj> pointsToAcrossContexts(String signature, TacOperand.TacVar v) {
-    if (signature == null || v == null) return Set.of();
+  public Set<Obj> pointsToAcrossContexts(String function, TacOperand.TacVar v) {
+    if (function == null || v == null) return Set.of();
+    // The SAME key the write side used. A key that names no function keeps its own name: the
+    // facts filed under it were filed under it too, and a fact written under one name has to
+    // be found under that name. In a solved program the facts are filed under the identity,
+    // so this fallback bucket is empty and the answer is the same one the identity gives.
+    String lookup = resolveKey(function);
+    if (lookup == null) lookup = function;
     Set<Obj> out = new LinkedHashSet<>();
-    for (Context ctx : methodContexts.getOrDefault(signature, Set.of())) {
-      out.addAll(points(signature, v, ctx));
+    for (Context ctx : methodContexts.getOrDefault(lookup, Set.of())) {
+      out.addAll(points(lookup, v, ctx));
     }
     if (out.isEmpty()) {
       // A method that was never entered under a discovered context still has its trivial
       // context, but a solver that never seeded it would answer nothing. Fall back to the
       // empty context so the answer is "the objects the solver knows", not "none".
-      out.addAll(points(signature, v, Context.empty()));
+      out.addAll(points(lookup, v, Context.empty()));
     }
     return Set.copyOf(out);
   }
@@ -1244,16 +1331,16 @@ public final class PointsToSolver {
   /**
    * May these two references be the same object? Unknown references answer {@code false}.
    *
-   * <p>Both variables must belong to {@code signature}: the key is {@code (function, name)}, so
-   * passing two locals from different methods under one signature would silently compare the same
-   * entry against itself and answer {@code true} for any non-empty set. That is exactly the shape
-   * of bug a caller writes when it forgets the method boundary, so the query takes one signature
-   * and the contract is "both of these are locals of this function".
+   * <p>Both variables must belong to {@code function}: the key is {@code (function, name)}, so
+   * passing two locals from different methods under one key would silently compare the same entry
+   * against itself and answer {@code true} for any non-empty set. That is exactly the shape of bug
+   * a caller writes when it forgets the method boundary, so the query takes one function and the
+   * contract is "both of these are locals of this function".
    */
-  public boolean mayAlias(String signature, TacOperand.TacVar a, TacOperand.TacVar b, Context ctx) {
-    if (signature == null || a == null || b == null) return false;
-    Set<Obj> sa = points(signature, a, ctx);
-    Set<Obj> sb = points(signature, b, ctx);
+  public boolean mayAlias(String function, TacOperand.TacVar a, TacOperand.TacVar b, Context ctx) {
+    if (function == null || a == null || b == null) return false;
+    Set<Obj> sa = points(function, a, ctx);
+    Set<Obj> sb = points(function, b, ctx);
     if (sa.isEmpty() || sb.isEmpty()) return false;
     for (Obj o : sa) {
       if (sb.contains(o)) return true;
@@ -1261,8 +1348,8 @@ public final class PointsToSolver {
     return false;
   }
 
-  public boolean mayAlias(String signature, TacOperand.TacVar a, TacOperand.TacVar b) {
-    return mayAlias(signature, a, b, Context.empty());
+  public boolean mayAlias(String function, TacOperand.TacVar a, TacOperand.TacVar b) {
+    return mayAlias(function, a, b, Context.empty());
   }
 
   /**
@@ -1270,9 +1357,9 @@ public final class PointsToSolver {
    * object?
    *
    * <p>Needed because same-named locals in different methods are different variables -- asking
-   * {@link #mayAlias} with one signature would compare one entry against itself. This is the query
-   * a caller wants when a value crosses a boundary, e.g. "does the object the caller passed in
-   * alias the one the callee stashed in a field".
+   * {@link #mayAlias} with one function would compare one entry against itself. This is the query a
+   * caller wants when a value crosses a boundary, e.g. "does the object the caller passed in alias
+   * the one the callee stashed in a field".
    */
   public boolean mayAliasAcross(
       String sigA, TacOperand.TacVar a, String sigB, TacOperand.TacVar b, Context ctx) {
@@ -1306,15 +1393,15 @@ public final class PointsToSolver {
    * information" and fall back to their previous behaviour -- never as "definitely not aliased with
    * anything", because that reading would turn missing information into a suppressed finding.
    */
-  public Set<Obj> objectsOf(String signature, TacOperand.TacVar receiver, Context ctx) {
-    if (signature == null || receiver == null) return Set.of();
-    return Set.copyOf(points(signature, receiver, ctx));
+  public Set<Obj> objectsOf(String function, TacOperand.TacVar receiver, Context ctx) {
+    if (function == null || receiver == null) return Set.of();
+    return Set.copyOf(points(function, receiver, ctx));
   }
 
   /**
    * The objects a method may return, across ALL of its contexts.
    *
-   * <p>The return store is keyed by {@code (signature, context)}, because under a context-sensitive
+   * <p>The return store is keyed by {@code (function, context)}, because under a context-sensitive
    * policy one method can return a different object per caller. This accessor deliberately UNIONS
    * the contexts: the question it answers is "which objects can this method return?", and the
    * answer is the union because a caller does not know which context it will run in.
@@ -1323,14 +1410,16 @@ public final class PointsToSolver {
    * context would not receive, but it never omits one it would. A consumer that needs the precise
    * per-context answer uses the {@link #returnObjectsOf(String, Context)} overload.
    *
-   * @param signature the method's signature
+   * @param function the method's identity, or its bare signature when only one method carries it
    * @return the objects the method may return, or an empty set when it returns nothing tracked
    */
-  public Set<Obj> returnObjectsOf(String signature) {
-    if (signature == null) return Set.of();
+  public Set<Obj> returnObjectsOf(String function) {
+    if (function == null) return Set.of();
+    String identity = resolveKey(function);
+    if (identity == null) return Set.of();
     Set<Obj> out = new LinkedHashSet<>();
     for (Map.Entry<ContextKey, Set<Obj>> e : returns.entrySet()) {
-      if (e.getKey().signature.equals(signature) && e.getValue() != null) {
+      if (e.getKey().function.equals(identity) && e.getValue() != null) {
         out.addAll(e.getValue());
       }
     }
@@ -1340,13 +1429,15 @@ public final class PointsToSolver {
   /**
    * The objects a method may return in one specific context.
    *
-   * @param signature the method's signature
+   * @param function the method's identity, or its bare signature when only one method carries it
    * @param ctx the context
    * @return the objects the method may return there, or an empty set
    */
-  public Set<Obj> returnObjectsOf(String signature, Context ctx) {
-    if (signature == null) return Set.of();
-    Set<Obj> s = returns.get(new ContextKey(signature, qual(ctx)));
+  public Set<Obj> returnObjectsOf(String function, Context ctx) {
+    if (function == null) return Set.of();
+    String identity = resolveKey(function);
+    if (identity == null) return Set.of();
+    Set<Obj> s = returns.get(new ContextKey(identity, qual(ctx)));
     return s == null ? Set.of() : Set.copyOf(s);
   }
 
@@ -1362,13 +1453,13 @@ public final class PointsToSolver {
    * the answer larger, and a larger points-to set is the conservative direction. A consumer that
    * has less precise information must not shrink the solver's answer.
    *
-   * @param signature the function the variable belongs to
+   * @param function the function the variable belongs to
    * @param v the variable
    * @param objects the objects it may point at
    */
-  public void addPointsTo(String signature, TacOperand.TacVar v, Collection<Obj> objects) {
-    if (signature == null || v == null || objects == null || objects.isEmpty()) return;
-    add(key(signature, v, Context.empty()), objects);
+  public void addPointsTo(String function, TacOperand.TacVar v, Collection<Obj> objects) {
+    if (function == null || v == null || objects == null || objects.isEmpty()) return;
+    add(key(function, v, Context.empty()), objects);
   }
 
   /**
@@ -1382,16 +1473,18 @@ public final class PointsToSolver {
    * callers can use membership without special-casing the seed. Empty when the receiver is unknown.
    */
   public java.util.Set<TacOperand.TacVar> aliasesOf(
-      String signature, TacOperand.TacVar receiver, Context ctx) {
+      String function, TacOperand.TacVar receiver, Context ctx) {
     java.util.Set<TacOperand.TacVar> out = new java.util.LinkedHashSet<>();
-    Set<Obj> seed = objectsOf(signature, receiver, ctx);
+    Set<Obj> seed = objectsOf(function, receiver, ctx);
     if (seed.isEmpty()) return out;
-    TacFunction fn = functions.get(signature);
+    String identity = resolveKey(function);
+    if (identity == null) return out;
+    TacFunction fn = functions.get(identity);
     if (fn == null) return out;
     java.util.List<TacOperand.TacVar> candidates = new ArrayList<>(fn.locals());
     candidates.addAll(fn.params());
     for (TacOperand.TacVar candidate : candidates) {
-      if (mayAlias(signature, receiver, candidate, ctx)) {
+      if (mayAlias(identity, receiver, candidate, ctx)) {
         out.add(candidate);
       }
     }
@@ -1407,10 +1500,10 @@ public final class PointsToSolver {
    * same reachability stated over container cells.
    */
   public boolean linkedViaContainer(
-      String signature, TacOperand.TacVar writer, TacOperand.TacVar reader, Context ctx) {
-    if (signature == null || writer == null || reader == null) return false;
-    Set<Obj> written = points(signature, writer, ctx);
-    Set<Obj> read = points(signature, reader, ctx);
+      String function, TacOperand.TacVar writer, TacOperand.TacVar reader, Context ctx) {
+    if (function == null || writer == null || reader == null) return false;
+    Set<Obj> written = points(function, writer, ctx);
+    Set<Obj> read = points(function, reader, ctx);
     if (written.isEmpty() || read.isEmpty()) return false;
     for (ContainerCell cell : containerCells.keySet()) {
       Set<Obj> inCell = containerCells.get(cell);
@@ -1446,10 +1539,11 @@ public final class PointsToSolver {
     if (qualified == null || qualified.isEmpty()) return;
     int userArity = userArityOf(fn);
     int declaredArity = fn.params().size();
+    String identity = identityOf(fn);
     for (String suffix : qualifiedSuffixes(qualified)) {
-      byQualifiedArity.putIfAbsent(suffix + "/" + userArity, fn.signature());
+      byQualifiedArity.putIfAbsent(suffix + "/" + userArity, identity);
       if (declaredArity != userArity) {
-        byQualifiedArity.putIfAbsent(suffix + "/" + declaredArity, fn.signature());
+        byQualifiedArity.putIfAbsent(suffix + "/" + declaredArity, identity);
       }
     }
   }
@@ -1607,11 +1701,18 @@ public final class PointsToSolver {
    * is what keeps a call to one class's method from binding another class's receiver. A call that
    * names no class names a method of the CALLER's own class, and the caller knows that class --
    * which is why the table holds the class-qualified names as well as the bare one.
+   *
+   * <p><b>What it returns.</b> The function's IDENTITY, not its signature: the signature does not
+   * name the declaring class, so two classes that declare a method of the same name are one entry
+   * under it, and the facts of the other method would be unreachable.
    */
   String resolveCallee(TacInstruction ins) {
     String sig = ins.calleeSig;
     if (sig == null || sig.isEmpty()) return null;
-    if (functions.containsKey(sig)) return sig;
+    // The key space is the IDENTITY, so a bare signature is resolved through the
+    // fallback table: a signature two methods carry has no honest answer.
+    String direct = resolveKey(sig);
+    if (direct != null) return direct;
     CalleeKeyParts parts = CalleeKeyNormalizer.splitCalleeKey(sig);
     if (parts == null || !parts.hasArity() || parts.qualified().isEmpty()) return null;
     String name = parts.qualified();
@@ -1688,9 +1789,9 @@ public final class PointsToSolver {
     for (TacFunction fn : functions.values()) {
       if (!className.equals(declaringClassOf(fn))) continue;
       if (isConstructorFunction(fn)) {
-        if (explicit == null) explicit = fn.signature();
+        if (explicit == null) explicit = identityOf(fn);
       } else if (synthetic == null) {
-        synthetic = fn.signature();
+        synthetic = identityOf(fn);
       }
     }
     return explicit != null ? explicit : synthetic;

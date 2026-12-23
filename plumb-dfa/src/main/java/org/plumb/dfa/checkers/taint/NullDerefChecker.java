@@ -335,7 +335,7 @@ public final class NullDerefChecker extends TaintedCheckerBase {
     if (ctx == null || fn == null || receiver == null) {
       return null;
     }
-    java.util.Set<TacOperand.TacVar> aliases = ctx.aliasClassOf(fn.signature(), receiver);
+    java.util.Set<TacOperand.TacVar> aliases = ctx.aliasClassOf(fn, receiver);
     if (aliases.isEmpty()) {
       // No alias information. Fall through and report: absence of proof is not proof of safety.
       return null;
@@ -357,7 +357,7 @@ public final class NullDerefChecker extends TaintedCheckerBase {
     // identical code. Consulted here too, so both suppress or neither does.
     //
     // Conservative direction: a true answer can only regain a finding.
-    if (ctx.mayBeNull(fn.signature(), receiver)) {
+    if (ctx.mayBeNull(fn, receiver)) {
       return null;
     }
     java.util.Set<TacOperand.TacVar> proven = this.nullGuards.provenNonNullVars();

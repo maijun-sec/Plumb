@@ -77,14 +77,14 @@ public final class AccessPathBuilder {
    * The access paths of {@code receiver.fieldName}, one per object the receiver may hold.
    *
    * @param solver the points-to solver; {@code null} means "no object information"
-   * @param signature the enclosing function's signature
+   * @param function the enclosing function's identity (its declaring class and function)
    * @param receiver the variable holding the object
    * @param fieldName the field being accessed
    * @return the paths, or an empty list when the receiver's object is not known
    */
   public static List<TacAccessPath> fieldPaths(
-      PointsToSolver solver, String signature, TacOperand receiver, String fieldName) {
-    return fieldPaths(solver, signature, receiver, fieldName, null, null);
+      PointsToSolver solver, String function, TacOperand receiver, String fieldName) {
+    return fieldPaths(solver, function, receiver, fieldName, null, null);
   }
 
   /**
@@ -113,7 +113,7 @@ public final class AccessPathBuilder {
    * name, and a program that names the same location two ways would lose the match it just gained.
    *
    * @param solver the points-to solver; {@code null} means "no object information"
-   * @param signature the enclosing function's signature
+   * @param function the enclosing function's identity (its declaring class and function)
    * @param receiver the variable holding the object
    * @param fieldName the field being accessed
    * @param fn the enclosing function, used to find where the receiver was defined; {@code null}
@@ -124,19 +124,19 @@ public final class AccessPathBuilder {
    */
   public static List<TacAccessPath> fieldPaths(
       PointsToSolver solver,
-      String signature,
+      String function,
       TacOperand receiver,
       String fieldName,
       TacFunction fn,
       TacInstruction use) {
-    if (solver == null || signature == null || fieldName == null || fieldName.isEmpty()) {
+    if (solver == null || function == null || fieldName == null || fieldName.isEmpty()) {
       return List.of();
     }
     if (!(receiver instanceof TacOperand.TacVar recv)) {
       return List.of();
     }
     Set<TacAccessPath> paths = new LinkedHashSet<>();
-    for (TacAccessPath base : basePaths(solver, signature, recv, fn, use, 0)) {
+    for (TacAccessPath base : basePaths(solver, function, recv, fn, use, 0)) {
       paths.add(base.withField(fieldName));
     }
     return new ArrayList<>(paths);
@@ -159,7 +159,7 @@ public final class AccessPathBuilder {
    * definition -- has no path, and the caller falls back to the coarse, name-keyed behaviour.
    *
    * @param solver the points-to solver
-   * @param signature the enclosing function's signature
+   * @param function the enclosing function's identity (its declaring class and function)
    * @param recv the receiver
    * @param fn the enclosing function, or {@code null}
    * @param use the instruction the receiver is read at, or {@code null}
@@ -168,7 +168,7 @@ public final class AccessPathBuilder {
    */
   private static List<TacAccessPath> basePaths(
       PointsToSolver solver,
-      String signature,
+      String function,
       TacOperand.TacVar recv,
       TacFunction fn,
       TacInstruction use,
@@ -178,7 +178,7 @@ public final class AccessPathBuilder {
     }
     Set<AbstractObject.Obj> objects;
     try {
-      objects = solver.pointsToAcrossContexts(signature, recv);
+      objects = solver.pointsToAcrossContexts(function, recv);
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis: the caller
       // falls back to the coarse, name-keyed behaviour.
@@ -213,7 +213,7 @@ public final class AccessPathBuilder {
     if (definition.fieldName == null || definition.fieldName.isEmpty()) {
       return List.of();
     }
-    for (TacAccessPath path : basePaths(solver, signature, base, fn, definition, depth + 1)) {
+    for (TacAccessPath path : basePaths(solver, function, base, fn, definition, depth + 1)) {
       paths.add(path.withField(definition.fieldName));
     }
     return new ArrayList<>(paths);
@@ -288,14 +288,14 @@ public final class AccessPathBuilder {
    * The access paths of {@code receiver[index]}, one per object the receiver may hold.
    *
    * @param solver the points-to solver; {@code null} means "no object information"
-   * @param signature the enclosing function's signature
+   * @param function the enclosing function's identity (its declaring class and function)
    * @param receiver the variable holding the array
    * @param index the index expression's textual form
    * @return the paths, or an empty list when the receiver's object is not known
    */
   public static List<TacAccessPath> elementPaths(
-      PointsToSolver solver, String signature, TacOperand receiver, String index) {
-    if (solver == null || signature == null || index == null) {
+      PointsToSolver solver, String function, TacOperand receiver, String index) {
+    if (solver == null || function == null || index == null) {
       return List.of();
     }
     if (!(receiver instanceof TacOperand.TacVar recv)) {
@@ -303,7 +303,7 @@ public final class AccessPathBuilder {
     }
     Set<AbstractObject.Obj> objects;
     try {
-      objects = solver.pointsToAcrossContexts(signature, recv);
+      objects = solver.pointsToAcrossContexts(function, recv);
     } catch (RuntimeException e) {
       return List.of();
     }
@@ -415,14 +415,14 @@ public final class AccessPathBuilder {
    * {@code obj} may carry the taint, so every read of {@code obj} has to see it.
    *
    * @param solver the points-to solver; {@code null} means "no object information"
-   * @param signature the enclosing function's signature
+   * @param function the enclosing function's identity (its declaring class and function)
    * @param receiver the variable holding the container
    * @param key the subscript's key expression
    * @return the paths, or an empty list when the receiver's object is not known
    */
   public static List<TacAccessPath> mapPaths(
-      PointsToSolver solver, String signature, TacOperand receiver, TacOperand key) {
-    return mapPaths(solver, signature, receiver, keySelector(key));
+      PointsToSolver solver, String function, TacOperand receiver, TacOperand key) {
+    return mapPaths(solver, function, receiver, keySelector(key));
   }
 
   /**
@@ -432,14 +432,14 @@ public final class AccessPathBuilder {
    * analysis does not know WHICH entry was written, so the write covers the whole namespace.
    *
    * @param solver the points-to solver; {@code null} means "no object information"
-   * @param signature the enclosing function's signature
+   * @param function the enclosing function's identity (its declaring class and function)
    * @param receiver the variable holding the container
    * @param key the selector naming the entry
    * @return the paths, or an empty list when the receiver's object is not known
    */
   public static List<TacAccessPath> mapPaths(
-      PointsToSolver solver, String signature, TacOperand receiver, TacAccessPath.Selector key) {
-    if (solver == null || signature == null || key == null) {
+      PointsToSolver solver, String function, TacOperand receiver, TacAccessPath.Selector key) {
+    if (solver == null || function == null || key == null) {
       return List.of();
     }
     if (!(receiver instanceof TacOperand.TacVar recv)) {
@@ -447,7 +447,7 @@ public final class AccessPathBuilder {
     }
     Set<AbstractObject.Obj> objects;
     try {
-      objects = solver.pointsToAcrossContexts(signature, recv);
+      objects = solver.pointsToAcrossContexts(function, recv);
     } catch (RuntimeException e) {
       // A points-to query that fails costs the refinement, not the analysis.
       return List.of();

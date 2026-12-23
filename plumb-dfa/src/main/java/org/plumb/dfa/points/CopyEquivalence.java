@@ -89,7 +89,7 @@ import org.plumb.tac.ir.TacOperand;
 public final class CopyEquivalence {
 
   /** One node: a variable within one function, plus the synthetic return slot of that function. */
-  private record Node(String signature, String varName) {}
+  private record Node(String function, String varName) {}
 
   /**
    * The union-find's parent links.
@@ -111,7 +111,21 @@ public final class CopyEquivalence {
    * TacOperand.TacVar} instances, because a checker's guard set is keyed by those objects.
    * Populated by {@link #of(Collection)}, which already walks every function.
    */
-  private final Map<String, Map<String, TacOperand.TacVar>> varsBySignature = new LinkedHashMap<>();
+  private final Map<String, Map<String, TacOperand.TacVar>> varsByFunction = new LinkedHashMap<>();
+
+  /**
+   * The identity of the ONE function that carries a bare signature.
+   *
+   * <p><b>Why the read side needs this.</b> The nodes are filed under the function's identity --
+   * the declaring class and the signature together -- because a JVM signature does not name the
+   * class that declares it. A caller that knows only the bare signature must still find the facts,
+   * and it can when exactly one function carries that signature. A signature TWO functions carry
+   * has no honest single answer, so it is not in this table and the lookup finds nothing: silence
+   * is recoverable, another method's facts are not.
+   *
+   * <p>Built while {@link #of(Collection)} runs, and read-only afterwards, like the forest itself.
+   */
+  private final Map<String, String> identityBySignature = new LinkedHashMap<>();
 
   private CopyEquivalence() {}
 
@@ -124,32 +138,48 @@ public final class CopyEquivalence {
    */
   public static CopyEquivalence of(Collection<TacFunction> program) {
     CopyEquivalence eq = new CopyEquivalence();
-    Map<String, TacFunction> bySignature = new LinkedHashMap<>();
-    Map<String, String> byNameArity = new LinkedHashMap<>();
+    // The bare signature -> the identity, and the number of functions that carry it. A signature
+    // two functions carry has no honest single answer, so it is left out of the fallback table.
+    Map<String, String> identityBySignature = new LinkedHashMap<>();
+    Map<String, Integer> signatureClaims = new LinkedHashMap<>();
     for (TacFunction fn : program) {
       if (fn == null) continue;
-      bySignature.put(fn.signature(), fn);
-      if (fn.name() != null && !fn.name().isEmpty()) {
-        byNameArity.putIfAbsent(fn.name() + "/" + fn.params().size(), fn.signature());
-      }
+      String signature = fn.signature();
+      if (signature == null || signature.isEmpty()) continue;
+      identityBySignature.put(signature, PointsToSolver.identityOf(fn));
+      signatureClaims.merge(signature, 1, Integer::sum);
+    }
+    signatureClaims.forEach(
+        (signature, claims) -> {
+          if (claims == 1) {
+            eq.identityBySignature.put(signature, identityBySignature.get(signature));
+          }
+        });
+    for (TacFunction fn : program) {
+      if (fn == null) continue;
+      // The function's IDENTITY, not its signature: a JVM method's signature does not
+      // name the class that declares it, so two classes that declare a method of the
+      // same name are ONE entry under the signature -- and the locals of the two
+      // methods were merged into one copy class.
+      String identity = PointsToSolver.identityOf(fn);
       // Make sure every declared local and parameter is a node, so asking about a variable that
       // was never involved in any assignment still returns a singleton class rather than null.
       Map<String, TacOperand.TacVar> vars =
-          eq.varsBySignature.computeIfAbsent(fn.signature(), k -> new LinkedHashMap<>());
+          eq.varsByFunction.computeIfAbsent(identity, k -> new LinkedHashMap<>());
       for (TacOperand.TacVar v : fn.locals()) {
-        eq.add(new Node(fn.signature(), v.name()));
+        eq.add(new Node(identity, v.name()));
         vars.put(v.name(), v);
       }
       for (TacOperand.TacVar v : fn.params()) {
-        eq.add(new Node(fn.signature(), v.name()));
+        eq.add(new Node(identity, v.name()));
         vars.put(v.name(), v);
       }
-      eq.add(new Node(fn.signature(), RETURN_SLOT));
+      eq.add(new Node(identity, RETURN_SLOT));
     }
     for (TacFunction fn : program) {
       if (fn == null) continue;
       for (TacInstruction ins : fn.instructions()) {
-        eq.record(fn.signature(), ins);
+        eq.record(PointsToSolver.identityOf(fn), ins);
       }
     }
     // The forest is fully compressed HERE, while it is still single-threaded, so that the query
@@ -163,11 +193,11 @@ public final class CopyEquivalence {
 
   // ── construction ──────────────────────────────────────────────────────
 
-  private void record(String signature, TacInstruction ins) {
+  private void record(String function, TacInstruction ins) {
     switch (ins.kind) {
       case MOVE -> {
         if (ins.dest instanceof TacOperand.TacVar d && ins.lhs1 instanceof TacOperand.TacVar s) {
-          union(new Node(signature, d.name()), new Node(signature, s.name()));
+          union(new Node(function, d.name()), new Node(function, s.name()));
         }
       }
       case CALL -> {
@@ -274,7 +304,7 @@ public final class CopyEquivalence {
     // Union by lexical order rather than by rank: the result must be deterministic across runs,
     // because a finding's provenance can name a class member and a flaky member name would make
     // findings irreproducible. A record has no compareTo, so compare the rendered form --
-    // "signature#var" -- which is unique per node.
+    // "function#var" -- which is unique per node.
     Node keep = ra.toString().compareTo(rb.toString()) <= 0 ? ra : rb;
     Node drop = keep == ra ? rb : ra;
     parent.put(drop, keep);
@@ -283,37 +313,59 @@ public final class CopyEquivalence {
   // ── queries ───────────────────────────────────────────────────────────
 
   /**
-   * Are these two variables of {@code signature} the same reference?
+   * Are these two variables of {@code function} the same reference?
    *
    * <p>Never throws and never returns true on absent information: a variable the analysis never saw
    * forms a singleton class, which answers false.
    */
-  public boolean sameReference(String signature, TacOperand.TacVar a, TacOperand.TacVar b) {
-    if (signature == null || a == null || b == null) return false;
-    return rootOf(new Node(signature, a.name())).equals(rootOf(new Node(signature, b.name())));
+  public boolean sameReference(String function, TacOperand.TacVar a, TacOperand.TacVar b) {
+    if (function == null || a == null || b == null) return false;
+    String key = resolve(function);
+    return rootOf(new Node(key, a.name())).equals(rootOf(new Node(key, b.name())));
   }
 
   /**
-   * Every known variable of {@code signature} that is the same reference as {@code seed}.
+   * Every known variable of {@code function} that is the same reference as {@code seed}.
    *
    * <p>Always contains {@code seed} itself (when it is known to this analysis), so callers can test
    * membership without special-casing it.
    */
-  public Set<TacOperand.TacVar> classOf(String signature, TacOperand.TacVar seed) {
+  public Set<TacOperand.TacVar> classOf(String function, TacOperand.TacVar seed) {
     Set<TacOperand.TacVar> out = new LinkedHashSet<>();
-    if (signature == null || seed == null) return out;
-    Node root = rootOf(new Node(signature, seed.name()));
+    if (function == null || seed == null) return out;
+    String key = resolve(function);
+    Node root = rootOf(new Node(key, seed.name()));
     for (Node n : new ArrayList<>(parent.keySet())) {
-      if (!signature.equals(n.signature())) continue;
+      if (!key.equals(n.function())) continue;
       if (!rootOf(n).equals(root)) continue;
-      TacOperand.TacVar v = lookupVariable(signature, n.varName());
+      TacOperand.TacVar v = lookupVariable(key, n.varName());
       if (v != null) out.add(v);
     }
     return out;
   }
 
-  private TacOperand.TacVar lookupVariable(String signature, String varName) {
-    Map<String, TacOperand.TacVar> vars = varsBySignature.get(signature);
+  /**
+   * The key the structure is filed under.
+   *
+   * <p>The nodes are filed under the function's identity. A caller that knows only the bare
+   * signature gets the identity back when exactly one function carries that signature; when two do,
+   * the key stays the bare signature, no node carries it, and the answer is the empty one that
+   * "this analysis knows nothing about it" has to be.
+   *
+   * <p>A read: nothing here writes to the forest.
+   *
+   * @param function the function's identity, or its bare signature
+   * @return the key the nodes are filed under
+   */
+  private String resolve(String function) {
+    if (function == null || function.isEmpty()) return function;
+    if (varsByFunction.containsKey(function)) return function;
+    String identity = identityBySignature.get(function);
+    return identity == null ? function : identity;
+  }
+
+  private TacOperand.TacVar lookupVariable(String function, String varName) {
+    Map<String, TacOperand.TacVar> vars = varsByFunction.get(function);
     return vars == null ? null : vars.get(varName);
   }
 }

@@ -11,15 +11,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
 from corpus import manifest_for, write_manifest  # noqa: E402
-import naming  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = os.path.join(paths.CASES, "java")
-
-# The JDK's own `Runnable.run` is not a method of the case: renaming that
-# call would change what the program calls, and the file would not compile.
-JAVA_KEEP = {"c25": ["action.run("]}
 
 CASES = {
     "c01": [("C01ParamToSink.java", """package cases;
@@ -515,13 +510,12 @@ def main():
     count = 0
     for case_id in sorted(CASES):
         for name, source in CASES[case_id]:
-            # Every case's own names carry the case id.  The Java front end
-            # records a method's signature without its class, so two classes
-            # that declare the same method name and parameters are one entry
-            # in the engine's per-signature tables -- and one case's reading
-            # then depends on which other case was registered last.
-            source = naming.rename(source, case_id.upper(), naming.JAVA_IDS,
-                                   JAVA_KEEP.get(case_id, []))
+            # The case's own TYPE carries the case id, and a method belongs
+            # to its type: the engine files a method's state under the
+            # declaring class and the signature together, so two cases that
+            # declare a method of the same name are two entries.  The
+            # method names are therefore the ones the case was written
+            # with -- the same names every other language uses.
             path = os.path.join(ROOT, name)
             with io.open(path, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(source)

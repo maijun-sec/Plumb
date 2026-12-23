@@ -1000,7 +1000,15 @@ GAPLIST = [
                "hold one entry for all of them and the last one registered "
                "wins.  The corpus was 52 functions and 25 distinct "
                "signatures; the other nine languages of the corpus spell the "
-               "name themselves and measured zero collisions"),
+               "name themselves and measured zero collisions.  CLOSED by "
+               "filing the state under the declaring class and the signature "
+               "together -- the merged key the IR already uses -- so the two "
+               "methods keep their own facts.  What is still filed by the bare "
+               "signature is the state that CROSSES a call: the engine merges "
+               "a method's summary into the cache under `fn.signature()`, and "
+               "the call graph's function node IS the signature.  A three-"
+               "variant probe over that channel found no lost finding, so no "
+               "gap is claimed for it"),
         "zh": ("不同类里同名同参的两个方法共用同一份分析",
                "只要无关文件里出现一个同名方法，原本存在的发现就会消失，而扫描"
                "不会说明原因",
@@ -1011,7 +1019,57 @@ GAPLIST = [
                "Java 方法的签名是 `run():void`，声明它的类放在 ENCLOSING class "
                "里，于是引擎按签名建的表只留一份，后注册的那份覆盖前一份。语料"
                "原本是 52 个函数、25 个不同签名；语料里另外九种语言自己带限定名，"
-               "实测零碰撞"),
+               "实测零碰撞。已关闭：状态改按「声明它的类 + 签名」这个合并键存放——"
+               "IR 本来就在用这个键——于是两个方法各自保留自己的事实。仍然按裸签名存放的"
+               "是跨调用传递的那部分状态：引擎把方法的摘要按 `fn.signature()` 并进缓存，"
+               "调用图的函数节点就是那个签名。这条通道上的三个变体探针没有测到丢失的发现，"
+               "所以不为此立缺口"),
+    },
+    {
+        "id": "L25",
+        "layer": "engine",
+        "where": "PHP",
+        "en": ("two TOP-LEVEL functions with the same QUALIFIED name in two "
+               "files are ONE function, and the other file's body is never "
+               "analysed",
+               "a sink in the dropped function is a finding that is never "
+               "reported, and the dropped file looks analysed and clean -- "
+               "the scan does not even name it as a file it could not read",
+               "the merge keeps one function per merged key, and the merged "
+               "key carries the DECLARING CLASS -- a top-level function has "
+               "none, so its key is the bare signature and the two files "
+               "collide.  The twelve-variant probe over four languages says "
+               "which languages lose the finding and which do not: PHP's pair "
+               "reports it in the SECOND file only, and a same-named collider "
+               "takes it away from both.  Python's and TypeScript's pairs "
+               "report it in both files, because their side cars put the "
+               "MODULE in a top-level function's name.  Go is not claimed: "
+               "the probe put both files in ONE package, and Go does not "
+               "allow a package to declare the same function twice -- that "
+               "input does not compile, so nothing is said about it.  A "
+               "four-variant PHP probe narrows the shape further: two files "
+               "whose functions are in DIFFERENT namespaces are two "
+               "functions and both report, so the collision needs the same "
+               "qualified name.  PHP forbids that in one namespace -- except "
+               "behind a function_exists() guard, which it accepts: two files "
+               "in one namespace that each declare the function behind that "
+               "guard are valid PHP, and there the first file's finding is "
+               "gone while the second file's is reported"),
+        "zh": ("两个文件里带同样限定名的顶层函数是同一个函数，另一个文件的方法体从不被分析",
+               "被丢掉的那个函数里的 sink 是一条永远不报的发现，而被丢掉的文件看起来"
+               "既被分析过又是干净的——扫描连「这个文件没读进来」都不说",
+               "合并时每个合并键只留一个函数，而合并键带的是「声明它的类」——顶层函数"
+               "没有类，于是它的键就是裸签名，两个文件撞在一起。四个语言十二个变体的"
+               "探针实测说清了哪些语言会丢发现、哪些不会：PHP 的成对变体只在第二个文件里"
+               "报，而一个同名的碰撞者会把两个文件的发现都拿走；Python 与 TypeScript 的"
+               "成对变体在两个文件里都报，因为它们的侧车把「模块」写进了顶层函数的名字。"
+               "Go 不立这条：探针把两个文件放在同一个包里，而 Go 不允许一个包声明两次"
+               "同一个函数——那份输入根本编译不过，所以对它不作任何断言。另一个四变体的"
+               "PHP 探针把形状收得更窄：两个文件里的函数分属不同命名空间时，它们是两个"
+               "函数，两个文件都报——所以碰撞的前提是同一个限定名。PHP 在一个命名空间里"
+               "禁止这件事，但 function_exists() 守卫后面是允许的：同一个命名空间下的两个"
+               "文件各自在守卫里声明这个函数，这是合法的 PHP，而那里第一个文件的发现"
+               "不见了，只有第二个文件的报了出来"),
     },
 ]
 
@@ -1075,6 +1133,20 @@ PRIORITIES = [
                     "非 JVM 语言里都没有被看着——它排在最后，是因为补它要按家族逐个写"
                     "模式，而不是一次形状上的改动。"),
         "ids": ["L13", "L14", "L15"],
+    },
+    {
+        "en_title": "#### Closed in the eighteenth round -- a method's own facts "
+                    "belonged to another method",
+        "zh_title": "#### 第十八轮关掉的 —— 一个方法自己的事实属于另一个方法",
+        "en_note": ("One item. The scan looked healthy and the finding was "
+                    "gone: an unrelated file declared a method of the same "
+                    "name and the same parameters, the engine filed the two as "
+                    "one entry, and the one that was registered last won. The "
+                    "order of the files decided whether a finding existed."),
+        "zh_note": ("一条。扫描看起来一切健康，发现却不见了：一个无关文件声明了同名同参"
+                    "的方法，引擎把两个当成一条记录，后注册的那份覆盖了前一份。文件的"
+                    "顺序决定了一条发现是否存在。"),
+        "ids": ["L24"],
     },
     {
         "en_title": "#### Closed after those -- a file the compiler could not read",
@@ -1293,6 +1365,15 @@ FIX = {
         "就是源。形参的类型取自 lambda 的期望类型——`session.getExpectedType`——"
         "于是闭包体里的调用能解析，sink 也被命名",
     ),
+    "L24": (
+        "the engine files a function's state under the declaring class AND "
+        "the signature -- the merged key the IR already uses -- so the "
+        "points-to solver's per-function facts, the copy equivalence's "
+        "classes and the analysis context's queries are per METHOD and not "
+        "per signature",
+        "引擎按「声明它的类 + 签名」这个合并键存放每个函数的状态——IR 本来就在用这个"
+        "键——于是指向分析求解器的每函数事实、拷贝等价类的划分、分析上下文的查询都是"
+        "按方法而不是按签名了"),
     "L22": (
         "the PHP side car names a lifted closure after the MODULE it lives "
         "in, so the name is unique in the program: `Translator.lowerClosure` "
@@ -1340,6 +1421,7 @@ WHERE_ZH = {
     "L22": "PHP",
     "L23": "Kotlin",
     "L24": "Java、Kotlin、Scala",
+    "L25": "PHP",
 }
 
 

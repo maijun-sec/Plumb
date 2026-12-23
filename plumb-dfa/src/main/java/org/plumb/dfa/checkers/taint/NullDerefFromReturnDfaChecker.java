@@ -435,7 +435,7 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
         // question here, and the freshly-loaded temp is what the NEXT instruction will touch.
         checkDereference(ins, fn, ctx);
         TacOperand.TacVar dest = asVar(ins.dest);
-        if (dest != null && fn != null && ctx.mayBeNull(fn.signature(), dest)) {
+        if (dest != null && fn != null && ctx.mayBeNull(fn, dest)) {
           this.nullableVars.put(dest, "load of a field that may hold null");
         }
         return;
@@ -980,7 +980,7 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
 
   private boolean isFullyGuardedByAlias(
       TacOperand.TacVar receiver, TacFunction fn, AnalysisContext ctx) {
-    Set<TacOperand.TacVar> aliases = ctx.aliasClassOf(fn.signature(), receiver);
+    Set<TacOperand.TacVar> aliases = ctx.aliasClassOf(fn, receiver);
     if (aliases.isEmpty()) {
       // No alias information at all. Not the same as "no aliases", so it cannot silence anything.
       return false;
@@ -991,8 +991,8 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
     // comparison guard does: the guard constrains the object, not the name.
     proven.addAll(this.truthinessGuards.provenNonNullVars(fn, ctx));
 
-    Set<AbstractObject.Obj> held = ctx.pointsTo(fn.signature(), receiver);
-    boolean mayBeNull = ctx.mayBeNull(fn.signature(), receiver);
+    Set<AbstractObject.Obj> held = ctx.pointsTo(fn, receiver);
+    boolean mayBeNull = ctx.mayBeNull(fn, receiver);
     // a receiver REBOUND to a fresh call result is not covered by a guard on a
     // variable that is merely still in its (monotonic) copy-equivalence class.
     //
@@ -1053,7 +1053,7 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
     for (TacOperand.TacVar alias : aliases) {
       if (!proven.contains(alias)) continue;
       anyProven = true;
-      covered.addAll(ctx.pointsTo(fn.signature(), alias));
+      covered.addAll(ctx.pointsTo(fn, alias));
     }
     if (!anyProven) return false;
     // Nullness was handled above, in the `held.isEmpty()` branch and here. Reaching this point
@@ -1093,16 +1093,19 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
     org.plumb.dfa.points.PointsToSolver solver = ctx.pointsToSolver();
     if (solver == null) return false;
 
-    Set<AbstractObject.Obj> held = ctx.pointsTo(fn.signature(), receiver);
+    Set<AbstractObject.Obj> held = ctx.pointsTo(fn, receiver);
     for (TacOperand.TacVar alias : aliases) {
       if (!proven.contains(alias)) continue;
       if (!solver.linkedViaContainer(
-          fn.signature(), alias, receiver, AbstractObject.Context.empty())) {
+          org.plumb.dfa.points.PointsToSolver.identityOf(fn),
+          alias,
+          receiver,
+          AbstractObject.Context.empty())) {
         continue;
       }
       // Objects written into the shared cells by names OTHER than the guarded one. If this is
       // non-empty the guarded object is only one of several possible results of the read.
-      Set<AbstractObject.Obj> mine = ctx.pointsTo(fn.signature(), alias);
+      Set<AbstractObject.Obj> mine = ctx.pointsTo(fn, alias);
       Set<AbstractObject.Obj> foreign = new java.util.LinkedHashSet<>(held);
       foreign.removeAll(mine);
       if (foreign.isEmpty()) {
@@ -1113,7 +1116,7 @@ public final class NullDerefFromReturnDfaChecker extends TaintedCheckerBase {
       Set<AbstractObject.Obj> coveredByOthers = new java.util.LinkedHashSet<>();
       for (TacOperand.TacVar other : aliases) {
         if (proven.contains(other)) {
-          coveredByOthers.addAll(ctx.pointsTo(fn.signature(), other));
+          coveredByOthers.addAll(ctx.pointsTo(fn, other));
         }
       }
       if (coveredByOthers.containsAll(held)) {
