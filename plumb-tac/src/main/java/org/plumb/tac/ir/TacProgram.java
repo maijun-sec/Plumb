@@ -248,20 +248,31 @@ public final class TacProgram implements java.io.Serializable {
   }
 
   /**
-   * The key a function is stored under: its declaring class and its signature.
+   * The key a function is stored under: the scope that declares it and its signature.
    *
    * <p>The same key the merged program uses, so the per-file view and the merged view agree on
    * which functions are the same method.
+   *
+   * <p><b>Why the scope is part of the key.</b> A function's signature does not name the class that
+   * declares it, so two classes that each declare {@code run():void} are one entry in a table keyed
+   * by the signature alone -- and the merge keeps one of them and drops the other. The declaring
+   * class is what tells them apart. A TOP-LEVEL function has no class, so the scope that declares
+   * it -- the file that holds it -- is what tells two files' {@code run()} apart. Without it the
+   * file that lost the merge is never analysed, and its findings are gone without a word.
    *
    * @param fn the function
    * @return the key
    */
   public static String mergedKey(TacFunction fn) {
     if (fn == null) return "";
-    if (fn.enclosingClass() == null || fn.enclosingClass().isEmpty()) {
+    String owner = fn.enclosingClass();
+    if (owner == null || owner.isEmpty()) {
+      owner = fn.declaringScope();
+    }
+    if (owner == null || owner.isEmpty()) {
       return fn.signature();
     }
-    return fn.enclosingClass() + " :: " + fn.signature();
+    return owner + " :: " + fn.signature();
   }
 
   /**

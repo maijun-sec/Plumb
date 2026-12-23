@@ -291,9 +291,12 @@ public final class MergedProgram implements java.io.Serializable {
   /**
    * Produce a unique key for a {@link TacFunction} in the merged stub. For a function whose
    * enclosing class is known, the key is {@code "<enclosingClass> :: <signature>"}; for a top-level
-   * function (e.g. {@code bad()} in 81a) the key is just the signature. Two functions with the same
-   * signature but different enclosing classes (e.g. {@code CWE78_81_bad.action(String):void} and
-   * {@code CWE78_81_goodG2B.action(String):void}) therefore keep separate entries.
+   * function (e.g. {@code bad()} in 81a) the key is {@code "<declaringScope> :: <signature>"} when
+   * the front end declared the scope that holds it, and the bare signature when it did not. Two
+   * functions with the same signature but different enclosing classes (e.g. {@code
+   * CWE78_81_bad.action(String):void} and {@code CWE78_81_goodG2B.action(String):void}) therefore
+   * keep separate entries -- and so do two files that each declare a function of the same name,
+   * which is the case a bare signature cannot tell apart.
    *
    * <p>Public because the engine's parallel worklist has to address a function the same way the
    * merged view does. Keying the worklist by the bare signature instead would collapse the two

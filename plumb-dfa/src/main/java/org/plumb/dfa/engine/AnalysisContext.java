@@ -1097,6 +1097,27 @@ public final class AnalysisContext {
   }
 
   /**
+   * Look up the source file path for a function's DECLARING SCOPE.
+   *
+   * <p>The scope is the scope that declares a function no class declares: the file that holds it.
+   * It is the key that resolves a top-level function whose SIGNATURE is shared by two files -- two
+   * files that each declare {@code run()} share the signature, and a signature that names two files
+   * names none.
+   *
+   * <p>The map this reads holds the three keys a function can be looked up by -- the enclosing
+   * class, the signature and the declaring scope -- and a key that names more than one file is
+   * dropped, so the answer is a file or nothing.
+   *
+   * @param scope the scope that declares the function, or null
+   * @return the source path, or {@code null} when none is registered
+   */
+  public String sourcePathForScope(String scope) {
+    if (scope == null) return null;
+    java.nio.file.Path p = sourcePathByEnclosingClass.get(scope);
+    return p == null ? null : p.toString();
+  }
+
+  /**
    * The engine's {@link org.plumb.dfa.resolve.StaticFieldResolver} for resolving {@code public
    * static final} initializers. Set by the engine after {@link
    * org.plumb.dfa.resolve.ProjectCompilationContext#index()} is called; defaults to {@code null}

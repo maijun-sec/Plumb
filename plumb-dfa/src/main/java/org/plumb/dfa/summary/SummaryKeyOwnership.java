@@ -133,13 +133,22 @@ public final class SummaryKeyOwnership {
    * <p>The signature alone is NOT an identity: two classes of the same name in two packages have
    * methods with the SAME signature, and that is exactly the case this class exists to see.
    *
+   * <p>A TOP-LEVEL function has no class, and the scope that declares it -- the file that holds it
+   * -- is what tells two files' functions of the same name apart. Without it the two are one
+   * identity, and the key they both publish looks like it belongs to one method, so a key that
+   * answers about two methods would be published.
+   *
    * @param fn the function
    * @return the identity
    */
   public static String identityOf(TacFunction fn) {
-    String enclosing = fn == null ? null : fn.enclosingClass();
-    String cls = enclosing == null ? "" : enclosing;
-    return cls + " :: " + (fn == null ? "" : fn.signature());
+    if (fn == null) return " :: ";
+    String owner = fn.enclosingClass();
+    if (owner == null || owner.isEmpty()) {
+      owner = fn.declaringScope();
+    }
+    String cls = owner == null ? "" : owner;
+    return cls + " :: " + fn.signature();
   }
 
   /**

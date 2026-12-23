@@ -249,10 +249,11 @@ public final class GlobalCallGraphBuilder {
         if (nodeSig != null && !isMergedKey(nodeSig)) {
           TacFunction calleeBody = store.functionBySignature(nodeSig).orElse(null);
           if (calleeBody != null) {
-            String enc = calleeBody.enclosingClass();
-            if (enc != null && !enc.isEmpty()) {
-              nodeSig = enc + " :: " + nodeSig;
-            }
+            // The merged key is the merged view's OWN key, so it is taken from
+            // there rather than spelled out here. A function's owner is its
+            // declaring class -- or the scope that declares it when no class
+            // does -- and a local copy of that rule is a rule that drifts.
+            nodeSig = org.plumb.tac.ir.MergedProgram.mergedKey(calleeBody);
           }
         }
 
@@ -368,7 +369,7 @@ public final class GlobalCallGraphBuilder {
       if (!candidate.enclosingClass().equals(callerEnc)) continue;
       String candBare = CallGraphBuilder.bareNameAndArity(candidate.signature());
       if (!bare.equals(candBare)) continue;
-      return callerEnc + " :: " + candidate.signature();
+      return mergedKey(candidate);
     }
     return resolved;
   }
@@ -529,13 +530,12 @@ public final class GlobalCallGraphBuilder {
    * silently return null for every cross-method / cross-file Juliet CWE789/400 variant
    * (V21/V22/V42/V45/V52/V66-V75/V81) so the cross-function summary-fold missed the taint
    * propagation.
+   *
+   * <p>The rule is the merged view's own, so it is taken from there rather than spelled out here: a
+   * local copy of the rule is a rule that drifts, and a drifted key addresses no function at all.
    */
   private static String mergedKey(final TacFunction fn) {
-    String enc = fn.enclosingClass();
-    if (enc == null || enc.isEmpty()) {
-      return fn.signature();
-    }
-    return enc + " :: " + fn.signature();
+    return org.plumb.tac.ir.MergedProgram.mergedKey(fn);
   }
 
   /**

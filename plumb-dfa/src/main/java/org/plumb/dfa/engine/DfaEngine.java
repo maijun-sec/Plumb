@@ -3256,6 +3256,13 @@ public final class DfaEngine {
         if (sig != null && !sig.isEmpty()) {
           ctx.registerSourcePath(sig, singlePath);
         }
+        // The SCOPE that declares a top-level function: the file that holds
+        // it. A signature two files share names no file, so the scope is what
+        // resolves the file of a top-level function.
+        String scope = fn.declaringScope();
+        if (scope != null && !scope.isEmpty()) {
+          ctx.registerSourcePath(scope, singlePath);
+        }
       }
       return;
     }

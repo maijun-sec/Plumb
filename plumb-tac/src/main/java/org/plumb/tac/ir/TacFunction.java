@@ -81,6 +81,22 @@ public final class TacFunction implements java.io.Serializable {
   // program can keep both instead of collapsing them into one
   // last-writer-wins entry.
   private final String enclosingClass;
+  // The scope that DECLARES this function when no class does: the file
+  // (or the module) that holds a top-level function.
+  //
+  // A top-level function has no class, so its SIGNATURE is its whole
+  // identity -- and two files that each declare a function of the same
+  // name are ONE entry in every table keyed by it. The merge then keeps
+  // one of them and drops the other, and the dropped file's body is
+  // never analysed: the findings in it are gone, and the scan says
+  // nothing about the file it dropped.
+  //
+  // The scope is what tells them apart: it names the file that declares
+  // the function, and a file declares one function of a name.
+  //
+  // Null means "no scope was declared": a method (the enclosing class
+  // names it), or a front end that does not say.
+  private final String declaringScope;
   // Where this function's body came from. Default
   // SOURCE for everything the AST translator emits; the
   // bytecode front-end sets LIBRARY for class-file input
@@ -394,6 +410,7 @@ public final class TacFunction implements java.io.Serializable {
         paramAnnotations == null ? Map.of() : Collections.unmodifiableMap(paramAnnotations);
     this.annotationValues = Map.of();
     this.enclosingClass = enclosingClass;
+    this.declaringScope = null;
     this.origin = origin == null ? SourceOrigin.SOURCE : origin;
     this.tryRegions = tryRegions == null ? List.of() : List.copyOf(tryRegions);
     this.sourceLanguage = SourceLanguage.JAVA;
@@ -730,6 +747,61 @@ public final class TacFunction implements java.io.Serializable {
       List<TacDrop> drops,
       TacMemberKind memberKind,
       List<TacResumePoint> resumePoints) {
+    this(
+        name,
+        signature,
+        returnType,
+        params,
+        locals,
+        instructions,
+        classAnnotations,
+        methodAnnotations,
+        fieldAnnotations,
+        paramAnnotations,
+        enclosingClass,
+        origin,
+        tryRegions,
+        sourceLanguage,
+        irPrecision,
+        synthetic,
+        annotationValues,
+        module,
+        drops,
+        memberKind,
+        resumePoints,
+        null);
+  }
+
+  /**
+   * The full constructor, including the RESUME POINTS and the DECLARING SCOPE.
+   *
+   * <p>The scope is the scope that declares a function no class declares: the file that holds a
+   * top-level function. It is the other half of the function's identity, so it comes LAST here for
+   * the same reason every other addition does.
+   */
+  public TacFunction(
+      String name,
+      String signature,
+      TacType returnType,
+      List<TacOperand.TacVar> params,
+      List<TacOperand.TacVar> locals,
+      List<TacInstruction> instructions,
+      List<String> classAnnotations,
+      List<String> methodAnnotations,
+      Map<String, List<String>> fieldAnnotations,
+      Map<String, List<String>> paramAnnotations,
+      String enclosingClass,
+      SourceOrigin origin,
+      List<TryRegion> tryRegions,
+      SourceLanguage sourceLanguage,
+      IrPrecision irPrecision,
+      boolean synthetic,
+      Map<String, List<String>> annotationValues,
+      String module,
+      List<TacDrop> drops,
+      TacMemberKind memberKind,
+      List<TacResumePoint> resumePoints,
+      String declaringScope) {
     this.name = Objects.requireNonNull(name);
     this.signature = signature == null ? name : signature;
     this.returnType = returnType == null ? TacType.VOID : returnType;
@@ -745,6 +817,7 @@ public final class TacFunction implements java.io.Serializable {
     this.annotationValues =
         annotationValues == null ? Map.of() : Collections.unmodifiableMap(annotationValues);
     this.enclosingClass = enclosingClass;
+    this.declaringScope = declaringScope;
     this.origin = origin == null ? SourceOrigin.SOURCE : origin;
     this.tryRegions = tryRegions == null ? List.of() : List.copyOf(tryRegions);
     this.sourceLanguage = sourceLanguage == null ? SourceLanguage.JAVA : sourceLanguage;
@@ -1010,6 +1083,22 @@ public final class TacFunction implements java.io.Serializable {
    */
   public String enclosingClass() {
     return enclosingClass;
+  }
+
+  /**
+   * The scope that declares this function when no class does: the file (or module) that holds a
+   * top-level function, or {@code null} when the function is a member of a class or when the front
+   * end declared no scope.
+   *
+   * <p>This is the other half of a function's identity. The declaring class names a method, and the
+   * scope names a top-level function, so two files that each declare {@code run()} are two
+   * functions rather than one entry in a table keyed by the signature alone.
+   *
+   * <p>Read it through this accessor, not through the field: a function read from a cache written
+   * before this field existed carries none, and Java deserialization does not run the constructor.
+   */
+  public String declaringScope() {
+    return declaringScope;
   }
 
   /**

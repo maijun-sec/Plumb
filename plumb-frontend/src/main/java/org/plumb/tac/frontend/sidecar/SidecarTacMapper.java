@@ -183,7 +183,11 @@ public final class SidecarTacMapper {
         ctx == null || path == null ? null : ctx.moduleOf(path),
         drops,
         memberKind,
-        resumePoints);
+        resumePoints,
+        // The scope that declares a function no class declares: the file that holds
+        // it. It is the other half of the function's identity, so two files that
+        // each declare a function of the same name stay two functions.
+        wire.getString("declaringScope"));
   }
 
   /**

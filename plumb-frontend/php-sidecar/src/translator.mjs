@@ -701,10 +701,12 @@ function matchBracket(body, start) {
  * being lowered, so they live here rather than on the translator.
  */
 class FunctionState {
-  constructor(name, signature, enclosingClass) {
+  constructor(name, signature, enclosingClass, declaringScope) {
     this.name = name;
     this.signature = signature;
     this.enclosingClass = enclosingClass;
+    // The scope that declares this function when no class does: the file.
+    this.declaringScope = declaringScope ?? null;
     this.params = [];
     this.locals = [];
     this.instructions = [];
@@ -815,10 +817,15 @@ export class Translator {
   /**
    * @param {object} options
    * @param {string} options.moduleName the module the file belongs to
+   * @param {string} options.scopeName the scope that declares this file's top-level functions
    * @param {string} options.text the file's text, for the line and column
    */
   constructor(options) {
     this.moduleName = options.moduleName ?? "<module>";
+    // The scope that DECLARES a top-level function: the file itself. Two files
+    // that each declare a function of the same name are two functions, and the
+    // scope is what tells them apart -- a signature alone does not.
+    this.scopeName = options.scopeName ?? this.moduleName;
     this.text = options.text ?? "";
     // The shifts the source's positions moved by, when the source had to be
     // rewritten to parse at all. See `preprocessSource`.
@@ -1089,7 +1096,14 @@ export class Translator {
   // ---- functions ------------------------------------------------------------------------
 
   beginFunction(name, signature, enclosingClass) {
-    const state = new FunctionState(name, signature, enclosingClass);
+    // A function no class declares is declared by the FILE that holds it, and
+    // the file is what tells two files' functions of the same name apart.
+    const state = new FunctionState(
+      name,
+      signature,
+      enclosingClass,
+      enclosingClass ? null : this.scopeName,
+    );
     this.state = state;
     if (enclosingClass) {
       state.types.set("this", enclosingClass);
@@ -1135,6 +1149,8 @@ export class Translator {
       name: state.name,
       signature: state.signature,
       enclosingClass: state.enclosingClass ?? undefined,
+      // The scope that declares this function when no class does: the file.
+      declaringScope: state.declaringScope ?? undefined,
       precision: precisionOf(drops),
       synthetic: state.synthetic,
       memberKind: state.memberKind,

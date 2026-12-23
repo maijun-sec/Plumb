@@ -316,6 +316,13 @@ public final class IrAnalysisRunner {
         if (sig != null && !sig.isEmpty()) {
           index.register(sig, mapped);
         }
+        // The SCOPE that declares a top-level function: the file that holds
+        // it. It resolves the file of a function whose signature another file
+        // shares.
+        String scope = fn.declaringScope();
+        if (scope != null && !scope.isEmpty()) {
+          index.register(scope, mapped);
+        }
       }
     }
     Map<String, Path> sourcePaths = index.paths();

@@ -207,6 +207,13 @@ public final class FindingReporter {
         if (resolved == null || resolved.isEmpty()) {
           resolved = ctx.sourcePathForEnclosingClass(fn.enclosingClass());
         }
+        if (resolved == null || resolved.isEmpty()) {
+          // The SCOPE that declares a top-level function: the file that holds
+          // it. Two files that each declare a function of the same name share
+          // the signature, and a signature that names two files names none --
+          // so the scope is what resolves the file of a top-level function.
+          resolved = ctx.sourcePathForScope(fn.declaringScope());
+        }
         if (resolved != null && !resolved.isEmpty()) {
           ff = ff.withFilePath(resolved);
         } else {

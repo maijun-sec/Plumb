@@ -1054,7 +1054,21 @@ GAPLIST = [
                "behind a function_exists() guard, which it accepts: two files "
                "in one namespace that each declare the function behind that "
                "guard are valid PHP, and there the first file's finding is "
-               "gone while the second file's is reported"),
+               "gone while the second file's is reported.  CLOSED by giving a "
+               "top-level function the SCOPE that declares it -- the file "
+               "that holds it -- as the other half of its identity: the merged "
+               "key is the scope and the signature, so two files that declare "
+               "`run()` are two functions, both bodies are analysed, and each "
+               "file names its own finding.  The call site still spells the "
+               "callee by PHP's own qualified name, so a call into a global "
+               "function of another file still reaches that body.  Measured "
+               "with the eight-variant PHP probe, the old side against the new "
+               "one: `php_pair` went from one file's finding to both files', "
+               "`php_cond_pair` -- the two guarded declarations -- went from "
+               "one file's finding to both, `php_mix` went from NO finding at "
+               "all to the one file that carries it, and the five controls "
+               "(`php_global_call`, `php_global_call_same`, `php_ns_pair`, "
+               "`php_method_pair` and `php_two_callers`) are unchanged"),
         "zh": ("两个文件里带同样限定名的顶层函数是同一个函数，另一个文件的方法体从不被分析",
                "被丢掉的那个函数里的 sink 是一条永远不报的发现，而被丢掉的文件看起来"
                "既被分析过又是干净的——扫描连「这个文件没读进来」都不说",
@@ -1069,7 +1083,16 @@ GAPLIST = [
                "函数，两个文件都报——所以碰撞的前提是同一个限定名。PHP 在一个命名空间里"
                "禁止这件事，但 function_exists() 守卫后面是允许的：同一个命名空间下的两个"
                "文件各自在守卫里声明这个函数，这是合法的 PHP，而那里第一个文件的发现"
-               "不见了，只有第二个文件的报了出来"),
+               "不见了，只有第二个文件的报了出来。已关闭：顶层函数多带一个「声明它的"
+               "作用域」——装着它的那个文件——作为身份的另一半：合并键变成「作用域 + "
+               "签名」，于是两个声明 `run()` 的文件是两个函数，两段方法体都被分析，"
+               "两个文件各自点名自己的发现。调用点仍然用 PHP 自己的限定名拼写被调方，"
+               "所以调用另一个文件里的全局函数仍然能到达那个函数体。八变体 PHP 探针实测"
+               "（旧侧对新侧）：`php_pair` 从只有第二个文件的发现变成两个文件都有，"
+               "`php_cond_pair`（两个守卫下的声明）同样从一边变成两边，`php_mix` 从"
+               "一条发现都没有变成只有带 sink 的那个文件有，五个对照变体"
+               "（`php_global_call`、`php_global_call_same`、`php_ns_pair`、"
+               "`php_method_pair`、`php_two_callers`）逐条不变"),
     },
 ]
 
@@ -1162,6 +1185,19 @@ PRIORITIES = [
                     "三条共同的是代价：什么函数都不贡献的文件，和一个空文件看起来"
                     "一模一样。"),
         "ids": ["L17", "L18", "L19"],
+    },
+    {
+        "en_title": "#### Closed in the nineteenth round -- a top-level function's "
+                    "file was lost",
+        "zh_title": "#### 第十九轮关掉的 —— 一个顶层函数所在的文件丢了",
+        "en_note": ("One item. A top-level function's name does not say which file "
+                    "declares it, so two files that declare the same name were ONE "
+                    "function: the file that lost the merge was never analysed, and "
+                    "it looked clean."),
+        "zh_note": ("一条。顶层函数的名字不说它由哪个文件声明，于是两个声明同名函数的"
+                    "文件成了一个函数：合并里输掉的那个文件从来没被分析过，而它看起来"
+                    "是干净的。"),
+        "ids": ["L25"],
     },
 ]
 
@@ -1382,6 +1418,22 @@ FIX = {
         "PHP 侧车把被提升的闭包按它所在的模块命名，于是这个名字在工程里唯一："
         "`Translator.lowerClosure` 拼出这个限定名，模块是它的第一部分。"
         "TypeScript、ArkTS、Python 与 Go 侧车已经这么做了",
+    ),
+    "L25": (
+        "the IR's function identity gains the other half of a top-level "
+        "function's name: the SCOPE that declares it, which is the file that "
+        "holds it.  `TacFunction.declaringScope` carries it, the PHP side car "
+        "fills it with the file's path under the project root, and "
+        "`TacProgram.mergedKey` reads it when no class declares the function. "
+        "The merged key is the ONE place the identity is spelled, so the call "
+        "graph, the worklist, the points-to solver and the file attribution "
+        "all follow it; the file attribution reads the scope as well, because "
+        "a signature two files share names no file",
+        "IR 里函数的身份多了顶层函数名字的另一半：声明它的作用域，也就是装着它的那个"
+        "文件。`TacFunction.declaringScope` 带着它，PHP 侧车用文件在工程根下的路径"
+        "填上它，`TacProgram.mergedKey` 在没有类声明这个函数时读它。合并键是身份唯一"
+        "被拼写的地方，于是调用图、工作表、指向分析求解器与文件归属全都跟着它走；"
+        "文件归属也读这个作用域，因为两个文件共用的签名不指名任何文件",
     ),
 }
 

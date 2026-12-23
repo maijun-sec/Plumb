@@ -90,6 +90,28 @@ function moduleNameOf(path, sourceRoot) {
   return stripExtension(rel.split(sep).join("/")).split("/").join("\\");
 }
 
+/**
+ * The scope that DECLARES a file's top-level functions: the file itself.
+ *
+ * A top-level function's signature does not name the file that holds it, so
+ * two files that each declare a function of the same name are ONE entry in
+ * every table keyed by the signature alone -- and the file that lost is never
+ * analysed, so its findings are gone without a word. The scope is what tells
+ * them apart.
+ *
+ * The name keeps the extension, because the scope names a FILE: `helper.php`
+ * and `helper.inc` are two files, and a scope that dropped the extension
+ * would make them one again.
+ */
+function scopeNameOf(path, sourceRoot) {
+  const absolute = resolve(path);
+  if (!sourceRoot) {
+    return basename(absolute);
+  }
+  const rel = relative(resolve(sourceRoot), absolute);
+  return rel.split(sep).join("\\");
+}
+
 /** Handle one request. */
 function handle(request) {
   if (!request || typeof request !== "object") {
@@ -221,6 +243,7 @@ function translate(request) {
   const sourceRoot = session ? session.sourceRoot : null;
   const translator = new Translator({
     moduleName: moduleNameOf(path, sourceRoot),
+    scopeName: scopeNameOf(path, sourceRoot),
     text,
     shifts,
   });

@@ -206,6 +206,7 @@ parse, and all produce the same shape.
 | `name` | The function's name. |
 | `signature` | The qualified PHP name, the parameter types and the return type: `App\Services\Mailer::send(string,string):bool`. |
 | `enclosingClass` | The qualified class the method belongs to. Absent for a free function. |
+| `declaringScope` | The scope that DECLARES a free function: the file that holds it, named by its path under the project root. Absent for a method, whose class names it. A free function's qualified name does not say which file declares it, so two files that each declare `run()` are one entry in every table keyed by the name alone -- and the file that lost is never analysed. |
 | `precision` | `SOURCE_FULL`, `SOURCE_LOWERED` or `SOURCE_DEGRADED`. **Derived from `drops`**, not from whether the function has a problem. |
 | `synthetic` | True for the functions the translator made: the module's own body and a class's field initializers. |
 | `memberKind` | What the function IS inside its owner: `MODULE`, `METHOD`, `CONSTRUCTOR`, `FIELD_INITIALIZER`, `GETTER`, `SETTER`, `DESTRUCTOR`. |

@@ -246,10 +246,7 @@ public final class DeadlockChecker implements DfaChecker {
    * enclosing classes.
    */
   private static String mergedKey(TacFunction fn) {
-    String enc = fn.enclosingClass();
-    String sig = fn.signature();
-    if (enc == null || enc.isEmpty()) return sig;
-    return enc + " :: " + sig;
+    return org.plumb.tac.ir.MergedProgram.mergedKey(fn);
   }
 
   /**

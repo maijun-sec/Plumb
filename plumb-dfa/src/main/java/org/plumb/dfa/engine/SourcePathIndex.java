@@ -150,6 +150,14 @@ public final class SourcePathIndex {
       if (sig != null && !sig.isEmpty()) {
         index.register(sig, path);
       }
+      // The SCOPE that declares a top-level function: the file that holds it.
+      // Two files that each declare a function of the same name share the
+      // signature, and a signature that names two files names none -- so the
+      // scope is the key that resolves the file of a top-level function.
+      String scope = fn.declaringScope();
+      if (scope != null && !scope.isEmpty()) {
+        index.register(scope, path);
+      }
     }
     return index;
   }

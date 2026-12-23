@@ -127,16 +127,12 @@ public final class ScannedOrigin {
   }
 
   /**
-   * The key a function is stored under: its enclosing class and its signature.
+   * The key a function is stored under: the scope that declares it and its signature.
    *
    * @param function the function
    * @return the key
    */
   private static String mergedKeyOf(TacFunction function) {
-    String enclosing = function.enclosingClass();
-    if (enclosing == null || enclosing.isEmpty()) {
-      return function.signature();
-    }
-    return enclosing + " :: " + function.signature();
+    return org.plumb.tac.ir.MergedProgram.mergedKey(function);
   }
 }
