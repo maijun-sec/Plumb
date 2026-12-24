@@ -1540,6 +1540,17 @@ GAPLIST = [
                "模块对象够到的那个调用里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
                "真实形状：`path.posix.join(base, name)` 与 `fs.promises.readFile(path)`——程序拿到自己导入的那个模块的导出的方式。机制：前端用五步解析一个调用的 owner，而**给模块的导出命名**的那一步问的是**标识符**——具名 import 绑定的正是标识符：`import { posix } from \"node:path\"` 给出 owner `node:path/posix`，`import { promises } from \"node:fs\"` 给出 `node:fs/promises`。而**模块对象**也是标识符，于是 `path.posix.join(...)` 带着一个**属性访问**的接收者过了那一步，而其余每一步问的都是类，都问不到：于是调用键成了光秃秃的方法名——`join/2`——而没有 owner 的键指向每个模块里每个同名方法，于是没有规则能认领它。同一个导出的两种拼法因此以两个名字到达规则目录，而第二个名字**根本没有**：`path.posix.join` 与 `fs.promises.readFile` 是静默的，而同一个导出的 import 拼法一直都在报。已关闭：问那个属性访问的模块绑定——owner 就是模块与它点名的那个导出，**正是**具名 import 的那个 owner——于是同一个导出经两条路到达规则目录时只有**一个**名字。这一步放在**类之后**，因为模块的属性也可能是一个类：`buffer.Buffer.from(...)` 是类 `Buffer`，而类才是规则目录知道的名字。没有建模的：持有**模块对象**的**局部变量**、再经它拿导出——`const p = path; p.posix.join(...)`——仍然没有 owner，因为局部变量不是 import，没有东西可问；而模板字面量的那条路用它自己的链解析 owner，没有动。用 22 变体的 TypeScript 与 ArkTS 探针测量，旧侧对新侧：11 个变体从静默变成报出——ArkTS 里模块打开的那个文件；ArkTS 里的 POSIX 那一半；ArkTS 里的 Windows 那一半；模块用自己的 `promises` 导出打开的那个文件；经由同一个导出写那个文件；没有 `node:` 前缀的模块下的同一半；经由模块对象拿到的 POSIX 那一半；构建器与那个调用在同一行；构建器与那个调用分处两行；经由命名空间导入拿到的同一半；同样方式拿到的 Windows 那一半——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 11 个变体两侧读数相同：ArkTS 里以模块自己的名字被调用的构建器；ArkTS 里以 import 拼法被调用的同一个构建器；目录早就叫出名字的那个调用；经由别名被调用的同一个构建器；以模块自己的名字被调用的构建器；以 import 拼法被调用的同一个构建器两侧都报出，而同样的形状，在 ArkTS 里；同样的形状，在 ArkTS 里；在不是模块的东西上做属性访问；实参全是字面量的构建器；局部变量持有**模块对象**、再经它拿导出两侧都静默。调用键本身动了，TAC 看得到：旧侧那个 CALL 带的是 `join/2`——根本没有 owner——新侧带的是 `node:path/posix.join/2`，正是具名 import 一直以来的那个键。有件事光看条数看不出来：同一条规则、同一个行号上的两条发现在报告里是**一条**，所以当构建器与 fs 调用在同一行时，构建器那条**顶替**了调用那条——发现并没有丢，而是报在了构建器那里。把两者分行，两条都在——分行那个形状说的就是这个。十语言的用例语料没有动：400 个格子相同、0 个变了。真实样本也没有动：最近 CVE 语料的 85 个样本**全部** 85 个两侧读出同一组发现，0 个不同，而且**一条都没丢**（丢了 0 条）。语料对这个形状是**盲**的，而且它自己说得出为什么：唯一那个经由模块对象够到模块导出的样本——`js CVE-2025-23084`——是经由 CommonJS 的 require 拿到一个**局部变量**的，`const fs = require(\"graceful-fs\")`，于是接收者是局部变量而不是 import，而模块是 `graceful-fs` 而不是规则目录叫的那个 `fs`。证据由探针承担。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，没有关掉任何一行，也没有新开一行。"),
     },
+    {
+        "id": "L33",
+        "layer": "catalogue",
+        "where": "TypeScript, JavaScript, ArkTS",
+        "en": (               "the fs calls that NAME a path are not in the catalogue",
+               "a path the program did not choose, handed to a call that names it rather than opens it, is a finding that is never reported, and the file looks clean -- the reading says nothing about it either",
+               "the real shape: `fs.readdir(base + \"/\" + name)`, `fs.stat(path)`, `fs.lstat(path)`, `fs.readlink(path)`, `fs.opendir(path)`, `fs.promises.readdir(path)` -- how a Node program asks a filesystem about a path.  THE MECHANISM: the catalogue named the fs calls that OPEN a file -- `fs.readFile`, `fs.writeFile`, `fs.unlink`, `fs.createReadStream` -- and did not name the calls that NAME a path: the directory listing, the stat, the link read, the handle, the copy.  They are the same defect -- a path the program did not choose -- and the front end was never the problem: it named every one of those calls correctly all along, so the call key said `node:fs.readdir/2`, `node:fs.stat/2` and `node:fs/promises.readdir/1`.  No catalogue entry matched those keys, so no rule could claim them, and a program that listed a directory on a path the user controlled scanned clean.  CLOSED by naming them: the `file-path.sinks` family gains the calls that name a path, under every name the ENGINE reaches them by -- the module with or without the `node:` prefix, the module's own `promises` export, and the named import of the same export -- with the path in the position the call has, and the copy and the move in BOTH positions, because a copy reads one path and writes another and either can be the caller's.  WHAT IS NOT MODELLED: a receiver the front end cannot name AT ALL is still unnamed -- a parameter that nothing else in the file answers for has no owner, so its key is the bare method name and no entry claims it, and the measurement says so: that shape is silent on both sides.  A receiver whose NAME collides with a module name in the same file is a different matter: the front end's table of modules is per file and is not scoped, so the parameter answers with the module -- which is why the tar-fs sample's `fs.readdir` and `fs.lstat`, whose receiver IS a parameter of the function that makes the call, are reached, and why that shape reads from silent to reporting here.  And the `path` module's own operations -- `path.resolve`, `path.normalize`, `path.relative` -- are still unnamed, as they were before this change.  MEASURED with the 25-variant TypeScript and ArkTS probe, the old side against the new one: 17 variants from silent to reporting -- the listing as a named import, in ArkTS; the listing through the `promises` export, in ArkTS; the directory listing, in ArkTS; the metadata call, in ArkTS; the listing, through a parameter whose name the module also has; the listing, through a local that holds the module; the copy, whose two paths are both the caller's; the link's own facts; the listing, as a named import; the file handle; the directory handle; the listing, as a named import of the promises module; the listing, through the module's `promises` export; the directory listing, through the default import; the directory listing, through the namespace import; the link read; the metadata call -- each at its own call's line, the rule being dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36).  8 more variants read the same on both sides: the same call, in ArkTS; the same builder, in ArkTS; the call the catalogue already named; the path builder report on both sides -- the catalogue had named those calls for a long time -- and the same, in ArkTS; the listing, through a parameter nothing answers for; the listing with an argument the program chose; a method of the same name on a class of its own are silent on both.  The call keys did NOT move: the front end said `node:fs.readdir/2` before this change and says it now; what moved is the CATALOGUE's answer to that key.  The ten-language case corpus: 400 cells the same, 0 changed.  The real samples: 85 samples of the recent CVE corpus, 80 reading the same on both sides and 5 different, and 0 findings lost.  The samples that moved: arkts CVE-2025-54387; js CVE-2024-12905; js CVE-2024-43799; js CVE-2025-7783; ts CVE-2025-54387 -- arkts CVE-2025-54387 6 -> 7; js CVE-2024-12905 49 -> 54; js CVE-2024-43799 66 -> 68; js CVE-2025-7783 41 -> 42; ts CVE-2025-54387 6 -> 7 -- and the new findings carry dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36).  The weakness matrix says the same: 15 gap rows before the change, 15 after, closed rows none, opened rows none."),
+        "zh": (               "那些**给路径命名**的 fs 调用不在规则目录里",
+               "程序没有自己选的那条路径，交给一个**给路径命名**而不是**打开文件**的调用，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
+               "真实形状：`fs.readdir(base + \"/\" + name)`、`fs.stat(path)`、`fs.lstat(path)`、`fs.readlink(path)`、`fs.opendir(path)`、`fs.promises.readdir(path)`——Node 程序向文件系统打听一条路径的方式。机制：规则目录叫出了那些**打开**文件的 fs 调用——`fs.readFile`、`fs.writeFile`、`fs.unlink`、`fs.createReadStream`——却没有叫出那些**给路径命名**的调用：目录列举、元数据、链接读取、句柄、拷贝。它们是同一个缺陷——程序没有自己选的那条路径——而前端从来都不是问题：它一直把那些调用叫对了，于是调用键说的是 `node:fs.readdir/2`、`node:fs.stat/2`、`node:fs/promises.readdir/1`。目录里没有条目匹配那些键，于是没有规则能认领它们，于是在用户控制的路径上列举目录的程序扫描下来是干净的。已关闭：把它们写进去——`file-path.sinks` 这一族多了那些给路径命名的调用，按**引擎能叫出的**每个名字——带不带 `node:` 前缀的模块、模块自己的 `promises` 导出、以及同一个导出的具名 import——路径就在调用所在的那个位置，而拷贝与移动在**两个**位置上，因为拷贝读一条路径、写另一条，两条都可能是调用方的。没有建模的：前端**完全**叫不出名字的接收者仍然没有名字——一个文件里没有别的东西能回答的**形参**没有 owner，于是它的键是光秃秃的方法名，没有条目认领它，而测量也是这么说的：那个形状两侧都静默。而**名字**与同文件里某个模块**撞名**的接收者是另一回事：前端的模块表是按文件的、不分作用域，于是那个形参用模块来回答——这正是 tar-fs 样本里 `fs.readdir` 与 `fs.lstat` 够得着的原因，尽管它们的接收者是**做那个调用的函数的形参**，也正是那个形状在这里从静默变成报出的原因。而 `path` 模块自己的那些操作——`path.resolve`、`path.normalize`、`path.relative`——仍然没有名字，和这次改动之前一样。用 25 变体的 TypeScript 与 ArkTS 探针测量，旧侧对新侧：17 个变体从静默变成报出——ArkTS 里以具名 import 拿到的列举；ArkTS 里经由 `promises` 导出的列举；ArkTS 里的目录列举；ArkTS 里的元数据调用；经由一个名字与模块同名的形参的列举；经由持有模块的局部变量的列举；拷贝，而它的两条路径都是调用方的；链接自己的那些事实；以具名 import 拿到的列举；文件句柄；目录句柄；以 promises 模块的具名 import 拿到的列举；经由模块自己 `promises` 导出的列举；经由默认导入的目录列举；经由命名空间导入的目录列举；链接的读取；元数据那个调用——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 8 个变体两侧读数相同：同一个调用，在 ArkTS 里；同一个构建器，在 ArkTS 里；目录早就叫出名字的那个调用；那个路径构建器两侧都报出——目录早就叫出了那些调用——而同样的形状，在 ArkTS 里；经由一个无人能答的形参的列举；实参是程序自己选的那个列举；同名的方法，但它属于一个自己的类两侧都静默。调用键本身**没有**动：前端在这次改动之前说的是 `node:fs.readdir/2`，现在还是它；动的是**规则目录**对那个键的回答。十语言的用例语料：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，80 个两侧读数相同、5 个不同，丢了 0 条发现。动了的样本：arkts CVE-2025-54387; js CVE-2024-12905; js CVE-2024-43799; js CVE-2025-7783; ts CVE-2025-54387——arkts CVE-2025-54387 6 -> 7; js CVE-2024-12905 49 -> 54; js CVE-2024-43799 66 -> 68; js CVE-2025-7783 41 -> 42; ts CVE-2025-54387 6 -> 7——新增的那些发现是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 none，新开的行 无。"),
+    },
 ]
 
 
@@ -1762,6 +1773,18 @@ PRIORITIES = [
                     "——具名 import 绑定的正是标识符。模块对象也是标识符，于是经由它的属性做的调用"
                     "根本没有 owner，于是没有规则能认领它。"),
         "ids": ["L32"],
+    },
+    {
+        "en_title": "#### Closed in the twenty-eighth round -- the fs calls that name a path",
+        "zh_title": "#### 第二十八轮关掉的 —— 给路径命名的那些 fs 调用",
+        "en_note": ("One item. The catalogue named the fs calls that open a file, and not the ones"
+                    " that name a path -- the directory listing, the stat, the link read, the copy."
+                    " The front end had named those calls correctly all along, so the keys were"
+                    " right and the catalogue simply had no entry that matched them."),
+        "zh_note": ("一条。规则目录叫出了那些**打开**文件的 fs 调用，却没有叫出那些**给路径命名**的"
+                    "——目录列举、元数据、链接读取、拷贝。前端一直把那些调用叫对了，于是键是对的，"
+                    "而目录里没有匹配它们的条目。"),
+        "ids": ["L33"],
     },
 ]
 
@@ -2061,6 +2084,20 @@ FIX = {
         "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- gets a second lifting in `liftPropertyAssignedFunction`, asked of the RECEIVER of the assignment: `publishedFunctionName` recognises the module's export bag -- `exports`, `module.exports`, and `module.exports = ...` -- and returns the name the function is published under.  The lifted function is then built by the same `functionSignature` a module-level declaration uses, with the MODULE as its owner, so it is spelled the way the module spells its own functions.  The ArkTS side car is not touched: the shape it would lift does not exist in that module system.  Measured: the nine-variant JavaScript probe goes SAME 4 / CHANGED 5, and every changed variant is a shape that was silent before",
         "lowering TypeScript 的侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——在 `liftPropertyAssignedFunction` 里多一个提升，问的是赋值的**接收者**：`publishedFunctionName` 认出模块的导出袋——`exports`、`module.exports` 与 `module.exports = ...`——并给出这个函数被发布时用的名字。被提升的函数随后由模块级声明用的同一个 `functionSignature` 拼出，owner 是**模块**，于是它拼法与模块拼自己的函数一样。ArkTS 侧车没有动：它要提升的那个形状在那套模块系统里不存在。实测：九变体的 JavaScript 探针 SAME 4 / CHANGED 5，而每个变动的变体都是从前静默的形状",
     ),
+    "L33": (
+        "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- names the fs"
+        " calls that NAME a path, in the TypeScript, JavaScript and ArkTS block of the"
+        " `file-path.sinks` family: the directory listing, the metadata call, the link read, the"
+        " handles, the removal, and the copy and the move -- the last two in BOTH of their"
+        " positions, because a copy reads one path and writes another.  Nothing else changes: the"
+        " front end already named these calls, and the keys it produced -- `node:fs.readdir/2`,"
+        " `node:fs/promises.readdir/1` -- are the ones the new entries match",
+        "规则目录——`plumb-dfa/src/main/resources/sink-families.yaml`——在 `file-path.sinks` 这一族的"
+        " TypeScript、JavaScript、ArkTS 块里，叫出了那些**给路径命名**的 fs 调用：目录列举、元数据"
+        "调用、链接读取、句柄、删除，以及拷贝与移动——最后两个在它们的**两个**位置上，因为拷贝读一条"
+        "路径、写另一条。别的什么都没变：前端早就叫出了这些调用，而它给出的键——"
+        "`node:fs.readdir/2`、`node:fs/promises.readdir/1`——正是新条目匹配的那些",
+    ),
     "L32": (
         "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- and its"
         " ArkTS fork -- `plumb-frontend/arkts-sidecar/src/translator.mjs` -- ask the module"
@@ -2180,6 +2217,7 @@ WHERE_ZH = {
     "L26": "所有语言，但只有最大的文件",
     "L28": "JavaScript、TypeScript、ArkTS",
     "L29": "JavaScript、TypeScript",
+    "L33": "TypeScript, JavaScript, ArkTS",
     "L32": "TypeScript, JavaScript, ArkTS",
     "L31": "TypeScript、JavaScript、ArkTS",
     "L30": "Python",

@@ -3265,9 +3265,26 @@ families:
         - '^better\.files\.File\.(zipTo|zipIn)(/\d+)?'
       typescript,javascript,arkts:
         # Node's fs. The PATH is the first argument, so arg_index is 0.
-        - pattern: '^(?:node:)?fs\.(readFile|readFileSync|writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rmdir|rmdirSync|createReadStream|createWriteStream)\b(/\d+)?'
+        #
+        # The list names the calls that OPEN a file and the calls that NAME a
+        # path: the directory listing, the stat, the link read, the handle.
+        # They are the same defect -- a path the program did not choose -- and
+        # a catalogue that named only the first kind left the second kind
+        # unnamed, so a program that listed a directory, or asked for a
+        # file's metadata, on a path the user controlled scanned clean.
+        # Every one of them takes the path FIRST, which is why one entry
+        # names them all.
+        - pattern: '^(?:node:)?fs\.(readFile|readFileSync|writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rmdir|rmdirSync|createReadStream|createWriteStream|open|openSync|readdir|readdirSync|opendir|opendirSync|stat|statSync|lstat|lstatSync|readlink|readlinkSync|access|accessSync|realpath|realpathSync|truncate|truncateSync|mkdir|mkdirSync|rm|rmSync|mkdtemp|mkdtempSync|existsSync|watch|watchFile)\b(/\d+)?'
           arg_index: 0
-        - pattern: '^(?:node:)?fs/promises\.(readFile|writeFile|appendFile|unlink|rmdir|rm)\b(/\d+)?'
+        # A copy and a move have TWO paths: the one the program reads and the
+        # one it writes.  Either can be the path the program did not choose,
+        # so both positions are named -- the same shape as Python's
+        # shutil.copy, which is in this family too.  The module's own
+        # `promises` export is spelled with a SLASH, so the entry names both
+        # spellings.
+        - pattern: '^(?:node:)?fs(/promises)?\.(copyFile|copyFileSync|rename|renameSync|link|cp)\b(/\d+)?'
+          arg_index: [0, 1]
+        - pattern: '^(?:node:)?fs/promises\.(readFile|writeFile|appendFile|unlink|rmdir|rm|readdir|opendir|stat|lstat|readlink|access|realpath|truncate|open|mkdir|mkdtemp)\b(/\d+)?'
           arg_index: 0
         # Node's path BUILDER.  This is the same builder Python's
         # `os.path.join` is: it takes the BASE first and then the SEGMENTS,
