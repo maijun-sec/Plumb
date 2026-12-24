@@ -5855,6 +5855,18 @@ export class Translator {
       if (exported) {
         return exported;
       }
+      // The receiver is a PROPERTY of a module: `path.posix` is the export
+      // `posix` of the module `node:path`, and `fs.promises` is the export
+      // `promises` of the module `node:fs`.  The owner is the module and the
+      // export it names -- the same owner a NAMED import of that export has,
+      // so one export reached two ways reaches the catalogue under one name.
+      // It is asked for AFTER the class, because a property of a module can be
+      // a class too: `buffer.Buffer.from(...)` is the class `Buffer`, and the
+      // class is the name the catalogue knows.
+      const moduleExport = this.ownerOfModuleExport(base);
+      if (moduleExport) {
+        return moduleExport;
+      }
       // The receiver is a LOCAL that HOLDS a module: `const alias = fs;` and
       // then `alias.readFileSync(path)`.  The module's name is what the
       // catalogue matches, and a variable has no class, so without this the
@@ -5916,6 +5928,33 @@ export class Translator {
     if (!isIdentifier(base)) return null;
     const binding = this.imports.get(base.text);
     if (!binding || binding.isNamespace || !binding.exported) return null;
+    return `${binding.module}/${binding.exported}`;
+  }
+
+  /**
+   * The owner of a receiver that is a PROPERTY of a module.
+   *
+   * <p>`path.posix` is the export `posix` of the module `node:path`, and
+   * `fs.promises` is the export `promises` of the module `node:fs`.  The
+   * owner is the module and the export it names -- the same owner a NAMED
+   * import of that export has, so the two spellings of one export reach the
+   * catalogue under one name.
+   *
+   * <p><b>Why the export and not the class.</b> The owner of a method call is
+   * a class, and an export is not one -- but the export of a module that is
+   * an OBJECT, like `promises`, has no class to be asked for either, and the
+   * call was left with NO owner at all.  A call with no owner names every
+   * method of that name in every module, so no catalogue could claim it: a
+   * program that read a file under a directory the caller chose looked like a
+   * program that read no file at all.
+   *
+   * @param {object} base the receiver of the call
+   * @return the owner, or null when the receiver is not such a property
+   */
+  ownerOfModuleExport(base) {
+    if (!isPropertyAccessExpression(base)) return null;
+    const binding = this.moduleBindingOfExpression(base);
+    if (!binding || !binding.exported) return null;
     return `${binding.module}/${binding.exported}`;
   }
 

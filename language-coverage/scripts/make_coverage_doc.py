@@ -1529,6 +1529,17 @@ GAPLIST = [
                "程序拼出来的路径里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
                "真实形状：`path.join(base, name)`——Node 程序拼路径的方式。机制：规则目录写下了那些**打开**文件的调用——`fs.readFile` 及其同类——却没有任何**拼**路径的东西，于是拼好路径再交出去（或者直接返回）的程序没有 sink 可报，读数对那个文件什么也没说。污点从来不是问题：它**穿过**构建器流过去，拼好的路径交给 `fs.readFile` 时是在 `fs` 那个调用上报出来的；缺的是构建器**本身**作为 sink——和 Python 的 `os.path.join` 同一个角色：先 BASE 后 SEGMENTS，每一段都落进路径里。前端也不是问题：TypeScript 侧车把导入解析成模块与导出，于是调用以程序给它的名字到达规则目录——`node:path.join`、`path.join`、`node:path/posix.join`、`node:path/win32.join`。已关闭：把它写进去——`file-path.sinks` 这一族多了构建器，按**引擎能叫出的**每个名字——带不带 `node:` 前缀的模块，以及两个平台那一半——位置就是构建器无论从哪里被调用时都有的那几个，于是**一个构建器、一条规则、每个名字**。没有建模的：其余的**路径操作**仍然没有名字——`path.resolve`、`path.normalize`、`path.relative` 这些都不在目录里，于是用其中之一拼路径的程序仍然是静默的。而前端仍然丢掉的那个形状也是静默的：`path.posix.join`——经由模块对象的属性访问——没有 owner，于是它的键就是光秃秃的方法名，没有规则能认领它。用 13 变体的 TypeScript 探针测量，旧侧对新侧：9 个变体从静默变成报出——没有 `node:` 前缀的模块；ts_target_path_bare_posix_join_sink；以自己的名字导入进来的构建器；同一个形状，带着一个污点片段；构建器以模块自己的名字被调用；构建器与那个调用分处两行；这一对里的 POSIX 那一半；同一个构建器，以命名空间导入被调用；这一对里的 Windows 那一半——每个都在自己构建器的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36），而 4 个变体两侧读数相同，其中包括目录早就叫出名字的那个调用；实参全是字面量的构建器；ts_target_path_join_to_readfile_sink。旧侧是**静默**而不是没被分析：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。有一个形状在**两侧**都静默，这里把它点名而不是略过：经由模块对象拿到的 POSIX 那一半。有件事光看条数看不出来：同一条规则、同一个行号上的两条发现在报告里是**一条**，所以当构建器与 fs 调用在同一行时，构建器那条**顶替**了调用那条——发现并没有丢，而是报在了构建器那里。把两者分行，两条都在——分行那个形状说的就是这个。十语言的用例语料没有动：400 个格子相同、0 个变了。真实样本**动了**，而且动的都是 sink 正是这个形状的样本：最近 CVE 语料的 85 个样本里 5 个两侧读数不同——arkts CVE-2024-56198; arkts CVE-2025-29927; js CVE-2024-12905; ts CVE-2024-56198; ts CVE-2025-29927——其余 80 个两侧读出同一组发现。它们每一个都**多了**发现，而**一条都没丢**（丢了 0 条）：arkts CVE-2024-56198 16 -> 17; arkts CVE-2025-29927 75 -> 76; js CVE-2024-12905 42 -> 49; ts CVE-2024-56198 16 -> 17; ts CVE-2025-29927 75 -> 76。新增的那些规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36），报在构建器自己的那一行上。有一条发现规则和行号都没变，变的是它**指的是谁**：js CVE-2024-12905 index.js:90 dfa-taint-path-traversal——构建器顶替了那个 `fs` 调用，因为同一条规则、同一个行号上的两条发现在报告里是一条。弱点矩阵也是这么说：改动前 17 行缺口，改动后 15 行，关掉的行是 arkts CVE-2024-56198; ts CVE-2024-56198——无 新开了一行。"),
     },
+    {
+        "id": "L32",
+        "layer": "front end",
+        "where": "TypeScript, JavaScript, ArkTS",
+        "en": (               "a module's export, reached through the module object, loses the name the catalogue knows",
+               "the sink inside a call the module object reaches is a finding that is never reported, and the file looks clean -- the reading says nothing about it either",
+               "the real shape: `path.posix.join(base, name)` and `fs.promises.readFile(path)` -- how a program reaches an export of a module it imported.  THE MECHANISM: the front end resolves the owner of a call in five steps, and the step that names a module's EXPORT asks for an IDENTIFIER -- which is what a NAMED import binds: `import { posix } from \"node:path\"` gives the owner `node:path/posix`, and `import { promises } from \"node:fs\"` gives `node:fs/promises`.  The module OBJECT is an identifier too, so `path.posix.join(...)` got past that step with a receiver that is a PROPERTY ACCESS, and every other step asks for a class and gets none: the call key was then the bare method name -- `join/2` -- and a key without an owner names every method of that name in every module, so no catalogue could claim it.  The two spellings of one export therefore reached the catalogue under two names, and under the second one there was no name at all: `path.posix.join` and `fs.promises.readFile` were silent, while the imports of the very same exports reported all along.  CLOSED by asking the module binding of that property access: the owner is the module and the export it names -- the very owner the named import has -- so one export reached two ways reaches the catalogue under ONE name.  The step is placed AFTER the class, because a property of a module can be a class too: `buffer.Buffer.from(...)` is the class `Buffer`, and the class is the name the catalogue knows.  WHAT IS NOT MODELLED: a LOCAL that holds the module OBJECT and reaches an export through it -- `const p = path; p.posix.join(...)` -- is still without an owner, because a local is not an import and there is nothing to ask; and the tagged-template path resolves the owner by its own chain and was not touched.  MEASURED with the 22-variant TypeScript and ArkTS probe, the old side against the new one: 11 variants from silent to reporting -- the file the module opens, in ArkTS; the POSIX half, in ArkTS; the Windows half, in ArkTS; the file the module opens, through its `promises` export; the write of that file, through the same export; the same half, under the module without the `node:` prefix; the POSIX half, reached through the module object; the builder and the call on one line; the builder and the call on two lines; the same half, reached through the namespace import; the Windows half, reached the same way -- each at its own call line under the rule dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36).  The 11 other variants read the same on both sides: the builder under the module's own name, in ArkTS; the same builder under the import spelling, in ArkTS; the call the catalogue already named; the same builder under an alias; the builder under the module's own name; the same builder under the import spelling report on both sides, and the same, in ArkTS; the same, in ArkTS; a property access on something that is not a module; a builder whose arguments are literals; a local that holds the module OBJECT and reaches an export through it are silent on both sides.  The call key itself moved, and the TAC shows it: the old side's CALL carries `join/2` -- no owner at all -- and the new side's carries `node:path/posix.join/2`, the key the named import has always had.  ONE THING THE COUNTS ALONE DO NOT SHOW: two findings of the same rule on one line are ONE finding in the report, so where the builder and the `fs` call share a line the builder's finding takes the call's place -- the finding is not lost, it is reported at the builder instead.  Put the two on separate lines and both are reported, which is what the two-line shape shows.  The ten-language case corpus did not move: 400 cells the same and 0 changed.  The real samples did not move either: all 85 of the 85 samples of the recent CVE corpus read the same set of findings on both sides, 0 differ, and NONE lost a finding (lost 0).  The corpus is BLIND to this shape, and it says why: the one sample that reaches a module's export through the module object -- `js CVE-2025-23084` -- reaches it through a CommonJS require into a LOCAL, `const fs = require(\"graceful-fs\")`, so the receiver is a local and not an import, and the module is `graceful-fs` rather than the `fs` the catalogue names.  The evidence is carried by the probe.  The weakness matrix says the same: 15 gap rows before, 15 after, with no row closed and no row opened."),
+        "zh": (               "模块的导出，经由模块对象拿到的，丢了规则目录知道的那个名字",
+               "模块对象够到的那个调用里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
+               "真实形状：`path.posix.join(base, name)` 与 `fs.promises.readFile(path)`——程序拿到自己导入的那个模块的导出的方式。机制：前端用五步解析一个调用的 owner，而**给模块的导出命名**的那一步问的是**标识符**——具名 import 绑定的正是标识符：`import { posix } from \"node:path\"` 给出 owner `node:path/posix`，`import { promises } from \"node:fs\"` 给出 `node:fs/promises`。而**模块对象**也是标识符，于是 `path.posix.join(...)` 带着一个**属性访问**的接收者过了那一步，而其余每一步问的都是类，都问不到：于是调用键成了光秃秃的方法名——`join/2`——而没有 owner 的键指向每个模块里每个同名方法，于是没有规则能认领它。同一个导出的两种拼法因此以两个名字到达规则目录，而第二个名字**根本没有**：`path.posix.join` 与 `fs.promises.readFile` 是静默的，而同一个导出的 import 拼法一直都在报。已关闭：问那个属性访问的模块绑定——owner 就是模块与它点名的那个导出，**正是**具名 import 的那个 owner——于是同一个导出经两条路到达规则目录时只有**一个**名字。这一步放在**类之后**，因为模块的属性也可能是一个类：`buffer.Buffer.from(...)` 是类 `Buffer`，而类才是规则目录知道的名字。没有建模的：持有**模块对象**的**局部变量**、再经它拿导出——`const p = path; p.posix.join(...)`——仍然没有 owner，因为局部变量不是 import，没有东西可问；而模板字面量的那条路用它自己的链解析 owner，没有动。用 22 变体的 TypeScript 与 ArkTS 探针测量，旧侧对新侧：11 个变体从静默变成报出——ArkTS 里模块打开的那个文件；ArkTS 里的 POSIX 那一半；ArkTS 里的 Windows 那一半；模块用自己的 `promises` 导出打开的那个文件；经由同一个导出写那个文件；没有 `node:` 前缀的模块下的同一半；经由模块对象拿到的 POSIX 那一半；构建器与那个调用在同一行；构建器与那个调用分处两行；经由命名空间导入拿到的同一半；同样方式拿到的 Windows 那一半——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 11 个变体两侧读数相同：ArkTS 里以模块自己的名字被调用的构建器；ArkTS 里以 import 拼法被调用的同一个构建器；目录早就叫出名字的那个调用；经由别名被调用的同一个构建器；以模块自己的名字被调用的构建器；以 import 拼法被调用的同一个构建器两侧都报出，而同样的形状，在 ArkTS 里；同样的形状，在 ArkTS 里；在不是模块的东西上做属性访问；实参全是字面量的构建器；局部变量持有**模块对象**、再经它拿导出两侧都静默。调用键本身动了，TAC 看得到：旧侧那个 CALL 带的是 `join/2`——根本没有 owner——新侧带的是 `node:path/posix.join/2`，正是具名 import 一直以来的那个键。有件事光看条数看不出来：同一条规则、同一个行号上的两条发现在报告里是**一条**，所以当构建器与 fs 调用在同一行时，构建器那条**顶替**了调用那条——发现并没有丢，而是报在了构建器那里。把两者分行，两条都在——分行那个形状说的就是这个。十语言的用例语料没有动：400 个格子相同、0 个变了。真实样本也没有动：最近 CVE 语料的 85 个样本**全部** 85 个两侧读出同一组发现，0 个不同，而且**一条都没丢**（丢了 0 条）。语料对这个形状是**盲**的，而且它自己说得出为什么：唯一那个经由模块对象够到模块导出的样本——`js CVE-2025-23084`——是经由 CommonJS 的 require 拿到一个**局部变量**的，`const fs = require(\"graceful-fs\")`，于是接收者是局部变量而不是 import，而模块是 `graceful-fs` 而不是规则目录叫的那个 `fs`。证据由探针承担。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，没有关掉任何一行，也没有新开一行。"),
+    },
 ]
 
 
@@ -1739,6 +1750,18 @@ PRIORITIES = [
                     "**拼**路径的东西。污点本来就穿过构建器流过去；构建器本身不是 sink，于是拼好"
                     "路径再交出去的程序无报可报。"),
         "ids": ["L31"],
+    },
+    {
+        "en_title": "#### Closed in the twenty-seventh round -- the module object, named",
+        "zh_title": "#### 第二十七轮关掉的 —— 模块对象，被命名",
+        "en_note": ("One item. The front end resolved the owner of a call in five steps, and the"
+                    " step that names a module's export asked for an identifier -- which is what a"
+                    " named import binds. The module object is an identifier too, so a call through"
+                    " a property of it carried no owner at all, and no catalogue could claim it."),
+        "zh_note": ("一条。前端用五步解析一个调用的 owner，而给模块的导出命名的那一步问的是标识符"
+                    "——具名 import 绑定的正是标识符。模块对象也是标识符，于是经由它的属性做的调用"
+                    "根本没有 owner，于是没有规则能认领它。"),
+        "ids": ["L32"],
     },
 ]
 
@@ -2038,6 +2061,24 @@ FIX = {
         "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- gets a second lifting in `liftPropertyAssignedFunction`, asked of the RECEIVER of the assignment: `publishedFunctionName` recognises the module's export bag -- `exports`, `module.exports`, and `module.exports = ...` -- and returns the name the function is published under.  The lifted function is then built by the same `functionSignature` a module-level declaration uses, with the MODULE as its owner, so it is spelled the way the module spells its own functions.  The ArkTS side car is not touched: the shape it would lift does not exist in that module system.  Measured: the nine-variant JavaScript probe goes SAME 4 / CHANGED 5, and every changed variant is a shape that was silent before",
         "lowering TypeScript 的侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——在 `liftPropertyAssignedFunction` 里多一个提升，问的是赋值的**接收者**：`publishedFunctionName` 认出模块的导出袋——`exports`、`module.exports` 与 `module.exports = ...`——并给出这个函数被发布时用的名字。被提升的函数随后由模块级声明用的同一个 `functionSignature` 拼出，owner 是**模块**，于是它拼法与模块拼自己的函数一样。ArkTS 侧车没有动：它要提升的那个形状在那套模块系统里不存在。实测：九变体的 JavaScript 探针 SAME 4 / CHANGED 5，而每个变动的变体都是从前静默的形状",
     ),
+    "L32": (
+        "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- and its"
+        " ArkTS fork -- `plumb-frontend/arkts-sidecar/src/translator.mjs` -- ask the module"
+        " binding of a receiver that is a PROPERTY of a module: the owner is the module and the"
+        " export it names, the very owner a named import of that export has.  The step is asked"
+        " for after the class, because a property of a module can be a class too"
+        " (`buffer.Buffer.from(...)` is the class `Buffer`)  Nothing else changes: the sink"
+        " catalogue already named these calls -- `node:path/posix.join` and"
+        " `node:fs/promises.readFile` were in it -- and the front end was the only thing that"
+        " kept them from arriving under those names",
+        "TypeScript 侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——与它的 ArkTS 分叉"
+        "——`plumb-frontend/arkts-sidecar/src/translator.mjs`——去问那个**是模块的属性**的"
+        "接收者的模块绑定：owner 就是模块与它点名的那个导出，**正是**具名 import 同一个导出时"
+        "的 owner。这一步放在**类之后**，因为模块的属性也可能是一个类"
+        "（`buffer.Buffer.from(...)` 是类 `Buffer`）。别的什么都没变：规则目录早就叫出了这些调用"
+        "——`node:path/posix.join` 与 `node:fs/promises.readFile` 都在里面——而前端是唯一让它们"
+        "到不了那些名字的东西",
+    ),
     "L31": (
         "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- "
         "names Node's path BUILDER: the `file-path.sinks` family gains ONE entry "
@@ -2139,6 +2180,7 @@ WHERE_ZH = {
     "L26": "所有语言，但只有最大的文件",
     "L28": "JavaScript、TypeScript、ArkTS",
     "L29": "JavaScript、TypeScript",
+    "L32": "TypeScript, JavaScript, ArkTS",
     "L31": "TypeScript、JavaScript、ArkTS",
     "L30": "Python",
     "L27": "JavaScript、TypeScript、ArkTS",
