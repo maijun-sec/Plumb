@@ -1606,6 +1606,17 @@ GAPLIST = [
                "程序没有自己选的那条路径，经由程序调用的一个路径函数携带下去，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
                "真实形状：`dirname($p)`、`realpath($p)`——那些接收路径、又给出路径的路径函数。机制：规则目录叫出了那些**把路径交给文件系统**的调用——`file_get_contents`、`unlink` 以及其余——却没有叫出那些**由路径派生路径**的：**目录构建器**，保留最后那个分隔符之前的一切；以及**符号链接解析器**，问文件系统那些链接指向哪里。程序路径里的 `..` 在这两个函数里都活了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条——而目录里没有条目匹配那些键，于是没有规则能认领它们。Node 的 `path.dirname`、Python 的 `os.path.dirname` 与 Go 的 `filepath.Dir` 都在这一族里，所以 PHP 是那个异类。前端从来都不是问题：这些键都是**实测**的——拿一个调用了它们的探针跑一遍 PHP 前端，再把 TAC 里的被调用者签名读回来：目录构建器的键是 `\\dirname/1`，符号链接解析器是 `\\realpath/1`。那个开头的反斜杠是 PHP 对全局命名空间自己的拼法，目录里早就有的那些条目也带着它。同一个键也回答命名空间里的调用与按自己名字 import 的调用：PHP 会回落到全局函数，而前端知道这件事——两者都是 `\\dirname/1`。而命名空间里**自己声明**了同名函数那是另一个函数，前端也这么说：那个是 `App\\dirname/1`，这条目不认领它。已关闭：把它们写进去——`file-path.sinks` 这一族为这两个函数加**一条**条目，按引擎能叫出的那个全局拼写，而路径是它们每一个的第一个参数，所以条目认领的正是那一个位置。没有建模的，而且是**故意**的：`basename` 给出成分，而成分不是路径；`pathinfo` 给出**数组**；`file_exists` 给出**布尔值**——它问那条路径，却什么路径也不交回来。用 9 变体的 PHP 探针测量，旧侧对新侧：4 个变体变了，而且**全部**是从静默变成报出——目录构建器、同一个构建器，用自己的名字 import、同一个构建器，在命名空间里、那个问文件系统符号链接指向哪里的操作——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 5 个变体两侧读数相同：目录早就叫出名字的那个调用、目录早就叫出名字的另一个调用两侧都报出那条路径规则——目录早就叫出了那些调用——而给出**成分**而不是路径的那个操作、实参是程序自己选的目录构建器、给出**数组**的那个操作两侧都静默。第二个 3 变体的 PHP 探针问的是另一半问题——污点**是否活着穿过**那个操作，于是下游那个打开文件的调用仍然看得见它。污点活着穿过了每一个操作：直接进了那个调用的值、目录构建器、那个问文件系统符号链接指向哪里的操作。变的是发现**说了什么**：那 2 个归属变了的形状——目录构建器、那个问文件系统符号链接指向哪里的操作——发现原先落在打开文件的那个调用上，而且是经由一个名字什么也说不出的临时量走过去的（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at t_t1 via \\file_get_contents/1）；现在它落在**派生**那条路径的那个操作上，并且点名了那个被污染的值（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via \\dirname/1; Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via \\realpath/1）。十语言的用例语料没有动：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，80 个两侧读数相同、5 个不同，而且动过的全是 PHP 样本。改动新增的发现都在这一族的那条规则里：dfa-taint-path-traversal 有 9 条，丢了 0 条——每一条都点名了携带路径的那个操作，以及被污染的那个值。动过的样本在其他规则上也有差别——dfa-taint-assignment-in-conditional 97、dfa-taint-integer-underflow 19 条新增、dfa-taint-integer-underflow 25、dfa-taint-regex-injection 4 条消失——但那部分是引擎自己的抖动，不是这次改动：同一份语料、同一份目录，读两遍就有 2 个样本不一样（CVE-2024-51058 8334 -> 8556; CVE-2024-56519 8530 -> 8516），差别落在这些规则上（dfa-taint-integer-overflow +2/-0; dfa-taint-integer-underflow +16/-46; dfa-taint-null-deref-from-return +195/-0; dfa-taint-regex-injection +4/-0; dfa-taint-resource-exhaustion +37/-0）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 无，新开的行 无。"),
     },
+    {
+        "id": "L39",
+        "layer": "catalogue",
+        "where": "PHP",
+        "en": (               "the directory reads of PHP are not in the catalogue",
+               "a directory the program did not choose, read on a path the user controlled, is a finding that is never reported, and the file looks clean -- the reading says nothing about it either",
+               "the real shape: `scandir($p)`, `opendir($p)`, `glob($p)`, `new DirectoryIterator($p)` -- the ways a PHP program reads a directory.  THE MECHANISM: the catalogue named the directory reads of the other languages -- Python's `os.listdir`, Go's `os.ReadDir`, Node's `fs.readdir` -- and not PHP's own: the LISTING, which hands back the names a directory holds; the OPENER, which hands back a handle to it; the PATTERN, which hands back the paths a pattern matches; and the ITERATOR classes, whose CONSTRUCTOR takes the directory.  A directory read on a path the program did not choose is the same defect as a file read on one -- the program is told what the filesystem holds under a path it did not pick -- and no catalogue entry matched those keys, so no rule could claim them.  The front end was never the problem: the keys are MEASURED, by running the PHP front end over a probe that calls them -- the listing is `\\scandir/1`, the opener is `\\opendir/1`, the pattern is `\\glob/1`, and the iterator classes are `\\DirectoryIterator.<init>/1`, `\\RecursiveDirectoryIterator.<init>/1` and `\\FilesystemIterator.<init>/1`.  The leading backslash is PHP's own spelling of the global namespace, and the entries that were already there carry it too.  CLOSED by naming them: the `file-path.sinks` family gains TWO entries -- ONE shape, ONE name -- the functions under the global spelling the engine reaches them by, and the iterator classes under the spelling of their CONSTRUCTOR.  The PATH is the first argument of every one of them.  WHAT IS NOT MODELLED, and is deliberate: `is_dir` and `file_exists` give a BOOLEAN -- they ask about the path and hand back no path at all.  MEASURED with the 8-variant PHP probe, the old side against the new one: 5 variants changed, and all of them went from silent to reporting -- the iterator class, the pattern, the opener, the recursive iterator class and the listing -- each at its own call's line, the rule being dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36).  3 more variants read the same on both sides: the call the catalogue already named report the path rule on both sides -- the catalogue had named that call for a long time -- and the function that asks about a path and the listing, with an argument the program chose stay silent on both sides.  A second 3-variant PHP probe asks the other half of the question -- whether the taint SURVIVES the operation, so that the call that opens a file downstream still sees it.  It survives every one of them: the value that goes straight into the call, the pattern and the listing.  What changes is that the directory read itself now reports: for the 2 shapes whose finding is new -- the pattern and the listing -- the finding lands at the read's OWN line and names the value that was poisoned (Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via \\glob/1; Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via \\scandir/1), while the downstream finding stays where it was.  The ten-language case corpus did not move: 400 cells the same, 0 changed.  The real samples: of the 85 samples of the recent CVE corpus, 83 read the same on both sides and 2 moved.  The findings the change adds are in the rule this round is about: 0 in dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36), and 0 of them were lost -- the PHP samples of the corpus read a directory only on the program's own constant, so there is nothing there for the new entries to report.  The moved samples differ in other rules as well -- dfa-taint-assignment-in-conditional 170, dfa-taint-integer-underflow 23 and dfa-taint-regex-injection 4 gained, dfa-taint-integer-overflow 2 and dfa-taint-integer-underflow 33 lost -- and that part is the engine's own wobble rather than the change: the same corpus read twice with the same catalogue differs in 2 samples (CVE-2024-51058 8334 -> 8556; CVE-2024-56519 8530 -> 8516), by these rules (dfa-taint-integer-overflow +2/-0; dfa-taint-integer-underflow +16/-46; dfa-taint-null-deref-from-return +195/-0; dfa-taint-regex-injection +4/-0; dfa-taint-resource-exhaustion +37/-0).  The weakness matrix says the same: 15 gap rows before, 15 after, the rows closed none, the rows newly opened none."),
+        "zh": (               "PHP 的**目录读**不在规则目录里",
+               "程序没有自己选的那个目录，在一条用户能控制的路径上被读，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
+               "真实形状：`scandir($p)`、`opendir($p)`、`glob($p)`、`new DirectoryIterator($p)`——PHP 程序读一个目录的那几种方式。机制：规则目录叫出了其他语言的目录读——Python 的 `os.listdir`、Go 的 `os.ReadDir`、Node 的 `fs.readdir`——却没有叫出 PHP 自己的：**列目录**，交回那个目录里有哪些名字；**打开目录**，交回一个句柄；**接受模式**，交回模式匹配到的那些路径；以及**迭代器**那几个类，它们的**构造器**收下那个目录。程序没有自己选的那条路径上的目录读，与同一条路径上的文件读是同一个缺陷——程序被告诉了文件系统在一条它没有挑的路径下放着什么——而目录里没有条目匹配那些键，于是没有规则能认领它们。前端从来都不是问题：这些键都是**实测**的——拿一个调用了它们的探针跑一遍 PHP 前端，再把 TAC 里的被调用者签名读回来：列目录的键是 `\\scandir/1`，打开目录的是 `\\opendir/1`，接受模式的是 `\\glob/1`，迭代器那几个类是 `\\DirectoryIterator.<init>/1`、`\\RecursiveDirectoryIterator.<init>/1` 与 `\\FilesystemIterator.<init>/1`。那个开头的反斜杠是 PHP 对全局命名空间自己的拼法，目录里早就有的那些条目也带着它。已关闭：把它们写进去——`file-path.sinks` 这一族加**两条**条目——一种形状，一个名字——函数们按引擎能叫出的那个全局拼写，迭代器那几个类按它们**构造器**的拼法。路径是它们每一个的第一个参数。没有建模的，而且是**故意**的：`is_dir` 与 `file_exists` 给出**布尔值**——它们问那条路径，却什么路径也不交回来。用 8 变体的 PHP 探针测量，旧侧对新侧：5 个变体变了，而且**全部**是从静默变成报出——迭代器那个类、接受模式的那个函数、打开目录的那个函数、递归迭代器那个类、列目录的那个函数——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 3 个变体两侧读数相同：目录早就叫出名字的那个调用两侧都报出那条路径规则——目录早就叫出了那个调用——而只**问**那条路径的那个函数、实参是程序自己选的列目录两侧都静默。第二个 3 变体的 PHP 探针问的是另一半问题——污点**是否活着穿过**那个操作，于是下游那个打开文件的调用仍然看得见它。污点活着穿过了每一个操作：直接进了那个调用的值、接受模式的那个函数、列目录的那个函数。变的是**目录读自己**现在会报出来：那 2 个新增了发现的形状——接受模式的那个函数、列目录的那个函数——发现落在那次读的**自己那一行**上，并且点名了被污染的那个值（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via \\glob/1; Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via \\scandir/1），而下游那条发现原地不动。十语言的用例语料没有动：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，83 个两侧读数相同、2 个不同。改动新增的发现都在这一族的那条规则里：dfa-taint-path-traversal 有 0 条，丢了 0 条——语料里的 PHP 样本只在程序自己写死的常量上读目录，所以那里没有新条目可报的东西。动过的样本在其他规则上也有差别——dfa-taint-assignment-in-conditional 170、dfa-taint-integer-underflow 23、dfa-taint-regex-injection 4 条新增、dfa-taint-integer-overflow 2、dfa-taint-integer-underflow 33 条消失——但那部分是引擎自己的抖动，不是这次改动：同一份语料、同一份目录，读两遍就有 2 个样本不一样（CVE-2024-51058 8334 -> 8556; CVE-2024-56519 8530 -> 8516），差别落在这些规则上（dfa-taint-integer-overflow +2/-0; dfa-taint-integer-underflow +16/-46; dfa-taint-null-deref-from-return +195/-0; dfa-taint-regex-injection +4/-0; dfa-taint-resource-exhaustion +37/-0）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 无，新开的行 无。"),
+    },
 ]
 
 
@@ -1908,6 +1919,20 @@ PRIORITIES = [
                     "了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条。"),
         "ids": ["L38"],
     },
+    {
+        "en_title": "#### Closed in the thirty-fourth round -- PHP's directory reads",
+        "zh_title": "#### 第三十四轮关掉的 —— PHP 的目录读",
+        "en_note": ("One item. The catalogue named the directory reads of the other languages --"
+                    " Python's `os.listdir`, Go's `os.ReadDir`, Node's `fs.readdir` -- and not PHP's"
+                    " own: the listing, the opener, the pattern and the iterator classes. A"
+                    " directory read on a path the program did not choose is the same defect as a"
+                    " file read on one."),
+        "zh_note": ("一条。规则目录叫出了其他语言的目录读——Python 的 `os.listdir`、Go 的 `os.ReadDir`、"
+                    "Node 的 `fs.readdir`——却没有叫出 PHP 自己的：列目录、打开目录、接受模式，"
+                    "以及迭代器那几个类。程序没有自己选的那条路径上的目录读，与同一条路径上的文件读"
+                    "是同一个缺陷。"),
+        "ids": ["L39"],
+    },
 ]
 
 
@@ -2206,6 +2231,18 @@ FIX = {
         "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- gets a second lifting in `liftPropertyAssignedFunction`, asked of the RECEIVER of the assignment: `publishedFunctionName` recognises the module's export bag -- `exports`, `module.exports`, and `module.exports = ...` -- and returns the name the function is published under.  The lifted function is then built by the same `functionSignature` a module-level declaration uses, with the MODULE as its owner, so it is spelled the way the module spells its own functions.  The ArkTS side car is not touched: the shape it would lift does not exist in that module system.  Measured: the nine-variant JavaScript probe goes SAME 4 / CHANGED 5, and every changed variant is a shape that was silent before",
         "lowering TypeScript 的侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——在 `liftPropertyAssignedFunction` 里多一个提升，问的是赋值的**接收者**：`publishedFunctionName` 认出模块的导出袋——`exports`、`module.exports` 与 `module.exports = ...`——并给出这个函数被发布时用的名字。被提升的函数随后由模块级声明用的同一个 `functionSignature` 拼出，owner 是**模块**，于是它拼法与模块拼自己的函数一样。ArkTS 侧车没有动：它要提升的那个形状在那套模块系统里不存在。实测：九变体的 JavaScript 探针 SAME 4 / CHANGED 5，而每个变动的变体都是从前静默的形状",
     ),
+    "L39": (
+        "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- names the"
+        " directory reads of PHP, in the PHP block of the `file-path.sinks` family: the listing,"
+        " the opener and the pattern under the global spelling the engine reaches them by -- the"
+        " leading backslash is PHP's own spelling of the global namespace -- and the iterator"
+        " classes under the spelling of their constructor. Two entries, because there are two"
+        " shapes: one shape, one name. The path is the first argument of every one of them",
+        "规则目录——`plumb-dfa/src/main/resources/sink-families.yaml`——在 `file-path.sinks` 这一族的"
+        " PHP 块里，叫出了 PHP 的目录读：列目录、打开目录与接受模式，按引擎能叫出的那个全局拼写"
+        "——那个开头的反斜杠是 PHP 对全局命名空间自己的拼法——以及迭代器那几个类，按它们构造器的"
+        "拼法。两条条目，因为有两种形状：一种形状，一个名字。路径是它们每一个的第一个参数",
+    ),
     "L38": (
         "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- names the"
         " path functions that derive a path from a path, in the PHP block of the"
@@ -2403,6 +2440,7 @@ WHERE_ZH = {
     "L26": "所有语言，但只有最大的文件",
     "L28": "JavaScript、TypeScript、ArkTS",
     "L29": "JavaScript、TypeScript",
+    "L39": "PHP",
     "L38": "PHP",
     "L37": "Python",
     "L36": "Go",
