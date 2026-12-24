@@ -1507,6 +1507,17 @@ GAPLIST = [
                "发布出去的函数里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
                "真实形状：`exports.run = function () {...}` 与 `module.exports = function () {...}`——CommonJS 模块发布函数的方式。机制：赋值把右侧当**值** lowering，而值分支说「函数当值用没有 TAC lowering」，于是方法体没了。能以自己的一份函数进 TAC 的形状——变量的初值、回调实参、立即调用的函数、返回的闭包——只有这些，而「赋给属性」不在其中：于是以那种方式发布自己函数的文件，它们一个都没有被分析，而读数对此什么也没说。已关闭：把它提升起来——写进导出袋里的函数成为**模块**的函数，而导出袋**就是**模块：`exports` 与 `module.exports` 是同一个袋的两种写法——于是被提升的函数带着模块的名字与导出的名字，与模块级声明拼法完全一样，同一个函数的两种拼法不会走偏。模块自己的**值**由函数自己命名：`module.exports = function createDecoder() {...}` 发布的是模块，而源码给这个函数的唯一名字就是函数表达式带着的那个名字。没有建模的：前端命名不了的接收者——局部变量、实例——它的属性没有 owner，于是方法体仍然不读；模块**自己**声明的名字也不是那个袋，所以把 `exports` 声明成自己变量的文件不通过它发布任何东西。ArkTS 侧车**没有**动：它的模块系统是 ESM，发布出去的函数是**声明**（`export function run() {}`），而那种形状本来就以自己的一份函数进 TAC；CommonJS 的导出袋在那里没有对应物。用九变体的 JavaScript 探针测量，旧侧对新侧：五个发布形状——具名函数表达式、匿名那个、箭头函数、`module.exports` 那个袋、模块自己的值——从前**静默**变成报出（`Probe.js:4 dfa-taint-path-traversal`，CWE-22），而四个对照两侧读数相同（SAME 4 / CHANGED 5）：模块级声明与 prototype 方法照旧报出，读常量的那个 sink 什么也不报，局部对象的属性仍然不读。旧侧是**静默**而不是「没被分析」：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同（SHA-256 50B27289F36BD7D6552A5FB343C364D3671D8639331CC00E32C17C971C9B463C）——因为这个形状不在里面：JavaScript、TypeScript 与 ArkTS 的用例没有一个通过导出袋发布函数。**真实样本动了**，而且动的正是这个形状一直藏身的那一个：最近两年 CVE 的八十五个样本里，加载了被改侧车的十九个被重读，恰好**一个**变了——`CVE-2024-12905`，tar-fs 那个样本，它的发现从十条变成四十二条：十条一条不少，又多了三十二条。新增里有五条就是这个 CVE 的路径穿越（CWE-22）——90 行的文件读、218 与 225 行的两次 unlink、230 行的读流，以及 240 行的写流，`xfs.createWriteStream(name)`，公告点名的那个 sink。其余十八个样本在改动前后读出同一组发现，而加载不了这两个侧车的六十六个按构造就不可能动。弱点矩阵也是这么说：改动前十九行缺口，改动后十八行，关掉的那一行就是这个——`js CVE-2024-12905`，它要的是 CWE-22——而且没有新开一行。（那一行要的另一半弱点 CWE-59 根本不是引擎声明的类——规则目录、规则配置与 CWE 映射都没有它——所以这一行的缺口靠的是 CWE-22。弱点矩阵给一个样本一个判定，再把这个判定记到它要的每一个类别上，于是 CWE-59 那行是跟着这个样本挪的：它自己并没有一条要关掉的缺口。）"),
     },
+    {
+        "id": "L30",
+        "layer": "catalogue",
+        "where": "Python",
+        "en": (               "the path builder is named under one of the three names Python calls it by",
+               "the sink inside a path the program builds is a finding that is never reported, and the file looks clean -- the reading says nothing about it either",
+               "the real shape: `import posixpath`, `import ntpath` and `from posixpath import join` -- how a program names the builder when it does not go through `os.path`.  THE MECHANISM: `os.path` IS `posixpath` on POSIX and `ntpath` on Windows, so the three are one builder under three spellings; the sink catalogue named it once, as `os.path.join`, and a call under either of the other two names matched no rule, so the sink was silent.  The front end was never the problem: the Python side car resolves `import posixpath` to the owner `posixpath` and `from posixpath import join` to the callee `posixpath.join`, so the call reached the catalogue under the name the program gave it -- the catalogue is what was missing a name.  CLOSED by naming the builder under every name it is called by: the `file-path.sinks` family gains the two missing spellings with the positions the builder has wherever it is called from, so one builder is one rule with every name, and the shape a program writes and the shape the catalogue reads are the same shape.  WHAT IS NOT MODELLED: the OTHER path operations are still unnamed -- `os.path.abspath`, `os.path.dirname`, `posixpath.normpath` and the rest are not in the catalogue, so a program that builds a path with one of those is still silent.  MEASURED with the 12-variant Python probe, the old side against the new one: 6 variants from silent to reporting -- the same builder under the module of the other platform; the twin of the known-name shape, under the module's own name; the builder imported by its own name; the builder under the module Python ships it in; the same builder with the path assembled through a list; the shape of the CVE sample, word for word -- each at its own sink line under the rule dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36), and 6 variants unchanged, including the builder under the name the catalogue knew; the known builder imported by its own name; the known builder with the path assembled through a list; the same shape under the known name; the known name with a tainted argument; a sink whose arguments are literals, in a function that still takes a tainted parameter.  The old side was SILENT rather than unanalysed: its `not_analysed` list was empty, so the reading said nothing about those files.  The ten-language case corpus did not move: 400 cells the same and 0 changed -- and the package rename that the tree carries moved nothing either (400 cells the same, 0 changed), so the difference is the catalogue's.  The real samples DID move, and the one that moved is the sample whose sink is exactly this shape: of the 85 samples of the recent CVE corpus, 3 read differently -- php CVE-2024-51058; php CVE-2024-56519; python CVE-2024-49766 -- and the other 82 read the same set of findings on both sides.  1 of them -- python CVE-2024-49766 -- is explained by the catalogue: its findings go from 12 to 13, the new one at security.py:161 under the rule dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36), with 0 lost.  The other 2 are the engine's own churn on two very large files -- php CVE-2024-51058 8361 -> 8334; php CVE-2024-56519 8518 -> 8530 -- where the rule SET is the same on both sides and only the count differs; reading one of them AGAIN with the SAME jar gives yet another count (the same jar read CVE-2024-51058 again gave 8563, where the two sides read 8361 and 8334 -- and the same jar's own spread on that file is 334, against a difference of 27), so the difference there is the engine's reading of a very large file and not the catalogue's.  The weakness matrix says the same: 18 gap rows before, 17 after, and the row that closed is python CVE-2024-49766 -- the sample wants CWE-22 and the builder's own name was what kept it from being reported -- with none opened."),
+        "zh": (               "路径构建器只以 Python 叫它的三个名字之一被写进规则目录",
+               "程序拼出来的路径里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
+               "真实形状：`import posixpath`、`import ntpath` 与 `from posixpath import join`——程序不走 `os.path` 时给构建器起的名字。机制：`os.path` 在 POSIX 上**就是** `posixpath`、在 Windows 上**就是** `ntpath`，于是三个名字是同一个构建器；规则目录只写了一次——`os.path.join`——于是以另外两个名字出现的调用没有规则能认领，sink 是**静默**的。前端从来不是问题所在：Python 侧车把 `import posixpath` 解析成 owner `posixpath`、把 `from posixpath import join` 解析成被调方 `posixpath.join`，于是调用以程序给它的名字到达了规则目录——缺名字的是规则目录。已关闭：把构建器按它被叫的每个名字都写进去——`file-path.sinks` 这一族多了缺的两个拼法，位置就是构建器无论从哪里被调用时都有的那几个，于是**一个构建器、一条规则、每个名字**，而程序写的形状与规则读的形状是同一个形状。没有建模的：其余的**路径操作**仍然没有名字——`os.path.abspath`、`os.path.dirname`、`posixpath.normpath` 这些都不在目录里，于是用其中之一拼路径的程序仍然是静默的。用 12 变体的 Python 探针测量，旧侧对新侧：6 个变体从静默变成报出——同一个构建器，以另一个平台的模块的名字被调用；已知名字那个形状的孪生，只不过用的是模块自己的名字；以自己的名字导入进来的构建器；构建器以 Python 把它放在里面的那个模块的名字被调用；同一个构建器，路径经由一个列表拼出来；CVE 样本里的那个形状，一字不差——每个都在自己 sink 的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36），而 6 个变体两侧读数相同，其中包括目录早就知道的那个名字下的构建器；以自己的名字导入的已知构建器；路径经由一个列表拼出来的已知构建器；已知名字下的同一个形状；已知名字，带着一个污点实参；实参全是字面量的 sink，函数仍然收一个污点形参。旧侧是**静默**而不是没被分析：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。十语言的用例语料没有动：400 个格子相同、0 个变了——而树上带着的那次包名改名也没有动任何东西（400 个格子相同、0 个变了），所以差别是规则目录的。真实样本**动了**，而且动的那个样本的 sink 正是这个形状：最近 CVE 语料的 85 个样本里 3 个两侧读数不同——php CVE-2024-51058; php CVE-2024-56519; python CVE-2024-49766——其余 82 个两侧读出同一组发现。其中 1 个是规则目录能解释的——python CVE-2024-49766——它的发现从 12 条变成 13 条，新增的那条在 security.py:161，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36），丢失 0 条。另外 2 个是引擎在两个超大文件上的自身噪声——php CVE-2024-51058 8361 -> 8334; php CVE-2024-56519 8518 -> 8530——两侧的规则集相同、只有条数不同；用**同一个 jar** 再读其中一个一次，条数又不一样（the same jar read CVE-2024-51058 again gave 8563, where the two sides read 8361 and 8334 -- and the same jar's own spread on that file is 334, against a difference of 27），所以那两处的差别是引擎读超大文件的结果，不是规则目录的。弱点矩阵也是这么说：改动前 18 行缺口，改动后 17 行，关掉的那一行是 python CVE-2024-49766——那个样本要的是 CWE-22，而让这条发现出不来的正是构建器自己的名字——无 新开了一行。"),
+    },
 ]
 
 
@@ -1690,6 +1701,21 @@ PRIORITIES = [
                     "没有，于是用那种写法写的文件里没有任何一个方法被分析过，而读数对此"
                     "什么也没说。"),
         "ids": ["L27"],
+    },
+    {
+        "en_title": "#### Closed in the twenty-fifth round -- the path builder under "
+                    "every name",
+        "zh_title": "#### 第二十五轮关掉的 —— 构建器的每个名字",
+        "en_note": ("One item. Python ships its path builder in `posixpath` and `ntpath`, "
+                    "and `os.path` is one of them, so the catalogue named one builder "
+                    "under one of its three spellings.  A program that imported the "
+                    "module by its own name called the builder under a name no rule "
+                    "could claim, and the sink was silent."),
+        "zh_note": ("一条。Python 把路径构建器放在 `posixpath` 与 `ntpath` 里，而 "
+                    "`os.path` 就是其中之一，于是规则目录以三个拼法中的一个写下了"
+                    "一个构建器。以模块自己的名字导入它的程序调用构建器时用的名字"
+                    "没有规则能认领，sink 是静默的。"),
+        "ids": ["L30"],
     },
 ]
 
@@ -1989,6 +2015,22 @@ FIX = {
         "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- gets a second lifting in `liftPropertyAssignedFunction`, asked of the RECEIVER of the assignment: `publishedFunctionName` recognises the module's export bag -- `exports`, `module.exports`, and `module.exports = ...` -- and returns the name the function is published under.  The lifted function is then built by the same `functionSignature` a module-level declaration uses, with the MODULE as its owner, so it is spelled the way the module spells its own functions.  The ArkTS side car is not touched: the shape it would lift does not exist in that module system.  Measured: the nine-variant JavaScript probe goes SAME 4 / CHANGED 5, and every changed variant is a shape that was silent before",
         "lowering TypeScript 的侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——在 `liftPropertyAssignedFunction` 里多一个提升，问的是赋值的**接收者**：`publishedFunctionName` 认出模块的导出袋——`exports`、`module.exports` 与 `module.exports = ...`——并给出这个函数被发布时用的名字。被提升的函数随后由模块级声明用的同一个 `functionSignature` 拼出，owner 是**模块**，于是它拼法与模块拼自己的函数一样。ArkTS 侧车没有动：它要提升的那个形状在那套模块系统里不存在。实测：九变体的 JavaScript 探针 SAME 4 / CHANGED 5，而每个变动的变体都是从前静默的形状",
     ),
+    "L30": (
+        "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- "
+        "names the Python path builder under every name Python calls it by: the "
+        "`file-path.sinks` family gains `^(?:posixpath|ntpath)\\.join\\b(/\\d+)?` "
+        "beside the `os.path.join` it already had, with the same positions the "
+        "builder has wherever it is called from.  Nothing in the engine changes: "
+        "the front end already resolved the module and the imported name to the "
+        "callee `posixpath.join`, so the call reached the catalogue under the name "
+        "the program gave it",
+        "规则目录——`plumb-dfa/src/main/resources/sink-families.yaml`——按 Python "
+        "叫它的每个名字写下路径构建器：`file-path.sinks` 这一族在已有的 "
+        "`os.path.join` 旁边多了 `^(?:posixpath|ntpath)\\.join\\b(/\\d+)?`，位置"
+        "与构建器无论从哪里被调用时都有的那几个相同。引擎本身没有改动：前端已经把"
+        "模块与被导入的名字解析成被调方 `posixpath.join`，于是调用以程序给它的名字"
+        "到达了规则目录",
+    ),
     "L27": (
         "the two side cars that lower TypeScript and ArkTS -- "
         "`plumb-frontend/ts-sidecar/src/translator.mjs` and "
@@ -2055,6 +2097,7 @@ WHERE_ZH = {
     "L26": "所有语言，但只有最大的文件",
     "L28": "JavaScript、TypeScript、ArkTS",
     "L29": "JavaScript、TypeScript",
+    "L30": "Python",
     "L27": "JavaScript、TypeScript、ArkTS",
 }
 

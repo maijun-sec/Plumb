@@ -3296,6 +3296,14 @@ families:
         # limit, not of the API.
         - pattern: '^os\.path\.join\b(/\d+)?'
           arg_index: [0, 1, 2, -3]
+        # The SAME builder under the module Python ships it in.  `os.path`
+        # IS `posixpath` on POSIX and `ntpath` on Windows -- one builder,
+        # three spellings -- and a program that imports the module by its
+        # own name calls the builder under a name the catalogue would not
+        # claim, so the sink was silent.  The positions are the ones the
+        # builder has wherever it is called from.
+        - pattern: '^(?:posixpath|ntpath)\.join\b(/\d+)?'
+          arg_index: [0, 1, 2, -3]
         # Opening a file the program did not choose. The path is the first
         # argument of every one of them; the arity in the key counts the
         # positional arguments only, so all of them match.

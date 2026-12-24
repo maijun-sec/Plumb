@@ -3914,6 +3914,7 @@
     "file-path.sinks": [
       "^(?:node:)?fs/promises\\.(readFile|writeFile|appendFile|unlink|rmdir|rm)\\b(/\\d+)?",
       "^(?:node:)?fs\\.(readFile|readFileSync|writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rmdir|rmdirSync|createReadStream|createWriteStream)\\b(/\\d+)?",
+      "^(?:posixpath|ntpath)\\.join\\b(/\\d+)?",
       "^(DocumentFormat\\.OpenXml\\.Packaging\\.WordprocessingDocument|DocumentFormat\\.OpenXml\\.Packaging\\.SpreadsheetDocument|DocumentFormat\\.OpenXml\\.Packaging\\.PresentationDocument)\\.Create(/\\d+)?",
       "^(SharpCompress\\.Archives\\.(Zip|Rar|GZip|SevenZip|Tar)\\.(Zip|Rar|GZip|SevenZip|Tar)Archive|SharpCompress\\.Archives\\.AbstractWritableArchive)\\.(Open|AddAllFromDirectory|SaveTo)(/\\d+)?",
       "^(SharpCompress\\.Writers\\.IWriter|SharpCompress\\.Writers\\.IWriterExtensions)\\.(Write|WriteAll)(/\\d+)?",

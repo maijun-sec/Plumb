@@ -270,9 +270,9 @@
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8681 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51058 | 1 | 8320 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8643 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-56519 | 1 | 8516 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
@@ -283,7 +283,7 @@
 | Python | CVE-2024-42005 | 1 | 479 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | Python | CVE-2024-45230 | 1 | 52 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2024-47081 | 1 | 110 | dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw |
-| Python | CVE-2024-49766 | 1 | 12 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| Python | CVE-2024-49766 | 1 | 13 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | Python | CVE-2024-56326 | 1 | 17 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | Python | CVE-2024-6345 | 1 | 152 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | Python | CVE-2024-8309 | 2 | 31 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
@@ -313,13 +313,13 @@
 
 缺口行说的是这一类不在引擎报出来的类别里，它没说被收集的那个文件**用到了**这个弱点：被收集的样本如果是消毒库本身，它因为消毒得不够而被判成路径穿越只能是误报，所以这种文件上的缺口不可行动。
 
-85 个样本里，40 个写明了弱点类别。这其中 22 个报出来了，18 个引擎声称有这一类却没有报出来。另有 30 个不在范围——没有任何家族或检查器写出它们的类别。15 个没有写明类别，还有 0 个根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，不是文件干净。
+85 个样本里，40 个写明了弱点类别。这其中 23 个报出来了，17 个引擎声称有这一类却没有报出来。另有 30 个不在范围——没有任何家族或检查器写出它们的类别。15 个没有写明类别，还有 0 个根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，不是文件干净。
 
 ### 按弱点类别
 
 | 弱点类别 | 报出 | 缺口 | 不在范围 | 未写明 | 未读出 |
 |---|---|---|---|---|---|
-| CWE-22 | 6 | 5 | 0 | 0 | 0 |
+| CWE-22 | 7 | 4 | 0 | 0 | 0 |
 | CWE-79 | 1 | 4 | 0 | 0 | 0 |
 | CWE-1333 | 1 | 2 | 0 | 0 | 0 |
 | CWE-326 | 0 | 1 | 0 | 0 | 0 |
@@ -392,8 +392,6 @@
   - Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter
 - **Python** CVE-2024-47081 -- CWE-522
   - Requests vulnerable to .netrc credentials leak via malicious URLs
-- **Python** CVE-2024-49766 -- CWE-22
-  - Werkzeug safe_join not safe on Windows
 - **Python** CVE-2024-6345 -- CWE-94
   - setuptools vulnerable to Command Injection via package URL
 - **Python** CVE-2024-8309 -- CWE-74, CWE-89
@@ -441,9 +439,6 @@
 - **Python** CVE-2024-47081 -- CWE-522
   - Requests vulnerable to .netrc credentials leak via malicious URLs
   - 引擎读了那个文件，报出了 110 条别的类别的发现：dfa-boundary-integer-overflow, dfa-boundary-integer-underflow, dfa-controlflow-uncaught-throw
-- **Python** CVE-2024-49766 -- CWE-22
-  - Werkzeug safe_join not safe on Windows
-  - 引擎读了那个文件，报出了 12 条别的类别的发现：dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
 - **Python** CVE-2024-6345 -- CWE-94
   - setuptools vulnerable to Command Injection via package URL
   - 引擎读了那个文件，报出了 152 条别的类别的发现：dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw
@@ -510,6 +505,7 @@
 | **L27** | 前端 | JavaScript、TypeScript、ArkTS | 赋在 PROTOTYPE 上的方法根本没有 TAC 降级，于是它的方法体从不被分析 | 方法体里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——扫描连「有一个方法体被丢掉了」都不说 | 真实样本：CVE-2025-7783 的 `lib/form_data.js` 有十九个函数，其中十八个是这种写法；扫描只给出**一条**发现，来自那个写成声明的函数。该 CVE 自己的弱点类（CWE-330，可预测的生成器）根本没有被报出来——规则认得 `math.random`，侧车也把 `Math` 列为全局 owner，所以被调方键本该是 `Math.random/0`——可是那个调用从不被发出，因为方法体没了。而这个样本的 `degraded` 列表是**空的**：十九个函数里有十八个被丢掉，读数却看起来是完整的。机制：侧车把赋值的右侧当作一个**值**来 lowering，而值那条分支写着「函数作为值没有 TAC 降级」。函数字面量在它其余的每一种形状里都以一个自己的函数进入 TAC——变量的初值、回调实参、立即调用的函数、被返回的闭包——唯独「赋给一个属性」没有任何一种。已关闭：把字面量提升成一个自己的函数：owner 是prototype 指名的那个类（`Foo`），名字是那个属性（`bar`），签名的拼法与写在类体里的方法完全一样，于是定义处与调用处用同一个名字称呼这个方法——一个形状，一个名字。名字是**显式**传进去的：函数**表达式**自己没有名字，签名拼装器会退回 `<anonymous>` 这个占位名。属性自身的值是一个函数，而 TAC 没有函数值，所以这次赋值写下一个未知值。没有建模的：`obj.method = function () {}`——实例属性——前端拿不到它属于哪个类，于是它的方法体仍然不读。用九变体的 JavaScript 探针测量，旧侧对新侧：五个 prototype 形状全都从前静默变成报出——而且旧侧是**静默**而不是「没被分析」，它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说——而四个对照（同样的方法体写成类方法、写成普通函数）逐字节相同。两个靶子现在报出它们的孪生形状一直报出的东西：被污染的方法与它的箭头写法报出命令注入（`Probe.js:4 dfa-taint-command-injection`，CWE-78），生成器报出可预测随机（`Probe.js:6 dfa-value-predictable-random`，CWE-330）。两个守卫只报出集合里**每一个**可读方法体都有的那条空指针规则——sink 读字面量的那个方法不报命令注入，用加密随机数的那个生成器不报可预测随机。没有一个变体丢掉发现。ArkTS 侧车是自己的 fork，于是它用自己的五变体探针单独测——同样两个靶子从前静默变成报出：被污染的方法报出命令注入（`Probe.ets:6 dfa-taint-command-injection`，CWE-78），生成器报出可预测随机（`Probe.ets:6 dfa-value-predictable-random`，CWE-330）——sink 读字面量的那个守卫仍然是零发现，两个类方法对照在两侧逐条相同（SAME 3 / CHANGED 2）。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同——因为这个形状不在里面：JavaScript、TypeScript 与 ArkTS 的用例里没有一个把函数赋在 prototype 上，所以语料对这次改动什么也说不了，证据由探针承担。真实样本：最近两年 CVE 的八十五个样本里，八十一个在改动前后读出同一组发现，动的四个是两个用 prototype 写方法的 JavaScript 样本和两个 900 KB 的 PHP 文件。两个 JavaScript 的正是要害：`CVE-2025-7783`——那个**自己**的弱点类就是可预测生成器的样本——从**一条**发现变成**四十一条**，而旧侧从未报出的 CWE-330 现在报在 `form_data.js:350`：`FormData.prototype._generateBoundary` 里的那个 `Math.random()`。另一个 `CVE-2024-43799` 从二十一条变成六十六条，新出现的规则里有路径穿越（CWE-22）。两个都是严格超集：旧侧报出的发现一条都没有少。那两个 PHP 文件会动是因为墙钟预算（L26），不是这次改动的原因：补丁只动了 TypeScript 与 ArkTS 两个侧车，别的什么都没动，而 PHP 扫描两个都不加载 |
 | **L28** | 前端 | JavaScript、TypeScript、ArkTS | 持有**模块**的**局部变量**在调用处丢掉了模块的名字，于是调用没有 owner，匹配不上任何规则目录条目 | 这种调用里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说 | 真实形状：`const alias = fs;` 然后 `alias.readFileSync(path)`；还有更贴近世间的那个：`const xfs = opts.fs || fs;`——模块是联合式的一个分支，所以这个局部变量只是**有时**持有它。机制：调用的 owner 由一条链解析，而链上的每一步都要一个**类**——接收者的类型、原始类型的包装类、声明的类型——而变量没有类，于是每一步都空着回来。链上没有「接收者持有**模块**」这一步，而模块也不是类，于是调用最后**完全没有** owner：没有 owner 的调用称呼每个模块里所有同名的方法，于是没有规则目录条目能认领它。那个值也没有进 TAC——模块对象的副本不是 TAC 能持有的值——所以这条声明不产生任何指令，绑定只存在于源码里。已关闭：问编译器这个名字指的是哪条声明，再从那条声明的**初值**上读出模块；作用域、遮蔽与顺序都由编译器给出，于是答案与调用写在哪里无关。owner 于是是**模块**的名字，与直接写模块名时那个键完全一样——一个形状，一个名字。**具名** import 故意不算：它绑定的是 export，而 export 可能是类——`import { File } from "./file"`。**一个编译器，两种形状**：TypeScript 侧车跑的编译器给出的声明是**句柄**——它知道文件与下标——而带着初值的那个节点是句柄解析出来的东西；ArkTS 的 fork 跑的那个直接给出节点本身。向句柄要初值，答案是「什么都没有」，于是局部变量看起来没持有任何值，调用也没有 owner：这件事的第一版修法什么也没改变，而原因是声明的形状，不是别名的形状。所以这一步在有句柄要解析时解析句柄，没有时直接用节点。没有建模的：持有**具名** import 的局部变量（`const f = fsp;`）仍然没有 owner，经由对象的属性到达的模块（`opts.fs.readFileSync`）也没有。用六变体的 JavaScript 探针测量，旧侧对新侧：三个别名形状从前**静默**变成报出——`Probe.js:5 dfa-taint-path-traversal`，CWE-22——而三个对照（ES import 直接写、require 直接写、require 解构）两侧读数相同（SAME 3 / CHANGED 3）。旧侧是**静默**而不是「没被分析」：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。ArkTS 侧车是自己的 fork，于是它用自己的六变体探针单独测：四个别名形状——持有模块的局部变量、函数内部声明的那个、经由联合式持有它的那个、持有模块某个 **export** 的那个——从前静默变成报出（`Probe.ets:6 dfa-taint-path-traversal`，CWE-22），两个对照（直接写模块与具名 import）两侧读数相同（SAME 2 / CHANGED 4）。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同（SHA-256 50B27289F36BD7D6552A5FB343C364D3671D8639331CC00E32C17C971C9B463C）——因为这个形状不在里面。JavaScript、TypeScript 与 ArkTS 的用例里唯一一个持有东西的局部变量是 `holder = new Box()`，而对象不是模块，于是这一步照旧让那个调用没有 owner。 真实样本也没有动：最近两年 CVE 的八十五个样本里，加载了被改侧车的二十八个在改动前后读出同一组发现——连消息文本都一样——而加载不了这两个侧车的五十七个按构造就不可能动。弱点矩阵两侧也相同：十九行缺口，逐行相同。**语料里确实有这个形状**：这三个语言的三十二个文件把局部变量绑到模块上、然后在那个局部变量上调用——tar-fs 样本里那个真实的 `const xfs = opts.fs || fs;` 就在其中——而这一步在其中**恰好一个**文件里生效：`CVE-2025-23084/lib/Server.js` 里它把 `watch/2` 与 `generate/2` 命名成 `chokidar.watch/2` 与 `selfsigned.generate/2`，而旧侧那两个调用是没有 owner 的。两个模块在目录里都没有条目，于是没有发现跟着来——语料对这个形状是**盲**的而不是反着的，证据由探针承担。tar-fs 样本是最能说明**为什么**的一个：它的 `xfs.createWriteStream(name)` 在 `exports.extract = function extract (...) {...}` 里面，那是赋给属性的函数表达式，而**那种**形状根本没有 TAC lowering——侧车为它一个函数都没产出，于是那个 sink 从来没被点名，有 owner 也帮不上忙。 |
 | **L29** | 前端 | JavaScript、TypeScript | 模块**发布**的函数没有 TAC lowering，于是它的方法体从来没有被分析 | 发布出去的函数里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说 | 真实形状：`exports.run = function () {...}` 与 `module.exports = function () {...}`——CommonJS 模块发布函数的方式。机制：赋值把右侧当**值** lowering，而值分支说「函数当值用没有 TAC lowering」，于是方法体没了。能以自己的一份函数进 TAC 的形状——变量的初值、回调实参、立即调用的函数、返回的闭包——只有这些，而「赋给属性」不在其中：于是以那种方式发布自己函数的文件，它们一个都没有被分析，而读数对此什么也没说。已关闭：把它提升起来——写进导出袋里的函数成为**模块**的函数，而导出袋**就是**模块：`exports` 与 `module.exports` 是同一个袋的两种写法——于是被提升的函数带着模块的名字与导出的名字，与模块级声明拼法完全一样，同一个函数的两种拼法不会走偏。模块自己的**值**由函数自己命名：`module.exports = function createDecoder() {...}` 发布的是模块，而源码给这个函数的唯一名字就是函数表达式带着的那个名字。没有建模的：前端命名不了的接收者——局部变量、实例——它的属性没有 owner，于是方法体仍然不读；模块**自己**声明的名字也不是那个袋，所以把 `exports` 声明成自己变量的文件不通过它发布任何东西。ArkTS 侧车**没有**动：它的模块系统是 ESM，发布出去的函数是**声明**（`export function run() {}`），而那种形状本来就以自己的一份函数进 TAC；CommonJS 的导出袋在那里没有对应物。用九变体的 JavaScript 探针测量，旧侧对新侧：五个发布形状——具名函数表达式、匿名那个、箭头函数、`module.exports` 那个袋、模块自己的值——从前**静默**变成报出（`Probe.js:4 dfa-taint-path-traversal`，CWE-22），而四个对照两侧读数相同（SAME 4 / CHANGED 5）：模块级声明与 prototype 方法照旧报出，读常量的那个 sink 什么也不报，局部对象的属性仍然不读。旧侧是**静默**而不是「没被分析」：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同（SHA-256 50B27289F36BD7D6552A5FB343C364D3671D8639331CC00E32C17C971C9B463C）——因为这个形状不在里面：JavaScript、TypeScript 与 ArkTS 的用例没有一个通过导出袋发布函数。**真实样本动了**，而且动的正是这个形状一直藏身的那一个：最近两年 CVE 的八十五个样本里，加载了被改侧车的十九个被重读，恰好**一个**变了——`CVE-2024-12905`，tar-fs 那个样本，它的发现从十条变成四十二条：十条一条不少，又多了三十二条。新增里有五条就是这个 CVE 的路径穿越（CWE-22）——90 行的文件读、218 与 225 行的两次 unlink、230 行的读流，以及 240 行的写流，`xfs.createWriteStream(name)`，公告点名的那个 sink。其余十八个样本在改动前后读出同一组发现，而加载不了这两个侧车的六十六个按构造就不可能动。弱点矩阵也是这么说：改动前十九行缺口，改动后十八行，关掉的那一行就是这个——`js CVE-2024-12905`，它要的是 CWE-22——而且没有新开一行。（那一行要的另一半弱点 CWE-59 根本不是引擎声明的类——规则目录、规则配置与 CWE 映射都没有它——所以这一行的缺口靠的是 CWE-22。弱点矩阵给一个样本一个判定，再把这个判定记到它要的每一个类别上，于是 CWE-59 那行是跟着这个样本挪的：它自己并没有一条要关掉的缺口。） |
+| **L30** | 规则目录 | Python | 路径构建器只以 Python 叫它的三个名字之一被写进规则目录 | 程序拼出来的路径里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说 | 真实形状：`import posixpath`、`import ntpath` 与 `from posixpath import join`——程序不走 `os.path` 时给构建器起的名字。机制：`os.path` 在 POSIX 上**就是** `posixpath`、在 Windows 上**就是** `ntpath`，于是三个名字是同一个构建器；规则目录只写了一次——`os.path.join`——于是以另外两个名字出现的调用没有规则能认领，sink 是**静默**的。前端从来不是问题所在：Python 侧车把 `import posixpath` 解析成 owner `posixpath`、把 `from posixpath import join` 解析成被调方 `posixpath.join`，于是调用以程序给它的名字到达了规则目录——缺名字的是规则目录。已关闭：把构建器按它被叫的每个名字都写进去——`file-path.sinks` 这一族多了缺的两个拼法，位置就是构建器无论从哪里被调用时都有的那几个，于是**一个构建器、一条规则、每个名字**，而程序写的形状与规则读的形状是同一个形状。没有建模的：其余的**路径操作**仍然没有名字——`os.path.abspath`、`os.path.dirname`、`posixpath.normpath` 这些都不在目录里，于是用其中之一拼路径的程序仍然是静默的。用 12 变体的 Python 探针测量，旧侧对新侧：6 个变体从静默变成报出——同一个构建器，以另一个平台的模块的名字被调用；已知名字那个形状的孪生，只不过用的是模块自己的名字；以自己的名字导入进来的构建器；构建器以 Python 把它放在里面的那个模块的名字被调用；同一个构建器，路径经由一个列表拼出来；CVE 样本里的那个形状，一字不差——每个都在自己 sink 的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36），而 6 个变体两侧读数相同，其中包括目录早就知道的那个名字下的构建器；以自己的名字导入的已知构建器；路径经由一个列表拼出来的已知构建器；已知名字下的同一个形状；已知名字，带着一个污点实参；实参全是字面量的 sink，函数仍然收一个污点形参。旧侧是**静默**而不是没被分析：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。十语言的用例语料没有动：400 个格子相同、0 个变了——而树上带着的那次包名改名也没有动任何东西（400 个格子相同、0 个变了），所以差别是规则目录的。真实样本**动了**，而且动的那个样本的 sink 正是这个形状：最近 CVE 语料的 85 个样本里 3 个两侧读数不同——php CVE-2024-51058; php CVE-2024-56519; python CVE-2024-49766——其余 82 个两侧读出同一组发现。其中 1 个是规则目录能解释的——python CVE-2024-49766——它的发现从 12 条变成 13 条，新增的那条在 security.py:161，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36），丢失 0 条。另外 2 个是引擎在两个超大文件上的自身噪声——php CVE-2024-51058 8361 -> 8334; php CVE-2024-56519 8518 -> 8530——两侧的规则集相同、只有条数不同；用**同一个 jar** 再读其中一个一次，条数又不一样（the same jar read CVE-2024-51058 again gave 8563, where the two sides read 8361 and 8334 -- and the same jar's own spread on that file is 334, against a difference of 27），所以那两处的差别是引擎读超大文件的结果，不是规则目录的。弱点矩阵也是这么说：改动前 18 行缺口，改动后 17 行，关掉的那一行是 python CVE-2024-49766——那个样本要的是 CWE-22，而让这条发现出不来的正是构建器自己的名字——无 新开了一行。 |
 
 ### 关闭的顺序
 
@@ -658,6 +654,14 @@
 - **L27** -- 赋在 PROTOTYPE 上的方法根本没有 TAC 降级，于是它的方法体从不被分析
   - 方法体里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——扫描连「有一个方法体被丢掉了」都不说
   - 是什么关掉了它： lowering TypeScript 与 ArkTS 的两个侧车——`plumb-frontend/ts-sidecar/src/translator.mjs` 与 `plumb-frontend/arkts-sidecar/src/translator.mjs`——各自得到一个自己的提升 `liftPropertyAssignedFunction`，由 `lowerAssignment` 在把右侧当值 lowering 之前调用。owner 由 `prototypeOwnerName` 读，它只认 `Foo.prototype` 这一种写法；签名由类成员用的同一个 `functionSignature` 拼出——并且把属性名**显式**传进去，因为函数表达式自己没有名字，否则签名会被拼成 `<anonymous>`，调用处永远对不上。这两个文件不是同一个文件：ArkTS 侧车是自己的 fork，它的 helper 走编译器命名空间，它的 `beginFunction` 还多带一个参数
+
+#### 第二十五轮关掉的 —— 构建器的每个名字
+
+一条。Python 把路径构建器放在 `posixpath` 与 `ntpath` 里，而 `os.path` 就是其中之一，于是规则目录以三个拼法中的一个写下了一个构建器。以模块自己的名字导入它的程序调用构建器时用的名字没有规则能认领，sink 是静默的。
+
+- **L30** -- 路径构建器只以 Python 叫它的三个名字之一被写进规则目录
+  - 程序拼出来的路径里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说
+  - 是什么关掉了它： 规则目录——`plumb-dfa/src/main/resources/sink-families.yaml`——按 Python 叫它的每个名字写下路径构建器：`file-path.sinks` 这一族在已有的 `os.path.join` 旁边多了 `^(?:posixpath|ntpath)\.join\b(/\d+)?`，位置与构建器无论从哪里被调用时都有的那几个相同。引擎本身没有改动：前端已经把模块与被导入的名字解析成被调方 `posixpath.join`，于是调用以程序给它的名字到达了规则目录
 
 ### 这份清单不声称什么
 
