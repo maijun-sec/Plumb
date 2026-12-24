@@ -1496,6 +1496,17 @@ GAPLIST = [
                "（直接写模块与具名 import）两侧读数相同（SAME 2 / CHANGED 4）。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同（SHA-256 50B27289F36BD7D6552A5FB343C364D3671D8639331CC00E32C17C971C9B463C）——因为这个形状不在里面。JavaScript、TypeScript 与 ArkTS 的用例里唯一一个持有东西的局部变量是 `holder = new Box()`，而对象不是模块，于是这一步照旧让那个调用没有 owner。 "
                "真实样本也没有动：最近两年 CVE 的八十五个样本里，加载了被改侧车的二十八个在改动前后读出同一组发现——连消息文本都一样——而加载不了这两个侧车的五十七个按构造就不可能动。弱点矩阵两侧也相同：十九行缺口，逐行相同。**语料里确实有这个形状**：这三个语言的三十二个文件把局部变量绑到模块上、然后在那个局部变量上调用——tar-fs 样本里那个真实的 `const xfs = opts.fs || fs;` 就在其中——而这一步在其中**恰好一个**文件里生效：`CVE-2025-23084/lib/Server.js` 里它把 `watch/2` 与 `generate/2` 命名成 `chokidar.watch/2` 与 `selfsigned.generate/2`，而旧侧那两个调用是没有 owner 的。两个模块在目录里都没有条目，于是没有发现跟着来——语料对这个形状是**盲**的而不是反着的，证据由探针承担。tar-fs 样本是最能说明**为什么**的一个：它的 `xfs.createWriteStream(name)` 在 `exports.extract = function extract (...) {...}` 里面，那是赋给属性的函数表达式，而**那种**形状根本没有 TAC lowering——侧车为它一个函数都没产出，于是那个 sink 从来没被点名，有 owner 也帮不上忙。"),
     },
+    {
+        "id": "L29",
+        "layer": "front end",
+        "where": "JavaScript, TypeScript",
+        "en": (               "a function the module PUBLISHES has no TAC lowering, so its body is never analysed",
+               "the sink inside a published function is a finding that is never reported, and the file looks clean -- the reading says nothing about it either",
+               "the real shape: `exports.run = function () {...}` and `module.exports = function () {...}` -- how a CommonJS module publishes a function.  THE MECHANISM: an assignment lowers its right-hand side as a VALUE, and the value branch says \"a function used as a value has no TAC lowering\", so the body is gone.  The shapes that reach the TAC as a function of their own -- a variable's initialiser, a callback argument, an immediately invoked function, a returned closure -- were the only ones, and an assignment to a property was not among them: a file that publishes its functions that way had none of them analysed, and the reading said nothing about that either.  CLOSED by lifting it: a function written into the export bag becomes a function of the MODULE, and the export bag IS the module -- `exports` and `module.exports` are two spellings of one bag -- so the lifted function carries the module's name and the exported name, the same spelling a module-level declaration gets, and the two spellings of one function cannot drift apart.  The module's own VALUE is named by the function itself: `module.exports = function createDecoder() {...}` publishes the module, and the only name the source gives that function is the name the function expression carries.  WHAT IS NOT MODELLED: a property of an object the front end cannot name -- a local, an instance -- has no owner, so its body stays unread; and a name the module declares for ITSELF is not the bag, so a file that declares `exports` as a variable of its own publishes nothing through it.  THE ARKTS SIDE CAR IS NOT TOUCHED: its module system is ESM, where a published function is a DECLARATION (`export function run() {}`), and that shape already reaches the TAC as a function of its own; the CommonJS export bag has no counterpart there.  MEASURED with the nine-variant JavaScript probe, the old side against the new one: the five publishing shapes -- the named function expression, the anonymous one, the arrow function, the `module.exports` bag, and the module's own value -- went from SILENT to reporting (`Probe.js:4 dfa-taint-path-traversal`, CWE-22), while the four controls read the same on both sides (SAME 4 / CHANGED 5): the module-level declaration and the prototype method still report, a sink that reads a literal reports nothing, and the property of a local object stays unread.  The old side was silent rather than \"not analysed\": its `not_analysed` list was empty, so the reading said nothing about those files at all.  THE CASE CORPUS OF THE TEN LANGUAGES DID NOT MOVE: all four hundred cells came out the same, and the two bench files are byte for byte the same (SHA-256 50B27289F36BD7D6552A5FB343C364D3671D8639331CC00E32C17C971C9B463C) -- because the shape is not in it: none of the JavaScript, TypeScript or ArkTS cases publishes a function through the export bag.  THE REAL-WORLD SAMPLES DID MOVE, and the sample that moved is the one this shape was hiding in: of the eighty-five samples of the CVEs of the last two years, the nineteen that load the patched side car were re-read, and exactly one of them changed -- `CVE-2024-12905`, the tar-fs sample, whose findings went from ten to forty-two: all ten still there, thirty-two new ones.  Five of the new ones are the path traversal the CVE is (CWE-22) -- the file read at line 90, the two unlinks at 218 and 225, the read stream at 230, and the write stream at 240, `xfs.createWriteStream(name)`, the sink the advisory names.  The eighteen other samples read the same set of findings before the change and after it, and the sixty-six that load neither side car cannot move by construction.  THE WEAKNESS MATRIX SAYS THE SAME: nineteen gap rows before, eighteen after, the row that closed being this one -- `js CVE-2024-12905`, which wanted CWE-22 -- and no row opened.  (The other half of that row's weakness, CWE-59, is not a class the engine claims at all -- the catalogue, the checker configuration and the CWE mapping name no such class -- so this row's gap rests on CWE-22 alone.  The matrix gives a sample ONE verdict and counts that verdict under every class the sample wants, so the CWE-59 row moves with the sample: it had no gap of its own to close.)"),
+        "zh": (               "模块**发布**的函数没有 TAC lowering，于是它的方法体从来没有被分析",
+               "发布出去的函数里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
+               "真实形状：`exports.run = function () {...}` 与 `module.exports = function () {...}`——CommonJS 模块发布函数的方式。机制：赋值把右侧当**值** lowering，而值分支说「函数当值用没有 TAC lowering」，于是方法体没了。能以自己的一份函数进 TAC 的形状——变量的初值、回调实参、立即调用的函数、返回的闭包——只有这些，而「赋给属性」不在其中：于是以那种方式发布自己函数的文件，它们一个都没有被分析，而读数对此什么也没说。已关闭：把它提升起来——写进导出袋里的函数成为**模块**的函数，而导出袋**就是**模块：`exports` 与 `module.exports` 是同一个袋的两种写法——于是被提升的函数带着模块的名字与导出的名字，与模块级声明拼法完全一样，同一个函数的两种拼法不会走偏。模块自己的**值**由函数自己命名：`module.exports = function createDecoder() {...}` 发布的是模块，而源码给这个函数的唯一名字就是函数表达式带着的那个名字。没有建模的：前端命名不了的接收者——局部变量、实例——它的属性没有 owner，于是方法体仍然不读；模块**自己**声明的名字也不是那个袋，所以把 `exports` 声明成自己变量的文件不通过它发布任何东西。ArkTS 侧车**没有**动：它的模块系统是 ESM，发布出去的函数是**声明**（`export function run() {}`），而那种形状本来就以自己的一份函数进 TAC；CommonJS 的导出袋在那里没有对应物。用九变体的 JavaScript 探针测量，旧侧对新侧：五个发布形状——具名函数表达式、匿名那个、箭头函数、`module.exports` 那个袋、模块自己的值——从前**静默**变成报出（`Probe.js:4 dfa-taint-path-traversal`，CWE-22），而四个对照两侧读数相同（SAME 4 / CHANGED 5）：模块级声明与 prototype 方法照旧报出，读常量的那个 sink 什么也不报，局部对象的属性仍然不读。旧侧是**静默**而不是「没被分析」：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同（SHA-256 50B27289F36BD7D6552A5FB343C364D3671D8639331CC00E32C17C971C9B463C）——因为这个形状不在里面：JavaScript、TypeScript 与 ArkTS 的用例没有一个通过导出袋发布函数。**真实样本动了**，而且动的正是这个形状一直藏身的那一个：最近两年 CVE 的八十五个样本里，加载了被改侧车的十九个被重读，恰好**一个**变了——`CVE-2024-12905`，tar-fs 那个样本，它的发现从十条变成四十二条：十条一条不少，又多了三十二条。新增里有五条就是这个 CVE 的路径穿越（CWE-22）——90 行的文件读、218 与 225 行的两次 unlink、230 行的读流，以及 240 行的写流，`xfs.createWriteStream(name)`，公告点名的那个 sink。其余十八个样本在改动前后读出同一组发现，而加载不了这两个侧车的六十六个按构造就不可能动。弱点矩阵也是这么说：改动前十九行缺口，改动后十八行，关掉的那一行就是这个——`js CVE-2024-12905`，它要的是 CWE-22——而且没有新开一行。（那一行要的另一半弱点 CWE-59 根本不是引擎声明的类——规则目录、规则配置与 CWE 映射都没有它——所以这一行的缺口靠的是 CWE-22。弱点矩阵给一个样本一个判定，再把这个判定记到它要的每一个类别上，于是 CWE-59 那行是跟着这个样本挪的：它自己并没有一条要关掉的缺口。）"),
+    },
 ]
 
 
@@ -1646,6 +1657,20 @@ PRIORITIES = [
                     "owner 的调用称呼每个模块里所有同名的方法：里面的 sink 从来没被"
                     "认领，装着它的文件看起来是干净的。"),
         "ids": ["L28"],
+    },
+    {
+        "en_title": "#### Closed in the twenty-fourth round -- a function the module "
+                    "publishes",
+        "zh_title": "#### 第二十四轮关掉的 —— 模块发布的函数",
+        "en_note": ("One item. A function the module publishes -- written into the "
+                    "export bag -- was lowered as a VALUE, and the value branch said "
+                    "\"a function used as a value has no TAC lowering\": the body was "
+                    "gone, so the sink inside it was never named, and the file that "
+                    "held it looked clean."),
+        "zh_note": ("一条。模块发布的函数——写进导出袋里的那个——被当**值** lowering，"
+                    "而值分支说「函数当值用没有 TAC lowering」：方法体没了，于是里面的 "
+                    "sink 从来没被点名，装着它的文件看起来是干净的。"),
+        "ids": ["L29"],
     },
     {
         "en_title": "#### Closed in the twenty-second round -- a body the front "
@@ -1960,6 +1985,10 @@ FIX = {
         "没有时直接用节点。实测：六变体的 JavaScript 探针 SAME 3 / CHANGED 3，六变体的 "
         "ArkTS 探针 SAME 2 / CHANGED 4，而每个变动的变体都是从前静默的形状",
     ),
+    "L29": (
+        "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- gets a second lifting in `liftPropertyAssignedFunction`, asked of the RECEIVER of the assignment: `publishedFunctionName` recognises the module's export bag -- `exports`, `module.exports`, and `module.exports = ...` -- and returns the name the function is published under.  The lifted function is then built by the same `functionSignature` a module-level declaration uses, with the MODULE as its owner, so it is spelled the way the module spells its own functions.  The ArkTS side car is not touched: the shape it would lift does not exist in that module system.  Measured: the nine-variant JavaScript probe goes SAME 4 / CHANGED 5, and every changed variant is a shape that was silent before",
+        "lowering TypeScript 的侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——在 `liftPropertyAssignedFunction` 里多一个提升，问的是赋值的**接收者**：`publishedFunctionName` 认出模块的导出袋——`exports`、`module.exports` 与 `module.exports = ...`——并给出这个函数被发布时用的名字。被提升的函数随后由模块级声明用的同一个 `functionSignature` 拼出，owner 是**模块**，于是它拼法与模块拼自己的函数一样。ArkTS 侧车没有动：它要提升的那个形状在那套模块系统里不存在。实测：九变体的 JavaScript 探针 SAME 4 / CHANGED 5，而每个变动的变体都是从前静默的形状",
+    ),
     "L27": (
         "the two side cars that lower TypeScript and ArkTS -- "
         "`plumb-frontend/ts-sidecar/src/translator.mjs` and "
@@ -2025,6 +2054,7 @@ WHERE_ZH = {
     "L25": "PHP",
     "L26": "所有语言，但只有最大的文件",
     "L28": "JavaScript、TypeScript、ArkTS",
+    "L29": "JavaScript、TypeScript",
     "L27": "JavaScript、TypeScript、ArkTS",
 }
 

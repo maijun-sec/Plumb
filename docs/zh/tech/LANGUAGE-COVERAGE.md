@@ -250,7 +250,7 @@
 | Java | CVE-2025-24813 | 1 | 431 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-52520 | 1 | 288 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Java | CVE-2025-55039 | 1 | 14 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| JavaScript | CVE-2024-12905 | 1 | 10 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2024-12905 | 1 | 42 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2024-37890 | 2 | 132 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | JavaScript | CVE-2024-43799 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
@@ -313,19 +313,18 @@
 
 缺口行说的是这一类不在引擎报出来的类别里，它没说被收集的那个文件**用到了**这个弱点：被收集的样本如果是消毒库本身，它因为消毒得不够而被判成路径穿越只能是误报，所以这种文件上的缺口不可行动。
 
-85 个样本里，40 个写明了弱点类别。这其中 21 个报出来了，19 个引擎声称有这一类却没有报出来。另有 30 个不在范围——没有任何家族或检查器写出它们的类别。15 个没有写明类别，还有 0 个根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，不是文件干净。
+85 个样本里，40 个写明了弱点类别。这其中 22 个报出来了，18 个引擎声称有这一类却没有报出来。另有 30 个不在范围——没有任何家族或检查器写出它们的类别。15 个没有写明类别，还有 0 个根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，不是文件干净。
 
 ### 按弱点类别
 
 | 弱点类别 | 报出 | 缺口 | 不在范围 | 未写明 | 未读出 |
 |---|---|---|---|---|---|
-| CWE-22 | 5 | 6 | 0 | 0 | 0 |
+| CWE-22 | 6 | 5 | 0 | 0 | 0 |
 | CWE-79 | 1 | 4 | 0 | 0 | 0 |
 | CWE-1333 | 1 | 2 | 0 | 0 | 0 |
 | CWE-326 | 0 | 1 | 0 | 0 | 0 |
 | CWE-347 | 0 | 1 | 0 | 0 | 0 |
 | CWE-522 | 0 | 1 | 0 | 0 | 0 |
-| CWE-59 | 0 | 1 | 1 | 0 | 0 |
 | CWE-601 | 0 | 1 | 0 | 0 | 0 |
 | CWE-74 | 0 | 1 | 1 | 0 | 0 |
 | CWE-89 | 1 | 1 | 0 | 0 | 0 |
@@ -350,6 +349,7 @@
 | CWE-470 | 1 | 0 | 0 | 0 | 0 |
 | CWE-476 | 1 | 0 | 0 | 0 | 0 |
 | CWE-552 | 0 | 0 | 1 | 0 | 0 |
+| CWE-59 | 1 | 0 | 1 | 0 | 0 |
 | CWE-639 | 2 | 0 | 0 | 0 | 0 |
 | CWE-647 | 0 | 0 | 1 | 0 | 0 |
 | CWE-668 | 0 | 0 | 1 | 0 | 0 |
@@ -374,8 +374,6 @@
   - RestSharp: CRLF injection via RestRequest.AddHeader lets an attacker inject request headers
 - **Java** CVE-2025-55039 -- CWE-326, CWE-347
   - Apache Spark, Apache Spark: RPC encryption defaults to unauthenticated AES-CTR mode, enabling man-in-the-middle ciphertext modification attacks
-- **JavaScript** CVE-2024-12905 -- CWE-22, CWE-59
-  - An Improper Link Resolution Before File Access ("Link Following") and Improper Limitation of a Pathname to a Restricted Directory ("Path Traversal"). This vulnerability occurs when extracting a malici
 - **JavaScript** CVE-2024-21538 -- CWE-1333
   - Versions of the package cross-spawn before 6.0.6, from 7.0.0 and before 7.0.5 are vulnerable to Regular Expression Denial of Service (ReDoS) due to improper input sanitization. An attacker can increas
 - **JavaScript** CVE-2024-43799 -- CWE-79
@@ -416,9 +414,6 @@
 - **Java** CVE-2025-55039 -- CWE-326, CWE-347
   - Apache Spark, Apache Spark: RPC encryption defaults to unauthenticated AES-CTR mode, enabling man-in-the-middle ciphertext modification attacks
   - 引擎读了那个文件，报出了 330 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
-- **JavaScript** CVE-2024-12905 -- CWE-22, CWE-59
-  - An Improper Link Resolution Before File Access ("Link Following") and Improper Limitation of a Pathname to a Restricted Directory ("Path Traversal"). This vulnerability occurs when extracting a malici
-  - 引擎读了那个文件，报出了 10 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
 - **JavaScript** CVE-2024-21538 -- CWE-1333
   - Versions of the package cross-spawn before 6.0.6, from 7.0.0 and before 7.0.5 are vulnerable to Regular Expression Denial of Service (ReDoS) due to improper input sanitization. An attacker can increas
   - 引擎读了那个文件，报出了 3 条别的类别的发现：dfa-taint-null-deref-from-return
@@ -514,6 +509,7 @@
 | **L26** | 引擎 | 所有语言，但只有最大的文件 | 超大函数的分析被一个**墙钟**预算切断，于是同一个文件读两次给出两个不同的读数 | 被切断的那些发现在第二次读数里干脆不在了，而读数里没有任何东西说这次分析没做完——半个读数看起来和完整读数一模一样 | 真实样本：最近两年 CVE 的两个 900 KB PHP 文件。引擎自己的日志写着「PER_FUNCTION_TIME limit 30000 exceeded 121 time(s) while analysing \TCPDF::writeHTML(any,any,any,any,any,any):any」以及「the analysis was not complete」，而切断点每次落在不同的指令上——4992、5313、3459——所以一个大文件产出多少条发现，取决于机器有多忙。实测：**同一个 jar** 在**同一个文件**上跑两次，读出 8659 和 8563 条，差掉的 96 条是同一条规则落在同一段连续行上；旧 jar 的读数与新 jar 第二次读的发现集合完全相同，所以决定它的不是 jar。五次运行里扫描器自己的标志位全是干净的——没崩、没超时、没文件没被分析、没降级——读数里没有任何东西说它被切短了。引擎自己的日志甚至写着分析「在一个线程上跑，所以扫描每次报出相同的发现」，而墙钟预算让这句话不成立。同样的读数也取自另一个 900 KB 样本——CVE-2024-56519 的那个 tcpdf 文件——用的是第二十一轮构建出来的 jar：一次读出 8623 条，下一次读出 8647 条，十个发现键在第一次读数里、四十八个在第二次读数里——其中四个属于一条规则、十个属于另一条规则——还有一条规则在一次读数里存在、在另一次里不存在。那一次的日志写着「PER_FUNCTION_TIME limit 30000 exceeded 29 time(s) while analysing \TCPDF::writeHTML(any,any,any,any,any,any):any」以及「the analysis was not complete」 |
 | **L27** | 前端 | JavaScript、TypeScript、ArkTS | 赋在 PROTOTYPE 上的方法根本没有 TAC 降级，于是它的方法体从不被分析 | 方法体里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——扫描连「有一个方法体被丢掉了」都不说 | 真实样本：CVE-2025-7783 的 `lib/form_data.js` 有十九个函数，其中十八个是这种写法；扫描只给出**一条**发现，来自那个写成声明的函数。该 CVE 自己的弱点类（CWE-330，可预测的生成器）根本没有被报出来——规则认得 `math.random`，侧车也把 `Math` 列为全局 owner，所以被调方键本该是 `Math.random/0`——可是那个调用从不被发出，因为方法体没了。而这个样本的 `degraded` 列表是**空的**：十九个函数里有十八个被丢掉，读数却看起来是完整的。机制：侧车把赋值的右侧当作一个**值**来 lowering，而值那条分支写着「函数作为值没有 TAC 降级」。函数字面量在它其余的每一种形状里都以一个自己的函数进入 TAC——变量的初值、回调实参、立即调用的函数、被返回的闭包——唯独「赋给一个属性」没有任何一种。已关闭：把字面量提升成一个自己的函数：owner 是prototype 指名的那个类（`Foo`），名字是那个属性（`bar`），签名的拼法与写在类体里的方法完全一样，于是定义处与调用处用同一个名字称呼这个方法——一个形状，一个名字。名字是**显式**传进去的：函数**表达式**自己没有名字，签名拼装器会退回 `<anonymous>` 这个占位名。属性自身的值是一个函数，而 TAC 没有函数值，所以这次赋值写下一个未知值。没有建模的：`obj.method = function () {}`——实例属性——前端拿不到它属于哪个类，于是它的方法体仍然不读。用九变体的 JavaScript 探针测量，旧侧对新侧：五个 prototype 形状全都从前静默变成报出——而且旧侧是**静默**而不是「没被分析」，它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说——而四个对照（同样的方法体写成类方法、写成普通函数）逐字节相同。两个靶子现在报出它们的孪生形状一直报出的东西：被污染的方法与它的箭头写法报出命令注入（`Probe.js:4 dfa-taint-command-injection`，CWE-78），生成器报出可预测随机（`Probe.js:6 dfa-value-predictable-random`，CWE-330）。两个守卫只报出集合里**每一个**可读方法体都有的那条空指针规则——sink 读字面量的那个方法不报命令注入，用加密随机数的那个生成器不报可预测随机。没有一个变体丢掉发现。ArkTS 侧车是自己的 fork，于是它用自己的五变体探针单独测——同样两个靶子从前静默变成报出：被污染的方法报出命令注入（`Probe.ets:6 dfa-taint-command-injection`，CWE-78），生成器报出可预测随机（`Probe.ets:6 dfa-value-predictable-random`，CWE-330）——sink 读字面量的那个守卫仍然是零发现，两个类方法对照在两侧逐条相同（SAME 3 / CHANGED 2）。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同——因为这个形状不在里面：JavaScript、TypeScript 与 ArkTS 的用例里没有一个把函数赋在 prototype 上，所以语料对这次改动什么也说不了，证据由探针承担。真实样本：最近两年 CVE 的八十五个样本里，八十一个在改动前后读出同一组发现，动的四个是两个用 prototype 写方法的 JavaScript 样本和两个 900 KB 的 PHP 文件。两个 JavaScript 的正是要害：`CVE-2025-7783`——那个**自己**的弱点类就是可预测生成器的样本——从**一条**发现变成**四十一条**，而旧侧从未报出的 CWE-330 现在报在 `form_data.js:350`：`FormData.prototype._generateBoundary` 里的那个 `Math.random()`。另一个 `CVE-2024-43799` 从二十一条变成六十六条，新出现的规则里有路径穿越（CWE-22）。两个都是严格超集：旧侧报出的发现一条都没有少。那两个 PHP 文件会动是因为墙钟预算（L26），不是这次改动的原因：补丁只动了 TypeScript 与 ArkTS 两个侧车，别的什么都没动，而 PHP 扫描两个都不加载 |
 | **L28** | 前端 | JavaScript、TypeScript、ArkTS | 持有**模块**的**局部变量**在调用处丢掉了模块的名字，于是调用没有 owner，匹配不上任何规则目录条目 | 这种调用里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说 | 真实形状：`const alias = fs;` 然后 `alias.readFileSync(path)`；还有更贴近世间的那个：`const xfs = opts.fs || fs;`——模块是联合式的一个分支，所以这个局部变量只是**有时**持有它。机制：调用的 owner 由一条链解析，而链上的每一步都要一个**类**——接收者的类型、原始类型的包装类、声明的类型——而变量没有类，于是每一步都空着回来。链上没有「接收者持有**模块**」这一步，而模块也不是类，于是调用最后**完全没有** owner：没有 owner 的调用称呼每个模块里所有同名的方法，于是没有规则目录条目能认领它。那个值也没有进 TAC——模块对象的副本不是 TAC 能持有的值——所以这条声明不产生任何指令，绑定只存在于源码里。已关闭：问编译器这个名字指的是哪条声明，再从那条声明的**初值**上读出模块；作用域、遮蔽与顺序都由编译器给出，于是答案与调用写在哪里无关。owner 于是是**模块**的名字，与直接写模块名时那个键完全一样——一个形状，一个名字。**具名** import 故意不算：它绑定的是 export，而 export 可能是类——`import { File } from "./file"`。**一个编译器，两种形状**：TypeScript 侧车跑的编译器给出的声明是**句柄**——它知道文件与下标——而带着初值的那个节点是句柄解析出来的东西；ArkTS 的 fork 跑的那个直接给出节点本身。向句柄要初值，答案是「什么都没有」，于是局部变量看起来没持有任何值，调用也没有 owner：这件事的第一版修法什么也没改变，而原因是声明的形状，不是别名的形状。所以这一步在有句柄要解析时解析句柄，没有时直接用节点。没有建模的：持有**具名** import 的局部变量（`const f = fsp;`）仍然没有 owner，经由对象的属性到达的模块（`opts.fs.readFileSync`）也没有。用六变体的 JavaScript 探针测量，旧侧对新侧：三个别名形状从前**静默**变成报出——`Probe.js:5 dfa-taint-path-traversal`，CWE-22——而三个对照（ES import 直接写、require 直接写、require 解构）两侧读数相同（SAME 3 / CHANGED 3）。旧侧是**静默**而不是「没被分析」：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。ArkTS 侧车是自己的 fork，于是它用自己的六变体探针单独测：四个别名形状——持有模块的局部变量、函数内部声明的那个、经由联合式持有它的那个、持有模块某个 **export** 的那个——从前静默变成报出（`Probe.ets:6 dfa-taint-path-traversal`，CWE-22），两个对照（直接写模块与具名 import）两侧读数相同（SAME 2 / CHANGED 4）。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同（SHA-256 50B27289F36BD7D6552A5FB343C364D3671D8639331CC00E32C17C971C9B463C）——因为这个形状不在里面。JavaScript、TypeScript 与 ArkTS 的用例里唯一一个持有东西的局部变量是 `holder = new Box()`，而对象不是模块，于是这一步照旧让那个调用没有 owner。 真实样本也没有动：最近两年 CVE 的八十五个样本里，加载了被改侧车的二十八个在改动前后读出同一组发现——连消息文本都一样——而加载不了这两个侧车的五十七个按构造就不可能动。弱点矩阵两侧也相同：十九行缺口，逐行相同。**语料里确实有这个形状**：这三个语言的三十二个文件把局部变量绑到模块上、然后在那个局部变量上调用——tar-fs 样本里那个真实的 `const xfs = opts.fs || fs;` 就在其中——而这一步在其中**恰好一个**文件里生效：`CVE-2025-23084/lib/Server.js` 里它把 `watch/2` 与 `generate/2` 命名成 `chokidar.watch/2` 与 `selfsigned.generate/2`，而旧侧那两个调用是没有 owner 的。两个模块在目录里都没有条目，于是没有发现跟着来——语料对这个形状是**盲**的而不是反着的，证据由探针承担。tar-fs 样本是最能说明**为什么**的一个：它的 `xfs.createWriteStream(name)` 在 `exports.extract = function extract (...) {...}` 里面，那是赋给属性的函数表达式，而**那种**形状根本没有 TAC lowering——侧车为它一个函数都没产出，于是那个 sink 从来没被点名，有 owner 也帮不上忙。 |
+| **L29** | 前端 | JavaScript、TypeScript | 模块**发布**的函数没有 TAC lowering，于是它的方法体从来没有被分析 | 发布出去的函数里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说 | 真实形状：`exports.run = function () {...}` 与 `module.exports = function () {...}`——CommonJS 模块发布函数的方式。机制：赋值把右侧当**值** lowering，而值分支说「函数当值用没有 TAC lowering」，于是方法体没了。能以自己的一份函数进 TAC 的形状——变量的初值、回调实参、立即调用的函数、返回的闭包——只有这些，而「赋给属性」不在其中：于是以那种方式发布自己函数的文件，它们一个都没有被分析，而读数对此什么也没说。已关闭：把它提升起来——写进导出袋里的函数成为**模块**的函数，而导出袋**就是**模块：`exports` 与 `module.exports` 是同一个袋的两种写法——于是被提升的函数带着模块的名字与导出的名字，与模块级声明拼法完全一样，同一个函数的两种拼法不会走偏。模块自己的**值**由函数自己命名：`module.exports = function createDecoder() {...}` 发布的是模块，而源码给这个函数的唯一名字就是函数表达式带着的那个名字。没有建模的：前端命名不了的接收者——局部变量、实例——它的属性没有 owner，于是方法体仍然不读；模块**自己**声明的名字也不是那个袋，所以把 `exports` 声明成自己变量的文件不通过它发布任何东西。ArkTS 侧车**没有**动：它的模块系统是 ESM，发布出去的函数是**声明**（`export function run() {}`），而那种形状本来就以自己的一份函数进 TAC；CommonJS 的导出袋在那里没有对应物。用九变体的 JavaScript 探针测量，旧侧对新侧：五个发布形状——具名函数表达式、匿名那个、箭头函数、`module.exports` 那个袋、模块自己的值——从前**静默**变成报出（`Probe.js:4 dfa-taint-path-traversal`，CWE-22），而四个对照两侧读数相同（SAME 4 / CHANGED 5）：模块级声明与 prototype 方法照旧报出，读常量的那个 sink 什么也不报，局部对象的属性仍然不读。旧侧是**静默**而不是「没被分析」：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同（SHA-256 50B27289F36BD7D6552A5FB343C364D3671D8639331CC00E32C17C971C9B463C）——因为这个形状不在里面：JavaScript、TypeScript 与 ArkTS 的用例没有一个通过导出袋发布函数。**真实样本动了**，而且动的正是这个形状一直藏身的那一个：最近两年 CVE 的八十五个样本里，加载了被改侧车的十九个被重读，恰好**一个**变了——`CVE-2024-12905`，tar-fs 那个样本，它的发现从十条变成四十二条：十条一条不少，又多了三十二条。新增里有五条就是这个 CVE 的路径穿越（CWE-22）——90 行的文件读、218 与 225 行的两次 unlink、230 行的读流，以及 240 行的写流，`xfs.createWriteStream(name)`，公告点名的那个 sink。其余十八个样本在改动前后读出同一组发现，而加载不了这两个侧车的六十六个按构造就不可能动。弱点矩阵也是这么说：改动前十九行缺口，改动后十八行，关掉的那一行就是这个——`js CVE-2024-12905`，它要的是 CWE-22——而且没有新开一行。（那一行要的另一半弱点 CWE-59 根本不是引擎声明的类——规则目录、规则配置与 CWE 映射都没有它——所以这一行的缺口靠的是 CWE-22。弱点矩阵给一个样本一个判定，再把这个判定记到它要的每一个类别上，于是 CWE-59 那行是跟着这个样本挪的：它自己并没有一条要关掉的缺口。） |
 
 ### 关闭的顺序
 
@@ -646,6 +642,14 @@
 - **L28** -- 持有**模块**的**局部变量**在调用处丢掉了模块的名字，于是调用没有 owner，匹配不上任何规则目录条目
   - 这种调用里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说
   - 是什么关掉了它： lowering TypeScript 与 ArkTS 的两个侧车——`plumb-frontend/ts-sidecar/src/translator.mjs` 与 `plumb-frontend/arkts-sidecar/src/translator.mjs`——各自在 owner 链上多一步 `moduleAliasOwnerOf`，问的是调用的**接收者**：它问编译器这个名字指的是哪条声明，再通过 `moduleBindingOfExpression` 从那条声明的初值上读出模块。两个侧车跑在两个不同的编译器上，而它们给出的声明形状不同，所以这一步在有句柄时解析句柄、没有时直接用节点。实测：六变体的 JavaScript 探针 SAME 3 / CHANGED 3，六变体的 ArkTS 探针 SAME 2 / CHANGED 4，而每个变动的变体都是从前静默的形状
+
+#### 第二十四轮关掉的 —— 模块发布的函数
+
+一条。模块发布的函数——写进导出袋里的那个——被当**值** lowering，而值分支说「函数当值用没有 TAC lowering」：方法体没了，于是里面的 sink 从来没被点名，装着它的文件看起来是干净的。
+
+- **L29** -- 模块**发布**的函数没有 TAC lowering，于是它的方法体从来没有被分析
+  - 发布出去的函数里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说
+  - 是什么关掉了它： lowering TypeScript 的侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——在 `liftPropertyAssignedFunction` 里多一个提升，问的是赋值的**接收者**：`publishedFunctionName` 认出模块的导出袋——`exports`、`module.exports` 与 `module.exports = ...`——并给出这个函数被发布时用的名字。被提升的函数随后由模块级声明用的同一个 `functionSignature` 拼出，owner 是**模块**，于是它拼法与模块拼自己的函数一样。ArkTS 侧车没有动：它要提升的那个形状在那套模块系统里不存在。实测：九变体的 JavaScript 探针 SAME 4 / CHANGED 5，而每个变动的变体都是从前静默的形状
 
 #### 第二十二轮关掉的 —— 前端扔掉的方法体
 

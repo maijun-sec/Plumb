@@ -4442,7 +4442,8 @@ export class Translator {
   }
 
   /**
-   * A function assigned onto a PROPERTY: `Foo.prototype.bar = function () {}`.
+   * A function assigned onto a PROPERTY: `Foo.prototype.bar = function () {}`
+   * and `exports.run = function () {}`.
    *
    * <p>This is how JavaScript was written before ES6, and it is still how a lot of
    * JavaScript is written.  The body is CODE: the method is a function of the
@@ -4462,8 +4463,16 @@ export class Translator {
    * definition and the call site name the method the same way and cannot drift
    * apart.
    *
+   * <p><b>THE EXPORT BAG IS THE MODULE.</b> `exports.run = function () {}` declares
+   * a function OF THE MODULE, and it carries the module's name and the exported
+   * name -- the spelling a module-level declaration gets, so the two spellings of
+   * one function cannot drift apart either.  See `publishedFunctionName` for the
+   * bag itself.
+   *
    * <p><b>WHAT IS NOT MODELLED.</b> The value of the property is a function, and
-   * the TAC has no function values, so the assignment writes an unknown value.
+   * the TAC has no function values, so the assignment writes an unknown value.  A
+   * property of an object the front end cannot name -- a local, an instance -- has
+   * no owner, so it is not a method declaration and its body stays unread.
    *
    * @param {object} node the assignment expression
    * @returns {{name: string, owner: string}|null} the lifted method, or null when
@@ -4477,24 +4486,38 @@ export class Translator {
     if (!isPropertyAccessExpression(target)) return null;
     const name = target.name?.text;
     if (!name) return null;
-    const owner = this.prototypeOwnerName(target.expression);
-    if (!owner) return null;
     const previous = this.state;
-    // The NAME is passed EXPLICITLY: a function EXPRESSION has no name of its
-    // own, so `functionSignature` would fall back to the placeholder and the
-    // signature would read `<anonymous>` -- the definition and the call site
-    // would then name the method differently and could not meet.
-    const state = this.beginFunction(name, this.functionSignature(literal, owner, name), owner);
-    state.memberKind = MEMBER_KIND.METHOD;
+    // A METHOD of a class: `Foo.prototype.bar = function () {}`.
+    const classOwner = this.prototypeOwnerName(target.expression);
+    if (classOwner) {
+      // The NAME is passed EXPLICITLY: a function EXPRESSION has no name of its
+      // own, so `functionSignature` would fall back to the placeholder and the
+      // signature would read `<anonymous>` -- the definition and the call site
+      // would then name the method differently and could not meet.
+      const state = this.beginFunction(name, this.functionSignature(literal, classOwner, name), classOwner);
+      state.memberKind = MEMBER_KIND.METHOD;
+      this.guard(literal, () => {
+        this.lowerParameters(literal.parameters);
+        this.declareThis();
+        this.lowerFunctionBody(literal.body);
+      });
+      const finished = this.finishFunction(state);
+      this.state = previous;
+      this.pendingFunctions.push(finished);
+      return { name, owner: classOwner };
+    }
+    // A function the MODULE publishes: `exports.run = function () {}`.
+    const published = this.publishedFunctionName(target, literal);
+    if (!published) return null;
+    const state = this.beginFunction(published, this.functionSignature(literal, null, published), null);
     this.guard(literal, () => {
       this.lowerParameters(literal.parameters);
-      this.declareThis();
       this.lowerFunctionBody(literal.body);
     });
     const finished = this.finishFunction(state);
     this.state = previous;
     this.pendingFunctions.push(finished);
-    return { name, owner };
+    return { name: published, owner: this.moduleName };
   }
 
   /**
@@ -4502,7 +4525,8 @@ export class Translator {
    *
    * <p>A property that is not a prototype's -- `obj.method = function () {}` -- has
    * no class the front end can name, so it is not a method declaration and its
-   * body stays unread.
+   * body stays unread.  The export bag is the one receiver that has an owner of
+   * its own without being a class; see `publishedFunctionName`.
    *
    * @param {object} base the receiver of the property that carries the method
    * @returns {string|undefined} the class's name
@@ -4513,6 +4537,66 @@ export class Translator {
     const owner = base.expression;
     if (!isIdentifier(owner)) return undefined;
     return owner.text;
+  }
+
+  /**
+   * The name a function the module PUBLISHES is known by.
+   *
+   * <p><b>THE EXPORT BAG IS THE MODULE.</b> `exports` and `module.exports` are
+   * two spellings of one bag: the object a CommonJS module publishes its names
+   * in.  A function written into the bag is a function OF THE MODULE, and it
+   * carries the name the module gives its own functions -- so
+   * `exports.run = function () {}` and `function run() {}` are the same
+   * function, spelled the same way, and the call site that reaches one of them
+   * reaches the other.
+   *
+   * <p><b>THE MODULE'S OWN VALUE IS NAMED BY ITSELF.</b> `module.exports =
+   * function createDecoder() {}` publishes the module's VALUE, and the only
+   * name the source gives that function is the name the function expression
+   * carries -- the name an importer calls it by.
+   *
+   * <p><b>WHAT IS NOT THE BAG.</b> A name the module declares for ITSELF is
+   * not the bag: a file that declares `exports` as a variable of its own
+   * publishes nothing through it.  A property of any other receiver -- an
+   * instance, a local -- has no owner the front end can name, so its body
+   * stays unread, and the reading says so.
+   *
+   * @param {object} target the property access the function is written to
+   * @param {object} literal the function expression
+   * @return {string|null} the name, or null when the target is not the bag
+   */
+  publishedFunctionName(target, literal) {
+    const property = target.name?.text;
+    if (!property) return null;
+    const base = target.expression;
+    if (isIdentifier(base) && base.text === "exports") {
+      return this.declaresItself("exports") ? null : property;
+    }
+    if (
+      isPropertyAccessExpression(base) &&
+      base.name?.text === "exports" &&
+      isIdentifier(base.expression) &&
+      base.expression.text === "module"
+    ) {
+      return this.declaresItself("module") ? null : property;
+    }
+    if (isIdentifier(base) && base.text === "module" && property === "exports") {
+      return this.declaresItself("module") ? null : (literal.name?.text ?? property);
+    }
+    return null;
+  }
+
+  /**
+   * Whether the module declares a name of its own.
+   *
+   * <p>The export bag is a name the MODULE SYSTEM provides; a module that
+   * declares the name for itself is not publishing through the bag.
+   *
+   * @param {string} name the name
+   * @return {boolean} true when the module declares it
+   */
+  declaresItself(name) {
+    return this.declaredNames.has(name) || this.moduleVariables.has(name);
   }
 
   /**
