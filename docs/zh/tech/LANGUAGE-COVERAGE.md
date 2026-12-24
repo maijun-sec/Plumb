@@ -211,7 +211,7 @@
 
 每个样本都是上游文件在修复该 CVE 的提交**之前**的样子，所以弱点就在分析读的那个文件里。表格写的是引擎在它上面说了什么。样本是**一个一个扫**的：整个语言目录一次性扫，某些语言一条发现都读不出来，而同样的文件逐个扫就有发现——所以只有逐样本的读数是有意义的。
 
-两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于机器的负载：同一个引擎在其中一个上读出 8559 到 8696 条，在另一个上读出 8518 到 8647 条——这些读数来自最近几轮，也来自用**同一个 jar** 把同一个文件重读。第二十一轮用它刚构建出来的 jar 重读了后者：一次读出 8623 条，下一次读出 8647 条，第一次读数里有十个发现键、第二次里有四十八个，还有一条规则在一次读数里有、在另一次里没有。更早的几轮读得更低，因为那时候引擎找到的事实更少。发现的**集合**是**双向**动的：短的那一次条数更少，而在其中一个样本上它还多出十条较长那一次没有的——因为预算切在不同的位置，而不同的位置走到文件的不同部分。这两行只能当量级读，不能当精确数字读。
+两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于机器的负载：同一个引擎在其中一个上读出 8557 到 8696 条，在另一个上读出 8518 到 8657 条——这些读数来自最近几轮，也来自用**同一个 jar** 把同一个文件重读。第二十一轮用它刚构建出来的 jar 重读了后者：一次读出 8623 条，下一次读出 8647 条，第一次读数里有十个发现键、第二次里有四十八个，还有一条规则在一次读数里有、在另一次里没有。更早的几轮读得更低，因为那时候引擎找到的事实更少。发现的**集合**是**双向**动的：短的那一次条数更少，而在其中一个样本上它还多出十条较长那一次没有的——因为预算切在不同的位置，而不同的位置走到文件的不同部分。这两行只能当量级读，不能当精确数字读。
 
 这次比较还是同一个形状：旧侧在两个样本上分别读出 8696 和 8647，新侧读出 8563 和 8646，而差掉的 133 条发现都在这个文件里最大的两个方法里——`writeHTML` 里 97 条、`getHtmlDomArray` 里 36 条；另一个样本只差一条。引擎自己的日志说了原因：「PER_FUNCTION_TIME limit 30000 exceeded 121 time(s) while analysing \TCPDF::writeHTML(any,any,any,any,any,any):any」，而切断点每次落在不同的指令上。预算是每个函数 30 秒，而它切在函数的哪一步，取决于机器有多忙。决定性的读数是：**同一个 jar** 在同一个文件上跑两次，读出 8659 和 8563——一次运行一个 jar，两次相差 96 条发现——所以这个差别说的是机器的负载，不是被测的那次改动。
 
@@ -253,12 +253,12 @@
 | JavaScript | CVE-2024-12905 | 1 | 10 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2024-21538 | 1 | 3 | dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2024-37890 | 2 | 132 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
-| JavaScript | CVE-2024-43799 | 1 | 19 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection |
+| JavaScript | CVE-2024-43799 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw |
 | JavaScript | CVE-2024-45590 | 1 | 10 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-13158 | 4 | 134 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | JavaScript | CVE-2025-23084 | 1 | 181 | dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional |
 | JavaScript | CVE-2025-27152 | 1 | 7 | dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| JavaScript | CVE-2025-7783 | 1 | 1 | dfa-taint-null-deref-from-return |
+| JavaScript | CVE-2025-7783 | 1 | 41 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-integer-overflow |
 | JavaScript | CVE-2026-107723 | 1 | 15 | dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | Kotlin | CVE-2024-49580 | 1 | 22 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Kotlin | CVE-2025-29904 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
@@ -270,9 +270,9 @@
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
 | PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 8543 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-51058 | 1 | 8681 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 8609 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
+| PHP | CVE-2024-56519 | 1 | 8643 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
@@ -313,7 +313,7 @@
 
 缺口行说的是这一类不在引擎报出来的类别里，它没说被收集的那个文件**用到了**这个弱点：被收集的样本如果是消毒库本身，它因为消毒得不够而被判成路径穿越只能是误报，所以这种文件上的缺口不可行动。
 
-85 个样本里，40 个写明了弱点类别。这其中 20 个报出来了，20 个引擎声称有这一类却没有报出来。另有 30 个不在范围——没有任何家族或检查器写出它们的类别。15 个没有写明类别，还有 0 个根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，不是文件干净。
+85 个样本里，40 个写明了弱点类别。这其中 21 个报出来了，19 个引擎声称有这一类却没有报出来。另有 30 个不在范围——没有任何家族或检查器写出它们的类别。15 个没有写明类别，还有 0 个根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，不是文件干净。
 
 ### 按弱点类别
 
@@ -323,7 +323,6 @@
 | CWE-79 | 1 | 4 | 0 | 0 | 0 |
 | CWE-1333 | 1 | 2 | 0 | 0 | 0 |
 | CWE-326 | 0 | 1 | 0 | 0 | 0 |
-| CWE-330 | 0 | 1 | 0 | 0 | 0 |
 | CWE-347 | 0 | 1 | 0 | 0 | 0 |
 | CWE-522 | 0 | 1 | 0 | 0 | 0 |
 | CWE-59 | 0 | 1 | 1 | 0 | 0 |
@@ -340,6 +339,7 @@
 | CWE-190 | 2 | 0 | 0 | 0 | 0 |
 | CWE-27 | 1 | 0 | 1 | 0 | 0 |
 | CWE-285 | 0 | 0 | 2 | 0 | 0 |
+| CWE-330 | 1 | 0 | 0 | 0 | 0 |
 | CWE-345 | 0 | 0 | 1 | 0 | 0 |
 | CWE-352 | 0 | 0 | 1 | 0 | 0 |
 | CWE-391 | 0 | 0 | 1 | 0 | 0 |
@@ -382,8 +382,6 @@
   - send vulnerable to template injection that can lead to XSS
 - **JavaScript** CVE-2025-27152 -- CWE-918
   - Possible SSRF and Credential Leakage via Absolute URL in axios Requests
-- **JavaScript** CVE-2025-7783 -- CWE-330
-  - Usage of unsafe random function in form-data for choosing boundary
 - **PHP** CVE-2024-22640 -- CWE-1333
   - TCPDF vulnerable to Regular Expression Denial of Service
 - **PHP** CVE-2024-32877 -- CWE-79
@@ -426,13 +424,10 @@
   - 引擎读了那个文件，报出了 3 条别的类别的发现：dfa-taint-null-deref-from-return
 - **JavaScript** CVE-2024-43799 -- CWE-79
   - send vulnerable to template injection that can lead to XSS
-  - 引擎读了那个文件，报出了 21 条别的类别的发现：dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-header-injection
+  - 引擎读了那个文件，报出了 66 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-controlflow-uncaught-throw
 - **JavaScript** CVE-2025-27152 -- CWE-918
   - Possible SSRF and Credential Leakage via Absolute URL in axios Requests
   - 引擎读了那个文件，报出了 7 条别的类别的发现：dfa-controlflow-uncaught-throw, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return
-- **JavaScript** CVE-2025-7783 -- CWE-330
-  - Usage of unsafe random function in form-data for choosing boundary
-  - 引擎读了那个文件，报出了 1 条别的类别的发现：dfa-taint-null-deref-from-return
 - **PHP** CVE-2024-22640 -- CWE-1333
   - TCPDF vulnerable to Regular Expression Denial of Service
   - 引擎读了那个文件，报出了 45 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
@@ -517,6 +512,7 @@
 | **L24** | 引擎 | Java、Kotlin、Scala | 不同类里同名同参的两个方法共用同一份分析 | 只要无关文件里出现一个同名方法，原本存在的发现就会消失，而扫描不会说明原因 | Java 语料（每个用例是同一目录下的一个文件）：新用例的方法名叫 `run` 时，嵌套字段用例（c30）的 `dfa-taint-command-injection` 发现消失；改名为 `runC41` 后发现回来。引擎自己的日志说两次运行只差这一条发现——函数相同、调用点相同、入口相同。TAC 说明了原因：Java 方法的签名是 `run():void`，声明它的类放在 ENCLOSING class 里，于是引擎按签名建的表只留一份，后注册的那份覆盖前一份。语料原本是 52 个函数、25 个不同签名；语料里另外九种语言自己带限定名，实测零碰撞。已关闭：状态改按「声明它的类 + 签名」这个合并键存放——IR 本来就在用这个键——于是两个方法各自保留自己的事实。仍然按裸签名存放的是跨调用传递的那部分状态：引擎把方法的摘要按 `fn.signature()` 并进缓存，调用图的函数节点就是那个签名。这条通道上的三个变体探针没有测到丢失的发现，所以不为此立缺口 |
 | **L25** | 引擎 | PHP | 两个文件里带同样限定名的顶层函数是同一个函数，另一个文件的方法体从不被分析 | 被丢掉的那个函数里的 sink 是一条永远不报的发现，而被丢掉的文件看起来既被分析过又是干净的——扫描连「这个文件没读进来」都不说 | 合并时每个合并键只留一个函数，而合并键带的是「声明它的类」——顶层函数没有类，于是它的键就是裸签名，两个文件撞在一起。四个语言十二个变体的探针实测说清了哪些语言会丢发现、哪些不会：PHP 的成对变体只在第二个文件里报，而一个同名的碰撞者会把两个文件的发现都拿走；Python 与 TypeScript 的成对变体在两个文件里都报，因为它们的侧车把「模块」写进了顶层函数的名字。Go 不立这条：探针把两个文件放在同一个包里，而 Go 不允许一个包声明两次同一个函数——那份输入根本编译不过，所以对它不作任何断言。另一个四变体的PHP 探针把形状收得更窄：两个文件里的函数分属不同命名空间时，它们是两个函数，两个文件都报——所以碰撞的前提是同一个限定名。PHP 在一个命名空间里禁止这件事，但 function_exists() 守卫后面是允许的：同一个命名空间下的两个文件各自在守卫里声明这个函数，这是合法的 PHP，而那里第一个文件的发现不见了，只有第二个文件的报了出来。已关闭：顶层函数多带一个「声明它的作用域」——装着它的那个文件——作为身份的另一半：合并键变成「作用域 + 签名」，于是两个声明 `run()` 的文件是两个函数，两段方法体都被分析，两个文件各自点名自己的发现。调用点仍然用 PHP 自己的限定名拼写被调方，所以调用另一个文件里的全局函数仍然能到达那个函数体。八变体 PHP 探针实测（旧侧对新侧）：`php_pair` 从只有第二个文件的发现变成两个文件都有，`php_cond_pair`（两个守卫下的声明）同样从一边变成两边，`php_mix` 从一条发现都没有变成只有带 sink 的那个文件有，五个对照变体（`php_global_call`、`php_global_call_same`、`php_ns_pair`、`php_method_pair`、`php_two_callers`）逐条不变 |
 | **L26** | 引擎 | 所有语言，但只有最大的文件 | 超大函数的分析被一个**墙钟**预算切断，于是同一个文件读两次给出两个不同的读数 | 被切断的那些发现在第二次读数里干脆不在了，而读数里没有任何东西说这次分析没做完——半个读数看起来和完整读数一模一样 | 真实样本：最近两年 CVE 的两个 900 KB PHP 文件。引擎自己的日志写着「PER_FUNCTION_TIME limit 30000 exceeded 121 time(s) while analysing \TCPDF::writeHTML(any,any,any,any,any,any):any」以及「the analysis was not complete」，而切断点每次落在不同的指令上——4992、5313、3459——所以一个大文件产出多少条发现，取决于机器有多忙。实测：**同一个 jar** 在**同一个文件**上跑两次，读出 8659 和 8563 条，差掉的 96 条是同一条规则落在同一段连续行上；旧 jar 的读数与新 jar 第二次读的发现集合完全相同，所以决定它的不是 jar。五次运行里扫描器自己的标志位全是干净的——没崩、没超时、没文件没被分析、没降级——读数里没有任何东西说它被切短了。引擎自己的日志甚至写着分析「在一个线程上跑，所以扫描每次报出相同的发现」，而墙钟预算让这句话不成立。同样的读数也取自另一个 900 KB 样本——CVE-2024-56519 的那个 tcpdf 文件——用的是第二十一轮构建出来的 jar：一次读出 8623 条，下一次读出 8647 条，十个发现键在第一次读数里、四十八个在第二次读数里——其中四个属于一条规则、十个属于另一条规则——还有一条规则在一次读数里存在、在另一次里不存在。那一次的日志写着「PER_FUNCTION_TIME limit 30000 exceeded 29 time(s) while analysing \TCPDF::writeHTML(any,any,any,any,any,any):any」以及「the analysis was not complete」 |
+| **L27** | 前端 | JavaScript、TypeScript、ArkTS | 赋在 PROTOTYPE 上的方法根本没有 TAC 降级，于是它的方法体从不被分析 | 方法体里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——扫描连「有一个方法体被丢掉了」都不说 | 真实样本：CVE-2025-7783 的 `lib/form_data.js` 有十九个函数，其中十八个是这种写法；扫描只给出**一条**发现，来自那个写成声明的函数。该 CVE 自己的弱点类（CWE-330，可预测的生成器）根本没有被报出来——规则认得 `math.random`，侧车也把 `Math` 列为全局 owner，所以被调方键本该是 `Math.random/0`——可是那个调用从不被发出，因为方法体没了。而这个样本的 `degraded` 列表是**空的**：十九个函数里有十八个被丢掉，读数却看起来是完整的。机制：侧车把赋值的右侧当作一个**值**来 lowering，而值那条分支写着「函数作为值没有 TAC 降级」。函数字面量在它其余的每一种形状里都以一个自己的函数进入 TAC——变量的初值、回调实参、立即调用的函数、被返回的闭包——唯独「赋给一个属性」没有任何一种。已关闭：把字面量提升成一个自己的函数：owner 是prototype 指名的那个类（`Foo`），名字是那个属性（`bar`），签名的拼法与写在类体里的方法完全一样，于是定义处与调用处用同一个名字称呼这个方法——一个形状，一个名字。名字是**显式**传进去的：函数**表达式**自己没有名字，签名拼装器会退回 `<anonymous>` 这个占位名。属性自身的值是一个函数，而 TAC 没有函数值，所以这次赋值写下一个未知值。没有建模的：`obj.method = function () {}`——实例属性——前端拿不到它属于哪个类，于是它的方法体仍然不读。用九变体的 JavaScript 探针测量，旧侧对新侧：五个 prototype 形状全都从前静默变成报出——而且旧侧是**静默**而不是「没被分析」，它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说——而四个对照（同样的方法体写成类方法、写成普通函数）逐字节相同。两个靶子现在报出它们的孪生形状一直报出的东西：被污染的方法与它的箭头写法报出命令注入（`Probe.js:4 dfa-taint-command-injection`，CWE-78），生成器报出可预测随机（`Probe.js:6 dfa-value-predictable-random`，CWE-330）。两个守卫只报出集合里**每一个**可读方法体都有的那条空指针规则——sink 读字面量的那个方法不报命令注入，用加密随机数的那个生成器不报可预测随机。没有一个变体丢掉发现。ArkTS 侧车是自己的 fork，于是它用自己的五变体探针单独测——同样两个靶子从前静默变成报出：被污染的方法报出命令注入（`Probe.ets:6 dfa-taint-command-injection`，CWE-78），生成器报出可预测随机（`Probe.ets:6 dfa-value-predictable-random`，CWE-330）——sink 读字面量的那个守卫仍然是零发现，两个类方法对照在两侧逐条相同（SAME 3 / CHANGED 2）。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同——因为这个形状不在里面：JavaScript、TypeScript 与 ArkTS 的用例里没有一个把函数赋在 prototype 上，所以语料对这次改动什么也说不了，证据由探针承担。真实样本：最近两年 CVE 的八十五个样本里，八十一个在改动前后读出同一组发现，动的四个是两个用 prototype 写方法的 JavaScript 样本和两个 900 KB 的 PHP 文件。两个 JavaScript 的正是要害：`CVE-2025-7783`——那个**自己**的弱点类就是可预测生成器的样本——从**一条**发现变成**四十一条**，而旧侧从未报出的 CWE-330 现在报在 `form_data.js:350`：`FormData.prototype._generateBoundary` 里的那个 `Math.random()`。另一个 `CVE-2024-43799` 从二十一条变成六十六条，新出现的规则里有路径穿越（CWE-22）。两个都是严格超集：旧侧报出的发现一条都没有少。那两个 PHP 文件会动是因为墙钟预算（L26），不是这次改动的原因：补丁只动了 TypeScript 与 ArkTS 两个侧车，别的什么都没动，而 PHP 扫描两个都不加载 |
 
 ### 关闭的顺序
 
@@ -641,6 +637,14 @@
 - **L23** -- 绑到局部变量上的 lambda 没有自己的形参类型
   - 形参类型是未知的，于是取它的调用解析不了，闭包体里的 sink 连名字都没有，那个回调什么也不报
   - 是什么关掉了它： 编译器解析不了的调用改按「接收者的类型」命名：接收者是调用发生在哪个东西上，它的类型是源码声明的。类型从「承载接收者那个值」的表达式上读——限定表达式的 selector——因为 Analysis API 给得出 selector 的类型，却给不出整条限定表达式的类型。`KotlinTacTranslator.ownerOfCall` 先问解析出来的 symbol 的 owner，再退回接收者的类型，于是能解析的调用仍然由「声明方法的类」命名，只有解析不了的调用才由「调用发生在哪个类上」命名
+
+#### 第二十二轮关掉的 —— 前端扔掉的方法体
+
+一条。ES6 之前写法的那种方法——赋在 prototype 上——根本没有 lowering：赋值把右侧当值 lowering，值那条分支写着「函数作为值没有 TAC 降级」，于是方法体没了。函数字面量的其余每一种形状都有自己的提升，唯独这一种没有，于是用那种写法写的文件里没有任何一个方法被分析过，而读数对此什么也没说。
+
+- **L27** -- 赋在 PROTOTYPE 上的方法根本没有 TAC 降级，于是它的方法体从不被分析
+  - 方法体里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——扫描连「有一个方法体被丢掉了」都不说
+  - 是什么关掉了它： lowering TypeScript 与 ArkTS 的两个侧车——`plumb-frontend/ts-sidecar/src/translator.mjs` 与 `plumb-frontend/arkts-sidecar/src/translator.mjs`——各自得到一个自己的提升 `liftPropertyAssignedFunction`，由 `lowerAssignment` 在把右侧当值 lowering 之前调用。owner 由 `prototypeOwnerName` 读，它只认 `Foo.prototype` 这一种写法；签名由类成员用的同一个 `functionSignature` 拼出——并且把属性名**显式**传进去，因为函数表达式自己没有名字，否则签名会被拼成 `<anonymous>`，调用处永远对不上。这两个文件不是同一个文件：ArkTS 侧车是自己的 fork，它的 helper 走编译器命名空间，它的 `beginFunction` 还多带一个参数
 
 ### 这份清单不声称什么
 

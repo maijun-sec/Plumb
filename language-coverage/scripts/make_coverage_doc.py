@@ -1282,6 +1282,130 @@ GAPLIST = [
                "while analysing \\TCPDF::writeHTML(any,any,any,any,any,any):any」"
                "以及「the analysis was not complete」"),
     },
+    {
+        "id": "L27",
+        "layer": "front end",
+        "where": "JavaScript, TypeScript, ArkTS",
+        "en": ("a method assigned onto a PROTOTYPE has no TAC lowering at all, so "
+               "its body is never analysed",
+               "the sink inside the method is a finding that is never reported, and "
+               "the file looks clean -- the scan does not even say that a body was "
+               "dropped",
+               "the real sample: the `lib/form_data.js` of CVE-2025-7783 holds "
+               "nineteen functions and eighteen of them are written this way; the "
+               "scan found ONE finding, from the one function written as a "
+               "declaration.  The CVE's own weakness class (CWE-330, a predictable "
+               "generator) is not reported at all -- the rule knows `math.random` and "
+               "the side car names `Math` a global owner, so the callee key would be "
+               "`Math.random/0` -- but the CALL is never emitted, because the body is "
+               "gone.  And the sample's `degraded` list is EMPTY, so the reading "
+               "looks complete while eighteen of the nineteen functions were "
+               "dropped.  THE MECHANISM: the side car lowers the right-hand side of "
+               "an assignment as a VALUE, and the value branch says \"a function "
+               "used as a value has no TAC lowering\".  A function literal reaches "
+               "the TAC as a function of its own in every other shape it takes -- a "
+               "variable's initialiser, a callback argument, an immediately invoked "
+               "function, a returned closure -- and an assignment to a property had "
+               "no case at all.  CLOSED by lifting the literal into a function of "
+               "its own: the owner is the class the prototype names (`Foo`), the "
+               "name is the property (`bar`), and the signature is spelled the way a "
+               "method declared inside the class body is spelled, so the definition "
+               "and the call site name the method the same way -- one shape, one "
+               "name.  The name is passed EXPLICITLY, because a function EXPRESSION "
+               "has no name of its own and the builder would fall back to the "
+               "`<anonymous>` placeholder.  The property's own value is a function "
+               "and the TAC has no function values, so the assignment writes an "
+               "unknown value.  NOT MODELLED: `obj.method = function () {}` -- an "
+               "instance property -- has no class the front end can name, so its "
+               "body stays unread.  MEASURED with the nine-variant JavaScript "
+               "probe, the old side against the new one: the five prototype shapes "
+               "all went from SILENT to reporting -- and the old side was silent "
+               "rather than \"not analysed\", its `not_analysed` list empty, so the "
+               "reading said nothing about those files at all -- while the four "
+               "controls (the same bodies written as a class method and as a plain "
+               "function) stayed byte for byte the same.  The two targets now report "
+               "what their twins have always reported: the tainted method and its "
+               "arrow form report the command injection (`Probe.js:4 "
+               "dfa-taint-command-injection`, CWE-78) and the generator reports the "
+               "predictable random (`Probe.js:6 dfa-value-predictable-random`, "
+               "CWE-330).  The two guards report only the null-deref rule that EVERY "
+               "readable body in the set carries -- the method whose sink reads a "
+               "literal reports no command injection, and the generator that uses a "
+               "secure random reports no predictable random.  No variant lost a "
+               "finding.  The ArkTS side car is its own fork, so it was measured on "
+               "its own, with a five-variant probe written the way ArkTS writes it: "
+               "the same two targets went from SILENT to reporting -- the tainted "
+               "method reports the command injection (`Probe.ets:6 "
+               "dfa-taint-command-injection`, CWE-78) and the generator reports the "
+               "predictable random (`Probe.ets:6 dfa-value-predictable-random`, "
+               "CWE-330) -- the guard whose sink reads a literal stayed at zero "
+               "findings, and the two class-method controls read the same on both "
+               "sides (SAME 3 / CHANGED 2).  THE CASE CORPUS OF THE TEN LANGUAGES "
+               "DID NOT MOVE: all "
+               "four hundred cells came out the same and the two bench files are "
+               "byte for byte the same -- because the shape is not in it.  None of "
+               "the JavaScript, TypeScript or ArkTS cases assigns a function onto a "
+               "prototype, so the corpus cannot say anything about the change; the "
+               "probe carries the evidence.  THE REAL-WORLD SAMPLES: of the "
+               "eighty-five samples of the CVEs of the last two years, "
+               "eighty-one read the same set of findings before the change and "
+               "after it, and the four that moved are the two JavaScript samples "
+               "that write their methods the prototype way and the two 900 KB PHP "
+               "files.  The two JavaScript ones are the point.  `CVE-2025-7783` -- "
+               "the sample whose OWN weakness class is a predictable generator -- "
+               "went from ONE finding to FORTY-ONE, and the CWE-330 the old side "
+               "never reported is now reported at `form_data.js:350`: the "
+               "`Math.random()` inside `FormData.prototype._generateBoundary`.  The "
+               "other one, `CVE-2024-43799`, went from twenty-one findings to "
+               "sixty-six, and among the rules that appeared is a path traversal "
+               "(CWE-22).  Both are strict supersets: not one finding the old side "
+               "reported is missing from the new one.  The two PHP files move "
+               "because of the wall-clock budget (L26) and not because of this "
+               "change: the patch touches the TypeScript and ArkTS side cars and "
+               "nothing else, and a PHP scan loads neither."),
+        "zh": ("赋在 PROTOTYPE 上的方法根本没有 TAC 降级，于是它的方法体从不被分析",
+               "方法体里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——扫描连"
+               "「有一个方法体被丢掉了」都不说",
+               "真实样本：CVE-2025-7783 的 `lib/form_data.js` 有十九个函数，其中十八个是"
+               "这种写法；扫描只给出**一条**发现，来自那个写成声明的函数。该 CVE 自己的弱点类"
+               "（CWE-330，可预测的生成器）根本没有被报出来——规则认得 `math.random`，侧车也把 "
+               "`Math` 列为全局 owner，所以被调方键本该是 `Math.random/0`——可是那个调用从不被"
+               "发出，因为方法体没了。而这个样本的 `degraded` 列表是**空的**：十九个函数里有十八个"
+               "被丢掉，读数却看起来是完整的。机制：侧车把赋值的右侧当作一个**值**来 lowering，"
+               "而值那条分支写着「函数作为值没有 TAC 降级」。函数字面量在它其余的每一种形状里都"
+               "以一个自己的函数进入 TAC——变量的初值、回调实参、立即调用的函数、被返回的闭包——"
+               "唯独「赋给一个属性」没有任何一种。已关闭：把字面量提升成一个自己的函数：owner 是"
+               "prototype 指名的那个类（`Foo`），名字是那个属性（`bar`），签名的拼法与写在类体里的"
+               "方法完全一样，于是定义处与调用处用同一个名字称呼这个方法——一个形状，一个名字。"
+               "名字是**显式**传进去的：函数**表达式**自己没有名字，签名拼装器会退回 "
+               "`<anonymous>` 这个占位名。属性自身的值是一个函数，而 TAC 没有函数值，所以这次赋值"
+               "写下一个未知值。没有建模的：`obj.method = function () {}`——实例属性——前端拿不到"
+               "它属于哪个类，于是它的方法体仍然不读。用九变体的 JavaScript 探针测量，旧侧对新侧："
+               "五个 prototype 形状全都从前静默变成报出——而且旧侧是**静默**而不是「没被分析」，"
+               "它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说——而四个对照（同样"
+               "的方法体写成类方法、写成普通函数）逐字节相同。两个靶子现在报出它们的孪生形状一直"
+               "报出的东西：被污染的方法与它的箭头写法报出命令注入（`Probe.js:4 "
+               "dfa-taint-command-injection`，CWE-78），生成器报出可预测随机（`Probe.js:6 "
+               "dfa-value-predictable-random`，CWE-330）。两个守卫只报出集合里**每一个**可读方法体"
+               "都有的那条空指针规则——sink 读字面量的那个方法不报命令注入，用加密随机数的那个"
+               "生成器不报可预测随机。没有一个变体丢掉发现。ArkTS 侧车是自己的 fork，于是它用自己的"
+               "五变体探针单独测——同样两个靶子从前静默变成报出：被污染的方法报出命令注入"
+               "（`Probe.ets:6 dfa-taint-command-injection`，CWE-78），生成器报出可预测随机"
+               "（`Probe.ets:6 dfa-value-predictable-random`，CWE-330）——sink 读字面量的那个"
+               "守卫仍然是零发现，两个类方法对照在两侧逐条相同（SAME 3 / CHANGED 2）。"
+               "十语言的用例语料没有动：四百个格子逐个"
+               "相同，两份 bench 文件逐字节相同——因为这个形状不在里面：JavaScript、TypeScript "
+               "与 ArkTS 的用例里没有一个把函数赋在 prototype 上，所以语料对这次改动什么也说不了，"
+               "证据由探针承担。真实样本：最近两年 CVE 的八十五个样本里，八十一个在改动前后读出"
+               "同一组发现，动的四个是两个用 prototype 写方法的 JavaScript 样本和两个 900 KB 的 "
+               "PHP 文件。两个 JavaScript 的正是要害：`CVE-2025-7783`——那个**自己**的弱点类"
+               "就是可预测生成器的样本——从**一条**发现变成**四十一条**，而旧侧从未报出的 CWE-330 "
+               "现在报在 `form_data.js:350`：`FormData.prototype._generateBoundary` 里的那个 "
+               "`Math.random()`。另一个 `CVE-2024-43799` 从二十一条变成六十六条，新出现的规则里"
+               "有路径穿越（CWE-22）。两个都是严格超集：旧侧报出的发现一条都没有少。那两个 PHP "
+               "文件会动是因为墙钟预算（L26），不是这次改动的原因：补丁只动了 TypeScript 与 "
+               "ArkTS 两个侧车，别的什么都没动，而 PHP 扫描两个都不加载"),
+    },
 ]
 
 
@@ -1415,6 +1539,25 @@ PRIORITIES = [
                     "没有重载可选——于是它完全没有 owner，匹配不上任何 sink 家族，闭包里的"
                     "sink 从来没被点名：装着它的文件看起来是干净的。"),
         "ids": ["L23"],
+    },
+    {
+        "en_title": "#### Closed in the twenty-second round -- a body the front "
+                    "end threw away",
+        "zh_title": "#### 第二十二轮关掉的 —— 前端扔掉的方法体",
+        "en_note": ("One item. A method written the way JavaScript was written "
+                    "before ES6 -- assigned onto a prototype -- had no lowering at "
+                    "all: the assignment lowered its right-hand side as a value, the "
+                    "value branch said \"a function used as a value has no TAC "
+                    "lowering\", and the body was gone.  Every other shape of a "
+                    "function literal had a lifting of its own; this one did not, so "
+                    "a file written in that style had no method analysed in it, and "
+                    "the reading said nothing about that."),
+        "zh_note": ("一条。ES6 之前写法的那种方法——赋在 prototype 上——根本没有 lowering："
+                    "赋值把右侧当值 lowering，值那条分支写着「函数作为值没有 TAC 降级」，"
+                    "于是方法体没了。函数字面量的其余每一种形状都有自己的提升，唯独这一种"
+                    "没有，于是用那种写法写的文件里没有任何一个方法被分析过，而读数对此"
+                    "什么也没说。"),
+        "ids": ["L27"],
     },
 ]
 
@@ -1688,6 +1831,30 @@ FIX = {
         "再退回接收者的类型，于是能解析的调用仍然由「声明方法的类」命名，只有解析不了"
         "的调用才由「调用发生在哪个类上」命名",
     ),
+    "L27": (
+        "the two side cars that lower TypeScript and ArkTS -- "
+        "`plumb-frontend/ts-sidecar/src/translator.mjs` and "
+        "`plumb-frontend/arkts-sidecar/src/translator.mjs` -- each get a lifting of "
+        "its own, `liftPropertyAssignedFunction`, called from `lowerAssignment` "
+        "before the right-hand side is lowered as a value.  The owner is read by "
+        "`prototypeOwnerName`, which recognises `Foo.prototype` and nothing else, "
+        "and the signature is built by the same `functionSignature` a class member "
+        "uses -- with the property's name passed EXPLICITLY, because a function "
+        "expression has no name of its own and the builder would otherwise spell "
+        "the signature `<anonymous>`, which the call site would never meet.  The "
+        "two files are not the same file: the ArkTS side car is its own fork, so "
+        "its helpers are called through the compiler namespace and its "
+        "`beginFunction` takes a fourth argument",
+        "lowering TypeScript 与 ArkTS 的两个侧车——"
+        "`plumb-frontend/ts-sidecar/src/translator.mjs` 与 "
+        "`plumb-frontend/arkts-sidecar/src/translator.mjs`——各自得到一个自己的提升 "
+        "`liftPropertyAssignedFunction`，由 `lowerAssignment` 在把右侧当值 lowering "
+        "之前调用。owner 由 `prototypeOwnerName` 读，它只认 `Foo.prototype` 这一种写法；"
+        "签名由类成员用的同一个 `functionSignature` 拼出——并且把属性名**显式**传进去，"
+        "因为函数表达式自己没有名字，否则签名会被拼成 `<anonymous>`，调用处永远对不上。"
+        "这两个文件不是同一个文件：ArkTS 侧车是自己的 fork，它的 helper 走编译器命名空间，"
+        "它的 `beginFunction` 还多带一个参数",
+    ),
 }
 
 
@@ -1728,6 +1895,7 @@ WHERE_ZH = {
     "L24": "Java、Kotlin、Scala",
     "L25": "PHP",
     "L26": "所有语言，但只有最大的文件",
+    "L27": "JavaScript、TypeScript、ArkTS",
 }
 
 
@@ -2064,8 +2232,8 @@ EN = {
                  "are the ones that mean something.\n\n"
                  "Two of the PHP samples are 900 KB files that run into the "
                  "engine's per-function time budget, so their counts depend on "
-                 "the machine's load: the same engine reads between 8559 and "
-                 "8696 findings on one of them and between 8518 and 8647 on the "
+                 "the machine's load: the same engine reads between 8557 and "
+                 "8696 findings on one of them and between 8518 and 8657 on the "
                  "other -- readings taken over the last rounds and over re-reads "
                  "of the same file with the same jar.  The twenty-first round "
                  "re-read the second one with the jar it had just built: 8623 "
@@ -2281,8 +2449,8 @@ ZH = {
                  "整个语言目录一次性扫，某些语言一条发现都读不出来，而同样的文件逐个扫就有"
                  "发现——所以只有逐样本的读数是有意义的。\n\n"
                  "两个 PHP 样本是 900 KB 的文件，会撞上引擎按函数计的时间预算，所以它们的条数取决于"
-                 "机器的负载：同一个引擎在其中一个上读出 8559 到 8696 条，在另一个上读出 8518 到 "
-                 "8647 条——这些读数来自最近几轮，也来自用**同一个 jar** 把同一个文件重读。第二十一轮"
+                 "机器的负载：同一个引擎在其中一个上读出 8557 到 8696 条，在另一个上读出 8518 到 "
+                 "8657 条——这些读数来自最近几轮，也来自用**同一个 jar** 把同一个文件重读。第二十一轮"
                  "用它刚构建出来的 jar 重读了后者：一次读出 8623 条，下一次读出 8647 条，第一次读数里有"
                  "十个发现键、第二次里有四十八个，还有一条规则在一次读数里有、在另一次里没有。更早的几轮"
                  "读得更低，因为那时候引擎找到的事实更少。发现的**集合**"

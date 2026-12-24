@@ -4427,10 +4427,92 @@ export class Translator {
         ...this.position(node),
       });
     } else {
-      value = this.lowerExpression(node.right);
+      const lifted = this.liftPropertyAssignedFunction(node);
+      if (lifted) {
+        // The method is a function of its own now.  The VALUE of the property is a
+        // function, and the TAC has no function values: the assignment writes an
+        // unknown value, and the method's body is analysed on its own.
+        value = this.emitHavoc(node);
+      } else {
+        value = this.lowerExpression(node.right);
+      }
     }
     this.lowerWrite(target, value, node);
     return value;
+  }
+
+  /**
+   * A function assigned onto a PROPERTY: `Foo.prototype.bar = function () {}`.
+   *
+   * <p>This is how JavaScript was written before ES6, and it is still how a lot of
+   * JavaScript is written.  The body is CODE: the method is a function of the
+   * program, and a sink inside it is a sink.
+   *
+   * <p><b>WHY IT NEEDS A LIFTING OF ITS OWN.</b> A function literal reaches the TAC
+   * as a function of its own in every other shape it takes -- a variable's
+   * initialiser, a callback argument, an IIFE, a returned closure -- and this shape
+   * had no case at all: the assignment lowers its right-hand side as a VALUE, the
+   * value branch says "a function used as a value has no TAC lowering", and the
+   * body is gone.  A file written in that style is a file whose methods are never
+   * analysed, and the reading says nothing about it: the file looks clean.
+   *
+   * <p><b>THE NAME IS THE CLASS'S OWN.</b> `Foo.prototype.bar` declares a method of
+   * `Foo`, so the lifted function carries the class's identity and the property's
+   * name -- the same spelling a method declared inside the class body gets, so the
+   * definition and the call site name the method the same way and cannot drift
+   * apart.
+   *
+   * <p><b>WHAT IS NOT MODELLED.</b> The value of the property is a function, and
+   * the TAC has no function values, so the assignment writes an unknown value.
+   *
+   * @param {object} node the assignment expression
+   * @returns {{name: string, owner: string}|null} the lifted method, or null when
+   *     this assignment does not declare one
+   */
+  liftPropertyAssignedFunction(node) {
+    const literal = node.right;
+    if (!literal) return null;
+    if (!isArrowFunction(literal) && !isFunctionExpression(literal)) return null;
+    const target = node.left;
+    if (!isPropertyAccessExpression(target)) return null;
+    const name = target.name?.text;
+    if (!name) return null;
+    const owner = this.prototypeOwnerName(target.expression);
+    if (!owner) return null;
+    const previous = this.state;
+    // The NAME is passed EXPLICITLY: a function EXPRESSION has no name of its
+    // own, so `functionSignature` would fall back to the placeholder and the
+    // signature would read `<anonymous>` -- the definition and the call site
+    // would then name the method differently and could not meet.
+    const state = this.beginFunction(name, this.functionSignature(literal, owner, name), owner);
+    state.memberKind = MEMBER_KIND.METHOD;
+    this.guard(literal, () => {
+      this.lowerParameters(literal.parameters);
+      this.declareThis();
+      this.lowerFunctionBody(literal.body);
+    });
+    const finished = this.finishFunction(state);
+    this.state = previous;
+    this.pendingFunctions.push(finished);
+    return { name, owner };
+  }
+
+  /**
+   * The class a prototype property names: `Foo` in `Foo.prototype.bar`.
+   *
+   * <p>A property that is not a prototype's -- `obj.method = function () {}` -- has
+   * no class the front end can name, so it is not a method declaration and its
+   * body stays unread.
+   *
+   * @param {object} base the receiver of the property that carries the method
+   * @returns {string|undefined} the class's name
+   */
+  prototypeOwnerName(base) {
+    if (!isPropertyAccessExpression(base)) return undefined;
+    if (base.name?.text !== "prototype") return undefined;
+    const owner = base.expression;
+    if (!isIdentifier(owner)) return undefined;
+    return owner.text;
   }
 
   /**
