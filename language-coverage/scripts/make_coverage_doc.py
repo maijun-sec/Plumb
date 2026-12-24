@@ -1551,6 +1551,17 @@ GAPLIST = [
                "程序没有自己选的那条路径，交给一个**给路径命名**而不是**打开文件**的调用，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
                "真实形状：`fs.readdir(base + \"/\" + name)`、`fs.stat(path)`、`fs.lstat(path)`、`fs.readlink(path)`、`fs.opendir(path)`、`fs.promises.readdir(path)`——Node 程序向文件系统打听一条路径的方式。机制：规则目录叫出了那些**打开**文件的 fs 调用——`fs.readFile`、`fs.writeFile`、`fs.unlink`、`fs.createReadStream`——却没有叫出那些**给路径命名**的调用：目录列举、元数据、链接读取、句柄、拷贝。它们是同一个缺陷——程序没有自己选的那条路径——而前端从来都不是问题：它一直把那些调用叫对了，于是调用键说的是 `node:fs.readdir/2`、`node:fs.stat/2`、`node:fs/promises.readdir/1`。目录里没有条目匹配那些键，于是没有规则能认领它们，于是在用户控制的路径上列举目录的程序扫描下来是干净的。已关闭：把它们写进去——`file-path.sinks` 这一族多了那些给路径命名的调用，按**引擎能叫出的**每个名字——带不带 `node:` 前缀的模块、模块自己的 `promises` 导出、以及同一个导出的具名 import——路径就在调用所在的那个位置，而拷贝与移动在**两个**位置上，因为拷贝读一条路径、写另一条，两条都可能是调用方的。没有建模的：前端**完全**叫不出名字的接收者仍然没有名字——一个文件里没有别的东西能回答的**形参**没有 owner，于是它的键是光秃秃的方法名，没有条目认领它，而测量也是这么说的：那个形状两侧都静默。而**名字**与同文件里某个模块**撞名**的接收者是另一回事：前端的模块表是按文件的、不分作用域，于是那个形参用模块来回答——这正是 tar-fs 样本里 `fs.readdir` 与 `fs.lstat` 够得着的原因，尽管它们的接收者是**做那个调用的函数的形参**，也正是那个形状在这里从静默变成报出的原因。而 `path` 模块自己的那些操作——`path.resolve`、`path.normalize`、`path.relative`——仍然没有名字，和这次改动之前一样。用 25 变体的 TypeScript 与 ArkTS 探针测量，旧侧对新侧：17 个变体从静默变成报出——ArkTS 里以具名 import 拿到的列举；ArkTS 里经由 `promises` 导出的列举；ArkTS 里的目录列举；ArkTS 里的元数据调用；经由一个名字与模块同名的形参的列举；经由持有模块的局部变量的列举；拷贝，而它的两条路径都是调用方的；链接自己的那些事实；以具名 import 拿到的列举；文件句柄；目录句柄；以 promises 模块的具名 import 拿到的列举；经由模块自己 `promises` 导出的列举；经由默认导入的目录列举；经由命名空间导入的目录列举；链接的读取；元数据那个调用——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 8 个变体两侧读数相同：同一个调用，在 ArkTS 里；同一个构建器，在 ArkTS 里；目录早就叫出名字的那个调用；那个路径构建器两侧都报出——目录早就叫出了那些调用——而同样的形状，在 ArkTS 里；经由一个无人能答的形参的列举；实参是程序自己选的那个列举；同名的方法，但它属于一个自己的类两侧都静默。调用键本身**没有**动：前端在这次改动之前说的是 `node:fs.readdir/2`，现在还是它；动的是**规则目录**对那个键的回答。十语言的用例语料：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，80 个两侧读数相同、5 个不同，丢了 0 条发现。动了的样本：arkts CVE-2025-54387; js CVE-2024-12905; js CVE-2024-43799; js CVE-2025-7783; ts CVE-2025-54387——arkts CVE-2025-54387 6 -> 7; js CVE-2024-12905 49 -> 54; js CVE-2024-43799 66 -> 68; js CVE-2025-7783 41 -> 42; ts CVE-2025-54387 6 -> 7——新增的那些发现是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 none，新开的行 无。"),
     },
+    {
+        "id": "L34",
+        "layer": "catalogue",
+        "where": "TypeScript, JavaScript, ArkTS",
+        "en": (               "the path module's other path-carrying operations are not in the catalogue",
+               "a path the program did not choose, carried through the path module's other operations, is a finding that is never reported, and the file looks clean -- the reading says nothing about it either",
+               "the real shape: `path.resolve(base, name)`, `path.normalize(p)`, `path.dirname(p)` -- the path module's other operations that take a path and give a path back.  THE MECHANISM: the catalogue named the path module's BUILDER -- `path.join` -- and not the other operations that carry a path into a path: the OTHER builder, which composes a path out of path parts the same way; the NORMALISER, which cleans a path up without changing WHICH path the program chose; and the DIRECTORY builder, which keeps everything up to the last separator.  A `..` in the program's path survives all three, so the path the program ends up with is still a path the program did not choose -- and no catalogue entry matched those keys, so no rule could claim them.  CLOSED by naming them: the `file-path.sinks` family gains the other builder next to the one it already named -- the same positions, because it is the same shape -- and gains the two that carry a path in a single position, under every name the ENGINE reaches them by: the module with or without the `node:` prefix, the two platform halves, and the named import of the same export.  WHAT IS NOT MODELLED, and is deliberate: the operations that do NOT hand over a path -- `basename` and `extname`, which give a component, and `parse`, which gives an object -- are not named, because a name is not a path; and `path.relative` is not named either, because it does not hand over either of the two paths it takes: it computes a new one out of them.  MEASURED with the 23-variant TypeScript, ArkTS and JavaScript probe, the old side against the new one: 14 variants from silent to reporting -- the normaliser, in ArkTS; the other builder, in ArkTS; the normaliser, through a CommonJS require; the other builder, through a CommonJS require; the directory builder; the other builder, as a named import; the normaliser; the normaliser, through the POSIX half; the other builder, through the POSIX half; the other builder; the other builder, through the namespace import; the other builder, under the module without the `node:` prefix; the builder and the call that opens the file, on two lines; the other builder, through the Windows half -- each at its own call's line, the rule being dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36).  9 more variants read the same on both sides: the same builder, in ArkTS; the call the catalogue already named; the builder the catalogue already named report on both sides -- the catalogue had named those calls for a long time -- and the same, in ArkTS; the relative builder, which is deliberately not named; the operation that gives a component, not a path; the normaliser, with an argument the program chose; the builder, with arguments the program chose; ts_target_path_relative are silent on both, among them the two the design leaves out.  The ten-language case corpus: 400 cells the same, 0 changed.  The real samples: 85 samples of the recent CVE corpus, 80 reading the same on both sides and 5 different, and 0 findings lost.  The samples that moved: arkts CVE-2024-56198; js CVE-2024-12905; js CVE-2025-13158; js CVE-2025-7783; ts CVE-2024-56198 -- arkts CVE-2024-56198 17 -> 18; js CVE-2024-12905 54 -> 55; js CVE-2025-13158 134 -> 135; js CVE-2025-7783 42 -> 43; ts CVE-2024-56198 17 -> 18 -- and the new findings carry dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36).  The weakness matrix says the same: 15 gap rows before the change, 15 after, closed rows none, opened rows none."),
+        "zh": (               "path 模块其余那些**携带路径**的操作不在规则目录里",
+               "程序没有自己选的那条路径，经由 path 模块的其余操作携带下去，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
+               "真实形状：`path.resolve(base, name)`、`path.normalize(p)`、`path.dirname(p)`——path 模块其余那些**接收路径、又给出路径**的操作。机制：规则目录叫出了 path 模块的**构建器**——`path.join`——却没有叫出其余那些把路径携带进路径的操作：**另一个构建器**，同样由路径片段拼出一条路径；**规范化**，把路径收拾干净，却不改变程序**选的是哪一条**；以及**目录构建器**，保留最后那个分隔符之前的一切。程序路径里的 `..` 在这三者里都活了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条——而目录里没有条目匹配那些键，于是没有规则能认领它们。已关闭：把它们写进去——`file-path.sinks` 这一族在它早就叫出的那个构建器旁边多了另一个构建器（位置相同，因为是同一种形状），也多了那两个以单个位置携带路径的操作，按**引擎能叫出的**每个名字：带不带 `node:` 前缀的模块、两个平台那一半、以及同一个导出的具名 import。没有建模的，而且是**故意**的：那些**不交出路径**的操作——给出成分的 `basename` 与 `extname`、给出对象的 `parse`——没有被写进去，因为名字不是路径；`path.relative` 也没有被写进去，因为它不交出它接收的那两条路径中的任何一条：它由它们**算**出一条新的。用 23 变体的 TypeScript、ArkTS 与 JavaScript 探针测量，旧侧对新侧：14 个变体从静默变成报出——ArkTS 里的规范化；ArkTS 里的另一个构建器；经由 CommonJS require 拿到的规范化；经由 CommonJS require 拿到的另一个构建器；目录构建器；以具名 import 拿到的另一个构建器；规范化那个；经由 POSIX 那一半的规范化；经由 POSIX 那一半的另一个构建器；另一个构建器；经由命名空间导入的另一个构建器；没有 `node:` 前缀的模块下的另一个构建器；构建器与打开文件的那个调用分处两行；经由 Windows 那一半的另一个构建器——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 9 个变体两侧读数相同：同一个构建器，在 ArkTS 里；目录早就叫出名字的那个调用；目录早就叫出名字的那个构建器两侧都报出——目录早就叫出了那些调用——而同样的形状，在 ArkTS 里；相对路径构建器，它是被**故意**不写进目录的；给出**成分**而不是路径的那个操作；实参是程序自己选的规范化；实参是程序自己选的构建器；ts_target_path_relative两侧都静默，其中有设计特意留下的那两个。十语言的用例语料：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，80 个两侧读数相同、5 个不同，丢了 0 条发现。动了的样本：arkts CVE-2024-56198; js CVE-2024-12905; js CVE-2025-13158; js CVE-2025-7783; ts CVE-2024-56198——arkts CVE-2024-56198 17 -> 18; js CVE-2024-12905 54 -> 55; js CVE-2025-13158 134 -> 135; js CVE-2025-7783 42 -> 43; ts CVE-2024-56198 17 -> 18——新增的那些发现是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 none，新开的行 无。"),
+    },
 ]
 
 
@@ -1785,6 +1796,19 @@ PRIORITIES = [
                     "——目录列举、元数据、链接读取、拷贝。前端一直把那些调用叫对了，于是键是对的，"
                     "而目录里没有匹配它们的条目。"),
         "ids": ["L33"],
+    },
+    {
+        "en_title": "#### Closed in the twenty-ninth round -- the path module's other operations",
+        "zh_title": "#### 第二十九轮关掉的 —— path 模块的其余操作",
+        "en_note": ("One item. The catalogue named the path module's builder -- `path.join` -- and not"
+                    " the other operations that take a path and give a path back: the other builder,"
+                    " the normaliser and the directory builder. A `..` in the program's path survives"
+                    " all of them, so the path the program ends up with is still a path the program"
+                    " did not choose."),
+        "zh_note": ("一条。规则目录叫出了 path 模块的构建器——`path.join`——却没有叫出其余那些接收"
+                    "路径、又给出路径的操作：另一个构建器、规范化、目录构建器。程序路径里的 `..` 在"
+                    "它们里都活了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条。"),
+        "ids": ["L34"],
     },
 ]
 
@@ -2084,6 +2108,20 @@ FIX = {
         "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- gets a second lifting in `liftPropertyAssignedFunction`, asked of the RECEIVER of the assignment: `publishedFunctionName` recognises the module's export bag -- `exports`, `module.exports`, and `module.exports = ...` -- and returns the name the function is published under.  The lifted function is then built by the same `functionSignature` a module-level declaration uses, with the MODULE as its owner, so it is spelled the way the module spells its own functions.  The ArkTS side car is not touched: the shape it would lift does not exist in that module system.  Measured: the nine-variant JavaScript probe goes SAME 4 / CHANGED 5, and every changed variant is a shape that was silent before",
         "lowering TypeScript 的侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——在 `liftPropertyAssignedFunction` 里多一个提升，问的是赋值的**接收者**：`publishedFunctionName` 认出模块的导出袋——`exports`、`module.exports` 与 `module.exports = ...`——并给出这个函数被发布时用的名字。被提升的函数随后由模块级声明用的同一个 `functionSignature` 拼出，owner 是**模块**，于是它拼法与模块拼自己的函数一样。ArkTS 侧车没有动：它要提升的那个形状在那套模块系统里不存在。实测：九变体的 JavaScript 探针 SAME 4 / CHANGED 5，而每个变动的变体都是从前静默的形状",
     ),
+    "L34": (
+        "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- names the path"
+        " module's other path-carrying operations, in the TypeScript, JavaScript and ArkTS block of"
+        " the `file-path.sinks` family: the other builder sits next to the one the catalogue already"
+        " named -- the same positions, because it is the same shape -- and the normaliser and the"
+        " directory builder are named in the single position they take the path in.  The operations"
+        " that do NOT hand over a path -- `basename`, `extname`, `parse` -- and the one that"
+        " computes a new path out of two -- `relative` -- are deliberately left out",
+        "规则目录——`plumb-dfa/src/main/resources/sink-families.yaml`——在 `file-path.sinks` 这一族的"
+        " TypeScript、JavaScript、ArkTS 块里，叫出了 path 模块其余那些携带路径的操作：另一个构建器"
+        "就放在目录早就叫出的那个旁边——位置相同，因为是同一种形状——而规范化与目录构建器按它们接收"
+        "路径的那个位置被写进去。那些**不交出路径**的操作——`basename`、`extname`、`parse`——以及那个"
+        "由两条路径**算**出一条新路径的——`relative`——是特意留在外面的",
+    ),
     "L33": (
         "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- names the fs"
         " calls that NAME a path, in the TypeScript, JavaScript and ArkTS block of the"
@@ -2217,6 +2255,7 @@ WHERE_ZH = {
     "L26": "所有语言，但只有最大的文件",
     "L28": "JavaScript、TypeScript、ArkTS",
     "L29": "JavaScript、TypeScript",
+    "L34": "TypeScript, JavaScript, ArkTS",
     "L33": "TypeScript, JavaScript, ArkTS",
     "L32": "TypeScript, JavaScript, ArkTS",
     "L31": "TypeScript、JavaScript、ArkTS",

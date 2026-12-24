@@ -3286,7 +3286,7 @@ families:
           arg_index: [0, 1]
         - pattern: '^(?:node:)?fs/promises\.(readFile|writeFile|appendFile|unlink|rmdir|rm|readdir|opendir|stat|lstat|readlink|access|realpath|truncate|open|mkdir|mkdtemp)\b(/\d+)?'
           arg_index: 0
-        # Node's path BUILDER.  This is the same builder Python's
+        # Node's path BUILDERS.  This is the same builder Python's
         # `os.path.join` is: it takes the BASE first and then the SEGMENTS,
         # and every one of them ends up in the path.  The catalogue named
         # the fs calls -- the ones that OPEN a file -- but not the builder,
@@ -3296,8 +3296,21 @@ families:
         # is published under `posix` and `win32` as well: one builder, every
         # name it is called by.  The positions are the ones the builder has
         # wherever it is called from.
-        - pattern: '^(?:node:)?path(?:[/.](?:posix|win32))?\.join\b(/\d+)?'
+        #
+        # `path.resolve` is the OTHER builder: it composes a path out of path
+        # parts the same way, resolving them against the working directory.
+        - pattern: '^(?:node:)?path(?:[/.](?:posix|win32))?\.(join|resolve)\b(/\d+)?'
           arg_index: [0, 1, 2, -3]
+        # The operations that CARRY a path into a path.  The normaliser cleans
+        # a path up without changing WHICH path the program chose, and the
+        # directory builder keeps everything up to the last separator; a `..`
+        # in the program's path survives both, so the path the program ends up
+        # with is still a path the program did not choose.  The operations
+        # that do NOT carry a path -- `basename` and `extname`, which give a
+        # component -- and the one that gives an object -- `parse` -- are
+        # deliberately not named.
+        - pattern: '^(?:node:)?path(?:[/.](?:posix|win32))?\.(normalize|dirname)\b(/\d+)?'
+          arg_index: 0
       python3:
         # Removing and renaming a path the program did not choose.
         - pattern: '^os\.(remove|unlink|rmdir|removedirs)\b(/\d+)?'
