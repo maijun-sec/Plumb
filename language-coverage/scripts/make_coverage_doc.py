@@ -1406,6 +1406,96 @@ GAPLIST = [
                "文件会动是因为墙钟预算（L26），不是这次改动的原因：补丁只动了 TypeScript 与 "
                "ArkTS 两个侧车，别的什么都没动，而 PHP 扫描两个都不加载"),
     },
+    {
+        "id": "L28",
+        "layer": "front end",
+        "where": "JavaScript, TypeScript, ArkTS",
+        "en": ("a LOCAL variable that HOLDS a MODULE loses the module's name at the "
+               "call, so the call carries no owner and no catalogue rule can claim it",
+               "the sink inside such a call is a finding that is never reported, and "
+               "the file looks clean -- the reading says nothing about it either",
+               "the real shape: `const alias = fs;` and then `alias.readFileSync(path)`, "
+               "and the worldlier one: `const xfs = opts.fs || fs;` -- the module is "
+               "one branch of a union, so the local holds it only sometimes.  "
+               "THE MECHANISM: the owner of a call is resolved by a chain, and every "
+               "step of it asks for a CLASS -- the receiver's type, the primitive "
+               "wrapper, the declared type -- and a variable has no class, so every "
+               "one of them came back empty.  The chain had no step for \"the receiver "
+               "holds a MODULE\", and a module is not a class either, so the call "
+               "ended with NO owner at all: a call with no owner names every method of "
+               "that name in every module, so no catalogue rule could claim it.  The "
+               "value never reached the TAC either -- a copy of a module object is not "
+               "a value the TAC can hold -- so the declaration produced no instruction "
+               "and the binding existed only in the source.  CLOSED by asking the "
+               "compiler which declaration the name refers to, and reading the module "
+               "off that declaration's initialiser: the scope, the shadowing and the "
+               "order all come from the compiler, so the answer does not depend on "
+               "where the call is written.  The owner is then the MODULE's name, the "
+               "same key the direct spelling carries -- one shape, one name.  A NAMED "
+               "import is deliberately not one of them: it binds an export, and an "
+               "export may be a class -- `import { File } from \"./file\"`.  "
+               "ONE COMPILER, TWO SHAPES: the TypeScript side car runs on a compiler "
+               "that hands out a HANDLE for a declaration -- it knows the file and the "
+               "index -- and the node that carries the initialiser is what the handle "
+               "resolves to; the ArkTS fork runs on one that hands out the node "
+               "itself.  Asking the handle for the initialiser answers \"nothing\", "
+               "so the local looked like it held no value at all and the call carried "
+               "no owner: the first attempt at this fix changed nothing, and the "
+               "reason was the shape of the declaration, not the shape of the alias.  "
+               "The step therefore resolves the handle when there is one to resolve "
+               "and uses the node when there is not.  NOT MODELLED: a local that holds "
+               "a NAMED import (`const f = fsp;`) is still ownerless, and a module "
+               "reached through an object's property (`opts.fs.readFileSync`) is "
+               "ownerless too.  MEASURED with the six-variant JavaScript probe, the "
+               "old side against the new one: the three alias shapes went from SILENT "
+               "to reporting -- `Probe.js:5 dfa-taint-path-traversal`, CWE-22 -- while "
+               "the three controls (the module named directly through an ES import, "
+               "through a require, and the destructured require) read the same on both "
+               "sides (SAME 3 / CHANGED 3).  The old side was silent rather than "
+               "\"not analysed\": its `not_analysed` list was empty, so the reading "
+               "said nothing about those files at all.  The ArkTS side car is its own "
+               "fork, so it was measured on its own, with a six-variant probe written "
+               "the way ArkTS writes it: the four alias shapes -- the local that holds "
+               "the module, the local declared inside the function, the local that "
+               "holds it through a union, and the local that holds an EXPORT of the "
+               "module -- went from SILENT to reporting (`Probe.ets:6 "
+               "dfa-taint-path-traversal`, CWE-22), and the two controls (the module "
+               "named directly and the named import) read the same on both sides "
+               "(SAME 2 / CHANGED 4).  THE CASE CORPUS OF THE TEN LANGUAGES DID NOT MOVE: all four hundred cells came out the same, and the two bench files are byte for byte the same (SHA-256 50B27289F36BD7D6552A5FB343C364D3671D8639331CC00E32C17C971C9B463C) -- because the shape is not in it.  The one local that holds something in the JavaScript, TypeScript and ArkTS cases is `holder = new Box()`, and an object is not a module, so the step leaves that call without an owner, as it must.  THE REAL-WORLD SAMPLES DID NOT MOVE EITHER: of the eighty-five samples of the CVEs of the last two years, the twenty-eight that load a patched side car read the same set of findings before the change and after it -- down to the message text -- and the fifty-seven that load neither side car cannot move by construction.  The weakness matrix reads the same on both sides: nineteen gap rows, row for row.  THE CORPUS DOES HOLD THE SHAPE: thirty-two files of the three languages bind a local to a module and then call on that local -- the real-world `const xfs = opts.fs || fs;` of the tar-fs sample among them -- and the step fires in exactly ONE of them: in `CVE-2025-23084/lib/Server.js` it names `chokidar.watch/2` and `selfsigned.generate/2`, where the committed side car left `watch/2` and `generate/2` with no owner.  Neither module has a rule in the catalogue, so no finding follows -- the corpus is BLIND to this shape rather than contrary to it, and the probe carries the evidence.  The tar-fs sample is the clearest case of WHY: its `xfs.createWriteStream(name)` is inside `exports.extract = function extract (...) {...}`, a function expression assigned to a property, and THAT shape has no TAC lowering at all -- the side car produced no function for it, so the sink was never named and an owner would not have helped."),
+        "zh": ("持有**模块**的**局部变量**在调用处丢掉了模块的名字，于是调用没有 owner，"
+               "匹配不上任何规则目录条目",
+               "这种调用里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此"
+               "什么也没说",
+               "真实形状：`const alias = fs;` 然后 `alias.readFileSync(path)`；还有更贴近"
+               "世间的那个：`const xfs = opts.fs || fs;`——模块是联合式的一个分支，所以这个"
+               "局部变量只是**有时**持有它。"
+               "机制：调用的 owner 由一条链解析，而链上的每一步都要一个**类**——接收者的类型、"
+               "原始类型的包装类、声明的类型——而变量没有类，于是每一步都空着回来。链上没有"
+               "「接收者持有**模块**」这一步，而模块也不是类，于是调用最后**完全没有** owner："
+               "没有 owner 的调用称呼每个模块里所有同名的方法，于是没有规则目录条目能认领它。"
+               "那个值也没有进 TAC——模块对象的副本不是 TAC 能持有的值——所以这条声明不产生任何"
+               "指令，绑定只存在于源码里。已关闭：问编译器这个名字指的是哪条声明，再从那条声明的"
+               "**初值**上读出模块；作用域、遮蔽与顺序都由编译器给出，于是答案与调用写在哪里"
+               "无关。owner 于是是**模块**的名字，与直接写模块名时那个键完全一样——一个形状，"
+               "一个名字。**具名** import 故意不算：它绑定的是 export，而 export 可能是类——"
+               "`import { File } from \"./file\"`。**一个编译器，两种形状**：TypeScript 侧车跑的"
+               "编译器给出的声明是**句柄**——它知道文件与下标——而带着初值的那个节点是句柄解析"
+               "出来的东西；ArkTS 的 fork 跑的那个直接给出节点本身。向句柄要初值，答案是"
+               "「什么都没有」，于是局部变量看起来没持有任何值，调用也没有 owner：这件事的第一"
+               "版修法什么也没改变，而原因是声明的形状，不是别名的形状。所以这一步在有句柄要"
+               "解析时解析句柄，没有时直接用节点。没有建模的：持有**具名** import 的局部变量"
+               "（`const f = fsp;`）仍然没有 owner，经由对象的属性到达的模块"
+               "（`opts.fs.readFileSync`）也没有。用六变体的 JavaScript 探针测量，旧侧对新侧："
+               "三个别名形状从前**静默**变成报出——`Probe.js:5 dfa-taint-path-traversal`，"
+               "CWE-22——而三个对照（ES import 直接写、require 直接写、require 解构）两侧读数"
+               "相同（SAME 3 / CHANGED 3）。旧侧是**静默**而不是「没被分析」：它的 "
+               "`not_analysed` 列表是空的，所以读数对那些文件什么也没说。ArkTS 侧车是自己的 "
+               "fork，于是它用自己的六变体探针单独测：四个别名形状——持有模块的局部变量、函数"
+               "内部声明的那个、经由联合式持有它的那个、持有模块某个 **export** 的那个——从前"
+               "静默变成报出（`Probe.ets:6 dfa-taint-path-traversal`，CWE-22），两个对照"
+               "（直接写模块与具名 import）两侧读数相同（SAME 2 / CHANGED 4）。十语言的用例语料没有动：四百个格子逐个相同，两份 bench 文件逐字节相同（SHA-256 50B27289F36BD7D6552A5FB343C364D3671D8639331CC00E32C17C971C9B463C）——因为这个形状不在里面。JavaScript、TypeScript 与 ArkTS 的用例里唯一一个持有东西的局部变量是 `holder = new Box()`，而对象不是模块，于是这一步照旧让那个调用没有 owner。 "
+               "真实样本也没有动：最近两年 CVE 的八十五个样本里，加载了被改侧车的二十八个在改动前后读出同一组发现——连消息文本都一样——而加载不了这两个侧车的五十七个按构造就不可能动。弱点矩阵两侧也相同：十九行缺口，逐行相同。**语料里确实有这个形状**：这三个语言的三十二个文件把局部变量绑到模块上、然后在那个局部变量上调用——tar-fs 样本里那个真实的 `const xfs = opts.fs || fs;` 就在其中——而这一步在其中**恰好一个**文件里生效：`CVE-2025-23084/lib/Server.js` 里它把 `watch/2` 与 `generate/2` 命名成 `chokidar.watch/2` 与 `selfsigned.generate/2`，而旧侧那两个调用是没有 owner 的。两个模块在目录里都没有条目，于是没有发现跟着来——语料对这个形状是**盲**的而不是反着的，证据由探针承担。tar-fs 样本是最能说明**为什么**的一个：它的 `xfs.createWriteStream(name)` 在 `exports.extract = function extract (...) {...}` 里面，那是赋给属性的函数表达式，而**那种**形状根本没有 TAC lowering——侧车为它一个函数都没产出，于是那个 sink 从来没被点名，有 owner 也帮不上忙。"),
+    },
 ]
 
 
@@ -1539,6 +1629,23 @@ PRIORITIES = [
                     "没有重载可选——于是它完全没有 owner，匹配不上任何 sink 家族，闭包里的"
                     "sink 从来没被点名：装着它的文件看起来是干净的。"),
         "ids": ["L23"],
+    },
+    {
+        "en_title": "#### Closed in the twenty-third round -- a module the "
+                    "receiver only holds",
+        "zh_title": "#### 第二十三轮关掉的 —— 接收者只是持有的模块",
+        "en_note": ("One item. The owner of a call comes from the receiver, and "
+                    "every step of the chain that resolves it asks for a class -- "
+                    "and a variable has none.  So a local that held a module "
+                    "carried no owner at all, and a call with no owner names "
+                    "every method of that name in every module: the sink inside "
+                    "it was never claimed, and the file that held it looked "
+                    "clean."),
+        "zh_note": ("一条。调用的 owner 来自接收者，而解析它的链上每一步都要一个"
+                    "类——而变量没有类。于是持有模块的局部变量完全没有 owner，而没有"
+                    "owner 的调用称呼每个模块里所有同名的方法：里面的 sink 从来没被"
+                    "认领，装着它的文件看起来是干净的。"),
+        "ids": ["L28"],
     },
     {
         "en_title": "#### Closed in the twenty-second round -- a body the front "
@@ -1831,6 +1938,28 @@ FIX = {
         "再退回接收者的类型，于是能解析的调用仍然由「声明方法的类」命名，只有解析不了"
         "的调用才由「调用发生在哪个类上」命名",
     ),
+    "L28": (
+        "the two side cars that lower TypeScript and ArkTS -- "
+        "`plumb-frontend/ts-sidecar/src/translator.mjs` and "
+        "`plumb-frontend/arkts-sidecar/src/translator.mjs` -- each get a step in "
+        "the owner's chain, `moduleAliasOwnerOf`, asked of the RECEIVER of a "
+        "call: it asks the compiler which declaration the name refers to and "
+        "reads the module off that declaration's initialiser, through "
+        "`moduleBindingOfExpression`.  The two side cars run on two different "
+        "compilers, and they hand out two different shapes of declaration, so "
+        "the step resolves a handle when there is one to resolve and uses the "
+        "node when there is not.  Measured: the six-variant JavaScript probe "
+        "goes SAME 3 / CHANGED 3, the six-variant ArkTS probe SAME 2 / CHANGED "
+        "4, and every changed variant is a shape that was silent before",
+        "lowering TypeScript 与 ArkTS 的两个侧车——"
+        "`plumb-frontend/ts-sidecar/src/translator.mjs` 与 "
+        "`plumb-frontend/arkts-sidecar/src/translator.mjs`——各自在 owner 链上多一步 "
+        "`moduleAliasOwnerOf`，问的是调用的**接收者**：它问编译器这个名字指的是哪条"
+        "声明，再通过 `moduleBindingOfExpression` 从那条声明的初值上读出模块。两个侧车"
+        "跑在两个不同的编译器上，而它们给出的声明形状不同，所以这一步在有句柄时解析句柄、"
+        "没有时直接用节点。实测：六变体的 JavaScript 探针 SAME 3 / CHANGED 3，六变体的 "
+        "ArkTS 探针 SAME 2 / CHANGED 4，而每个变动的变体都是从前静默的形状",
+    ),
     "L27": (
         "the two side cars that lower TypeScript and ArkTS -- "
         "`plumb-frontend/ts-sidecar/src/translator.mjs` and "
@@ -1895,6 +2024,7 @@ WHERE_ZH = {
     "L24": "Java、Kotlin、Scala",
     "L25": "PHP",
     "L26": "所有语言，但只有最大的文件",
+    "L28": "JavaScript、TypeScript、ArkTS",
     "L27": "JavaScript、TypeScript、ArkTS",
 }
 

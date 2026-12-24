@@ -5577,6 +5577,119 @@ export class Translator {
   }
 
   /**
+   * The module a LOCAL variable holds, when it holds one.
+   *
+   * <p><b>Why this exists.</b> A program that names a module through a local
+   * -- `const alias = fs;` and then `alias.readFileSync(path)` -- lost the
+   * module's name at the call: the receiver is a VARIABLE, and a variable has
+   * no class, so every step of the owner's chain that asks for a class came
+   * back empty and the call carried NO owner.  A call with no owner names
+   * every method of that name in every module, so no catalogue rule could
+   * claim it: a program that read a file under a directory the caller chose
+   * looked like a program that reads no file at all.
+   *
+   * <p><b>Why the binding was lost with it.</b> The value never reached the
+   * TAC: a copy of a module object is not a value the TAC can hold, so the
+   * declaration produced no instruction, and the only place the binding
+   * existed was the source.
+   *
+   * <p><b>Where the declaration comes from.</b> From the compiler, which
+   * knows which declaration a name refers to -- the scope, the shadowing and
+   * the order all come from there, so the answer does not depend on where the
+   * call is written.
+   *
+   * @param {object} node the receiver of the call
+   * @return {string|null} the owner the module names, or null when the local
+   *     holds no module
+   */
+  moduleAliasOwnerOf(node) {
+    if (!node || !this.checker) {
+      return null;
+    }
+    if (!isIdentifier(node)) {
+      return null;
+    }
+    let symbol;
+    try {
+      symbol = this.checker.getSymbolAtLocation(node);
+    } catch (e) {
+      return null;
+    }
+    const declaration = symbol?.declarations?.[0] ?? symbol?.valueDeclaration;
+    if (!declaration) {
+      return null;
+    }
+    // A compiler that hands out a HANDLE for a declaration knows the file
+    // and the index, and the node -- the one that carries the initialiser --
+    // is what the handle resolves to.  A compiler that hands out the node
+    // itself has nothing to resolve, and the node is the declaration.  The
+    // difference matters: a handle asked for the initialiser answers
+    // "nothing", and the local looked like it held no value at all.
+    const resolved =
+      typeof declaration.resolve === "function" ? declaration.resolve() : declaration;
+    const binding = this.moduleBindingOfExpression(resolved?.initializer);
+    if (!binding) {
+      return null;
+    }
+    return binding.exported ? `${binding.module}/${binding.exported}` : binding.module;
+  }
+
+  /**
+   * The module an EXPRESSION names, when it names one.
+   *
+   * <p>Three shapes name a module: a `require("m")` call, a name an import
+   * bound to a module, and a property of such a name -- `fs.promises` is the
+   * module `fs` and the export `promises`.  A UNION names the module when one
+   * of its sides does: `opts.fs || fs` holds the module when the other side
+   * is absent.
+   *
+   * <p>A NAMED import is deliberately not one of them: it binds an export,
+   * and an export may be a class -- `import { File } from "./file"` -- and a
+   * class is not a module.
+   *
+   * @param {object} expression the expression
+   * @return {{module: string, exported: string|null}|null} the module, or null
+   */
+  moduleBindingOfExpression(expression) {
+    if (!expression) {
+      return null;
+    }
+    if (isCallExpression(expression)) {
+      const specifier = this.requiredModule(expression);
+      return specifier ? { module: specifier, exported: null } : null;
+    }
+    if (isIdentifier(expression)) {
+      const binding = this.imports.get(expression.text);
+      if (!binding || !binding.isNamespace) {
+        return null;
+      }
+      return { module: binding.module, exported: null };
+    }
+    if (isPropertyAccessExpression(expression)) {
+      const base = expression.expression;
+      if (!isIdentifier(base)) {
+        return null;
+      }
+      const binding = this.imports.get(base.text);
+      if (!binding || !binding.isNamespace) {
+        return null;
+      }
+      const exported = expression.name && expression.name.text;
+      return exported ? { module: binding.module, exported } : null;
+    }
+    if (isBinaryExpression(expression)) {
+      const operator = expression.operatorToken && expression.operatorToken.kind;
+      if (operator !== SyntaxKind.BarBarToken
+          && operator !== SyntaxKind.QuestionQuestionToken) {
+        return null;
+      }
+      return this.moduleBindingOfExpression(expression.left)
+        || this.moduleBindingOfExpression(expression.right);
+    }
+    return null;
+  }
+
+  /**
    * The owner of a call: the receiver's type for a method, the module for a
    * free function.
    *
@@ -5657,6 +5770,15 @@ export class Translator {
       const exported = this.ownerOfExportBinding(base);
       if (exported) {
         return exported;
+      }
+      // The receiver is a LOCAL that HOLDS a module: `const alias = fs;` and
+      // then `alias.readFileSync(path)`.  The module's name is what the
+      // catalogue matches, and a variable has no class, so without this the
+      // call carried no owner at all and no rule could claim it.  See
+      // `moduleAliasOwnerOf` for why the binding was lost in the first place.
+      const alias = this.moduleAliasOwnerOf(base);
+      if (alias) {
+        return alias;
       }
       return OWNER_MISSING;
     }
@@ -5741,6 +5863,15 @@ export class Translator {
       const exported = this.ownerOfExportBinding(base);
       if (exported) {
         return exported;
+      }
+      // The receiver is a LOCAL that HOLDS a module: `const alias = fs;` and
+      // then `alias.readFileSync(path)`.  The module's name is what the
+      // catalogue matches, and a variable has no class, so without this the
+      // call carried no owner at all and no rule could claim it.  See
+      // `moduleAliasOwnerOf` for why the binding was lost in the first place.
+      const alias = this.moduleAliasOwnerOf(base);
+      if (alias) {
+        return alias;
       }
     }
     return OWNER_MISSING;
