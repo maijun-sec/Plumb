@@ -1562,6 +1562,17 @@ GAPLIST = [
                "程序没有自己选的那条路径，经由 path 模块的其余操作携带下去，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
                "真实形状：`path.resolve(base, name)`、`path.normalize(p)`、`path.dirname(p)`——path 模块其余那些**接收路径、又给出路径**的操作。机制：规则目录叫出了 path 模块的**构建器**——`path.join`——却没有叫出其余那些把路径携带进路径的操作：**另一个构建器**，同样由路径片段拼出一条路径；**规范化**，把路径收拾干净，却不改变程序**选的是哪一条**；以及**目录构建器**，保留最后那个分隔符之前的一切。程序路径里的 `..` 在这三者里都活了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条——而目录里没有条目匹配那些键，于是没有规则能认领它们。已关闭：把它们写进去——`file-path.sinks` 这一族在它早就叫出的那个构建器旁边多了另一个构建器（位置相同，因为是同一种形状），也多了那两个以单个位置携带路径的操作，按**引擎能叫出的**每个名字：带不带 `node:` 前缀的模块、两个平台那一半、以及同一个导出的具名 import。没有建模的，而且是**故意**的：那些**不交出路径**的操作——给出成分的 `basename` 与 `extname`、给出对象的 `parse`——没有被写进去，因为名字不是路径；`path.relative` 也没有被写进去，因为它不交出它接收的那两条路径中的任何一条：它由它们**算**出一条新的。用 23 变体的 TypeScript、ArkTS 与 JavaScript 探针测量，旧侧对新侧：14 个变体从静默变成报出——ArkTS 里的规范化；ArkTS 里的另一个构建器；经由 CommonJS require 拿到的规范化；经由 CommonJS require 拿到的另一个构建器；目录构建器；以具名 import 拿到的另一个构建器；规范化那个；经由 POSIX 那一半的规范化；经由 POSIX 那一半的另一个构建器；另一个构建器；经由命名空间导入的另一个构建器；没有 `node:` 前缀的模块下的另一个构建器；构建器与打开文件的那个调用分处两行；经由 Windows 那一半的另一个构建器——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 9 个变体两侧读数相同：同一个构建器，在 ArkTS 里；目录早就叫出名字的那个调用；目录早就叫出名字的那个构建器两侧都报出——目录早就叫出了那些调用——而同样的形状，在 ArkTS 里；相对路径构建器，它是被**故意**不写进目录的；给出**成分**而不是路径的那个操作；实参是程序自己选的规范化；实参是程序自己选的构建器；ts_target_path_relative两侧都静默，其中有设计特意留下的那两个。十语言的用例语料：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，80 个两侧读数相同、5 个不同，丢了 0 条发现。动了的样本：arkts CVE-2024-56198; js CVE-2024-12905; js CVE-2025-13158; js CVE-2025-7783; ts CVE-2024-56198——arkts CVE-2024-56198 17 -> 18; js CVE-2024-12905 54 -> 55; js CVE-2025-13158 134 -> 135; js CVE-2025-7783 42 -> 43; ts CVE-2024-56198 17 -> 18——新增的那些发现是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 none，新开的行 无。"),
     },
+    {
+        "id": "L35",
+        "layer": "catalogue",
+        "where": "Python",
+        "en": (               "the directory reads of Python's os module are not in the catalogue",
+               "a path the program did not choose, handed to a call that READS the directory under it, is a finding that is never reported, and the file looks clean -- the reading says nothing about it either",
+               "the real shape: `os.listdir(base + \"/\" + name)`, `os.scandir(p)`, `os.walk(root)` -- how a Python program asks a filesystem about a directory.  THE MECHANISM: the catalogue named Python's file-removing and copying calls, its path builder and its file-opening call -- and not the directory reads.  Go's `os.ReadDir` was in the catalogue and Node's `fs.readdir` was in it too, so Python was the odd one out: the same defect -- a path the program did not choose -- had no rule that could claim it.  The front end was never the problem: it named every one of those calls correctly all along, so the call key said `os.listdir/1`, `os.scandir/1` and `os.walk/1`.  No catalogue entry matched those keys, so no rule could claim them, and a program that listed a directory on a path the program did not choose scanned clean.  CLOSED by naming them: the `file-path.sinks` family gains ONE entry for the three calls, because they are one shape -- the path is the FIRST argument of every one of them -- so the entry names them by the module and the call and claims the position the path is in.  MEASURED with the 9-variant Python probe, the old side against the new one: 5 variants from silent to reporting -- the directory read; the directory read, with the path taken from the command line; the same call, imported by its own name; the directory read that hands back entries; the walk, over the tree under the path -- each at its own call's line, the rule being dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36).  4 more variants read the same on both sides: the call the catalogue already named and the builder the catalogue already named report the path rule on both sides -- the catalogue had named those calls for a long time -- and the directory read with an argument the program chose and the walk with an argument the program chose report another rule on both sides and not this one.  The call keys themselves did NOT move: the front end said `os.listdir/1`, `os.scandir/1` and `os.walk/1` before the change and says them now; what moved is the CATALOGUE's answer to those keys.  Ten-language case corpus: 400 cells the same, 0 changed.  Real samples: the 85 samples of the recent CVE corpus, 84 read the same on both sides and 1 differ, 0 findings lost.  The samples that moved: python CVE-2024-6345 -- python CVE-2024-6345 152 -> 153 -- and the new findings are dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36).  The weakness matrix says the same: 15 gap rows before the change, 15 after it, closed rows none, newly opened rows none."),
+        "zh": (               "Python 的 os 模块那些**目录读取**不在规则目录里",
+               "程序没有自己选的那条路径，交给一个**读取它底下的目录**的调用，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
+               "真实形状：`os.listdir(base + \"/\" + name)`、`os.scandir(p)`、`os.walk(root)`——Python 程序向文件系统打听一个目录的方式。机制：规则目录叫出了 Python 那些删文件、拷文件的调用、它的路径构建器、它打开文件的调用——却没有叫出目录读取。Go 的 `os.ReadDir` 在目录里，Node 的 `fs.readdir` 也在目录里，于是 Python 成了那个异类：同一个缺陷——程序没有自己选的那条路径——没有规则能认领它。前端从来都不是问题：它一直把那些调用叫对了，于是调用键说的是 `os.listdir/1`、`os.scandir/1`、`os.walk/1`。目录里没有条目匹配那些键，于是没有规则能认领它们，于是在程序没有自己选的路径上列举目录的程序扫描下来是干净的。已关闭：把它们写进去——`file-path.sinks` 这一族为那三个调用**多了一条**条目，因为它们是同一种形状：路径是它们每一个的**第一个**参数——所以这条条目按模块与调用叫出它们，并认领路径所在的那个位置。用 9 变体的 Python 探针测量，旧侧对新侧：5 个变体从静默变成报出——目录读取；目录读取，路径取自命令行；同一个调用，以它自己的名字导入；交回条目的那次目录读取；遍历，往路径底下那棵树——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 4 个变体两侧读数相同：目录早就叫出名字的那个调用、目录早就叫出名字的那个构建器两侧都报出那条路径规则——目录早就叫出了那些调用——而实参是程序自己选的那次目录读取、实参是程序自己选的那次遍历两侧都报出的是**另一条**规则而不是这一条。调用键本身**没有**动：改动之前前端说的是 `os.listdir/1`、`os.scandir/1`、`os.walk/1`，现在还是它们；动的是**规则目录**对那些键的回答。十语言的用例语料：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，84 个两侧读数相同、1 个不同，丢了 0 条发现。动了的样本：python CVE-2024-6345——python CVE-2024-6345 152 -> 153——新增的那些发现是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 none，新开的行 无。"),
+    },
 ]
 
 
@@ -1809,6 +1820,20 @@ PRIORITIES = [
                     "路径、又给出路径的操作：另一个构建器、规范化、目录构建器。程序路径里的 `..` 在"
                     "它们里都活了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条。"),
         "ids": ["L34"],
+    },
+    {
+        "en_title": "#### Closed in the thirtieth round -- Python's directory reads",
+        "zh_title": "#### 第三十轮关掉的 —— Python 的目录读取",
+        "en_note": ("One item. The catalogue named Python's file-removing and copying calls, its path"
+                    " builder and its file-opening call -- and not its directory reads. Go's"
+                    " `os.ReadDir` was in the catalogue and Node's `fs.readdir` was in it too, so"
+                    " Python was the odd one out: a program that listed a directory on a path it"
+                    " did not choose had no rule that could claim it."),
+        "zh_note": ("一条。规则目录叫出了 Python 那些删文件、拷文件的调用、它的路径构建器、它打开文件的调用"
+                    "——却没有叫出它的目录读取。Go 的 `os.ReadDir` 在目录里，Node 的 `fs.readdir` 也在"
+                    "目录里，于是 Python 成了那个异类：在程序没有自己选的路径上列举目录的程序，没有规则"
+                    "能认领它。"),
+        "ids": ["L35"],
     },
 ]
 
@@ -2108,6 +2133,17 @@ FIX = {
         "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- gets a second lifting in `liftPropertyAssignedFunction`, asked of the RECEIVER of the assignment: `publishedFunctionName` recognises the module's export bag -- `exports`, `module.exports`, and `module.exports = ...` -- and returns the name the function is published under.  The lifted function is then built by the same `functionSignature` a module-level declaration uses, with the MODULE as its owner, so it is spelled the way the module spells its own functions.  The ArkTS side car is not touched: the shape it would lift does not exist in that module system.  Measured: the nine-variant JavaScript probe goes SAME 4 / CHANGED 5, and every changed variant is a shape that was silent before",
         "lowering TypeScript 的侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——在 `liftPropertyAssignedFunction` 里多一个提升，问的是赋值的**接收者**：`publishedFunctionName` 认出模块的导出袋——`exports`、`module.exports` 与 `module.exports = ...`——并给出这个函数被发布时用的名字。被提升的函数随后由模块级声明用的同一个 `functionSignature` 拼出，owner 是**模块**，于是它拼法与模块拼自己的函数一样。ArkTS 侧车没有动：它要提升的那个形状在那套模块系统里不存在。实测：九变体的 JavaScript 探针 SAME 4 / CHANGED 5，而每个变动的变体都是从前静默的形状",
     ),
+    "L35": (
+        "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- names the"
+        " directory reads of Python's os module, in the Python block of the `file-path.sinks`"
+        " family: `os.listdir`, `os.scandir` and `os.walk` are one entry, because they are one"
+        " shape -- the path is the first argument of every one of them -- and the entry claims"
+        " that position",
+        "规则目录——`plumb-dfa/src/main/resources/sink-families.yaml`——在 `file-path.sinks` 这一族的"
+        " Python 块里，叫出了 Python 的 os 模块那些目录读取：`os.listdir`、`os.scandir`、`os.walk`"
+        "是同一条条目，因为它们是同一种形状——路径是它们每一个的第一个参数——而这条条目认领的正是"
+        "那个位置",
+    ),
     "L34": (
         "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- names the path"
         " module's other path-carrying operations, in the TypeScript, JavaScript and ArkTS block of"
@@ -2255,6 +2291,7 @@ WHERE_ZH = {
     "L26": "所有语言，但只有最大的文件",
     "L28": "JavaScript、TypeScript、ArkTS",
     "L29": "JavaScript、TypeScript",
+    "L35": "Python",
     "L34": "TypeScript, JavaScript, ArkTS",
     "L33": "TypeScript, JavaScript, ArkTS",
     "L32": "TypeScript, JavaScript, ArkTS",

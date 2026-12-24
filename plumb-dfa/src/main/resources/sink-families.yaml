@@ -3315,6 +3315,15 @@ families:
         # Removing and renaming a path the program did not choose.
         - pattern: '^os\.(remove|unlink|rmdir|removedirs)\b(/\d+)?'
           arg_index: 0
+        # The directory reads.  Go's `os.ReadDir` is in this family and Node's
+        # `fs.readdir` is in it too, so Python was the odd one out: a program
+        # that listed a directory on a path the user controlled had no rule
+        # that could claim it.  The front end names these calls correctly --
+        # the key of the listing call is `os.listdir/1` -- and no catalogue
+        # entry matched that key.  The PATH is the first argument of every one
+        # of them, so one entry names them all.
+        - pattern: '^os\.(listdir|scandir|walk)\b(/\d+)?'
+          arg_index: 0
         - pattern: '^shutil\.(rmtree|copyfile|copy2)\b(/\d+)?'
           arg_index: 0
         # Both paths of a move or a copy can be the tainted one.

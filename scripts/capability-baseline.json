@@ -4120,6 +4120,7 @@
       "^os\\.(Create|Mkdir)Temp(/\\d+)?",
       "^os\\.(OpenFile|Create)(/\\d+)?",
       "^os\\.(Write|Read)File(/\\d+)?",
+      "^os\\.(listdir|scandir|walk)\\b(/\\d+)?",
       "^os\\.(remove|unlink|rmdir|removedirs)\\b(/\\d+)?",
       "^os\\.Ch(mod|own|times)(/\\d+)?",
       "^os\\.Chdir(/\\d+)?",
