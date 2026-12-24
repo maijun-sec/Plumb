@@ -843,10 +843,16 @@
       "library-receiver-passthrough-php",
       "library-receiver-passthrough-python",
       "map-getters",
+      "optional-wrapper",
+      "regex-capture-getter",
       "resultset-getters",
+      "scala-collection-elements",
+      "scala-extractor",
+      "scala-option-box",
       "servlet-request-getters",
       "socket-getters",
       "string-getters",
+      "uri-host-getters",
       "url-connection-getters"
     ],
     "httpsession-getters": [
@@ -1238,6 +1244,7 @@
       "^(net\\.UnixAddr|net\\.TCPAddr)\\.String(/\\d+)?",
       "^(net\\.UnixListener|net\\.TCPListener)\\.Addr(/\\d+)?",
       "^(os\\.FileInfo|io\\/fs\\.FileInfo)\\.(Name|Sys)(/\\d+)?",
+      "^<go>\\.slice\\b(/\\d+)?",
       "^archive/tar\\.(NewReader|NewWriter)(/\\d+)?",
       "^archive/tar\\.FileInfoHeader(/\\d+)?",
       "^archive/tar\\.Header\\.FileInfo(/\\d+)?",
@@ -1509,6 +1516,18 @@
       "^(?:[\\w.]+\\.)?Map\\.replace(/\\d+)?",
       "^(?:[\\w.]+\\.)?Map\\.values(/\\d+)?"
     ],
+    "optional-wrapper": [
+      "^(?:[\\w.]+\\.)?Optional\\.get(/\\d+)?",
+      "^(?:[\\w.]+\\.)?Optional\\.orElse(/\\d+)?"
+    ],
+    "regex-capture-getter": [
+      "^(?:[\\w.]+\\.)?Matcher\\.group\\b(/\\d+)?",
+      "^<unknown>\\.group\\b(/\\d+)?",
+      "^System\\.Text\\.RegularExpressions\\.Capture\\.get_Value(/\\d+)?",
+      "^System\\.Text\\.RegularExpressions\\.GroupCollection\\.get_Item(/\\d+)?",
+      "^System\\.Text\\.RegularExpressions\\.Match\\.get_Groups(/\\d+)?",
+      "^scala\\.util\\.matching\\.Regex\\$\\.MatchData\\.group\\b(/\\d+)?"
+    ],
     "resultset-getters": [
       "^(?:[\\w.]+\\.)?ResultSet\\.getArray(/\\d+)?",
       "^(?:[\\w.]+\\.)?ResultSet\\.getAsciiStream(/\\d+)?",
@@ -1527,6 +1546,19 @@
       "^(?:[\\w.]+\\.)?ResultSet\\.getShort(/\\d+)?",
       "^(?:[\\w.]+\\.)?ResultSet\\.getString(/\\d+)?",
       "^(?:[\\w.]+\\.)?ResultSet\\.getUnicodeStream(/\\d+)?"
+    ],
+    "scala-collection-elements": [
+      "^(?:[\\w.]+\\.)?(IterableOps|SeqOps|LinearSeqOps|IndexedSeqOps)\\.(head|last|headOption|lastOption)(/\\d+)?",
+      "^(?:[\\w.]+\\.)?MapOps\\.get(/\\d+)?"
+    ],
+    "scala-extractor": [
+      "^(?:[\\w.]+\\.)?[\\w$]+\\.unapply(/\\d+)?"
+    ],
+    "scala-option-box": [
+      "^(?:[\\w.]+\\.)?Option\\.get(/\\d+)?",
+      "^(?:[\\w.]+\\.)?Option\\.getOrElse(/\\d+)?",
+      "^(?:[\\w.]+\\.)?Option\\.orElse(/\\d+)?",
+      "^(?:[\\w.]+\\.)?Option\\.orNull(/\\d+)?"
     ],
     "servlet-request-getters": [
       "^(?:[\\w.]+\\.)?HttpServletRequest\\.getCookies(/\\d+)?",
@@ -1572,6 +1604,13 @@
       "^(?:[\\w.]+\\.)?String\\.toUpperCase(/\\d+)?",
       "^(?:[\\w.]+\\.)?String\\.trim(/\\d+)?",
       "^(?:[\\w.]+\\.)?String\\.valueOf(/\\d+)?"
+    ],
+    "uri-host-getters": [
+      "^(?:[\\w.]+\\.)?URI\\.getAuthority(/\\d+)?",
+      "^(?:[\\w.]+\\.)?URI\\.getHost(/\\d+)?",
+      "^(?:[\\w.]+\\.)?URL\\.getAuthority(/\\d+)?",
+      "^(?:[\\w.]+\\.)?URL\\.getHost(/\\d+)?",
+      "^(?:[\\w.]+\\.)?URL\\.getHostName(/\\d+)?"
     ],
     "url-connection-getters": [
       "^(?:[\\w.]+\\.)?HttpURLConnection\\.getInputStream(/\\d+)?",
@@ -2891,6 +2930,7 @@
       "^java\\.nio\\.channels\\.WritableByteChannel\\.write(/\\d+)?"
     ],
     "code-execution.sinks": [
+      "^(?:node:)?vm\\.(runInNewContext|runInThisContext|compileFunction)\\b(/\\d+)?",
       "^BSHLikesGroovy\\.eval(/\\d+)?",
       "^CompilationUnit\\.compile(/\\d+)?",
       "^Expression\\.getValue(/\\d+)?",
@@ -2900,6 +2940,7 @@
       "^ScriptEngine\\.eval(/\\d+)?",
       "^Statement\\.execute(/\\d+)?",
       "^XMLDecoder\\.<init>(/\\d+)?",
+      "^builtins\\.exec\\b(/\\d+)?",
       "^groovy\\.lang\\.GroovyClassLoader\\.parseClass(/\\d+)?",
       "^groovy\\.lang\\.GroovyShell\\.evaluate(/\\d+)?",
       "^java\\.beans\\.Expression\\.getValue(/\\d+)?",
@@ -2967,8 +3008,10 @@
       "^org\\.springframework\\.web\\.servlet\\.view\\.script\\.ScriptTemplateConfigurer\\.setScripts(/\\d+)?"
     ],
     "command.sinks": [
+      "^(?:node:)?child_process\\.(execSync|exec)\\b(/\\d+)?",
       "^(?:node:)?child_process\\.(execSync|execFileSync|spawnSync|execFile|exec|spawn|fork)\\b(/\\d+)?",
       "^(System\\.Management\\.ManagementObject|System\\.Management\\.ManagementClass)\\.InvokeMethod(/\\d+)?",
+      "^(execSync|exec)\\b(/\\d+)?",
       "^(exec|execSync|execFileSync|spawnSync)\\b(/\\d+)?",
       "^(java\\.io\\.OutputStream|java\\.io\\.Writer)\\.(write|append)(/\\d+)?",
       "^(java\\.lang\\.Runtime|java\\.lang\\.System)\\.(load|loadLibrary)(/\\d+)?",
@@ -2983,6 +3026,7 @@
       "^System\\.Diagnostics\\.ProcessStartInfo\\.set_Verb(/\\d+)?",
       "^System\\.Diagnostics\\.Process\\.Start(/\\d+)?",
       "^System\\.Reflection\\.Assembly\\.(UnsafeLoadFrom|LoadFrom|LoadFile|Load)(/\\d+)?",
+      "^\\\\(system|exec|shell_exec|passthru|popen|proc_open)\\b(/\\d+)?",
       "^\\\\(system|exec|shell_exec|passthru|popen|proc_open|pcntl_exec)\\b(/\\d+)?",
       "^com\\.sap\\.mw\\.jco\\.JCO\\$Client\\.execute(/\\d+)?",
       "^com\\.sun\\.mail\\.iap\\.Protocol\\.(command|simpleCommand|writeCommand)(/\\d+)?",
@@ -3582,13 +3626,15 @@
       "^KerberosKey\\.<init>(/\\d+)?",
       "^PasswordAuthentication\\.<init>(/\\d+)?",
       "^PasswordAuthentication\\.<init>(/\\d+)?",
+      "^\\\\mysqli_connect\\b(/\\d+)?",
       "^java\\.net\\.PasswordAuthentication\\.<init>(/\\d+)?",
       "^java\\.net\\.PasswordAuthentication\\.<init>(/\\d+)?",
       "^java\\.sql\\.DriverManager\\.getConnection(/\\d+)?",
       "^javax\\.security\\.auth\\.kerberos\\.KerberosKey\\.<init>(/\\d+)?",
       "^javax\\.security\\.auth\\.kerberos\\.KerberosKey\\.<init>(/\\d+)?",
       "^javax\\.sql\\.DataSource\\.getConnection(/\\d+)?",
-      "^org\\.springframework\\.jdbc\\.datasource\\.DriverManagerDataSource\\.<init>(/\\d+)?"
+      "^org\\.springframework\\.jdbc\\.datasource\\.DriverManagerDataSource\\.<init>(/\\d+)?",
+      "^pymysql\\.connect\\b(/\\d+)?"
     ],
     "deserialization.sinks": [
       "::parse(/\\d+)?$",
@@ -3652,8 +3698,14 @@
       "^yaml\\.(load|unsafe_load|full_load)\\b(/\\d+)?"
     ],
     "dns.sources": [
+      "^(?:node:)?dns\\.(lookup|resolve|resolve4|resolve6)\\b(/\\d+)?",
+      "^(?:node:)?dns\\.promises\\.(lookup|resolve)\\b(/\\d+)?",
+      "^System\\.Net\\.Dns\\.(GetHostAddresses|GetHostEntry)\\b(/\\d+)?",
+      "^\\\\(gethostbyname|dns_get_record)\\b(/\\d+)?",
       "^java\\.net\\.InetAddress\\.getAllByName(/\\d+)?",
-      "^java\\.net\\.InetAddress\\.getByName(/\\d+)?"
+      "^java\\.net\\.InetAddress\\.getByName(/\\d+)?",
+      "^net\\.(LookupHost|LookupIP|ResolveIPAddr)\\b(/\\d+)?",
+      "^socket\\.(gethostbyname|getaddrinfo)\\b(/\\d+)?"
     ],
     "dos.sinks": [
       "^((java\\.lang)\\.String(Builder|Buffer)|(kotlin\\.text)\\.String(Builder|Buffer))\\.append(/\\d+)?",
@@ -3718,6 +3770,7 @@
       "^(com\\.opensymphony\\.xwork2\\.ognl\\.OgnlUtil|com\\.opensymphony\\.xwork2\\.ognl\\.OgnlReflectionProvider)\\.getValue(/\\d+)?",
       "^(org\\.apache\\.commons\\.)?ognl\\.Ognl\\.getValue(/\\d+)?",
       "^(org\\.apache\\.commons\\.)?ognl\\.Ognl\\.setValue(/\\d+)?",
+      "^<php>\\.eval\\b(/\\d+)?",
       "^ELProcessor\\.eval(/\\d+)?",
       "^ExpressionFactoryImpl\\.createValueExpression(/\\d+)?",
       "^ExpressionParser\\.parseExpression(/\\d+)?",
@@ -3725,6 +3778,7 @@
       "^Expression\\.setValue(/\\d+)?",
       "^ValueExpression\\.getValue(/\\d+)?",
       "^ValueExpression\\.setValue(/\\d+)?",
+      "^builtins\\.eval\\b(/\\d+)?",
       "^com\\.opensymphony\\.xwork2\\.ActionSupport\\.getFormatted(/\\d+)?",
       "^com\\.opensymphony\\.xwork2\\.ognl\\.OgnlValueStack\\.(getValue|getValueUsingOgnl|tryFindValue|findValue|findString|tryFindValueWhenExpressionIsNotNull)(/\\d+)?",
       "^com\\.opensymphony\\.xwork2\\.ognl\\.OgnlValueStack\\.(setValue|getValue|setParameter|trySetValue|getValueUsingOgnl|tryFindValue|findValue|findString|tryFindValueWhenExpressionIsNotNull)(/\\d+)?",
@@ -3734,6 +3788,7 @@
       "^com\\.opensymphony\\.xwork2\\.util\\.StrutsUtil\\.makeSelectList(/\\d+)?",
       "^com\\.opensymphony\\.xwork2\\.util\\.TextParseUtil\\.translateVariables(/\\d+)?",
       "^com\\.opensymphony\\.xwork2\\.validator\\.validators\\.ValidatorSupport\\.(parse|getFieldValue)(/\\d+)?",
+      "^eval\\.eval\\b(/\\d+)?",
       "^javax\\.el\\.ELProcessor\\.eval(/\\d+)?",
       "^javax\\.el\\.ValueExpression\\.getValue(/\\d+)?",
       "^javax\\.el\\.ValueExpression\\.setValue(/\\d+)?",
@@ -3948,6 +4003,7 @@
       "^\\\\(PharData|Phar)\\.\\<init\\>(/\\d+)?",
       "^\\\\(file_get_contents|file_put_contents|fopen|unlink|rename|copy|rmdir|mkdir|chmod|chown|dir)\\b(/\\d+)?",
       "^\\\\(fwrite|fputs)\\b(/\\d+)?",
+      "^\\\\(readfile|fpassthru)\\b(/\\d+)?",
       "^\\\\(rename|copy)\\b(/\\d+)?",
       "^\\\\ZipArchive::open\\b(/\\d+)?",
       "^akka\\.http\\.(java|scala)dsl\\.server\\.directives\\.FileAndResourceDirectives\\.(getFromBrowseableDirectories|getFromBrowseableDirectory|getFromDirectory|getFromFile|getFromResource|getFromResourceDirectory|listDirectoryContents)(/\\d+)?",
@@ -4183,6 +4239,7 @@
       "^org\\.apache\\.poi\\.ss\\.usermodel\\.Cell\\.setCellFormula(/\\d+)?"
     ],
     "header-injection.sinks": [
+      "^(?:[\\w.]+\\.)?(setHeader|appendHeader)\\b(/\\d+)?",
       "^(Microsoft\\.AspNetCore\\.Mvc\\.FileContentResult|Microsoft\\.AspNetCore\\.Mvc\\.(Physical|Virtual)FileResult|Microsoft\\.AspNetCore\\.Mvc\\.FileStreamResult)\\.\\<init\\>(/\\d+)?",
       "^(System\\.Collections\\.Specialized\\.NameObjectCollectionBase|System\\.Collections\\.Specialized\\.NameValueCollection)\\.(set_AllKeys|set_Item|set_Keys|Add|AddRange|AddWithoutValidate|Set|BaseAdd|BaseSet)(/\\d+)?",
       "^(System\\.DirectoryServices\\.Protocols\\.DsmlSoapHttpConnection|System\\.DirectoryServices\\.Protocols\\.DsmlSoapConnection)\\.set_Soap(Request|Action)Header(/\\d+)?",
@@ -4359,10 +4416,15 @@
       "^scala\\.util\\.Random\\.(\\<init\\>|setSeed)(/\\d+)?"
     ],
     "ip-address.sources": [
+      "^System\\.Net\\.Dns\\.GetHostName(/\\d+)?",
+      "^\\\\gethostname(/\\d+)?",
       "^java\\.net\\.InetAddress\\.getHostAddress(/\\d+)?",
       "^java\\.net\\.InetSocketAddress\\.getAddress(/\\d+)?",
       "^java\\.net\\.URL\\.getAuthority(/\\d+)?",
-      "^java\\.net\\.URL\\.getHost(/\\d+)?"
+      "^java\\.net\\.URL\\.getHost(/\\d+)?",
+      "^net\\.InterfaceAddrs(/\\d+)?",
+      "^os\\.networkInterfaces(/\\d+)?",
+      "^socket\\.gethostname(/\\d+)?"
     ],
     "jcr.sinks": [
       "^Item\\.remove(/\\d+)?",
@@ -4412,13 +4474,16 @@
     ],
     "ldap.sinks": [
       "^\"ldapjs\"\\.Client\\.(compare|search)\\b(/\\d+)?",
+      "^\"ldapjs\"\\.Client\\.bind\\b(/\\d+)?",
       "^(System\\.DirectoryServices\\.DirectoryServicesPermissionEntry|System\\.DirectoryServices\\.DirectoryServicesPermission)\\.\\<init\\>(/\\d+)?",
       "^(netscape\\.ldap\\.LDAPAsynchronousConnection|netscape\\.ldap\\.LDAPv2)\\.(add|bind|delete)(/\\d+)?",
       "^(netscape\\.ldap\\.LDAPAsynchronousConnection|netscape\\.ldap\\.LDAPv2)\\.search(/\\d+)?",
       "^(netscape\\.ldap\\.LDAPAsynchronousConnection|netscape\\.ldap\\.LDAPv2|netscape\\.ldap\\.LDAPv3)\\.(compare|modify|rename)(/\\d+)?",
       "^(netscape\\.ldap\\.LDAPAttributeSchema|netscape\\.ldap\\.LDAPDITContentRuleSchema|netscape\\.ldap\\.LDAPDITStructureRuleSchema|netscape\\.ldap\\.LDAPNameFormSchema|netscape\\.ldap\\.LDAPObjectClassSchema|netscape\\.ldap\\.LDAPSyntaxSchema|netscape\\.ldap\\.LDAPSchema|netscape\\.ldap\\.LDAPMatchingRuleSchema|netscape\\.ldap\\.LDAPMatchingRuleUseSchema)\\.\\<init\\>(/\\d+)?",
       "^(netscape\\.ldap\\.beans\\.LDAPGetEntries|netscape\\.ldap\\.beans\\.LDAPGetProperty)\\.setAttribute(/\\d+)?",
+      "^<unknown>\\.compare_s\\b(/\\d+)?",
       "^<unknown>\\.search\\b(/\\d+)?",
+      "^<unknown>\\.search_s\\b(/\\d+)?",
       "^System\\.DirectoryServices\\.AccountManagement\\.PrincipalContext\\.\\<init\\>(/\\d+)?",
       "^System\\.DirectoryServices\\.DirectoryEntries\\.(Add|Remove|Find)(/\\d+)?",
       "^System\\.DirectoryServices\\.DirectoryEntry\\.(CopyTo|Invoke|MoveTo)(/\\d+)?",
@@ -4435,7 +4500,10 @@
       "^System\\.DirectoryServices\\.Protocols\\.SearchRequest\\.(\\<init\\>|set_Filter)(/\\d+)?",
       "^System\\.DirectoryServices\\.Protocols\\.SearchRequest\\.set_Filter(/\\d+)?",
       "^\\\\ldap_(search|read|list)\\b(/\\d+)?",
+      "^bind\\b(/\\d+)?",
       "^compare\\b(/\\d+)?",
+      "^github\\.com/go-ldap/ldap/v3\\.Conn\\.Compare(/\\d+)?",
+      "^github\\.com/go-ldap/ldap/v3\\.NewSearchRequest(/\\d+)?",
       "^javax\\.naming\\.Context\\.(addToEnvironment|\\<init\\>)(/\\d+)?",
       "^javax\\.naming\\.Context\\.(createSubcontext|destroySubcontext|getURLOrDefaultInitCtx|list|listBindings|lookup|lookupLink|removeFromEnvironment|rename)(/\\d+)?",
       "^javax\\.naming\\.Context\\.(rebind|unbind)(/\\d+)?",
@@ -4451,6 +4519,7 @@
       "^javax\\.naming\\.directory\\.BasicAttribute(s)?\\.\\<init\\>(/\\d+)?",
       "^javax\\.naming\\.directory\\.BasicAttribute\\.\\<init\\>(/\\d+)?",
       "^javax\\.naming\\.directory\\.DirContext\\.(getAttributes|modifyAttributes)(/\\d+)?",
+      "^javax\\.naming\\.directory\\.DirContext\\.(list|listBindings|lookup|lookupLink)(/\\d+)?",
       "^javax\\.naming\\.directory\\.DirContext\\.search(/\\d+)?",
       "^javax\\.naming\\.directory\\.SearchResult\\.\\<init\\>(/\\d+)?",
       "^javax\\.naming\\.ldap\\.LdapContext\\.search(/\\d+)?",
@@ -4602,6 +4671,7 @@
     "log.sinks": [
       "^(java\\.io\\.Writer|java\\.io\\.OutputStream)\\.(println|write.*)(/\\d+)?",
       "^Console\\.(log|info|warn|error|debug|trace)\\b(/\\d+)?",
+      "^System\\.Console\\.(Write|WriteLine)\\b(/\\d+)?",
       "^\\\\error_log\\b(/\\d+)?",
       "^\\\\syslog\\b(/\\d+)?",
       "^builtins\\.print\\b(/\\d+)?",
@@ -4629,13 +4699,20 @@
       "^logging\\.(debug|info|warning|error|critical|exception)\\b(/\\d+)?",
       "^logging\\.log\\b(/\\d+)?",
       "^org\\.slf4j\\.Logger\\.(error|fatal|info|trace|warn)(/\\d+)?",
-      "^org\\.slf4j\\.Logger\\.debug(/\\d+)?",
-      "^System\\.Console\\.(Write|WriteLine)\\b(/\\d+)?"
+      "^org\\.slf4j\\.Logger\\.debug(/\\d+)?"
     ],
     "login.sources": [
+      "^System\\.Console\\.ReadKey(/\\d+)?",
+      "^getpass\\.getpass\\b(/\\d+)?",
       "^java\\.lang\\.System\\.getProperty(/\\d+)?"
     ],
     "mem-alloc.sinks": [
+      "^Buffer\\.alloc(Unsafe)?\\b(/\\d+)?",
+      "^System\\.Text\\.StringBuilder\\.\\<init>(/\\d+)?",
+      "^\\\\str_pad\\b(/\\d+)?",
+      "^\\\\str_repeat\\b(/\\d+)?",
+      "^builtins\\.(bytearray|bytes)\\b(/\\d+)?",
+      "^bytes\\.Repeat\\b(/\\d+)?",
       "^java\\.io\\.ByteArrayInputStream\\.<init>/\\d+",
       "^java\\.io\\.ByteArrayOutputStream\\.<init>/\\d+",
       "^java\\.io\\.CharArrayReader\\.<init>/\\d+",
@@ -4648,7 +4725,8 @@
       "^java\\.util\\.HashMap\\.<init>/\\d+",
       "^java\\.util\\.HashSet\\.<init>/\\d+",
       "^java\\.util\\.Hashtable\\.<init>/\\d+",
-      "^java\\.util\\.Vector\\.<init>/\\d+"
+      "^java\\.util\\.Vector\\.<init>/\\d+",
+      "^strings\\.Repeat\\b(/\\d+)?"
     ],
     "nosql.sinks": [
       "^(Amazon\\.DynamoDBv2\\.Model\\.QueryRequest|Amazon\\.DynamoDBv2\\.Model\\.ScanRequest)\\.set_ExpressionAttributeValues(/\\d+)?",
@@ -4764,6 +4842,11 @@
       "^software\\.amazon\\.awssdk\\.services\\.s3\\.model\\.Redirect(AllRequestsTo)?(\\.|\\$)Builder\\.hostName(/\\d+)?"
     ],
     "pii.exfil.sinks": [
+      "^Console\\.(log|info|warn|error|debug|trace)\\b(/\\d+)?",
+      "^System\\.Console\\.(Write|WriteLine)\\b(/\\d+)?",
+      "^\\\\error_log\\b(/\\d+)?",
+      "^builtins\\.print\\b(/\\d+)?",
+      "^fmt\\.Print(f|ln)?\\b(/\\d+)?",
       "^java\\.io\\.PrintStream\\.print(/\\d+)?",
       "^java\\.io\\.PrintStream\\.println(/\\d+)?",
       "^java\\.io\\.PrintWriter\\.print(/\\d+)?",
@@ -4776,14 +4859,24 @@
       "^java\\.util\\.logging\\.Logger\\.log(/\\d+)?",
       "^java\\.util\\.logging\\.Logger\\.severe(/\\d+)?",
       "^java\\.util\\.logging\\.Logger\\.warn(/\\d+)?",
+      "^log\\.(Print|Printf|Println)\\b(/\\d+)?",
+      "^log\\.Logger\\.(Print|Printf|Println)\\b(/\\d+)?",
+      "^logging\\.(debug|info|warning|error|critical|exception)\\b(/\\d+)?",
+      "^logging\\.log\\b(/\\d+)?",
       "^org\\.slf4j\\.Logger\\.debug(/\\d+)?",
       "^org\\.slf4j\\.Logger\\.error(/\\d+)?",
       "^org\\.slf4j\\.Logger\\.info(/\\d+)?",
       "^org\\.slf4j\\.Logger\\.warn(/\\d+)?"
     ],
     "principal.sources": [
+      "^System\\.Security\\.Principal\\.WindowsIdentity\\.GetCurrent(/\\d+)?",
+      "^\\\\get_current_user(/\\d+)?",
+      "^getpass\\.getuser(/\\d+)?",
       "^java\\.security\\.Principal\\.getName(/\\d+)?",
-      "^javax\\.servlet\\.request\\.getUserPrincipal(/\\d+)?"
+      "^javax\\.servlet\\.request\\.getUserPrincipal(/\\d+)?",
+      "^os/user\\.Current(/\\d+)?",
+      "^os\\.getlogin(/\\d+)?",
+      "^os\\.userInfo(/\\d+)?"
     ],
     "privacy.sinks": [
       "^((java\\.lang)\\.Appendable|(kotlin\\.text)\\.Appendable)\\.append(/\\d+)?",
@@ -5604,6 +5697,7 @@
       "^(Azure\\.Storage\\.Queues\\.QueueClient|Azure\\.Storage\\.Queues\\.QueueServiceClient)\\.\\<init\\>(/\\d+)?",
       "^(Microsoft\\.Azure\\.Cosmos\\.Table\\.CloudTable|Microsoft\\.Azure\\.Cosmos\\.Table\\.CloudTableClient)\\.\\<init\\>(/\\d+)?",
       "^(System\\.IO\\.DirectoryInfo|System\\.IO\\.FileInfo)\\.(Create|CreateText|AppendText)(/\\d+)?",
+      "^(java\\.net\\.DatagramSocket|java\\.net\\.ServerSocket)\\.\\<init\\>(/\\d+)?",
       "^(javax|jakarta)\\.faces\\.context\\.ExternalContext(Wrapper)?\\.(getResource|getResourceAsStream|getResourcePaths)(/\\d+)?",
       "^(javax|jakarta)\\.jms\\.(Queue|Topic)Requestor\\.request(/\\d+)?",
       "^(javax|jakarta)\\.jms\\.MessageProducer\\.send(/\\d+)?",
@@ -5809,16 +5903,20 @@
       "^software\\.amazon\\.awssdk\\.services\\.s3\\.model\\..*Builder\\.(bucket|key)(/\\d+)?",
       "^syscall\\.(Mkfifo|Mknod)(/\\d+)?",
       "^syscall\\.Bind(/\\d+)?",
-      "^syscall\\.BindToDevice(/\\d+)?",
-      "^(java\\.net\\.DatagramSocket|java\\.net\\.ServerSocket)\\.\\<init\\>(/\\d+)?",
-      "^java\\.net\\.Socket\\.\\<init\\>(/\\d+)?"
+      "^syscall\\.BindToDevice(/\\d+)?"
     ],
     "rpc.sources": [
+      "^net/rpc\\.Client\\.(Call|Go)\\b(/\\d+)?",
       "^org\\.apache\\.dubbo\\.rpc\\.RpcContext\\.getAttachment(/\\d+)?",
       "^org\\.apache\\.dubbo\\.rpc\\.RpcContext\\.getAttachments(/\\d+)?"
     ],
     "sensitive.exfil.sinks": [
+      "^Console\\.(log|info|warn|error|debug|trace)\\b(/\\d+)?",
+      "^System\\.Console\\.(Write|WriteLine)\\b(/\\d+)?",
+      "^\\\\error_log\\b(/\\d+)?",
       "^android\\.content\\.ClipboardManager\\.setPrimaryClip(/\\d+)?",
+      "^builtins\\.print\\b(/\\d+)?",
+      "^fmt\\.Print(f|ln)?\\b(/\\d+)?",
       "^java\\.io\\.PrintStream\\.print(/\\d+)?",
       "^java\\.io\\.PrintStream\\.println(/\\d+)?",
       "^java\\.io\\.PrintWriter\\.print(/\\d+)?",
@@ -5832,6 +5930,10 @@
       "^java\\.util\\.logging\\.Logger\\.log(/\\d+)?",
       "^java\\.util\\.logging\\.Logger\\.severe(/\\d+)?",
       "^java\\.util\\.logging\\.Logger\\.warn(/\\d+)?",
+      "^log\\.(Print|Printf|Println)\\b(/\\d+)?",
+      "^log\\.Logger\\.(Print|Printf|Println)\\b(/\\d+)?",
+      "^logging\\.(debug|info|warning|error|critical|exception)\\b(/\\d+)?",
+      "^logging\\.log\\b(/\\d+)?",
       "^org\\.slf4j\\.Logger\\.debug(/\\d+)?",
       "^org\\.slf4j\\.Logger\\.error(/\\d+)?",
       "^org\\.slf4j\\.Logger\\.info(/\\d+)?",
@@ -5844,6 +5946,7 @@
       "^HttpServletSession\\.setId(/\\d+)?",
       "^HttpSession\\.changeSessionId(/\\d+)?",
       "^Session\\.setId(/\\d+)?",
+      "^\\\\session_id\\b(/\\d+)?",
       "^javax\\.servlet\\.http\\.HttpServletRequest\\.changeSessionId(/\\d+)?",
       "^javax\\.servlet\\.http\\.HttpServletResponse\\.addHeader(/\\d+)?",
       "^javax\\.servlet\\.http\\.HttpServletResponse\\.setHeader(/\\d+)?",
@@ -6053,12 +6156,15 @@
     "sql.sinks": [
       "::(where|orWhere|andWhere|whereRaw|orWhereRaw|andWhereRaw|having|havingRaw)\\b(/\\d+)?",
       "::prepare(/\\d+)?$",
+      "\\.objects\\.(raw|extra)\\b(/\\d+)?",
       "^((net\\.sf\\.hibernate)\\.Session|(net\\.sf\\.hibernate)\\.SharedSessionContract|(org\\.hibernate)\\.Session|(org\\.hibernate)\\.SharedSessionContract|(org\\.hibernate\\.classic)\\.Session|(org\\.hibernate\\.classic)\\.SharedSessionContract)\\.(createQuery|find|iterate|delete)(/\\d+)?",
       "^((net\\.sf\\.hibernate)\\.Session|(net\\.sf\\.hibernate)\\.SharedSessionContract|(org\\.hibernate)\\.Session|(org\\.hibernate)\\.SharedSessionContract|(org\\.hibernate\\.classic)\\.Session|(org\\.hibernate\\.classic)\\.SharedSessionContract)\\.createSQLQuery(/\\d+)?",
       "^((net\\.sf\\.hibernate)\\.Session|(org\\.hibernate)\\.Session)\\.(createFilter|filter)(/\\d+)?",
       "^((net\\.sf\\.hibernate)\\.Session|(org\\.hibernate\\.classic)\\.Session|(org\\.hibernate)\\.Session)\\.createSQLQuery(/\\d+)?",
       "^((net\\.sf\\.hibernate\\.expression)\\.Expression|(org\\.hibernate\\.criterion)\\.Expression)\\.sql(/\\d+)?",
+      "^(?:<unknown>|[\\w.]+)\\.exec_driver_sql\\b(/\\d+)?",
       "^(Amazon\\.DynamoDBv2\\.Model\\.BatchStatementRequest|Amazon\\.DynamoDBv2\\.Model\\.ExecuteStatementRequest|Amazon\\.DynamoDBv2\\.Model\\.ParameterizedStatement)\\.set_Statement(/\\d+)?",
+      "^(Pool|Client|Connection)\\.query\\b(/\\d+)?",
       "^(atg\\.service\\.resourcepool\\.MonitoredStatement|atg\\.service\\.resourcepool\\.MonitoredCallableStatement|atg\\.service\\.resourcepool\\.MonitoredPreparedStatement)\\.(execute|executeQuery|executeUpdate)(/\\d+)?",
       "^(database/sql\\.DB|database/sql\\.Conn)\\.(Exec|Prepare|Query|QueryRow)Context(/\\d+)?",
       "^(database/sql\\.DB|database/sql\\.Conn)\\.(Exec|Prepare|Query|QueryRow)\\b(/\\d+)?",
@@ -6162,6 +6268,7 @@
       "^System\\.Linq\\.Dynamic\\.DynamicQueryable\\.(Select|Where|OrderBy|GroupBy)(/\\d+)?",
       "^System\\.Linq\\.Expressions\\.Expression\\.Call(/\\d+)?",
       "^System\\.Web\\.UI\\.WebControls\\.SqlDataSource\\.set_(SelectCommand|DeleteCommand|InsertCommand|UpdateCommand)(/\\d+)?",
+      "^[\\w.]+\\.execute\\b(/\\d+)?",
       "^\\$executeRawUnsafe\\b(/\\d+)?",
       "^\\$queryRawUnsafe\\b(/\\d+)?",
       "^\\\\PDO::(query|exec|prepare)\\b(/\\d+)?",
@@ -6195,6 +6302,8 @@
       "^database/sql\\.Tx\\.Exec(/\\d+)?",
       "^database/sql\\.Tx\\.Query(/\\d+)?",
       "^database/sql\\.Tx\\.QueryRow(/\\d+)?",
+      "^executeQuery\\b(/\\d+)?",
+      "^executeUpdate\\b(/\\d+)?",
       "^findAll\\b(/\\d+)?",
       "^github\\.com/jinzhu/gorm\\.DB\\.(AddIndex|AddUniqueIndex|DropTable)(/\\d+)?",
       "^github\\.com/jinzhu/gorm\\.DB\\.(DropColumn|Group|Having|Order|Pluck|Not|Raw|RemoveIndex|Or|Select|Table|Where)(/\\d+)?",
@@ -6291,6 +6400,7 @@
       "^org\\.springframework\\.orm\\.jdo\\.JdoTemplate\\.find(/\\d+)?",
       "^org\\.springframework\\.orm\\.jpa\\.JpaOperations\\.(findByNamedQuery|findByNamedParams|find)(/\\d+)?",
       "^prepare\\b(/\\d+)?",
+      "^query\\b(/\\d+)?",
       "^raw\\b(/\\d+)?",
       "^run/1\\b",
       "^select/1\\b",
@@ -6298,6 +6408,7 @@
       "^software\\.amazon\\.awssdk\\.services\\.dynamodb\\.model\\.(BatchStatementRequest|ExecuteStatementRequest|ParameterizedStatement)\\.Builder\\.statement(/\\d+)?",
       "^software\\.amazon\\.awssdk\\.services\\.rdsdata\\.model\\.(BatchExecuteStatementRequest|ExecuteStatementRequest)\\.Builder\\.(sql|setSql)(/\\d+)?",
       "^software\\.amazon\\.awssdk\\.services\\.rdsdata\\.model\\.ExecuteSqlRequest\\.Builder\\.(sqlStatements|setSqlStatements)(/\\d+)?",
+      "^sqlalchemy\\.text\\b(/\\d+)?",
       "^where/1\\b",
       "^whereRaw\\b(/\\d+)?"
     ],
@@ -6308,15 +6419,19 @@
       "^SSLContext\\.getInstance(/\\d+)?",
       "^SSLContext\\.init(/\\d+)?",
       "^SSLContexts\\.custom(/\\d+)?",
+      "^System\\.Net\\.ServicePointManager\\.set_ServerCertificateValidationCallback(/\\d+)?",
       "^javax\\.net\\.ssl\\.HttpsURLConnection\\.setDefaultHostnameVerifier(/\\d+)?",
       "^javax\\.net\\.ssl\\.HttpsURLConnection\\.setHostnameVerifier(/\\d+)?",
       "^javax\\.net\\.ssl\\.SSLContext\\.getInstance(/\\d+)?",
       "^javax\\.net\\.ssl\\.SSLContext\\.init(/\\d+)?",
       "^org\\.apache\\.http\\.conn\\.ssl\\.SSLConnectionSocketFactory\\.<init>(/\\d+)?",
-      "^org\\.apache\\.http\\.ssl\\.SSLContexts\\.custom(/\\d+)?"
+      "^org\\.apache\\.http\\.ssl\\.SSLContexts\\.custom(/\\d+)?",
+      "^ssl\\.SSLContext\\b(/\\d+)?"
     ],
     "ssrf.sinks": [
       "^(?:node:)?https?\\.(get|request)\\b(/\\d+)?",
+      "^(?:node:)?net\\.connect\\b(/\\d+)?",
+      "^(?:node:)?net\\.request\\b(/\\d+)?",
       "^(System\\.Net\\.WebRequest|System\\.MarshalByRefObject)\\.(set_RequestUri|set_Method|Create(.*))(/\\d+)?",
       "^(com\\.sun\\.jersey\\.api\\.client\\.PartialRequestBuilder|com\\.sun\\.jersey\\.api\\.client\\.ClientRequest(\\$Builder)?)\\.(build|set(Method|URI))(/\\d+)?",
       "^(javax|jakarta)\\.activation\\.URLDataSource\\.\\<init\\>(/\\d+)?",
@@ -6324,6 +6439,7 @@
       "^(org\\.springframework\\.ws\\.client\\.core(\\.support)?\\.WebServiceTemplate|org\\.springframework\\.ws\\.client\\.core(\\.support)?\\.WebServiceGatewaySupport)\\.setDefaultUri(/\\d+)?",
       "^(org\\.springframework\\.ws\\.client\\.core\\.WebServiceTemplate|org\\.springframework\\.ws\\.client\\.core\\.WebServiceOperations)\\.(marshalSendAndReceive|sendAndReceive|sendSourceAndReceive|sendSourceAndReceiveToResult)(/\\d+)?",
       "^(play\\.api\\.libs\\.ws\\.WSClient|play\\.api\\.libs\\.ws\\.StandaloneWSClient)\\.url(/\\d+)?",
+      "^GuzzleHttp\\\\Psr7\\\\Request\\.\\<init\\>(/\\d+)?",
       "^System\\.DirectoryServices\\.AccountManagement\\.PrincipalContext\\.\\<init\\>(/\\d+)?",
       "^System\\.DirectoryServices\\.Protocols\\.(Ldap|DsmlSoapHttp)Connection\\.\\<init\\>(/\\d+)?",
       "^System\\.Net\\.Http\\.HttpClient\\.(set_BaseAddress|(Delete|Get|GetByteArray|GetStream|GetString|Post|Put)Async)(/\\d+)?",
@@ -6344,6 +6460,7 @@
       "^\\\\fsockopen\\b(/\\d+)?",
       "^akka\\.http\\.(java|scala)dsl\\.model\\.HttpRequest\\.(\\<init\\>|apply)(/\\d+)?",
       "^akka\\.http\\.(java|scala)dsl\\.model\\.headers\\.Raw-Request-URI\\.\\<init\\>(/\\d+)?",
+      "^axios\\.(get|post|put|delete|head|patch|request)\\b(/\\d+)?",
       "^com\\.sap\\.security\\.core\\.server\\.https\\.SocketFactory\\.createSocket(/\\d+)?",
       "^com\\.sun\\.jersey\\.api\\.client\\.(Async)?(Web|View)Resource(\\$Builder)?\\.(delete|post|put)(/\\d+)?",
       "^com\\.sun\\.jersey\\.api\\.client\\.(Async)?(Web|View)Resource(\\$Builder)?\\.(path|method)(/\\d+)?",
@@ -6356,6 +6473,7 @@
       "^http\\.client\\.HTTP(S)?Connection\\b(/\\d+)?",
       "^java\\.net\\.HttpURLConnection\\.<init>(/\\d+)?",
       "^java\\.net\\.InetSocketAddress\\.\\<init\\>(/\\d+)?",
+      "^java\\.net\\.Socket\\.\\<init\\>(/\\d+)?",
       "^java\\.net\\.URLConnection\\.connect(/\\d+)?",
       "^java\\.net\\.URLConnection\\.getInputStream(/\\d+)?",
       "^java\\.net\\.URL\\.(openConnection|openStream|getContent)(/\\d+)?",
@@ -6396,6 +6514,7 @@
       "^org\\.apache\\.commons\\.mail\\.EmailAttachment\\.setURL(/\\d+)?",
       "^org\\.apache\\.commons\\.mail\\.HtmlEmail\\.embed(/\\d+)?",
       "^org\\.apache\\.commons\\.mail\\.MultiPartEmail\\.attach(/\\d+)?",
+      "^org\\.apache\\.hc\\.client5\\.http\\.classic\\.methods\\.Http(Get|Post|Put|Delete|Head|Patch)\\.\\<init\\>(/\\d+)?",
       "^org\\.apache\\.http\\.HttpRequestFactory\\.newHttpRequest(/\\d+)?",
       "^org\\.apache\\.http\\.client\\.HttpClient\\.execute(/\\d+)?",
       "^org\\.apache\\.http\\.client\\.methods\\.Http(Get|Post|Delete|Head|Options|Patch|Put|Trace)\\.\\<init\\>(/\\d+)?",
@@ -6457,6 +6576,8 @@
       "sys.argv"
     ],
     "taint.sources.database": [
+      "^(?![\\w.]*\\b[Dd]ocument\\b)(?:[\\w.]+\\.)?query\\b(/\\d+)?",
+      "^(?:[\\w.]+\\.)?fetch(?:_?one|_?all|_?many)\\b(/\\d+)?",
       "^Doctrine\\\\DBAL\\\\Connection::(fetchOne|fetchAll|fetchColumn|fetchAssociative|fetchAllAssociative|fetchNumeric|fetchAllNumeric|iterate|iterateAssociative|iterateColumn)\\b(/\\d+)?",
       "^Illuminate\\\\Support\\\\Facades\\\\DB::(selectOne|select)\\b(/\\d+)?",
       "^Illuminate\\\\Support\\\\Facades\\\\Redis::(get|mget)\\b(/\\d+)?",
@@ -6474,6 +6595,8 @@
       "^System\\.Environment\\.GetEnvironmentVariable(/\\d+)?",
       "^System\\.Windows\\.Forms\\.Clipboard\\.GetDataObject(/\\d+)?",
       "^\\\\getenv\\b(/\\d+)?",
+      "^getenv\\b(/\\d+)?",
+      "^java\\.lang\\.System\\$\\.getenv(/\\d+)?",
       "^java\\.lang\\.System\\.getProperty(/\\d+)?",
       "^java\\.lang\\.System\\.getenv(/\\d+)?",
       "^kotlin\\.system\\.getenv(/\\d+)?",
@@ -6486,6 +6609,7 @@
       "^os\\.environ\\.get\\b(/\\d+)?",
       "^os\\.getenv\\b(/\\d+)?",
       "^scala\\.sys\\.package\\$\\$anon\\$\\d+\\.getenv(/\\d+)?",
+      "^scala\\.sys\\.package\\$\\.env(/\\d+)?",
       "_ENV",
       "os.environ",
       "process.env"
@@ -6555,6 +6679,9 @@
       "^os\\.ReadFile(/\\d+)?"
     ],
     "taint.sources.network": [
+      "^(?:[\\w.]+\\.)?Response\\.(json|text|arrayBuffer|blob|buffer)\\b(?!/\\d*[1-9])",
+      "^(?:[\\w.]+\\.)?receive\\b(/\\d+)?",
+      "^(json|text|arrayBuffer|blob|buffer)\\b(?!/\\d*[1-9])",
       "^<unknown>\\.recv\\b(/\\d+)?",
       "^System\\.IO\\.Pipes\\.PipeStream\\.(BeginReadAsync|BeginReadByte|BeginRead)(/\\d+)?",
       "^System\\.IO\\.Ports\\.SerialPort\\.(ReadLine|ReadByte|ReadChar|ReadExisting|Read)(/\\d+)?",
@@ -6617,6 +6744,7 @@
       "^Microsoft\\.AspNet\\.SignalR\\.Owin\\.ServerRequest\\.get_(Cookies|Form|Headers|RequestHeaders|Items|QueryString|Url)(/\\d+)?",
       "^Microsoft\\.Azure\\.Functions\\.Worker\\.Http\\.HttpRequestDataExtensions\\.(ReadAsStringAsync|ReadFromJsonAsync)(/\\d+)?",
       "^Microsoft\\.Azure\\.Functions\\.Worker\\.Http\\.HttpRequestData\\.(get_Body|get_Headers|get_Cookies|get_Url)(/\\d+)?",
+      "^Request\\.(body|json|form)\\b(/\\d+)?",
       "^SubSonic\\.Sugar\\.Web\\.ReadWebPage(/\\d+)?",
       "^SubSonic\\.Sugar\\.Web\\.Scrape(Images|Links)(/\\d+)?",
       "^Symfony\\\\Component\\\\HttpFoundation\\\\Request::(getContent|get|query|request|cookies|headers|files|server)\\b(/\\d+)?",
@@ -6652,6 +6780,7 @@
       "^flask\\.request\\.cookies\\.get\\b(/\\d+)?",
       "^flask\\.request\\.form\\.get\\b(/\\d+)?",
       "^flask\\.request\\.form\\.getlist\\b(/\\d+)?",
+      "^flask\\.request\\.get_data\\b(/\\d+)?",
       "^flask\\.request\\.get_json\\b(/\\d+)?",
       "^flask\\.request\\.headers\\.get\\b(/\\d+)?",
       "^flask\\.request\\.headers\\.getlist\\b(/\\d+)?",
@@ -6694,16 +6823,24 @@
       "req.headers",
       "req.params",
       "req.query",
+      "request.GET",
+      "request.META",
+      "request.POST",
       "request.args",
+      "request.body",
       "request.cookies",
       "request.data",
+      "request.files",
       "request.form",
       "request.get_json",
       "request.headers",
       "request.json",
+      "request.query_params",
       "request.values"
     ],
     "template-injection.sinks": [
+      "^(text|html)/template\\.Template\\.Parse\\b(/\\d+)?",
+      "^handlebars\\.compile\\b(/\\d+)?",
       "^org\\.apache\\.velocity\\.app\\.Velocity(Engine)?\\.(set|add)Property(/\\d+)?",
       "^org\\.apache\\.velocity\\.app\\.VelocityEngine\\.evaluate(/\\d+)?",
       "^org\\.apache\\.velocity\\.app\\.Velocity\\.evaluate(/\\d+)?",
@@ -6711,11 +6848,14 @@
       "^org\\.apache\\.velocity\\.runtime\\.Runtime(Services|Singleton)?\\.addVelocimacro(/\\d+)?",
       "^org\\.apache\\.velocity\\.runtime\\.Runtime(Services|Singleton)?\\.parse(/\\d+)?",
       "^org\\.apache\\.velocity\\.runtime\\.RuntimeServices\\.evaluate(/\\d+)?",
-      "^org\\.apache\\.velocity\\.runtime\\.resource\\.util\\.StringResourceRepository\\.putStringResource(/\\d+)?"
+      "^org\\.apache\\.velocity\\.runtime\\.resource\\.util\\.StringResourceRepository\\.putStringResource(/\\d+)?",
+      "^string\\.Template\\b(/\\d+)?"
     ],
     "trust-boundary.sinks": [
       "::replace(/\\d+)?$",
       "^((javax|jakarta)\\.servlet\\.jsp\\.JspContext|(javax|jakarta)\\.servlet\\.jsp\\.PageContext)\\.(set|remove)Attribute(/\\d+)?",
+      "^(?:request\\.)?app\\.state\\.__setitem__(/\\d+)?",
+      "^(?:request\\.)?session\\.__setitem__(/\\d+)?",
       "^(Microsoft\\.Web\\.WebSockets\\.WebSocketHandler|Microsoft\\.AspNet\\.SignalR\\.WebSockets\\.WebSocketHandler)\\.Send(/\\d+)?",
       "^(System\\.IO\\.File|System\\.IO\\.Directory)\\.(SetUnixFileMode|CreateDirectory)(/\\d+)?",
       "^(com\\.amazonaws\\.services\\.s3\\.model\\.CanonicalGrantee|com\\.amazonaws\\.services\\.s3\\.model\\.EmailAddressGrantee)\\.\\<init\\>(/\\d+)?",
@@ -6770,6 +6910,11 @@
       "^com\\.amazonaws\\.services\\.s3\\.model\\.Permission\\.(parsePermission|valueOf)(/\\d+)?",
       "^com\\.amazonaws\\.services\\.s3\\.model\\.SetBucketPolicyRequest\\.(setPolicyText|withPolicyText)(/\\d+)?",
       "^com\\.amazonaws\\.services\\.s3\\.model\\.SetBucketPolicyRequest\\.\\<init\\>(/\\d+)?",
+      "^ctx\\.app\\.context\\.__setitem__$",
+      "^ctx\\.app\\.context\\.__setitem__$",
+      "^ctx\\.session\\.__setitem__$",
+      "^ctx\\.session\\.__setitem__$",
+      "^django\\.core\\.cache\\.cache\\.set(/\\d+)?",
       "^java\\.util\\.HashMap\\.put(/\\d+)?",
       "^java\\.util\\.Hashtable\\.put(/\\d+)?",
       "^java\\.util\\.Map\\.put(/\\d+)?",
@@ -6796,6 +6941,10 @@
       "^org\\.springframework\\.web\\.servlet\\.ModelAndView\\.addAllObjects(/\\d+)?",
       "^org\\.springframework\\.web\\.servlet\\.ModelAndView\\.addObject(/\\d+)?",
       "^org\\.springframework\\.web\\.util\\.WebUtils\\.exposeRequestAttributes(/\\d+)?",
+      "^req\\.app\\.locals\\.__setitem__$",
+      "^req\\.app\\.locals\\.__setitem__$",
+      "^req\\.session\\.__setitem__$",
+      "^req\\.session\\.__setitem__$",
       "^software\\.amazon\\.awssdk\\.services\\.s3\\.model\\.(Object|Bucket)CannedACL\\.(fromValue|valueOf)(/\\d+)?",
       "^software\\.amazon\\.awssdk\\.services\\.s3\\.model\\..*Builder\\.(acl|grantFullControl|grantRead|grantReadACP|grantWrite|grantWriteACP)(/\\d+)?",
       "^software\\.amazon\\.awssdk\\.services\\.s3\\.model\\.Grantee(\\.|\\$)Builder\\.(uri|emailAddress|displayName|id)(/\\d+)?",
@@ -6803,6 +6952,8 @@
       "^software\\.amazon\\.awssdk\\.services\\.s3\\.model\\.PutBucketPolicyRequest(\\.|\\$)Builder\\.policy(/\\d+)?"
     ],
     "unencrypted-credential.sinks": [
+      "^\\\\ftp_login\\b(/\\d+)?",
+      "^ftplib\\.FTP\\.login\\b(/\\d+)?",
       "^org\\.glassfish\\.jersey\\.server\\.oauth1\\.DefaultOAuth1Provider\\.addAccessToken(/\\d+)?",
       "^org\\.glassfish\\.jersey\\.server\\.oauth1\\.DefaultOAuth1Provider\\.registerConsumer(/\\d+)?",
       "^org\\.glassfish\\.jersey\\.server\\.oauth1\\.OAuth1Provider\\.addAccessToken(/\\d+)?",
@@ -6939,6 +7090,8 @@
       "^(com\\.google\\.gwt\\.user\\.client\\.ui\\.StackLayoutPanel|com\\.google\\.gwt\\.user\\.client\\.ui\\.StackPanel|com\\.google\\.gwt\\.user\\.client\\.ui\\.TabLayoutPanel|com\\.google\\.gwt\\.user\\.client\\.ui\\.TabPanel)\\.(add|insert)(/\\d+)?",
       "^(com\\.sun\\.faces\\.taglib\\.html_basic\\.GraphicImageTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.PanelGridTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.DataTableTag)\\.set(Onclick|Ondblclick|Onkeydown|Onkeypress|Onkeyup|Onmousedown|Onmousemove|Onmouseout|Onmouseover|Onmouseup)(/\\d+)?",
       "^(com\\.sun\\.faces\\.taglib\\.html_basic\\.OutputLabelTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.OutputLinkTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.CommandButtonTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.CommandLinkTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.InputSecretTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.InputTextTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.InputTextareaTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.SelectBooleanCheckboxTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.SelectManyCheckboxTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.SelectManyListboxTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.SelectManyMenuTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.SelectOneMenuTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.SelectOneListboxTag|com\\.sun\\.faces\\.taglib\\.html_basic\\.SelectOneRadioTag)\\.set(Onblur|Onchange|Onclick|Ondblclick|Onfocus|Onkeydown|Onkeypress|Onkeyup|Onmousedown|Onmousemove|Onmouseout|Onmouseover|Onmouseup|Onselect)(/\\d+)?",
+      "^(fastapi|starlette)\\.responses\\.HTMLResponse\\b(/\\d+)?",
+      "^(fastapi|starlette)\\.responses\\.StreamingResponse\\b(/\\d+)?",
       "^(java\\.io\\.InputStream|java\\.io\\.Reader)\\.transferTo(/\\d+)?",
       "^(java\\.io\\.Writer|java\\.io\\.OutputStream)\\.(printf|format)(/\\d+)?",
       "^(java\\.io\\.Writer|java\\.io\\.OutputStream)\\.(println|write.*)(/\\d+)?",
@@ -7003,6 +7156,7 @@
       "^Newtonsoft\\.Json(\\.Bson|\\.Linq)?\\.Json(Bson|Text|JToken)?Writer\\.Write(Comment|PropertyName|Raw|RawValue|StartConstructor|Value)(/\\d+)?",
       "^Newtonsoft\\.Json\\.JsonSerializer\\.Serialize(/\\d+)?",
       "^Newtonsoft\\.Json\\.Linq\\.J(Array|Constructor|Object|Property|Value|Token)\\.WriteTo(/\\d+)?",
+      "^Response\\.(send|end|write)\\b(/\\d+)?",
       "^Symfony\\\\Component\\\\HttpFoundation\\\\Response\\.\\<init\\>(/\\d+)?",
       "^System\\.IO\\.Pipes\\.PipeStream\\.(BeginWriteAsync|BeginWriteByte|BeginWrite)(/\\d+)?",
       "^System\\.IO\\.TextWriter\\.Write.*(/\\d+)?",
@@ -7103,6 +7257,8 @@
       "^System\\.Web\\.WebPages\\.WebPageExecutingBase\\.WriteTo(/\\d+)?",
       "^System\\.Xml\\.Serialization\\.XmlSerializer\\.Serialize(/\\d+)?",
       "^Twig\\\\Environment::render\\b(/\\d+)?",
+      "^\\\\(print_r|var_dump|var_export)\\b(/\\d+)?",
+      "^\\\\(printf|vprintf)\\b(/\\d+)?",
       "^\\\\response\\b(/\\d+)?",
       "^akka\\.http\\.(java|scala)dsl\\.model\\.HttpEntity\\.apply(/\\d+)?",
       "^android\\.content\\.Intent\\.createChooser(/\\d+)?",
@@ -7165,6 +7321,8 @@
       "^compress/flate\\.Writer\\.Write(/\\d+)?",
       "^compress/gzip\\.Writer\\.Write(/\\d+)?",
       "^compress/zlib\\.Writer\\.Write(/\\d+)?",
+      "^django\\.http\\.HttpResponse\\.write\\b(/\\d+)?",
+      "^django\\.http\\.HttpResponse\\b(/\\d+)?",
       "^django\\.utils\\.(html|safestring)\\.mark_safe\\b(/\\d+)?",
       "^encoding/binary\\.Write(/\\d+)?",
       "^encoding/csv\\.Writer\\.(WriteAll|Write)(/\\d+)?",
@@ -7173,6 +7331,8 @@
       "^encoding/xml\\.(EscapeText|Escape)(/\\d+)?",
       "^encoding/xml\\.Encoder\\.(EncodeElement|EncodeToken|Encode)(/\\d+)?",
       "^encoding/xml\\.Encoder\\.Indent(/\\d+)?",
+      "^flask\\.Response\\.stream\\.write\\b(/\\d+)?",
+      "^flask\\.render_template_string\\b(/\\d+)?",
       "^fmt\\.(Fprintln|Fprintf|Fprint)(/\\d+)?",
       "^fmt\\.Fprint(/\\d+)?",
       "^fmt\\.Fprintf(/\\d+)?",
