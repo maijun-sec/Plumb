@@ -3269,6 +3269,18 @@ families:
           arg_index: 0
         - pattern: '^(?:node:)?fs/promises\.(readFile|writeFile|appendFile|unlink|rmdir|rm)\b(/\d+)?'
           arg_index: 0
+        # Node's path BUILDER.  This is the same builder Python's
+        # `os.path.join` is: it takes the BASE first and then the SEGMENTS,
+        # and every one of them ends up in the path.  The catalogue named
+        # the fs calls -- the ones that OPEN a file -- but not the builder,
+        # so a program that assembled a path and handed it on had no sink
+        # to report at, and the reading said nothing about the file.  The
+        # module is spelled `node:path` as well as `path`, and the builder
+        # is published under `posix` and `win32` as well: one builder, every
+        # name it is called by.  The positions are the ones the builder has
+        # wherever it is called from.
+        - pattern: '^(?:node:)?path(?:[/.](?:posix|win32))?\.join\b(/\d+)?'
+          arg_index: [0, 1, 2, -3]
       python3:
         # Removing and renaming a path the program did not choose.
         - pattern: '^os\.(remove|unlink|rmdir|removedirs)\b(/\d+)?'

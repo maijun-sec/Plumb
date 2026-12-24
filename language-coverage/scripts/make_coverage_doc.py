@@ -1518,6 +1518,17 @@ GAPLIST = [
                "程序拼出来的路径里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
                "真实形状：`import posixpath`、`import ntpath` 与 `from posixpath import join`——程序不走 `os.path` 时给构建器起的名字。机制：`os.path` 在 POSIX 上**就是** `posixpath`、在 Windows 上**就是** `ntpath`，于是三个名字是同一个构建器；规则目录只写了一次——`os.path.join`——于是以另外两个名字出现的调用没有规则能认领，sink 是**静默**的。前端从来不是问题所在：Python 侧车把 `import posixpath` 解析成 owner `posixpath`、把 `from posixpath import join` 解析成被调方 `posixpath.join`，于是调用以程序给它的名字到达了规则目录——缺名字的是规则目录。已关闭：把构建器按它被叫的每个名字都写进去——`file-path.sinks` 这一族多了缺的两个拼法，位置就是构建器无论从哪里被调用时都有的那几个，于是**一个构建器、一条规则、每个名字**，而程序写的形状与规则读的形状是同一个形状。没有建模的：其余的**路径操作**仍然没有名字——`os.path.abspath`、`os.path.dirname`、`posixpath.normpath` 这些都不在目录里，于是用其中之一拼路径的程序仍然是静默的。用 12 变体的 Python 探针测量，旧侧对新侧：6 个变体从静默变成报出——同一个构建器，以另一个平台的模块的名字被调用；已知名字那个形状的孪生，只不过用的是模块自己的名字；以自己的名字导入进来的构建器；构建器以 Python 把它放在里面的那个模块的名字被调用；同一个构建器，路径经由一个列表拼出来；CVE 样本里的那个形状，一字不差——每个都在自己 sink 的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36），而 6 个变体两侧读数相同，其中包括目录早就知道的那个名字下的构建器；以自己的名字导入的已知构建器；路径经由一个列表拼出来的已知构建器；已知名字下的同一个形状；已知名字，带着一个污点实参；实参全是字面量的 sink，函数仍然收一个污点形参。旧侧是**静默**而不是没被分析：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。十语言的用例语料没有动：400 个格子相同、0 个变了——而树上带着的那次包名改名也没有动任何东西（400 个格子相同、0 个变了），所以差别是规则目录的。真实样本**动了**，而且动的那个样本的 sink 正是这个形状：最近 CVE 语料的 85 个样本里 3 个两侧读数不同——php CVE-2024-51058; php CVE-2024-56519; python CVE-2024-49766——其余 82 个两侧读出同一组发现。其中 1 个是规则目录能解释的——python CVE-2024-49766——它的发现从 12 条变成 13 条，新增的那条在 security.py:161，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36），丢失 0 条。另外 2 个是引擎在两个超大文件上的自身噪声——php CVE-2024-51058 8361 -> 8334; php CVE-2024-56519 8518 -> 8530——两侧的规则集相同、只有条数不同；用**同一个 jar** 再读其中一个一次，条数又不一样（the same jar read CVE-2024-51058 again gave 8563, where the two sides read 8361 and 8334 -- and the same jar's own spread on that file is 334, against a difference of 27），所以那两处的差别是引擎读超大文件的结果，不是规则目录的。弱点矩阵也是这么说：改动前 18 行缺口，改动后 17 行，关掉的那一行是 python CVE-2024-49766——那个样本要的是 CWE-22，而让这条发现出不来的正是构建器自己的名字——无 新开了一行。"),
     },
+    {
+        "id": "L31",
+        "layer": "catalogue",
+        "where": "TypeScript、JavaScript、ArkTS",
+        "en": (               "the path builder is not named at all",
+               "the sink inside a path the program builds is a finding that is never reported, and the file looks clean -- the reading says nothing about it either",
+               "the real shape: `path.join(base, name)` -- how a Node program assembles a path.  THE MECHANISM: the sink catalogue named the calls that OPEN a file -- `fs.readFile` and its kin -- but nothing that BUILDS a path, so a program that assembled a path and handed it on, or returned it, had no sink to report at and the reading said nothing about the file.  The taint was never the problem: it already flowed THROUGH the builder, and a path built by `path.join` and given to `fs.readFile` was reported at the `fs` call.  What was missing was the builder ITSELF as a sink -- the same role Python's `os.path.join` has, taking the BASE first and then the SEGMENTS, so every one of them ends up in the path.  The front end was never the problem either: the TypeScript side car resolves the import to the module and the export, so the call reaches the catalogue under the name the program gave it -- `node:path.join`, `path.join`, `node:path/posix.join`, `node:path/win32.join`.  CLOSED by naming it: the `file-path.sinks` family gains the builder under every name the ENGINE reaches it by -- the module with or without the `node:` prefix, and the two platform halves -- with the positions the builder has wherever it is called from, so one builder is one rule with every name it is reached by.  WHAT IS NOT MODELLED: the OTHER path operations are still unnamed -- `path.resolve`, `path.normalize`, `path.relative` and the rest are not in the catalogue, so a program that builds a path with one of those is still silent.  And the shape the front end still loses is silent too: `path.posix.join` -- the property access on the module object -- carries no owner, so its key is the bare method name and no catalogue can claim it.  MEASURED with the 13-variant TypeScript probe, the old side against the new one: 9 variants from silent to reporting -- the module without the `node:` prefix; ts_target_path_bare_posix_join_sink; the builder imported by its own name; the same shape, with a tainted segment; the builder under the module's own name; the builder and the call on separate lines; the POSIX half of the pair; the same builder under the namespace import; the Windows half of the pair -- each at its own builder line under the rule dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36), and 4 variants unchanged, including the call the catalogue already named; a builder whose arguments are literals; ts_target_path_join_to_readfile_sink.  The old side was SILENT rather than unanalysed: its `not_analysed` list was empty, so the reading said nothing about those files.  One shape stays silent on BOTH sides and is named here rather than left out: the POSIX half reached through the module object.  ONE THING THE COUNTS ALONE DO NOT SHOW: two findings of the same rule on one line are ONE finding in the report, so where the builder and the fs call share a line the builder's finding takes the place of the call's -- the finding is not lost, it is reported at the builder instead.  Put the two on separate lines and both are reported, which is what the two-line shape shows.  The ten-language case corpus did not move: 400 cells the same and 0 changed.  The real samples DID move, and the ones that moved are the samples whose sink is exactly this shape: of the 85 samples of the recent CVE corpus, 5 read differently -- arkts CVE-2024-56198; arkts CVE-2025-29927; js CVE-2024-12905; ts CVE-2024-56198; ts CVE-2025-29927 -- and the other 80 read the same set of findings on both sides.  Every one of them GAINED findings and NONE lost any (0 lost): arkts CVE-2024-56198 16 -> 17; arkts CVE-2025-29927 75 -> 76; js CVE-2024-12905 42 -> 49; ts CVE-2024-56198 16 -> 17; ts CVE-2025-29927 75 -> 76.  The new ones are under the rule dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36), at the builder's own line.  ONE finding kept its rule and its line and changed what it NAMES: js CVE-2024-12905 index.js:90 dfa-taint-path-traversal -- the builder took the place of the `fs` call, because two findings of the same rule on one line are one finding in the report.  The weakness matrix says the same: 17 gap rows before, 15 after, and the rows that closed are arkts CVE-2024-56198; ts CVE-2024-56198 -- with none opened."),
+        "zh": (               "路径构建器根本没有被命名",
+               "程序拼出来的路径里的 sink 是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
+               "真实形状：`path.join(base, name)`——Node 程序拼路径的方式。机制：规则目录写下了那些**打开**文件的调用——`fs.readFile` 及其同类——却没有任何**拼**路径的东西，于是拼好路径再交出去（或者直接返回）的程序没有 sink 可报，读数对那个文件什么也没说。污点从来不是问题：它**穿过**构建器流过去，拼好的路径交给 `fs.readFile` 时是在 `fs` 那个调用上报出来的；缺的是构建器**本身**作为 sink——和 Python 的 `os.path.join` 同一个角色：先 BASE 后 SEGMENTS，每一段都落进路径里。前端也不是问题：TypeScript 侧车把导入解析成模块与导出，于是调用以程序给它的名字到达规则目录——`node:path.join`、`path.join`、`node:path/posix.join`、`node:path/win32.join`。已关闭：把它写进去——`file-path.sinks` 这一族多了构建器，按**引擎能叫出的**每个名字——带不带 `node:` 前缀的模块，以及两个平台那一半——位置就是构建器无论从哪里被调用时都有的那几个，于是**一个构建器、一条规则、每个名字**。没有建模的：其余的**路径操作**仍然没有名字——`path.resolve`、`path.normalize`、`path.relative` 这些都不在目录里，于是用其中之一拼路径的程序仍然是静默的。而前端仍然丢掉的那个形状也是静默的：`path.posix.join`——经由模块对象的属性访问——没有 owner，于是它的键就是光秃秃的方法名，没有规则能认领它。用 13 变体的 TypeScript 探针测量，旧侧对新侧：9 个变体从静默变成报出——没有 `node:` 前缀的模块；ts_target_path_bare_posix_join_sink；以自己的名字导入进来的构建器；同一个形状，带着一个污点片段；构建器以模块自己的名字被调用；构建器与那个调用分处两行；这一对里的 POSIX 那一半；同一个构建器，以命名空间导入被调用；这一对里的 Windows 那一半——每个都在自己构建器的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36），而 4 个变体两侧读数相同，其中包括目录早就叫出名字的那个调用；实参全是字面量的构建器；ts_target_path_join_to_readfile_sink。旧侧是**静默**而不是没被分析：它的 `not_analysed` 列表是空的，所以读数对那些文件什么也没说。有一个形状在**两侧**都静默，这里把它点名而不是略过：经由模块对象拿到的 POSIX 那一半。有件事光看条数看不出来：同一条规则、同一个行号上的两条发现在报告里是**一条**，所以当构建器与 fs 调用在同一行时，构建器那条**顶替**了调用那条——发现并没有丢，而是报在了构建器那里。把两者分行，两条都在——分行那个形状说的就是这个。十语言的用例语料没有动：400 个格子相同、0 个变了。真实样本**动了**，而且动的都是 sink 正是这个形状的样本：最近 CVE 语料的 85 个样本里 5 个两侧读数不同——arkts CVE-2024-56198; arkts CVE-2025-29927; js CVE-2024-12905; ts CVE-2024-56198; ts CVE-2025-29927——其余 80 个两侧读出同一组发现。它们每一个都**多了**发现，而**一条都没丢**（丢了 0 条）：arkts CVE-2024-56198 16 -> 17; arkts CVE-2025-29927 75 -> 76; js CVE-2024-12905 42 -> 49; ts CVE-2024-56198 16 -> 17; ts CVE-2025-29927 75 -> 76。新增的那些规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36），报在构建器自己的那一行上。有一条发现规则和行号都没变，变的是它**指的是谁**：js CVE-2024-12905 index.js:90 dfa-taint-path-traversal——构建器顶替了那个 `fs` 调用，因为同一条规则、同一个行号上的两条发现在报告里是一条。弱点矩阵也是这么说：改动前 17 行缺口，改动后 15 行，关掉的行是 arkts CVE-2024-56198; ts CVE-2024-56198——无 新开了一行。"),
+    },
 ]
 
 
@@ -1716,6 +1727,18 @@ PRIORITIES = [
                     "一个构建器。以模块自己的名字导入它的程序调用构建器时用的名字"
                     "没有规则能认领，sink 是静默的。"),
         "ids": ["L30"],
+    },
+    {
+        "en_title": "#### Closed in the twenty-sixth round -- the path builder, named",
+        "zh_title": "#### 第二十六轮关掉的 —— 路径构建器，被命名",
+        "en_note": ("One item. The sink catalogue named the calls that OPEN a file -- Node's `fs`"
+                    " family -- but nothing that BUILDS a path.  The taint already flowed"
+                    " through the builder; the builder itself was not a sink, so a program that"
+                    " assembled a path and handed it on had nothing to report."),
+        "zh_note": ("一条。规则目录写下了那些**打开**文件的调用——Node 的 `fs` 一族——却没有任何"
+                    "**拼**路径的东西。污点本来就穿过构建器流过去；构建器本身不是 sink，于是拼好"
+                    "路径再交出去的程序无报可报。"),
+        "ids": ["L31"],
     },
 ]
 
@@ -2015,6 +2038,25 @@ FIX = {
         "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- gets a second lifting in `liftPropertyAssignedFunction`, asked of the RECEIVER of the assignment: `publishedFunctionName` recognises the module's export bag -- `exports`, `module.exports`, and `module.exports = ...` -- and returns the name the function is published under.  The lifted function is then built by the same `functionSignature` a module-level declaration uses, with the MODULE as its owner, so it is spelled the way the module spells its own functions.  The ArkTS side car is not touched: the shape it would lift does not exist in that module system.  Measured: the nine-variant JavaScript probe goes SAME 4 / CHANGED 5, and every changed variant is a shape that was silent before",
         "lowering TypeScript 的侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——在 `liftPropertyAssignedFunction` 里多一个提升，问的是赋值的**接收者**：`publishedFunctionName` 认出模块的导出袋——`exports`、`module.exports` 与 `module.exports = ...`——并给出这个函数被发布时用的名字。被提升的函数随后由模块级声明用的同一个 `functionSignature` 拼出，owner 是**模块**，于是它拼法与模块拼自己的函数一样。ArkTS 侧车没有动：它要提升的那个形状在那套模块系统里不存在。实测：九变体的 JavaScript 探针 SAME 4 / CHANGED 5，而每个变动的变体都是从前静默的形状",
     ),
+    "L31": (
+        "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- "
+        "names Node's path BUILDER: the `file-path.sinks` family gains ONE entry "
+        "for the builder beside the `fs` calls it already had.  The entry claims the "
+        "builder under every name the engine reaches it by -- `node:path.join`, "
+        "`path.join`, `node:path/posix.join`, `node:path/win32.join` -- that is the "
+        "module, then optionally the platform half after a slash, then `join`; and it "
+        "carries the same positions the builder has wherever it is called from.  "
+        "Nothing in the engine changes: the TypeScript side car already resolved the "
+        "import to the module and the export, so the call reached the catalogue under "
+        "the name the program gave it",
+        "规则目录——`plumb-dfa/src/main/resources/sink-families.yaml`——写下 Node 的路径"
+        "构建器：`file-path.sinks` 这一族在已有的 `fs` 调用旁边多了构建器的**一条**条目。"
+        "这一条按引擎能叫出的每个名字认领构建器——`node:path.join`、`path.join`、"
+        "`node:path/posix.join`、`node:path/win32.join`——也就是先是模块，然后可选地是斜杠后的"
+        "平台那一半，最后是 `join`；位置与构建器无论从哪里被调用时都有的那几个相同。引擎本身"
+        "没有改动：TypeScript 侧车已经把导入解析成模块与导出，于是调用以程序给它的名字到达了"
+        "规则目录",
+    ),
     "L30": (
         "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- "
         "names the Python path builder under every name Python calls it by: the "
@@ -2097,6 +2139,7 @@ WHERE_ZH = {
     "L26": "所有语言，但只有最大的文件",
     "L28": "JavaScript、TypeScript、ArkTS",
     "L29": "JavaScript、TypeScript",
+    "L31": "TypeScript、JavaScript、ArkTS",
     "L30": "Python",
     "L27": "JavaScript、TypeScript、ArkTS",
 }
