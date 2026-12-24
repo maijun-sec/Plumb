@@ -3226,6 +3226,35 @@ families:
           arg_index: 0
         - pattern: '^embed\.FS\.(Open|ReadDir|ReadFile)(/\d+)?'
           arg_index: 0
+        # The path operations of Go's TWO path modules.  Python's `os.path`
+        # and Node's `path` are in this family -- and Go's `path/filepath`
+        # and `path` were not, except for the two entries that ASK the
+        # filesystem (`Glob` and `Walk`).  A `..` in the program's path
+        # survives the builder, the normaliser, the absolutiser and the
+        # directory builder, so the path the program ends up with is still a
+        # path the program did not choose -- and no entry matched those
+        # keys, so no rule could claim them.
+        #
+        # The keys are MEASURED, not assumed: the front end names the
+        # builder `path/filepath.Join/1` and the normaliser
+        # `path/filepath.Clean/1`.
+        #
+        # The builder takes its parts in a VARIADIC parameter: the arity
+        # counts that parameter once and every value sits in its own
+        # argument slot, so EVERY user argument of a join is a path part --
+        # which is what the all-arguments sentinel says.
+        - pattern: '^path/filepath\.Join\b(/\d+)?'
+          arg_index: -4
+        - pattern: '^path/filepath\.(Clean|Abs|Dir|EvalSymlinks)\b(/\d+)?'
+          arg_index: 0
+        # The other path module: the same operations on slash-separated
+        # paths.  The key names the IMPORT PATH, so `path.Join` and
+        # `path/filepath.Join` stay apart -- and the dot in this pattern
+        # keeps it from claiming the other module's calls.
+        - pattern: '^path\.Join\b(/\d+)?'
+          arg_index: -4
+        - pattern: '^path\.(Clean|Dir)\b(/\d+)?'
+          arg_index: 0
       kotlin:
         - pattern: '^kotlin\.io\.path\.Path(/\d+)?'
           arg_index: 0

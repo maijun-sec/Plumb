@@ -1573,6 +1573,17 @@ GAPLIST = [
                "程序没有自己选的那条路径，交给一个**读取它底下的目录**的调用，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
                "真实形状：`os.listdir(base + \"/\" + name)`、`os.scandir(p)`、`os.walk(root)`——Python 程序向文件系统打听一个目录的方式。机制：规则目录叫出了 Python 那些删文件、拷文件的调用、它的路径构建器、它打开文件的调用——却没有叫出目录读取。Go 的 `os.ReadDir` 在目录里，Node 的 `fs.readdir` 也在目录里，于是 Python 成了那个异类：同一个缺陷——程序没有自己选的那条路径——没有规则能认领它。前端从来都不是问题：它一直把那些调用叫对了，于是调用键说的是 `os.listdir/1`、`os.scandir/1`、`os.walk/1`。目录里没有条目匹配那些键，于是没有规则能认领它们，于是在程序没有自己选的路径上列举目录的程序扫描下来是干净的。已关闭：把它们写进去——`file-path.sinks` 这一族为那三个调用**多了一条**条目，因为它们是同一种形状：路径是它们每一个的**第一个**参数——所以这条条目按模块与调用叫出它们，并认领路径所在的那个位置。用 9 变体的 Python 探针测量，旧侧对新侧：5 个变体从静默变成报出——目录读取；目录读取，路径取自命令行；同一个调用，以它自己的名字导入；交回条目的那次目录读取；遍历，往路径底下那棵树——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 4 个变体两侧读数相同：目录早就叫出名字的那个调用、目录早就叫出名字的那个构建器两侧都报出那条路径规则——目录早就叫出了那些调用——而实参是程序自己选的那次目录读取、实参是程序自己选的那次遍历两侧都报出的是**另一条**规则而不是这一条。调用键本身**没有**动：改动之前前端说的是 `os.listdir/1`、`os.scandir/1`、`os.walk/1`，现在还是它们；动的是**规则目录**对那些键的回答。十语言的用例语料：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，84 个两侧读数相同、1 个不同，丢了 0 条发现。动了的样本：python CVE-2024-6345——python CVE-2024-6345 152 -> 153——新增的那些发现是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 none，新开的行 无。"),
     },
+    {
+        "id": "L36",
+        "layer": "catalogue",
+        "where": "Go",
+        "en": (               "the path operations of Go's two path modules are not in the catalogue",
+               "a path the program did not choose, carried through Go's own path module, is a finding that is never reported, and the file looks clean -- the reading says nothing about it either",
+               "the real shape: `filepath.Join(base, name)`, `filepath.Clean(p)`, `filepath.Abs(p)`, `filepath.Dir(p)`, `path.Join(base, name)` -- how a Go program asks its path module for a path.  THE MECHANISM: the catalogue named Python's `os.path.join` and Node's `path.join` -- and Go's own two path modules were not named at all, except for the two entries that ASK the filesystem (`filepath.Glob` and `filepath.Walk`).  The defect is the same one the rest of the family is about: a `..` in the program's path survives the builder, the normaliser, the absolutiser and the directory builder, so the path the program ends up with is still a path the program did not choose.  The front end was never the problem: it named every one of those calls correctly all along -- the key of the builder is `path/filepath.Join/1` and the key of the normaliser is `path/filepath.Clean/1`, and both keys were MEASURED by running the Go front end over a probe that calls them and reading the callee signature back out of the TAC.  No catalogue entry matched those keys, so no rule could claim them, and a program that built a path on a path the user controlled scanned clean.  CLOSED by naming them: the `file-path.sinks` family gains the builder under the all-arguments sentinel -- the builder takes its parts in a VARIADIC parameter, so every user argument of a join is a path part -- and the three that take the path in a single position, in BOTH of Go's path modules, under the names the ENGINE reaches them by: the key names the IMPORT PATH, so `path.Join` and `path/filepath.Join` stay apart.  WHAT IS NOT MODELLED, and is deliberate: the operations that do NOT hand over a path -- `filepath.Base`, which gives a component -- are not named, because a component is not a path; `filepath.Rel` is not named either, because it hands over neither of the two paths it takes: it computes a new one out of them.  And `path.Abs` is not named because the front end cannot produce it at all: the Go front end resolves that call to no callee, so a pattern for it would never fire -- that is measured, not assumed.  AND WHY THE FINDING HAS TO LAND ON THE OPERATION: a second 7-variant Go probe asks the other half of the question -- whether the taint SURVIVES the operation.  It survives for the value that goes straight into the call, the builder and the builder of the other path module: the engine knows a join is built out of its parts.  And it does NOT survive for the absolutiser, the normaliser, the directory builder and the normaliser of the other path module: the value that comes out of them looks clean to the engine, so the call that opens the file downstream sees nothing.  That is why the operation itself has to be the sink, and not only the file operation after it.  MEASURED with the 14-variant Go probe, the old side against the new one: 9 variants changed.  8 of them went from silent to reporting -- the absolutiser, the normaliser, the directory builder, the operation that asks the filesystem what the symlinks point at, the builder, the normaliser of the other path module, the directory builder of the other path module and the builder of the other path module -- each at its own call's line, the rule being dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36).  The remaining 1 changed only in WHAT it says: the builder, with its result handed to the call that opens the file reported before and reports now, but the finding names the call that built the path (Tainted value flows to file-path.sinks (CWE-22,CWE-73) at base via path/filepath.Join/1) instead of the call that opened the file (Tainted value flows to file-path.sinks (CWE-22,CWE-73) at t1 via os.ReadFile/1) -- the same file, the same line, the same rule, and a name for the value that was poisoned.  5 more variants read the same on both sides: the path operation the catalogue already named and the call the catalogue already named report the path rule on both sides -- the catalogue had named those calls for a long time -- and the operation that gives a component, not a path, the builder, with arguments the program chose and the operation that computes a new path out of two are silent on both.  The call keys themselves did NOT move: the front end said `path/filepath.Join/1` before the change and says it now; what moved is the CATALOGUE's answer to that key.  Ten-language case corpus: 400 cells the same, 0 changed.  Real samples: the 85 samples of the recent CVE corpus, 84 read the same on both sides and 1 differ, 0 findings lost.  The samples that moved: go CVE-2024-29902 -- go CVE-2024-29902 57 -> 60 -- and the new findings are dfa-taint-path-traversal (CWE-22, CWE-23, CWE-36).  The weakness matrix says the same: 15 gap rows before the change, 15 after it, closed rows none, newly opened rows none."),
+        "zh": (               "Go 那两个路径模块的路径操作不在规则目录里",
+               "程序没有自己选的那条路径，经由 Go 自己的路径模块携带下去，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说",
+               "真实形状：`filepath.Join(base, name)`、`filepath.Clean(p)`、`filepath.Abs(p)`、`filepath.Dir(p)`、`path.Join(base, name)`——Go 程序向自己的路径模块要一条路径的方式。机制：规则目录叫出了 Python 的 `os.path.join` 与 Node 的 `path.join`——却没有叫出 Go 自己的那两个路径模块，除了那两个**问文件系统**的条目（`filepath.Glob` 与 `filepath.Walk`）。缺陷与这一族的其余部分完全相同：程序路径里的 `..` 在构建器、规范化、绝对化、目录构建器里都活了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条。前端从来都不是问题：它一直把那些调用叫对了——构建器的键是 `path/filepath.Join/1`，规范化的键是 `path/filepath.Clean/1`，而这两个键都是**实测**的：拿一个调用了它们的探针跑一遍 Go 前端，再把 TAC 里的被调用者签名读回来。没有目录条目匹配那些键，于是没有规则能认领它们，于是在用户控制的路径上拼出一条路径的程序扫描下来是干净的。已关闭：把它们写进去——`file-path.sinks` 这一族用「全部实参」那个哨兵收下构建器（构建器的部件在一个**变参**参数里，所以 join 的每一个用户实参都是一个路径部件），也收下那三个以单个位置接收路径的操作，在 Go 的**两个**路径模块里都收，按**引擎能叫出的**每个名字：键里是**导入路径**，所以 `path.Join` 与 `path/filepath.Join` 各自分开。没有建模的，而且是**故意**的：那些**不交出路径**的操作——给出成分的 `filepath.Base`——没有被写进去，因为成分不是路径；`filepath.Rel` 也没有被写进去，因为它不交出它接收的那两条路径中的任何一条：它由它们**算**出一条新的。而 `path.Abs` 没有被写进去是因为前端根本产生不出它：Go 前端把那个调用解析不到任何被调用者，所以为它写的条目永远不会触发——这是实测的，不是假设的。**为什么发现必须落在那个操作上**：第二个 7 变体的 Go 探针问的是另一半问题——污点**是否活着穿过**那个操作。它在 直接进了那个调用的值、构建器、另一个路径模块的构建器 那里活着（引擎知道 join 是由它的部件拼出来的），而在 绝对化、规范化、目录构建器、另一个路径模块的规范化 那里不活着：从它们出来的值在引擎眼里是干净的，于是下游那个打开文件的调用什么也看不到。所以 sink 必须是那个操作本身，而不只是它后面的文件操作。用 14 变体的 Go 探针测量，旧侧对新侧：9 个变体变了。其中 8 个从静默变成报出——绝对化、规范化、目录构建器、那个问文件系统符号链接指向哪里的操作、构建器、另一个路径模块的规范化、另一个路径模块的目录构建器、另一个路径模块的构建器——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 1 个只**说了什么**变了：构建器，它的结果交给了打开文件的那个调用改动前就报出、现在也报出，但发现现在点名的是那个**拼出路径**的调用（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at base via path/filepath.Join/1），而不是那个**打开文件**的调用（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at t1 via os.ReadFile/1）——同一个文件、同一行、同一条规则，而那个被污染的值有了名字。另外 5 个变体两侧读数相同：目录早就叫出名字的那个路径操作、目录早就叫出名字的那个调用两侧都报出那条路径规则——目录早就叫出了那些调用——而给出**成分**而不是路径的那个操作、实参是程序自己选的构建器、由两条路径**算**出一条新路径的那个操作两侧都静默。调用键本身**没有**动：改动之前前端说的是 `path/filepath.Join/1`，现在还是它；动的是**规则目录**对那个键的回答。十语言的用例语料：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，84 个两侧读数相同、1 个不同，丢了 0 条发现。动了的样本：go CVE-2024-29902——go CVE-2024-29902 57 -> 60——新增的那些发现是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 none，新开的行 无。"),
+    },
 ]
 
 
@@ -1834,6 +1845,20 @@ PRIORITIES = [
                     "目录里，于是 Python 成了那个异类：在程序没有自己选的路径上列举目录的程序，没有规则"
                     "能认领它。"),
         "ids": ["L35"],
+    },
+    {
+        "en_title": "#### Closed in the thirty-first round -- Go's path operations",
+        "zh_title": "#### 第三十一轮关掉的 —— Go 的路径操作",
+        "en_note": ("One item. The catalogue named Python's `os.path.join` and Node's `path.join` --"
+                    " and Go's own two path modules were not named at all, except for the two"
+                    " entries that ask the filesystem. A `..` in the program's path survives Go's"
+                    " builder, its normaliser, its absolutiser and its directory builder, so the path"
+                    " the program ends up with is still a path the program did not choose."),
+        "zh_note": ("一条。规则目录叫出了 Python 的 `os.path.join` 与 Node 的 `path.join`——却没有"
+                    "叫出 Go 自己的那两个路径模块，除了那两个问文件系统的条目。程序路径里的 `..` 在 "
+                    "Go 的构建器、规范化、绝对化、目录构建器里都活了下来，于是程序最终拿到的那条"
+                    "路径仍然是程序没有自己选的那条。"),
+        "ids": ["L36"],
     },
 ]
 
@@ -2133,6 +2158,20 @@ FIX = {
         "the TypeScript side car -- `plumb-frontend/ts-sidecar/src/translator.mjs` -- gets a second lifting in `liftPropertyAssignedFunction`, asked of the RECEIVER of the assignment: `publishedFunctionName` recognises the module's export bag -- `exports`, `module.exports`, and `module.exports = ...` -- and returns the name the function is published under.  The lifted function is then built by the same `functionSignature` a module-level declaration uses, with the MODULE as its owner, so it is spelled the way the module spells its own functions.  The ArkTS side car is not touched: the shape it would lift does not exist in that module system.  Measured: the nine-variant JavaScript probe goes SAME 4 / CHANGED 5, and every changed variant is a shape that was silent before",
         "lowering TypeScript 的侧车——`plumb-frontend/ts-sidecar/src/translator.mjs`——在 `liftPropertyAssignedFunction` 里多一个提升，问的是赋值的**接收者**：`publishedFunctionName` 认出模块的导出袋——`exports`、`module.exports` 与 `module.exports = ...`——并给出这个函数被发布时用的名字。被提升的函数随后由模块级声明用的同一个 `functionSignature` 拼出，owner 是**模块**，于是它拼法与模块拼自己的函数一样。ArkTS 侧车没有动：它要提升的那个形状在那套模块系统里不存在。实测：九变体的 JavaScript 探针 SAME 4 / CHANGED 5，而每个变动的变体都是从前静默的形状",
     ),
+    "L36": (
+        "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- names the path"
+        " operations of Go's two path modules, in the Go block of the `file-path.sinks` family: the"
+        " builder is named under the all-arguments sentinel, because the builder takes its parts in"
+        " a variadic parameter and every one of them is a path part, and the normaliser, the"
+        " absolutiser, the directory builder and the symlink reader are named in the single"
+        " position they take the path in -- under both modules, because the key names the import"
+        " path and `path.Join` and `path/filepath.Join` are two different calls",
+        "规则目录——`plumb-dfa/src/main/resources/sink-families.yaml`——在 `file-path.sinks` 这一族的"
+        " Go 块里，叫出了 Go 那两个路径模块的路径操作：构建器用「全部实参」那个哨兵被写下，因为"
+        "构建器的部件在一个变参参数里，而每一个部件都是一个路径部件；规范化、绝对化、目录构建器与"
+        "读符号链接的那一个按它们接收路径的那个位置被写下——两个模块都写，因为键里是导入路径，"
+        "`path.Join` 与 `path/filepath.Join` 是两个不同的调用",
+    ),
     "L35": (
         "the sink catalogue -- `plumb-dfa/src/main/resources/sink-families.yaml` -- names the"
         " directory reads of Python's os module, in the Python block of the `file-path.sinks`"
@@ -2291,6 +2330,7 @@ WHERE_ZH = {
     "L26": "所有语言，但只有最大的文件",
     "L28": "JavaScript、TypeScript、ArkTS",
     "L29": "JavaScript、TypeScript",
+    "L36": "Go",
     "L35": "Python",
     "L34": "TypeScript, JavaScript, ArkTS",
     "L33": "TypeScript, JavaScript, ArkTS",
