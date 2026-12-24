@@ -26,7 +26,7 @@ them.
 | Taint sink patterns | plumb-dfa | **4060** | The 58 sink families of `sink-families.yaml` -- the ones that carry a CWE | taint |
 | Taint source variables | plumb-dfa | **40** | The `source_variables:` blocks of `sink-families.yaml` -- the sources that are not calls | taint |
 | DFA checker (declared in YAML) | plumb-dfa | **44** (42 enabled / 2 disabled) | `checkers.yaml` | dfa |
-| DFA checker (actually registered) | plumb-main | **79** | `ScanRunner.buildDfaCheckers()` | dfa |
+| DFA checker (actually registered) | plumb-main | **103** | `ScanRunner.buildDfaCheckers()` | dfa |
 | Style / naming / design | plumb-style | **602** | JavaParser AST visitor | style |
 | Total registered rules | all | **1158** | The actual registrations of AST + DFA | -- |
 
@@ -37,7 +37,7 @@ them.
 >   are not equal.
 >
 > The 44 DFA checkers declared in `checkers.yaml` are not the whole story
-> either: `ScanRunner` actually registers 79 DFA checkers, and the
+> either: `ScanRunner` actually registers 103 DFA checkers, and the
 > difference (taint, boundary, control flow) is **implemented per layer** and is not
 > switched through the YAML.
 

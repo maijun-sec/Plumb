@@ -317,9 +317,24 @@ def live_checkers():
     runner = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanRunner.java"
     if runner.is_file():
         text = runner.read_text(encoding="utf-8", errors="replace")
-        for line in _code_lines(text):
-            for m in re.finditer(r"add\(new\s+(?:io\.github\.maijunsec\.plumb\.[\w.]+\.)?(\w+)\(\)\)", line):
-                registered.add(m.group(1))
+        # A registration is ONE call, but the formatter may have wrapped it
+        # across lines when the package-qualified name grew too long to fit:
+        #
+        #     checkers.add(
+        #         new io.github.maijunsec.plumb.dfa.checkers.controlflow
+        #             .IteratorConcurrentModificationChecker());
+        #
+        # A scan that reads one line at a time sees `add(` on one line and
+        # `new ...Checker()` on the next, and counts neither -- 24 of the
+        # engine's registrations vanished from the measurement that way, and
+        # the capability gate reported them as LOST.  A name broken at a `.`
+        # is two fragments to a probe that expects one identifier, so that
+        # registration went missing too.  The code lines are joined and the
+        # qualified names are unwrapped, so the measurement sees the calls
+        # the way they were written.
+        code = _unwrap_qualified_names("\n".join(_code_lines(text)))
+        for m in re.finditer(r"add\([ \t\r\n]*new\s+(?:io\.github\.maijunsec\.plumb\.[\w.]+\.)?(\w+)\(\)", code):
+            registered.add(m.group(1))
 
     classes = set()
     for root in (AST_CHECKER_DIR, DFA_CHECKER_DIR):
@@ -353,6 +368,26 @@ def _code_lines(text):
                 in_block = True
             continue
         yield line
+
+
+def _unwrap_qualified_names(code):
+    """Rejoin a qualified name the formatter broke across lines.
+
+    <p>google-java-format breaks a long package-qualified name at a `.`, so
+
+    <pre>
+        new io.github.maijunsec.plumb.dfa.checkers.controlflow
+            .IteratorConcurrentModificationChecker()
+    </pre>
+
+    <p>is ONE name written on two lines.  A probe that reads the text as it
+    stands sees two fragments and matches neither, and a checker that is still
+    registered stops being counted.  The break is at the `.`, so joining the
+    two halves restores the name as it was written.
+    """
+    code = re.sub(r"[ \t]*\n[ \t]*\.", ".", code)
+    code = re.sub(r"\.[ \t]*\n[ \t]*", ".", code)
+    return code
 
 
 def input_source_patterns():

@@ -268,7 +268,12 @@ def wired_checker_classes():
     out = set()
     for path in REPO.glob("plumb-*/src/main/java/**/*.java"):
         text = path.read_text(encoding="utf-8", errors="replace")
-        code = "\n".join(cb._code_lines(text))
+        # The qualified names are unwrapped because the formatter breaks a
+        # long one at a `.`, and a name split across two lines is two
+        # fragments to this probe -- the checker it names stops being
+        # counted, and the document that quotes the count is then blamed for
+        # a number the source never lost.
+        code = cb._unwrap_qualified_names("\n".join(cb._code_lines(text)))
         for m in re.finditer(r"new\s+(io\.github\.maijunsec\.plumb\.dfa\.checkers\.[A-Za-z0-9_.]+)\s*\(", code):
             out.add(m.group(1))
     return out
