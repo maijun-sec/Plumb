@@ -4006,6 +4006,7 @@
       "^System\\.Xml\\.Linq\\.XDocument\\.(Load|Save)(/\\d+)?",
       "^System\\.Xml\\.XPath\\.XPathDocument\\.\\<init\\>(/\\d+)?",
       "^\\\\(PharData|Phar)\\.\\<init\\>(/\\d+)?",
+      "^\\\\(dirname|realpath)\\b(/\\d+)?",
       "^\\\\(file_get_contents|file_put_contents|fopen|unlink|rename|copy|rmdir|mkdir|chmod|chown|dir)\\b(/\\d+)?",
       "^\\\\(fwrite|fputs)\\b(/\\d+)?",
       "^\\\\(readfile|fpassthru)\\b(/\\d+)?",

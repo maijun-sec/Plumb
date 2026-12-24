@@ -266,17 +266,17 @@
 | Kotlin | CVE-2026-129482 | 1 | 47 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Kotlin | CVE-2026-68762 | 1 | 7 | dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return, dfa-taint-unused-private-field |
 | PHP | CVE-2024-22640 | 1 | 45 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-32877 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2024-32877 | 1 | 29 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2024-45411 | 1 | 149 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-4990 | 1 | 64 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-null-deref-from-return |
-| PHP | CVE-2024-50345 | 1 | 141 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
-| PHP | CVE-2024-51058 | 1 | 0 | - (扫描超时) |
+| PHP | CVE-2024-50345 | 1 | 143 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2024-51058 | 1 | 8536 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2024-51754 | 2 | 22 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-unchecked-array-index |
-| PHP | CVE-2024-56519 | 1 | 0 | - (扫描超时) |
+| PHP | CVE-2024-56519 | 1 | 8599 | dfa-boundary-array-out-of-bounds, dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow |
 | PHP | CVE-2025-24374 | 1 | 0 | - |
 | PHP | CVE-2025-24530 | 1 | 13 | dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index |
 | PHP | CVE-2025-27515 | 1 | 58 | dfa-boundary-array-out-of-bounds, dfa-taint-assignment-in-conditional, dfa-taint-format-string |
-| PHP | CVE-2025-64500 | 1 | 143 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
+| PHP | CVE-2025-64500 | 1 | 145 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | PHP | CVE-2026-108082 | 1 | 28 | dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-taint-assignment-in-conditional |
 | Python | CVE-2024-34064 | 1 | 101 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
 | Python | CVE-2024-34069 | 2 | 63 | dfa-boundary-divide-by-zero, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow |
@@ -313,13 +313,13 @@
 
 缺口行说的是这一类不在引擎报出来的类别里，它没说被收集的那个文件**用到了**这个弱点：被收集的样本如果是消毒库本身，它因为消毒得不够而被判成路径穿越只能是误报，所以这种文件上的缺口不可行动。
 
-85 个样本里，39 个写明了弱点类别。这其中 24 个报出来了，15 个引擎声称有这一类却没有报出来。另有 29 个不在范围——没有任何家族或检查器写出它们的类别。15 个没有写明类别，还有 2 个根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，不是文件干净。
+85 个样本里，40 个写明了弱点类别。这其中 25 个报出来了，15 个引擎声称有这一类却没有报出来。另有 30 个不在范围——没有任何家族或检查器写出它们的类别。15 个没有写明类别，还有 0 个根本没读出来：扫描进程带着管道里的发现一起被杀掉了，那是没有读数，不是文件干净。
 
 ### 按弱点类别
 
 | 弱点类别 | 报出 | 缺口 | 不在范围 | 未写明 | 未读出 |
 |---|---|---|---|---|---|
-| CWE-79 | 0 | 4 | 0 | 0 | 1 |
+| CWE-79 | 1 | 4 | 0 | 0 | 0 |
 | CWE-1333 | 1 | 2 | 0 | 0 | 0 |
 | CWE-22 | 9 | 2 | 0 | 0 | 0 |
 | CWE-326 | 0 | 1 | 0 | 0 | 0 |
@@ -348,7 +348,7 @@
 | CWE-444 | 0 | 0 | 1 | 0 | 0 |
 | CWE-470 | 1 | 0 | 0 | 0 | 0 |
 | CWE-476 | 1 | 0 | 0 | 0 | 0 |
-| CWE-552 | 0 | 0 | 0 | 0 | 1 |
+| CWE-552 | 0 | 0 | 1 | 0 | 0 |
 | CWE-59 | 1 | 0 | 1 | 0 | 0 |
 | CWE-639 | 2 | 0 | 0 | 0 | 0 |
 | CWE-647 | 0 | 0 | 1 | 0 | 0 |
@@ -419,10 +419,10 @@
   - 引擎读了那个文件，报出了 45 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
 - **PHP** CVE-2024-32877 -- CWE-79
   - Reflected Cross-site Scripting in yiisoft/yii2 Debug mode
-  - 引擎读了那个文件，报出了 28 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
+  - 引擎读了那个文件，报出了 29 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
 - **PHP** CVE-2024-50345 -- CWE-601
   - Symfony vulnerable to open redirect via browser-sanitized URLs
-  - 引擎读了那个文件，报出了 141 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
+  - 引擎读了那个文件，报出了 143 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-boundary-integer-overflow, dfa-boundary-integer-underflow
 - **PHP** CVE-2025-24530 -- CWE-79
   - phpMyAdmin XSS when checking tables
   - 引擎读了那个文件，报出了 13 条别的类别的发现：dfa-boundary-array-out-of-bounds, dfa-taint-unchecked-array-index
@@ -503,6 +503,7 @@
 | **L35** | 规则目录 | Python | Python 的 os 模块那些**目录读取**不在规则目录里 | 程序没有自己选的那条路径，交给一个**读取它底下的目录**的调用，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说 | 真实形状：`os.listdir(base + "/" + name)`、`os.scandir(p)`、`os.walk(root)`——Python 程序向文件系统打听一个目录的方式。机制：规则目录叫出了 Python 那些删文件、拷文件的调用、它的路径构建器、它打开文件的调用——却没有叫出目录读取。Go 的 `os.ReadDir` 在目录里，Node 的 `fs.readdir` 也在目录里，于是 Python 成了那个异类：同一个缺陷——程序没有自己选的那条路径——没有规则能认领它。前端从来都不是问题：它一直把那些调用叫对了，于是调用键说的是 `os.listdir/1`、`os.scandir/1`、`os.walk/1`。目录里没有条目匹配那些键，于是没有规则能认领它们，于是在程序没有自己选的路径上列举目录的程序扫描下来是干净的。已关闭：把它们写进去——`file-path.sinks` 这一族为那三个调用**多了一条**条目，因为它们是同一种形状：路径是它们每一个的**第一个**参数——所以这条条目按模块与调用叫出它们，并认领路径所在的那个位置。用 9 变体的 Python 探针测量，旧侧对新侧：5 个变体从静默变成报出——目录读取；目录读取，路径取自命令行；同一个调用，以它自己的名字导入；交回条目的那次目录读取；遍历，往路径底下那棵树——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 4 个变体两侧读数相同：目录早就叫出名字的那个调用、目录早就叫出名字的那个构建器两侧都报出那条路径规则——目录早就叫出了那些调用——而实参是程序自己选的那次目录读取、实参是程序自己选的那次遍历两侧都报出的是**另一条**规则而不是这一条。调用键本身**没有**动：改动之前前端说的是 `os.listdir/1`、`os.scandir/1`、`os.walk/1`，现在还是它们；动的是**规则目录**对那些键的回答。十语言的用例语料：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，84 个两侧读数相同、1 个不同，丢了 0 条发现。动了的样本：python CVE-2024-6345——python CVE-2024-6345 152 -> 153——新增的那些发现是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 none，新开的行 无。 |
 | **L36** | 规则目录 | Go | Go 那两个路径模块的路径操作不在规则目录里 | 程序没有自己选的那条路径，经由 Go 自己的路径模块携带下去，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说 | 真实形状：`filepath.Join(base, name)`、`filepath.Clean(p)`、`filepath.Abs(p)`、`filepath.Dir(p)`、`path.Join(base, name)`——Go 程序向自己的路径模块要一条路径的方式。机制：规则目录叫出了 Python 的 `os.path.join` 与 Node 的 `path.join`——却没有叫出 Go 自己的那两个路径模块，除了那两个**问文件系统**的条目（`filepath.Glob` 与 `filepath.Walk`）。缺陷与这一族的其余部分完全相同：程序路径里的 `..` 在构建器、规范化、绝对化、目录构建器里都活了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条。前端从来都不是问题：它一直把那些调用叫对了——构建器的键是 `path/filepath.Join/1`，规范化的键是 `path/filepath.Clean/1`，而这两个键都是**实测**的：拿一个调用了它们的探针跑一遍 Go 前端，再把 TAC 里的被调用者签名读回来。没有目录条目匹配那些键，于是没有规则能认领它们，于是在用户控制的路径上拼出一条路径的程序扫描下来是干净的。已关闭：把它们写进去——`file-path.sinks` 这一族用「全部实参」那个哨兵收下构建器（构建器的部件在一个**变参**参数里，所以 join 的每一个用户实参都是一个路径部件），也收下那三个以单个位置接收路径的操作，在 Go 的**两个**路径模块里都收，按**引擎能叫出的**每个名字：键里是**导入路径**，所以 `path.Join` 与 `path/filepath.Join` 各自分开。没有建模的，而且是**故意**的：那些**不交出路径**的操作——给出成分的 `filepath.Base`——没有被写进去，因为成分不是路径；`filepath.Rel` 也没有被写进去，因为它不交出它接收的那两条路径中的任何一条：它由它们**算**出一条新的。而 `path.Abs` 没有被写进去是因为前端根本产生不出它：Go 前端把那个调用解析不到任何被调用者，所以为它写的条目永远不会触发——这是实测的，不是假设的。**为什么发现必须落在那个操作上**：第二个 7 变体的 Go 探针问的是另一半问题——污点**是否活着穿过**那个操作。它在 直接进了那个调用的值、构建器、另一个路径模块的构建器 那里活着（引擎知道 join 是由它的部件拼出来的），而在 绝对化、规范化、目录构建器、另一个路径模块的规范化 那里不活着：从它们出来的值在引擎眼里是干净的，于是下游那个打开文件的调用什么也看不到。所以 sink 必须是那个操作本身，而不只是它后面的文件操作。用 14 变体的 Go 探针测量，旧侧对新侧：9 个变体变了。其中 8 个从静默变成报出——绝对化、规范化、目录构建器、那个问文件系统符号链接指向哪里的操作、构建器、另一个路径模块的规范化、另一个路径模块的目录构建器、另一个路径模块的构建器——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 1 个只**说了什么**变了：构建器，它的结果交给了打开文件的那个调用改动前就报出、现在也报出，但发现现在点名的是那个**拼出路径**的调用（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at base via path/filepath.Join/1），而不是那个**打开文件**的调用（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at t1 via os.ReadFile/1）——同一个文件、同一行、同一条规则，而那个被污染的值有了名字。另外 5 个变体两侧读数相同：目录早就叫出名字的那个路径操作、目录早就叫出名字的那个调用两侧都报出那条路径规则——目录早就叫出了那些调用——而给出**成分**而不是路径的那个操作、实参是程序自己选的构建器、由两条路径**算**出一条新路径的那个操作两侧都静默。调用键本身**没有**动：改动之前前端说的是 `path/filepath.Join/1`，现在还是它；动的是**规则目录**对那个键的回答。十语言的用例语料：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，84 个两侧读数相同、1 个不同，丢了 0 条发现。动了的样本：go CVE-2024-29902——go CVE-2024-29902 57 -> 60——新增的那些发现是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 none，新开的行 无。 |
 | **L37** | 规则目录 | Python | Python 路径模块的其余操作不在规则目录里 | 程序没有自己选的那条路径，经由路径模块的其余操作携带下去，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说 | 真实形状：`os.path.dirname(p)`、`os.path.normpath(p)`、`os.path.abspath(p)`、`os.path.realpath(p)`——路径模块其余那些**接收路径、又给出路径**的操作。机制：规则目录叫出了路径模块的**构建器**——`os.path.join`——却没有叫出该模块其余那些把路径携带进路径的操作：**规范化**，把路径收拾干净，却不改变程序**选的是哪一条**；**绝对化**，把路径变成绝对路径；**目录构建器**，保留最后那个分隔符之前的一切；以及**符号链接解析器**，问文件系统那些链接指向哪里。程序路径里的 `..` 在这四个操作里都活了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条——而目录里没有条目匹配那些键，于是没有规则能认领它们。Node 的 `path.normalize` 与 `path.dirname` 在这一族里，Go 自己的路径操作也在，所以 Python 的路径模块是那个异类。前端从来都不是问题：这些键都是**实测**的——拿一个调用了它们的探针跑一遍 Python 前端，再把 TAC 里的被调用者签名读回来：目录构建器的键是 `os.path.dirname/1`，规范化是 `os.path.normpath/1`，绝对化是 `os.path.abspath/1`，符号链接解析器是 `os.path.realpath/1`，而平台那两个拼写是 `posixpath.dirname/1` 与 `ntpath.dirname/1`。已关闭：把它们写进去——`file-path.sinks` 这一族为这四个操作加**一条**条目，按**引擎能叫出的**每个名字：`os.path`、`posixpath` 与 `ntpath`，因为 `os.path` 在 POSIX 上**就是** `posixpath`，在 Windows 上**就是** `ntpath`——而路径是它们每一个的第一个参数，所以条目认领的正是那一个位置。没有建模的，而且是**故意**的：那些**不交出程序那条路径**的操作没有被写进去——`os.path.basename` 给出成分，而成分不是路径；`os.path.splitext` 给出的是一对；`os.path.relpath` 不交出它接收的那两条路径中的任何一条：它由它们**算**出一条新的；`os.path.expanduser` 与 `os.path.expandvars` 是**替换**掉路径的一部分——主目录、环境变量——于是出来的那条路径不是程序自己那条路径。用 13 变体的 Python 探针测量，旧侧对新侧：7 个变体变了。其中 7 个从静默变成报出——同一个构建器，用另一个平台模块的名字、绝对化、目录构建器、同一个构建器，用自己的名字 import、规范化、那个问文件系统符号链接指向哪里的操作、同一个构建器，用平台模块自己的名字——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 6 个变体两侧读数相同：目录早就叫出名字的那个调用、目录早就叫出名字的那个构建器两侧都报出那条路径规则——目录早就叫出了那些调用——而给出**成分**而不是路径的那个操作、实参是程序自己选的目录构建器、把主目录替换进路径里的那个操作、由两条路径**算**出一条新路径的那个操作两侧都静默。第二个 6 变体的 Python 探针问的是另一半问题——污点**是否活着穿过**那个操作，于是下游那个打开文件的调用仍然看得见它。污点活着穿过了每一个操作：直接进了那个调用的值、构建器、绝对化、目录构建器、规范化、那个问文件系统符号链接指向哪里的操作。变的是发现**说了什么**：那 4 个归属变了的形状——绝对化、目录构建器、规范化、那个问文件系统符号链接指向哪里的操作——发现原先落在打开文件的那个调用上，而且是经由一个名字什么也说不出的临时量走过去的（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at t_t1 via builtins.open/1）；现在它落在**派生**那条路径的那个操作上，并且点名了那个被污染的值（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via os.path.abspath/1; Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via os.path.dirname/1; Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via os.path.normpath/1; Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via os.path.realpath/1）。十语言的用例语料没有动：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，81 个两侧读数相同、4 个不同，丢了 0 条发现。动了的样本：python CVE-2024-47081; python CVE-2024-49766; python CVE-2024-6345; python CVE-2025-8869——python CVE-2024-47081 110 -> 111; python CVE-2024-49766 13 -> 14; python CVE-2024-6345 153 -> 155; python CVE-2025-8869 55 -> 60——新增的那些发现是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 none，新开的行 无。 |
+| **L38** | 规则目录 | PHP | 那些由路径**派生**路径的路径函数不在规则目录里 | 程序没有自己选的那条路径，经由程序调用的一个路径函数携带下去，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说 | 真实形状：`dirname($p)`、`realpath($p)`——那些接收路径、又给出路径的路径函数。机制：规则目录叫出了那些**把路径交给文件系统**的调用——`file_get_contents`、`unlink` 以及其余——却没有叫出那些**由路径派生路径**的：**目录构建器**，保留最后那个分隔符之前的一切；以及**符号链接解析器**，问文件系统那些链接指向哪里。程序路径里的 `..` 在这两个函数里都活了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条——而目录里没有条目匹配那些键，于是没有规则能认领它们。Node 的 `path.dirname`、Python 的 `os.path.dirname` 与 Go 的 `filepath.Dir` 都在这一族里，所以 PHP 是那个异类。前端从来都不是问题：这些键都是**实测**的——拿一个调用了它们的探针跑一遍 PHP 前端，再把 TAC 里的被调用者签名读回来：目录构建器的键是 `\dirname/1`，符号链接解析器是 `\realpath/1`。那个开头的反斜杠是 PHP 对全局命名空间自己的拼法，目录里早就有的那些条目也带着它。同一个键也回答命名空间里的调用与按自己名字 import 的调用：PHP 会回落到全局函数，而前端知道这件事——两者都是 `\dirname/1`。而命名空间里**自己声明**了同名函数那是另一个函数，前端也这么说：那个是 `App\dirname/1`，这条目不认领它。已关闭：把它们写进去——`file-path.sinks` 这一族为这两个函数加**一条**条目，按引擎能叫出的那个全局拼写，而路径是它们每一个的第一个参数，所以条目认领的正是那一个位置。没有建模的，而且是**故意**的：`basename` 给出成分，而成分不是路径；`pathinfo` 给出**数组**；`file_exists` 给出**布尔值**——它问那条路径，却什么路径也不交回来。用 9 变体的 PHP 探针测量，旧侧对新侧：4 个变体变了，而且**全部**是从静默变成报出——目录构建器、同一个构建器，用自己的名字 import、同一个构建器，在命名空间里、那个问文件系统符号链接指向哪里的操作——每个都在自己调用的那一行上，规则是 dfa-taint-path-traversal（CWE-22, CWE-23, CWE-36）。另外 5 个变体两侧读数相同：目录早就叫出名字的那个调用、目录早就叫出名字的另一个调用两侧都报出那条路径规则——目录早就叫出了那些调用——而给出**成分**而不是路径的那个操作、实参是程序自己选的目录构建器、给出**数组**的那个操作两侧都静默。第二个 3 变体的 PHP 探针问的是另一半问题——污点**是否活着穿过**那个操作，于是下游那个打开文件的调用仍然看得见它。污点活着穿过了每一个操作：直接进了那个调用的值、目录构建器、那个问文件系统符号链接指向哪里的操作。变的是发现**说了什么**：那 2 个归属变了的形状——目录构建器、那个问文件系统符号链接指向哪里的操作——发现原先落在打开文件的那个调用上，而且是经由一个名字什么也说不出的临时量走过去的（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at t_t1 via \file_get_contents/1）；现在它落在**派生**那条路径的那个操作上，并且点名了那个被污染的值（Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via \dirname/1; Tainted value flows to file-path.sinks (CWE-22,CWE-73) at p via \realpath/1）。十语言的用例语料没有动：400 个格子相同、0 个变了。真实样本：最近 CVE 语料的 85 个样本，80 个两侧读数相同、5 个不同，而且动过的全是 PHP 样本。改动新增的发现都在这一族的那条规则里：dfa-taint-path-traversal 有 9 条，丢了 0 条——每一条都点名了携带路径的那个操作，以及被污染的那个值。动过的样本在其他规则上也有差别——dfa-taint-assignment-in-conditional 97、dfa-taint-integer-underflow 19 条新增、dfa-taint-integer-underflow 25、dfa-taint-regex-injection 4 条消失——但那部分是引擎自己的抖动，不是这次改动：同一份语料、同一份目录，读两遍就有 2 个样本不一样（CVE-2024-51058 8334 -> 8556; CVE-2024-56519 8530 -> 8516），差别落在这些规则上（dfa-taint-integer-overflow +2/-0; dfa-taint-integer-underflow +16/-46; dfa-taint-null-deref-from-return +195/-0; dfa-taint-regex-injection +4/-0; dfa-taint-resource-exhaustion +37/-0）。弱点矩阵也是这么说：改动前 15 行缺口，改动后 15 行，关掉的行 无，新开的行 无。 |
 
 ### 关闭的顺序
 
@@ -715,6 +716,14 @@
 - **L37** -- Python 路径模块的其余操作不在规则目录里
   - 程序没有自己选的那条路径，经由路径模块的其余操作携带下去，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说
   - 是什么关掉了它： 规则目录——`plumb-dfa/src/main/resources/sink-families.yaml`——在 `file-path.sinks` 这一族的 Python 块里，叫出了路径模块其余那些携带路径的操作：规范化、绝对化、目录构建器与符号链接解析器，按引擎能叫出的每个名字——`os.path`、`posixpath` 与 `ntpath`，因为 `os.path` 在 POSIX 上就是 `posixpath`、在 Windows 上就是 `ntpath`——而路径是它们每一个的第一个参数，所以条目认领的正是那一个位置
+
+#### 第三十三轮关掉的 —— PHP 的路径函数
+
+一条。规则目录叫出了那些把路径交给文件系统的调用——却没有叫出那些由路径派生路径的：目录构建器与符号链接解析器。程序路径里的 `..` 在这两个函数里都活了下来，于是程序最终拿到的那条路径仍然是程序没有自己选的那条。
+
+- **L38** -- 那些由路径**派生**路径的路径函数不在规则目录里
+  - 程序没有自己选的那条路径，经由程序调用的一个路径函数携带下去，是一条永远不报的发现，而那个文件看起来是干净的——读数对此什么也没说
+  - 是什么关掉了它： 规则目录——`plumb-dfa/src/main/resources/sink-families.yaml`——在 `file-path.sinks` 这一族的 PHP 块里，叫出了那些由路径派生路径的路径函数：目录构建器与符号链接解析器，按引擎能叫出的那个全局拼写——那个开头的反斜杠是 PHP 对全局命名空间自己的拼法——而路径是它们每一个的第一个参数，所以条目认领的正是那一个位置
 
 ### 这份清单不声称什么
 

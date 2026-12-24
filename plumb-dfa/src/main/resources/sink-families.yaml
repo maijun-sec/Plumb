@@ -3457,6 +3457,30 @@ families:
           arg_index: 0
         - pattern: '^\\ZipArchive::open\b(/\d+)?'
           arg_index: 0
+        # The operations that DERIVE a path from a path.  PHP's own path
+        # functions were not named: the DIRECTORY builder, which keeps
+        # everything up to the last separator, and the SYMLINK resolver, which
+        # asks the filesystem what the links point at.  A `..` in the program's
+        # path survives both, so the path the program ends up with is still a
+        # path the program did not choose.
+        #
+        # Node's `path.dirname`, Python's `os.path.dirname` and Go's
+        # `filepath.Dir` are in this family, so PHP was the odd one out.
+        #
+        # The front end was never the problem: the keys are MEASURED, by
+        # running the PHP front end over a probe that calls them -- the
+        # directory builder is `\dirname/1` and the symlink resolver is
+        # `\realpath/1`.  The leading backslash is PHP's own spelling of the
+        # global namespace, and the entries above carry it too.
+        #
+        # What is NOT named is deliberate: `basename` gives a component, and a
+        # component is not a path; `pathinfo` gives an ARRAY; and
+        # `file_exists` gives a BOOLEAN -- it asks about the path and hands
+        # back no path at all.
+        #
+        # The PATH is the first argument of every one of them.
+        - pattern: '^\\(dirname|realpath)\b(/\d+)?'
+          arg_index: 0
 
   file-permission.sinks:
     cwe: CWE-732,CWE-264
