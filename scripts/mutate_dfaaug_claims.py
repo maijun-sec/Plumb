@@ -115,8 +115,10 @@ MUTANTS = [
     ("unconditional-registration",
      SCAN_RUNNER,
      "    if (config.runSingletonRace)\n"
-     "      checkers.add(new io.github.maijunsec.plumb.dfa.checkers.controlflow.SingletonRaceDfaChecker());",
-     "    checkers.add(new io.github.maijunsec.plumb.dfa.checkers.controlflow.SingletonRaceDfaChecker());"),
+     "      checkers.add(\n"
+     "          new io.github.maijunsec.plumb.dfa.checkers.controlflow.SingletonRaceDfaChecker());",
+     "    checkers.add(\n"
+     "          new io.github.maijunsec.plumb.dfa.checkers.controlflow.SingletonRaceDfaChecker());"),
     ("switch-defaults-to-true",
      SCAN_CONFIG,
      "public boolean runSingletonRace = false;",

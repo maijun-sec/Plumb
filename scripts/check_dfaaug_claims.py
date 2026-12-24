@@ -545,8 +545,14 @@ def check_document(doc, path):
         # run, and a checker added under a switch that defaults to true
         # is registered in every run too. Both contradict the document.
         for cls in NOT_REGISTERED:
+            # The whitespace between `(` and `new` is not part of the
+            # registration -- it is where the formatter put the line break
+            # when the package-qualified name grew too long for one line.
+            # A probe that insists on a single space sees no registration at
+            # all, and then it cannot tell a guarded registration from an
+            # absent one.
             sites = list(re.finditer(
-                r"checkers\.add\(new [^)]*%s" % re.escape(cls), code))
+                r"checkers\.add\(\s*new [^)]*%s" % re.escape(cls), code))
             registrations[cls] = len(sites)
             for site in sites:
                 switch = guarding_switch(code, site.start())
