@@ -3384,6 +3384,41 @@ families:
         # builder has wherever it is called from.
         - pattern: '^(?:posixpath|ntpath)\.join\b(/\d+)?'
           arg_index: [0, 1, 2, -3]
+        # The operations of the path module that DERIVE a path from a path.
+        # The catalogue named the builder -- `os.path.join` -- and not the
+        # others: the normaliser, which cleans a path up without changing
+        # WHICH path the program chose; the absolutiser, which makes it
+        # absolute; the directory builder, which keeps everything up to the
+        # last separator; and the symlink resolver, which asks the filesystem
+        # what the links point at.  A `..` in the program's path survives all
+        # four, so the path the program ends up with is still a path the
+        # program did not choose.
+        #
+        # Node's `path.normalize` and `path.dirname` are in this family, and
+        # so are Go's own path operations, so Python's path module was the
+        # odd one out.
+        #
+        # The front end was never the problem: the keys are MEASURED, by
+        # running the Python front end over a probe that calls them -- the
+        # directory builder is `os.path.dirname/1`, the normaliser is
+        # `os.path.normpath/1`, the absolutiser is `os.path.abspath/1`, the
+        # symlink resolver is `os.path.realpath/1`, and the platform
+        # spellings are `posixpath.dirname/1` and `ntpath.dirname/1`.
+        #
+        # What is NOT named is deliberate.  The operations that do not hand
+        # over the program's path are left out: `os.path.basename` gives a
+        # component, and a component is not a path; `os.path.splitext` gives
+        # a PAIR; `os.path.relpath` hands over neither of the two paths it
+        # takes -- it computes a new one out of them; and `os.path.expanduser`
+        # and `os.path.expandvars` SUBSTITUTE a part of the path -- the home
+        # directory, an environment variable -- so the path that comes out is
+        # not the program's path.
+        #
+        # The PATH is the first argument of every one of them, so one entry
+        # names them all -- and the platform spellings are named under it,
+        # because `os.path` IS `posixpath` on POSIX and `ntpath` on Windows.
+        - pattern: '^(?:os\.path|posixpath|ntpath)\.(dirname|normpath|abspath|realpath)\b(/\d+)?'
+          arg_index: 0
         # Opening a file the program did not choose. The path is the first
         # argument of every one of them; the arity in the key counts the
         # positional arguments only, so all of them match.
