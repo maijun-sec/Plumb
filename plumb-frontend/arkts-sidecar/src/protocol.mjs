@@ -1,7 +1,7 @@
 // The wire model of the TAC instruction stream, as the ArkTS sidecar speaks it.
 //
 // This is a WIRE MODEL, not the IR itself. The IR lives in Java
-// (org.plumb.tac.ir), and the two cannot be the same classes because they sit
+// (io.github.maijunsec.plumb.tac.ir), and the two cannot be the same classes because they sit
 // on opposite sides of a process boundary. The Java side maps every field here
 // onto the IR's own type.
 //

@@ -15,8 +15,8 @@ them.
 > is MEASURED from the source:
 > `plumb-dfa/src/main/resources/sink-families.yaml`,
 > `plumb-dfa/src/main/resources/checkers.yaml`,
-> `plumb-style/src/main/java/org/plumb/style/**`,
-> `plumb-main/src/main/java/org/plumb/main/ScanRunner.java`.
+> `plumb-style/src/main/java/io/github/maijunsec/plumb/style/**`,
+> `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java`.
 
 ## 1. Counts at a glance
 
@@ -26,7 +26,7 @@ them.
 | Taint sink patterns | plumb-dfa | **4060** | The 58 sink families of `sink-families.yaml` -- the ones that carry a CWE | taint |
 | Taint source variables | plumb-dfa | **40** | The `source_variables:` blocks of `sink-families.yaml` -- the sources that are not calls | taint |
 | DFA checker (declared in YAML) | plumb-dfa | **44** (42 enabled / 2 disabled) | `checkers.yaml` | dfa |
-| DFA checker (actually registered) | plumb-main | **103** | `ScanRunner.buildDfaCheckers()` | dfa |
+| DFA checker (actually registered) | plumb-main | **79** | `ScanRunner.buildDfaCheckers()` | dfa |
 | Style / naming / design | plumb-style | **602** | JavaParser AST visitor | style |
 | Total registered rules | all | **1158** | The actual registrations of AST + DFA | -- |
 
@@ -37,13 +37,13 @@ them.
 >   are not equal.
 >
 > The 44 DFA checkers declared in `checkers.yaml` are not the whole story
-> either: `ScanRunner` actually registers 103 DFA checkers, and the
+> either: `ScanRunner` actually registers 79 DFA checkers, and the
 > difference (taint, boundary, control flow) is **implemented per layer** and is not
 > switched through the YAML.
 
 ### 1.1 Distribution of the style rules over the sub-directories (measured)
 
-Counted over the classes under `plumb-style/src/main/java/org/plumb/style/**` that
+Counted over the classes under `plumb-style/src/main/java/io/github/maijunsec/plumb/style/**` that
 declare `implements AstChecker` / `extends AstChecker`:
 
 | Sub-directory | Count | Topic |
@@ -97,7 +97,7 @@ analysis (taint / boundary / points-to / control flow) are in
 
 | Dimension | Style | DFA checker | Taint rule |
 | --- | --- | --- | --- |
-| Where it is written | `plumb-style/<cat>/*Check.java` | `plumb-dfa/checkers/<family>/*Checker.java` | `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintRuleRegistry.java` |
+| Where it is written | `plumb-style/<cat>/*Check.java` | `plumb-dfa/checkers/<family>/*Checker.java` | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintRuleRegistry.java` |
 | How it is registered | classpath scan + `CheckerCategories` | `ScanRunner.buildDfaCheckers()` | an `m.put(...)` in `TaintRuleRegistry` |
 | Naming style | `ast-<category>-<bare>` | `dfa-taint-<bare>` | `dfa-taint-<bare>` |
 | On or off by default | mostly on | controlled by the `enabled` flag of `checkers.yaml` | all on (cannot be turned off individually) |
@@ -216,9 +216,9 @@ through `RuleDef.enabled()`, which is decided when `CheckerCategories` registers
 
 **Do not use the `RuleRegistry.java` of `plumb-rules` to infer the total number of
 rules**: it has 90 `register(...)` calls, and a great many of
-the `org.plumb.dfa.checker.*` / `org.plumb.dfa.taint.*` class names in it do not
+the `io.github.maijunsec.plumb.dfa.checker.*` / `io.github.maijunsec.plumb.dfa.taint.*` class names in it do not
 exist under `plumb-dfa` (for example the ones pointing at
-`org.plumb.dfa.taint.TaintAnalysis`); that registry is stale.
+`io.github.maijunsec.plumb.dfa.taint.TaintAnalysis`); that registry is stale.
 
 ## 7. Related documents
 

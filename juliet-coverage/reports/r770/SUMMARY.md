@@ -18,7 +18,7 @@ This was queued for a future round. R770 picks it up as an investigation-only ro
 
 ## 2. TAC IR survey
 
-`TacInstruction.Kind` enum in `plumb-tac/src/main/java/org/plumb/tac/ir/TacInstruction.java`:
+`TacInstruction.Kind` enum in `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacInstruction.java`:
 - `MOVE`, `LOAD`, `STORE`, `BINOP`, `UNARYOP`, `CALL`, `INVOKE`, `RETURN`, `THROW`, `NOP`, **`BRANCH`**, **`JUMP`**, **`LABEL`**
 
 **There is no DOWHILE / FOR / WHILE specific Kind.** All loops in the TAC IR are encoded as `BRANCH` + `JUMP` back-edge patterns. R759-E's `InfiniteLoopChecker` already handles `while (true) {`, `for (;;) {`, and `do {` (with `DO_WHILE_TRUE_TAIL` filter for `} while (true);`). The framework is **already loop-aware via the BRANCH/JUMP encoding**.

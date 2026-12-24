@@ -5,7 +5,7 @@
   "severity": "HIGH",
   "type": "BUG",
   "cwe": ["CWE-248"],
-  "checkerClass": "org.plumb.style.UncaughtExceptionCheck",
+  "checkerClass": "io.github.maijunsec.plumb.style.UncaughtExceptionCheck",
   "enabled": true,
   "aliases": [],
   "parameters": []

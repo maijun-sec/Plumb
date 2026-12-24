@@ -67,7 +67,7 @@ import { API } from "typescript/unstable/sync";
 ```
 
 The process handling and the framing are shared with the other sidecars: see
-[`SidecarProcess`](../../plumb-frontend/src/main/java/org/plumb/tac/frontend/sidecar/SidecarProcess.java).
+[`SidecarProcess`](../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/sidecar/SidecarProcess.java).
 What is specific to this one is that the command has two elements rather than one, which is why
 `SidecarProcess.launch` grew a `List<String>` overload.
 
@@ -418,8 +418,8 @@ one-sided break looks like. A test that has never been seen to fail is not evide
 | --- | --- |
 | The sidecar's protocol | [`plumb-frontend/ts-sidecar/PROTOCOL.md`](../../plumb-frontend/ts-sidecar/PROTOCOL.md) |
 | The translator | [`plumb-frontend/ts-sidecar/src/translator.mjs`](../../plumb-frontend/ts-sidecar/src/translator.mjs) |
-| The Java frontend | [`plumb-frontend/src/main/java/org/plumb/tac/frontend/ts/TsTacFrontend.java`](../../plumb-frontend/src/main/java/org/plumb/tac/frontend/ts/TsTacFrontend.java) |
-| The project's discovery | [`plumb-frontend/src/main/java/org/plumb/tac/frontend/ts/TsProjectDiscovery.java`](../../plumb-frontend/src/main/java/org/plumb/tac/frontend/ts/TsProjectDiscovery.java) |
-| The keyed namespace | [`plumb-tac/src/main/java/org/plumb/tac/ir/TacAccessPath.java`](../../plumb-tac/src/main/java/org/plumb/tac/ir/TacAccessPath.java) and [DATA-FLOW.md](DATA-FLOW.md) |
-| The language gate | [`plumb-tac/src/main/java/org/plumb/tac/ir/SourceLanguage.java`](../../plumb-tac/src/main/java/org/plumb/tac/ir/SourceLanguage.java) |
+| The Java frontend | [`plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/ts/TsTacFrontend.java`](../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/ts/TsTacFrontend.java) |
+| The project's discovery | [`plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/ts/TsProjectDiscovery.java`](../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/ts/TsProjectDiscovery.java) |
+| The keyed namespace | [`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacAccessPath.java`](../../plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacAccessPath.java) and [DATA-FLOW.md](DATA-FLOW.md) |
+| The language gate | [`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/SourceLanguage.java`](../../plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/SourceLanguage.java) |
 | The Go route, for comparison | [GO-FRONTEND-ANALYSIS.md](GO-FRONTEND-ANALYSIS.md) |

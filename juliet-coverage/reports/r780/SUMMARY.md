@@ -306,8 +306,8 @@ The overlap on ADD/MUL is a separate problem (Open item 1).
 
 ## Files (R780)
 
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/IntOverflowChecker.java` (UNOP narrowed to PRE_INC/POST_INC; BINOP narrowed to ADD/MUL; both emit per-type message + CWE-190 + typeName helper)
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/IntUnderflowChecker.java` (UNOP keeps PRE_DEC/POST_DEC + per-type message + CWE-191; BINOP keeps ADD/SUB/MUL + per-type message + CWE-191; typeName helper copy)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/IntOverflowChecker.java` (UNOP narrowed to PRE_INC/POST_INC; BINOP narrowed to ADD/MUL; both emit per-type message + CWE-190 + typeName helper)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/IntUnderflowChecker.java` (UNOP keeps PRE_DEC/POST_DEC + per-type message + CWE-191; BINOP keeps ADD/SUB/MUL + per-type message + CWE-191; typeName helper copy)
 - `juliet-coverage/reports/r780/SUMMARY.md` (this file)
 - `D:\tmp\plumb_test\scan\r780\CWE{129,190,191,369,835}.ndjson` (5 files, 158k findings, 100% flow steps, 0 unknown-file, message types = byte/short/int/long/int-long)
 - `D:\tmp\plumb_test\eval\r780\global_per_cwe.csv` (precision identical to R777/R778/R779)

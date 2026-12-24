@@ -39,7 +39,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-SRC = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ScanRunner.java"
+SRC = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanRunner.java"
 JAR = REPO / "plumb-main" / "target" / "plumb-main-0.1.0-SNAPSHOT-all.jar"
 # The REAL fixture. A synthetic one would have to be tuned until it made
 # both rules fire, and a fixture tuned until it works is a fixture whose

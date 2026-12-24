@@ -330,7 +330,7 @@ public final class RuleDef {
     Severity severity;     // INFO/LOW/MEDIUM/HIGH/CRITICAL
     Type type;             // TAINT/STYLE/NAMING/...
     List<String> cwe;
-    String checkerClass;   // "org.plumb.style.EmptyCatchCheck"
+    String checkerClass;   // "io.github.maijunsec.plumb.style.EmptyCatchCheck"
     boolean enabled;
     List<String> aliases;  // 外部工具的对应 ID（PMD/SpotBugs/...）
     List<RuleParameter> parameters;
@@ -410,12 +410,12 @@ Plumb 严格区分「喂 TypeSolver 的路径」与「扫 findings 的路径」�
 
 实际类：
 
-- `plumb-build/plumb-build-core/src/main/java/org/plumb/build/` —— `BuildAdapter`、`BuildProject`、
+- `plumb-build/plumb-build-core/src/main/java/io/github/maijunsec/plumb/build/` —— `BuildAdapter`、`BuildProject`、
   `BuildSystemRegistry`、`MavenAdapter`、`GradleAdapter`、`BazelAdapter`、`AntAdapter`、
   `SourceFiles`、`BuildAdapterException`
-- `plumb-build/plumb-build-maven/src/main/java/org/plumb/build/maven/` —— `MavenSettings`、
+- `plumb-build/plumb-build-maven/src/main/java/io/github/maijunsec/plumb/build/maven/` —— `MavenSettings`、
   `TransitiveResolver`、`MavenResolverAdapter`、`MavenPom`、`ModuleDescriptor`
-- `plumb-build/plumb-build-capture/src/main/java/org/plumb/build/capture/` —— `CaptureAgent`、
+- `plumb-build/plumb-build-capture/src/main/java/io/github/maijunsec/plumb/build/capture/` —— `CaptureAgent`、
   `CompilerHooks`、`CompilerEntryPoints`、`GradleHooks`、`CaptureRecorder`、`CaptureEntry`、
   `CaptureSink`、`CaptureReader`、`JavacOptions`、`CompiledSourcesAdvice`、`CompiledSourcesBridge`、
   `CompdbWriter`、`CompdbConformanceProbe`
@@ -861,7 +861,7 @@ Gradle 的编译是通过 `javax.tools` 走到 hook 的，而一次 Gradle 构�
 1. **零侵入集成** —— adapter 只通过 `BuildProject` 数据类跟 main pipeline 交互，
    `ScanRunner` / `ScanConfig` / `JavaSourceParser` 无需改动。
 2. **ServiceLoader SPI** —— 不用 Spring / OSGi / DI 容器，走 JDK 标准 SPI
-   （`META-INF/services/org.plumb.build.BuildAdapter`）。新增 adapter = 加一个 services 文件 +
+   （`META-INF/services/io.github.maijunsec.plumb.build.BuildAdapter`）。新增 adapter = 加一个 services 文件 +
    一个 class，不需要改 `plumb-main` 或 registry 代码。
 3. **Parser-light（core）** —— 不依赖 Maven Embedder / Gradle Tooling API / Bazel Build API（避免
    巨大依赖 + running daemon + JDK 版本兼容麻烦），用文件解析覆盖常见用例。
@@ -1015,7 +1015,7 @@ emit-id。`ScanRunner.isRuleIdAllowed` 里的
 
 ### 10.1 加新 style 规则的具体步骤
 
-1. 在 `plumb-style/src/main/java/org/plumb/style/<category>/FooCheck.java` 写规则，实现 `AstChecker`
+1. 在 `plumb-style/src/main/java/io/github/maijunsec/plumb/style/<category>/FooCheck.java` 写规则，实现 `AstChecker`
    接口（覆写自己关心的那个 per-node `visit(X, ctx)` 重载）
 2. **在 `CheckerCategories.java` 加 `m.put("FooCheck", "<category>");`**（按字母序；
    该文件由 `scripts/gen_categories.py` 生成）

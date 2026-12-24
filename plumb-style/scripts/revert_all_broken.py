@@ -2,7 +2,7 @@
 """Revert ALL files with broken visit(<Type>, ctx) signature back to visit(CompilationUnit n, StyleContext ctx)."""
 import os, re
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 RE = re.compile(r'public\s+void\s+visit\(([^,]+?),\s*(\w+)\)\s*\{')
 
 def fix(path):

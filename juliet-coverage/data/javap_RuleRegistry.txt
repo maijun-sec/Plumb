@@ -1,7 +1,7 @@
 ﻿Compiled from "RuleRegistry.java"
-public final class org.plumb.rules.RuleRegistry {
-  private final java.util.Map<java.lang.String, org.plumb.rules.RuleDef> byUuid;
-  private final java.util.Map<java.lang.String, org.plumb.rules.RuleDef> byName;
+public final class io.github.maijunsec.plumb.rules.RuleRegistry {
+  private final java.util.Map<java.lang.String, io.github.maijunsec.plumb.rules.RuleDef> byUuid;
+  private final java.util.Map<java.lang.String, io.github.maijunsec.plumb.rules.RuleDef> byName;
   public static final java.lang.String TAINT_SOURCE_REQUEST_PARAM;
   public static final java.lang.String TAINT_SOURCE_REQUEST_HEADER;
   public static final java.lang.String TAINT_SOURCE_SYSTEM_IN;
@@ -81,14 +81,14 @@ public final class org.plumb.rules.RuleRegistry {
   public static final java.lang.String THROWABLE_NOT_THROWN;
   public static final java.lang.String HARDCODED_CREDENTIALS;
   public static final java.lang.String DEAD_STORE;
-  public org.plumb.rules.RuleRegistry();
-  public org.plumb.rules.RuleRegistry register(org.plumb.rules.RuleDef);
-  public org.plumb.rules.RuleRegistry updateInPlace(org.plumb.rules.RuleDef);
-  public java.util.Optional<org.plumb.rules.RuleDef> byId(java.lang.String);
-  public java.util.Optional<org.plumb.rules.RuleDef> byName(java.lang.String);
-  public java.util.List<org.plumb.rules.RuleDef> all();
-  public java.util.List<org.plumb.rules.RuleDef> enabled();
-  public org.plumb.rules.RuleRegistry withBuiltinDefaults();
+  public io.github.maijunsec.plumb.rules.RuleRegistry();
+  public io.github.maijunsec.plumb.rules.RuleRegistry register(io.github.maijunsec.plumb.rules.RuleDef);
+  public io.github.maijunsec.plumb.rules.RuleRegistry updateInPlace(io.github.maijunsec.plumb.rules.RuleDef);
+  public java.util.Optional<io.github.maijunsec.plumb.rules.RuleDef> byId(java.lang.String);
+  public java.util.Optional<io.github.maijunsec.plumb.rules.RuleDef> byName(java.lang.String);
+  public java.util.List<io.github.maijunsec.plumb.rules.RuleDef> all();
+  public java.util.List<io.github.maijunsec.plumb.rules.RuleDef> enabled();
+  public io.github.maijunsec.plumb.rules.RuleRegistry withBuiltinDefaults();
   private void addAlias(java.lang.String, java.util.List<java.lang.String>);
-  private static org.plumb.rules.RuleDef def(java.lang.String, java.lang.String, java.lang.String, org.plumb.rules.RuleDef$Severity, org.plumb.rules.RuleDef$Type, java.util.List<java.lang.String>, java.lang.String);
+  private static io.github.maijunsec.plumb.rules.RuleDef def(java.lang.String, java.lang.String, java.lang.String, io.github.maijunsec.plumb.rules.RuleDef$Severity, io.github.maijunsec.plumb.rules.RuleDef$Type, java.util.List<java.lang.String>, java.lang.String);
 }

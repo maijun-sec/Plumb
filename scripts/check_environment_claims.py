@@ -107,7 +107,7 @@ note("checked %d line citations" % cited)
 # those lines.  A stale citation fails; the fix is to update the
 # document, not to weaken the gate.
 MAIN_CONFIG_LOADER = (REPO / "plumb-main" / "src" / "main" / "java"
-                      / "org" / "plumb" / "main" / "ConfigLoader.java")
+                      / "io" / "github" / "maijunsec" / "plumb" / "main" / "ConfigLoader.java")
 cl_lines = read(MAIN_CONFIG_LOADER).splitlines()
 
 

@@ -8,7 +8,7 @@ R-Round: R787c (continuation of R787a/R787b AST/DFA cardinal principle lock-in).
 
 ### 1. Wrote plumb-style `NonSerializableInSessionCheck` (AstChecker)
 
-`plumb-style/src/main/java/org/plumb/style/style/NonSerializableInSessionCheck.java`
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/NonSerializableInSessionCheck.java`
 (new file, ~250 lines):
 
 - `implements AstChecker` and overrides
@@ -165,8 +165,8 @@ scan: 5-CWE R787a baseline + R787b's CWE129/190/191/369/572/835
 
 ## Files (R787c)
 
-- new: `plumb-style/src/main/java/org/plumb/style/style/NonSerializableInSessionCheck.java` (~250 lines)
-- new: `plumb-style/src/test/java/org/plumb/style/style/R787cNonSerializableInSessionCheckTest.java` (9 tests, all pass)
+- new: `plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/NonSerializableInSessionCheck.java` (~250 lines)
+- new: `plumb-style/src/test/java/io/github/maijunsec/plumb/style/style/R787cNonSerializableInSessionCheckTest.java` (9 tests, all pass)
 - modified: `plumb-dfa/src/main/java/.../ClassThreadChecker.java` (cwe579 → deprecation stub; outer aggregator drops cwe579; file-level javadoc updated)
 - new: `D:\tmp\plumb_test\configs_v2_r760\CWE579.yaml`
 - new: `D:\Users\maijun\AppData\Local\Temp\r787c_scan.ps1` (single-CWE launcher)

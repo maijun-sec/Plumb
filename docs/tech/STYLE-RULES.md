@@ -57,7 +57,7 @@ public interface AstChecker {
     // There is also visit(CompilationUnit, StyleContext) as a catch-all.
 
     default void finish(StyleContext ctx) {}                 // finalisation
-    default org.plumb.rules.RuleDef rule() { ... }           // rule metadata
+    default io.github.maijunsec.plumb.rules.RuleDef rule() { ... }           // rule metadata
     default String getAiPrompt(Finding finding) { ... }      // AI review prompt
 }
 ```
@@ -112,7 +112,7 @@ public final class AstCheckerRegistry {
 }
 ```
 
-`builtins()` calls `discoverAvailable()`: it scans every class under `org/plumb/style/`
+`builtins()` calls `discoverAvailable()`: it scans every class under `io/github/maijunsec/plumb/style/`
 (classpath directory or jar) and finds the instantiable implementations of `AstChecker`
 (interfaces, abstract classes and inner classes `$` are excluded).
 
@@ -122,7 +122,7 @@ no registry has to be touched.
 ## 6. Rule categories
 
 The 9 subdirectories correspond to the 9 major categories (these define the semantics of the `byCategory` filter). The "file count" in the table below is the measured number of files in
-`plumb-style/src/main/java/org/plumb/style/<category>/*Check.java`, and the
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/<category>/*Check.java`, and the
 "registered count" is the number of entries recorded in `CheckerCategories.CHECKER_CATEGORIES`:
 
 | Directory | Topic | Files | Registered | Typical rules |
@@ -140,7 +140,7 @@ The 9 subdirectories correspond to the 9 major categories (these define the sema
 
 Additional notes:
 
-- The **root** directory `plumb-style/src/main/java/org/plumb/style/` holds 2 more classes
+- The **root** directory `plumb-style/src/main/java/io/github/maijunsec/plumb/style/` holds 2 more classes
   (the `AstChecker` interface and `ObjectHijackCheck`) that belong to no subdirectory category;
   they are not selected by the `byCategory(...)` filter.
 - The `annotations/` and `config/` directories contain no checkers; they hold the annotation IR utilities used by the DFA engine.
@@ -163,7 +163,7 @@ Additional notes:
 
 ### 7.1 Simple pattern matching (per-node override)
 
-Real example: `plumb-style/src/main/java/org/plumb/style/error/EmptyCatchBlockCheck.java`
+Real example: `plumb-style/src/main/java/io/github/maijunsec/plumb/style/error/EmptyCatchBlockCheck.java`
 
 ```java
 public final class EmptyCatchBlockCheck implements AstChecker {
@@ -175,7 +175,7 @@ public final class EmptyCatchBlockCheck implements AstChecker {
           RuleDef.Severity.LOW,
           RuleDef.Type.STYLE,
           List.of(),
-          "org.plumb.style.EmptyCatchBlockCheck",
+          "io.github.maijunsec.plumb.style.EmptyCatchBlockCheck",
           true,
           List.of("ast-error-catch-block-strict", "empty-catch-block"));   // alias
 
@@ -216,7 +216,7 @@ Note that what is overridden here is **`visit(CatchClause, ctx)`**, not `visit(C
 ### 7.2 Naming rules (per-node override)
 
 Naming-category checkers are also standalone `final class`es, with **no common base class**. Real example:
-`plumb-style/src/main/java/org/plumb/style/naming/AbstractNamingCheck.java`
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/naming/AbstractNamingCheck.java`
 
 ```java
 public final class AbstractNamingCheck implements AstChecker {
@@ -228,7 +228,7 @@ public final class AbstractNamingCheck implements AstChecker {
           RuleDef.Severity.LOW,
           RuleDef.Type.STYLE,
           List.of(),
-          "org.plumb.style.AbstractNamingCheck",
+          "io.github.maijunsec.plumb.style.AbstractNamingCheck",
           true,
           List.of("ast-naming-abstract-naming", "abstract-naming"));
 
@@ -286,7 +286,7 @@ Some rules inherently have to look at several kinds of node. Such a checker over
 **several** per-node overloads instead of falling back to `visit(CompilationUnit)`
 plus a whole-tree `findAll`.
 
-Real example: `plumb-style/src/main/java/org/plumb/style/style/UnusedImportCheck.java`
+Real example: `plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/UnusedImportCheck.java`
 -- it has to decide whether an import is used, so it overrides all the "name reference" node types:
 
 ```java

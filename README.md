@@ -288,7 +288,7 @@ class hierarchy" -- and that class did not exist in the repository at all;
 the actual virtual-call resolution matches on **method name plus argument
 count** (see `ChaCallGraphStrategy`). `check_javadoc_links` resolves every
 `{@link}` against the real dependency classpath Maven provides:
-`org.plumb.*` has to be found in the source, and a bare name has to be
+`io.github.maijunsec.plumb.*` has to be found in the source, and a bare name has to be
 found in the source, the JDK, or a dependency jar. Not finding it is an
 error -- a comment that points at a class that does not exist is a false
 statement about the code.

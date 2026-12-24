@@ -120,7 +120,7 @@ def scan(classes, corpus, out, label):
         "-Xmx1600m",
         "-cp",
         classpath(classes),
-        "org.plumb.main.SastMain",
+        "io.github.maijunsec.plumb.main.SastMain",
         "scan",
         "-i",
         str(corpus),

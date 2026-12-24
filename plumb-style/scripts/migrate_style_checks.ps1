@@ -122,5 +122,5 @@ Write-Host ""
 Write-Host "Next steps:"
 Write-Host "  1. cd ..\n"
 Write-Host "  2. mvn -o test    # run tests, fix any compile errors"
-Write-Host "  3. Review the auto-migrated files in plumb-style/src/main/java/org/plumb/style/style/"
+Write-Host "  3. Review the auto-migrated files in plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/"
 Write-Host "  4. Manually migrate the SKIPPED files (they need per-node-type visit" -f ([PSCustomObject]@{x=1}.x)

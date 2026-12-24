@@ -58,27 +58,27 @@ if hasattr(sys.stderr, "reconfigure"):
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DOC = REPO / "docs" / "rules" / "RULE-AUTHORING.md"
 ZH_DOC = REPO / "docs" / "zh" / "rules" / "RULE-AUTHORING.md"
-STYLE = REPO / "plumb-style" / "src" / "main" / "java" / "org" / "plumb" / "style"
-DFA = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
-RULES = REPO / "plumb-rules" / "src" / "main" / "java" / "org" / "plumb" / "rules"
-MAIN = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main"
+STYLE = REPO / "plumb-style" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "style"
+DFA = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
+RULES = REPO / "plumb-rules" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "rules"
+MAIN = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main"
 RES = REPO / "plumb-dfa" / "src" / "main" / "resources"
 
 # The files the document tells the reader to touch. Each has to exist.
 FILES = [
-    "plumb-style/src/main/java/org/plumb/style/security/HardcodedCredentialsCheck.java",
-    "plumb-style/src/main/java/org/plumb/style/error/EmptyCatchBlockCheck.java",
-    "plumb-style/src/main/java/org/plumb/style/style/BadShiftCheck.java",
-    "plumb-style/src/main/java/org/plumb/style/CheckerCategories.java",
-    "plumb-style/src/main/java/org/plumb/style/AstCheckerRegistry.java",
-    "plumb-style/src/main/java/org/plumb/style/AstChecker.java",
-    "plumb-style/src/main/java/org/plumb/style/AstDispatcher.java",
-    "plumb-style/src/main/java/org/plumb/style/ObjectHijackCheck.java",
-    "plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintRuleRegistry.java",
-    "plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java",
-    "plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintRule.java",
-    "plumb-dfa/src/main/java/org/plumb/dfa/config/SinkFamily.java",
-    "plumb-main/src/main/java/org/plumb/main/ScanRunner.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/security/HardcodedCredentialsCheck.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/error/EmptyCatchBlockCheck.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/BadShiftCheck.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/CheckerCategories.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/AstCheckerRegistry.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/AstChecker.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/AstDispatcher.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/ObjectHijackCheck.java",
+    "plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintRuleRegistry.java",
+    "plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java",
+    "plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintRule.java",
+    "plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/SinkFamily.java",
+    "plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java",
     "plumb-dfa/src/main/resources/checkers.yaml",
     "plumb-dfa/src/main/resources/cwe-mappings.yaml",
     "plumb-dfa/src/main/resources/sink-families.yaml",
@@ -95,27 +95,27 @@ CLI_FLAGS = [
 
 # The API the document quotes, as (file, symbol).
 API = [
-    ("plumb-style/src/main/java/org/plumb/style/AstCheckerRegistry.java", "builtins"),
-    ("plumb-style/src/main/java/org/plumb/style/AstCheckerRegistry.java", "byCategory"),
-    ("plumb-style/src/main/java/org/plumb/style/AstCheckerRegistry.java", "load"),
-    ("plumb-style/src/main/java/org/plumb/style/AstChecker.java", "visit"),
-    ("plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java", "getAiPrompt"),
-    ("plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java", "isSanitizer"),
-    ("plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintRule.java", "of"),
-    ("plumb-dfa/src/main/java/org/plumb/dfa/config/SinkFamily.java", "relaxedForm"),
-    ("plumb-dfa/src/main/java/org/plumb/dfa/config/SinkFamily.java", "matchPattern"),
-    ("plumb-main/src/main/java/org/plumb/main/ScanRunner.java", "buildDfaCheckers"),
+    ("plumb-style/src/main/java/io/github/maijunsec/plumb/style/AstCheckerRegistry.java", "builtins"),
+    ("plumb-style/src/main/java/io/github/maijunsec/plumb/style/AstCheckerRegistry.java", "byCategory"),
+    ("plumb-style/src/main/java/io/github/maijunsec/plumb/style/AstCheckerRegistry.java", "load"),
+    ("plumb-style/src/main/java/io/github/maijunsec/plumb/style/AstChecker.java", "visit"),
+    ("plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java", "getAiPrompt"),
+    ("plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java", "isSanitizer"),
+    ("plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintRule.java", "of"),
+    ("plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/SinkFamily.java", "relaxedForm"),
+    ("plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/SinkFamily.java", "matchPattern"),
+    ("plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java", "buildDfaCheckers"),
 ]
 
 # The names the document says do not exist.
 MUST_NOT_EXIST = [
-    ("plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintCatalog.java",
+    ("plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintCatalog.java",
      "there is no TaintCatalog"),
 ]
 
 # The scripts the document tells the reader NOT to edit by hand.
 GENERATED = [
-    "plumb-style/src/main/java/org/plumb/style/CheckerCategories.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/CheckerCategories.java",
 ]
 
 # The external tools the generated rule catalogue maps onto. The

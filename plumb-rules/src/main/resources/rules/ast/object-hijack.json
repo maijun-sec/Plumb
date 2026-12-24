@@ -5,7 +5,7 @@
   "severity": "HIGH",
   "type": "BAD_PRACTICE",
   "cwe": ["CWE-491"],
-  "checkerClass": "org.plumb.style.ObjectHijackCheck",
+  "checkerClass": "io.github.maijunsec.plumb.style.ObjectHijackCheck",
   "enabled": true,
   "aliases": [],
   "parameters": []

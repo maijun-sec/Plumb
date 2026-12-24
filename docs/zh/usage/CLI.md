@@ -107,7 +107,7 @@ usage: sast-scan [--ai-context-lines <n>] [--ai-dedup] [--ai-dedup-stats] [--ai-
 >
 > 规则的 prompt 默认由 checker 持有。`plumb-dfa` 里 23 个文件提到 `getAiPrompt`
 > （其中 21 个是真正的覆写，另 2 个是 `DfaChecker` 的接口声明和 `DfaEngine` 里的调用），
-> 例如 `plumb-dfa/src/main/java/org/plumb/dfa/checkers/...` 下的各 checker；`plumb-style`
+> 例如 `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/...` 下的各 checker；`plumb-style`
 > 侧有 3 个覆写：`style/BadShiftCheck.java`、`error/EmptyCatchBlockCheck.java`、
 > `security/HardcodedCredentialsCheck.java`。
 > 用户的 `--rule-prompts-dir` 仍可 override（`<rule-name>.md` 文件覆盖对应 checker 的 inline `getAiPrompt` 返回值）。
@@ -284,7 +284,7 @@ scanner max 8 turn），框架在 4 个条件之一停：
 `dedupRules`。`--ai-dedup` 走的就是 Re-Act 多轮循环，没有单轮模式可切。
 
 **plumb-ai 是 plumb-main 的编译期依赖**：`plumb-main` 直接
-`import org.plumb.ai.agent.*` 构造 `LlmProvider` / `ReActAgent` /
+`import io.github.maijunsec.plumb.ai.agent.*` 构造 `LlmProvider` / `ReActAgent` /
 `ToolRegistry`，没有 reflection。`plumb-ai` 模块本身只依赖
 `plumb-rules` + `plumb-reporter`（不是 `plumb-dfa`），保持
 agent 框架壳的干净定位。
@@ -297,7 +297,7 @@ agent 框架壳的干净定位。
 - `conf/default-config.yaml` 重写为 `ai.dedup: false`（真正的 AI 闸门；`ai.enabled` 早已从 schema 删除）
 - 全 jar 包含 plumb-ai classes（关着），但 runner 短路 AI passes
 - 想完全剥掉 plumb-ai classes 是做不到的：`ScanConfig` 的字段类型就是
-  `org.plumb.ai.agent.LlmConnection`，`plumb-main` 编译期就要这个类。
+  `io.github.maijunsec.plumb.ai.agent.LlmConnection`，`plumb-main` 编译期就要这个类。
   能做的是把 AI 闸门关掉（就是 slim dist 干的事），
   或者 fork 仓库同时删掉 plumb-ai 模块和 `plumb-main` 里的 AI 相关代码。
 
@@ -655,7 +655,7 @@ java -jar plumb-...-all.jar -c /tmp/disable.yaml -i src/main/java
 
 ### 4.4 改规则参数
 
-每条 `RuleDef` 可以携带 `RuleParameter`（见 `plumb-rules/src/main/java/org/plumb/rules/RuleParameter.java`）。
+每条 `RuleDef` 可以携带 `RuleParameter`（见 `plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/RuleParameter.java`）。
 **YAML 端运行时参数覆盖已支持**，路径是 `checks.<rule-id>.params.<param-name>`：
 
 ```yaml
@@ -824,7 +824,7 @@ src/main/java/Foo.java:42:5  [HIGH] TAINT_SINK_SQL_INJECTION  Tainted id flows i
 | `JAVA_HOME` | 同上 | 定位 `java` |
 
 日志级别本身写在 `plumb-main/src/main/resources/logback.xml`（root = `ERROR`，
-`org.plumb` 和 `org.plumb.ai` = `DEBUG`），没有 `LOG_LEVEL` 这个环境变量。
+`io.github.maijunsec.plumb` 和 `io.github.maijunsec.plumb.ai` = `DEBUG`），没有 `LOG_LEVEL` 这个环境变量。
 
 直接跑 `java -jar ...` 时这些变量都不生效，JVM 参数得自己加：
 `java -Xmx4g -jar plumb-main/target/plumb-main-0.1.0-SNAPSHOT-all.jar -i src`。

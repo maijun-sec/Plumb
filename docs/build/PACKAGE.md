@@ -47,7 +47,7 @@ plumb-<ver>/
 │   └── plumb-main-<ver>-all.jar     single-file uber-jar (≈ 237 MB)
 └── conf/
     ├── default-config.yaml     baseline YAML (details in §6)
-    └── logback.xml             default logging (root = ERROR, `org.plumb` = DEBUG)
+    └── logback.xml             default logging (root = ERROR, `io.github.maijunsec.plumb` = DEBUG)
 ```
 
 > **Note**: the slim release package does **not** package the `testcase/` tree (the test fixtures), to avoid the jar and the fixtures taking up the same space twice. The baseline `conf/default-config.yaml` is the minimum configuration needed to start a real scan; the user feeds their own source code in with `-i <path>`.
@@ -56,11 +56,11 @@ plumb-<ver>/
 
 | Path | Size (typical) | Description |
 | --- | ---: | --- |
-| `bin/sast-scan` | ~300 B | POSIX shell launcher. `exec java -cp $DIR/lib/* -Dlogback.configurationFile=$DIR/conf/logback.xml org.plumb.main.SastMain "$@"` |
+| `bin/sast-scan` | ~300 B | POSIX shell launcher. `exec java -cp $DIR/lib/* -Dlogback.configurationFile=$DIR/conf/logback.xml io.github.maijunsec.plumb.main.SastMain "$@"` |
 | `bin/sast-scan.bat` | ~250 B | Windows cmd launcher. The logic is the same as the POSIX version; it resolves the path via `%~dp0` |
 | `lib/plumb-main-<ver>-all.jar` | ~237 MB | The uber-jar after shading: all plumb-* modules, JavaParser, SootUp, Z3 turnkey, Logback, the Kotlin scripting engine |
 | `conf/default-config.yaml` | ~9 KB | The baseline with all fields: inputs/output/outputDir/cacheMode/cgStrategy/checks/ai (details in §6) |
-| `conf/logback.xml` | ~200 B | Default root = `ERROR`, `org.plumb` / `org.plumb.ai` = `DEBUG`; can be overridden with `-Dlogback.configurationFile=...` |
+| `conf/logback.xml` | ~200 B | Default root = `ERROR`, `io.github.maijunsec.plumb` / `io.github.maijunsec.plumb.ai` = `DEBUG`; can be overridden with `-Dlogback.configurationFile=...` |
 | `README.txt` | ~200 B | The startup command + the description of the default conf sections |
 
 ## 3. The ready-to-unpack package (jlink + launcher)
@@ -136,7 +136,7 @@ exec "$JAVA" $JVM_OPTS \
   -Dplumb.home="$DIR" \
   -Dlogback.configurationFile="$DIR/conf/logback.xml" \
   -cp "$DIR/lib/*" \
-  org.plumb.main.SastMain "$@"
+  io.github.maijunsec.plumb.main.SastMain "$@"
 ```
 
 `-Dplumb.home` tells the application where the installation root is, which makes the relative paths of `conf/` and `logback.xml` easy to resolve.
@@ -210,7 +210,7 @@ The applicable scenarios:
 
 To strip the plumb-ai classes completely: `plumb-ai` is a **hard dependency** of `plumb-main`
 (`plumb-main/pom.xml` depends on it directly and `ScanConfig` directly news up
-`org.plumb.ai.agent.LlmConnection`), so you **cannot** simply delete files from `lib/` --
+`io.github.maijunsec.plumb.ai.agent.LlmConnection`), so you **cannot** simply delete files from `lib/` --
 you have to rebuild an uber-jar that does not shade
 `plumb-ai` with `mvn -pl plumb-main package -DskipTests=true`. There is **no** reflection guard in the code; a missing class
 results in a direct `NoClassDefFoundError`.

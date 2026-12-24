@@ -13,17 +13,17 @@
 | **Phase 2（自顶向下精确分析）** | **fully context-sensitive**（每个 call site 独立） + **path-sensitive（Z3 验证）** | caller 把 summary 折叠到自己的 fact bag / 路径条件 / points-to map，所有结果都是 caller 视角的具体值 |
 
 > 配套源码：
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/Operation.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/FunctionSummary.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/SummaryKey.java` —— (签名, 调用串) 身份
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/CallSiteBinding.java` —— caller 侧参数绑定
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/MethodSummary.java` + `MethodSummaryBuilder.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/SummaryApplier.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintDomain.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/points/PointsToSolver.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/solver/PathCondition.java` + `GuardStore.java` + `Z3Bridge.java` + `LocalSolverBridge.java`
-> - `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java` —— 引擎调度
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/Operation.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/FunctionSummary.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/SummaryKey.java` —— (签名, 调用串) 身份
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/CallSiteBinding.java` —— caller 侧参数绑定
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/MethodSummary.java` + `MethodSummaryBuilder.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/SummaryApplier.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintDomain.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/points/PointsToSolver.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/solver/PathCondition.java` + `GuardStore.java` + `Z3Bridge.java` + `LocalSolverBridge.java`
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java` —— 引擎调度
 
 ## 1. 设计动机
 

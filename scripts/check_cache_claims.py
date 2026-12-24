@@ -18,8 +18,8 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DOC = REPO / "docs" / "tech" / "CACHE.md"
-TAC = REPO / "plumb-tac" / "src" / "main" / "java" / "org" / "plumb" / "tac"
-MAIN = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main"
+TAC = REPO / "plumb-tac" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "tac"
+MAIN = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main"
 
 doc = DOC.read_text(encoding="utf-8", errors="replace")
 failures = []
@@ -113,7 +113,7 @@ if "writeObject" in body:
     note("IrSerializer writes a tag: %s" % bool(has_tag))
 
 # ---------------------------------------------------------------- 2. cache modes
-cfg = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ScanConfig.java"
+cfg = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanConfig.java"
 if cfg.is_file():
     cbody = read(cfg)
     modes = re.findall(r"\b(OFF|READ|WRITE|READWRITE)\b", cbody)
@@ -139,7 +139,7 @@ if cfg.is_file():
     #   storeCachedProgram -> WRITE, READWRITE
     # So "READ does not write" and "WRITE does not read" are checkable
     # claims about which mode names appear in which guard.
-    runner_src = (REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb"
+    runner_src = (REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb"
                   / "main" / "ScanRunner.java")
     if runner_src.is_file():
         rbody = strip_comments(read(runner_src))
@@ -376,7 +376,7 @@ for cls, method in CHAIN:
         note("the call chain step %s.%s exists" % (cls, method))
 
 # the quoted method body must match the source's shape
-runner = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ScanRunner.java"
+runner = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanRunner.java"
 if runner.is_file():
     rbody = read(runner)
     mm = re.search(

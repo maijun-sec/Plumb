@@ -116,7 +116,7 @@ to be meaningful they should be:
 > `plumb-dfa` mention `getAiPrompt` (of which 21 are real overrides, and 2 are
 > the interface declaration of `DfaChecker` and the call in `DfaEngine`), for
 > example the individual checkers under
-> `plumb-dfa/src/main/java/org/plumb/dfa/checkers/...`; the `plumb-style`
+> `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/...`; the `plumb-style`
 > side has 3 overrides: `style/BadShiftCheck.java`,
 > `error/EmptyCatchBlockCheck.java`,
 > `security/HardcodedCredentialsCheck.java`.
@@ -319,7 +319,7 @@ conditions:
 Re-Act multi-turn loop; there is no single-turn mode to switch to.
 
 **plumb-ai is a compile-time dependency of plumb-main**: `plumb-main`
-directly imports `org.plumb.ai.agent.*` to construct `LlmProvider` /
+directly imports `io.github.maijunsec.plumb.ai.agent.*` to construct `LlmProvider` /
 `ReActAgent` / `ToolRegistry`, with no reflection. The `plumb-ai` module
 itself only depends on `plumb-rules` + `plumb-reporter` (not `plumb-dfa`),
 which keeps the agent framework shell cleanly scoped.
@@ -335,7 +335,7 @@ runs to completion as usual.
 - the all-in-one jar contains the plumb-ai classes (turned off), but the
   runner short-circuits the AI passes
 - completely stripping the plumb-ai classes is impossible: the field type of
-  `ScanConfig` is `org.plumb.ai.agent.LlmConnection`, which `plumb-main`
+  `ScanConfig` is `io.github.maijunsec.plumb.ai.agent.LlmConnection`, which `plumb-main`
   needs at compile time. What you can do is turn the AI gate off (which is
   what the slim dist does), or fork the repository and delete both the
   plumb-ai module and the AI-related code in `plumb-main`.
@@ -731,7 +731,7 @@ java -jar plumb-...-all.jar -c /tmp/disable.yaml -i src/main/java
 ### 4.4 Changing rule parameters
 
 Every `RuleDef` can carry a `RuleParameter` (see
-`plumb-rules/src/main/java/org/plumb/rules/RuleParameter.java`).
+`plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/RuleParameter.java`).
 **Runtime parameter overrides on the YAML side are supported**, via the path
 `checks.<rule-id>.params.<param-name>`:
 
@@ -915,7 +915,7 @@ They are decided by the launcher script:
 | `JAVA_HOME` | Same as above | Locating `java` |
 
 The log level itself is written in `plumb-main/src/main/resources/logback.xml`
-(root = `ERROR`, `org.plumb` and `org.plumb.ai` = `DEBUG`); there is no
+(root = `ERROR`, `io.github.maijunsec.plumb` and `io.github.maijunsec.plumb.ai` = `DEBUG`); there is no
 `LOG_LEVEL` environment variable.
 
 None of these variables take effect when you run `java -jar ...` directly; you

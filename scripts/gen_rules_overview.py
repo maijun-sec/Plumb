@@ -41,10 +41,10 @@ ZH_DOC = REPO / "docs" / "zh" / "rules" / "RULES.md"
 sys.path.insert(0, str(REPO / "scripts"))
 import capability_baseline as cb  # noqa: E402
 
-STYLE_ROOT = REPO / "plumb-style" / "src" / "main" / "java" / "org" / "plumb" / "style"
-DFA_ROOT = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
+STYLE_ROOT = REPO / "plumb-style" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "style"
+DFA_ROOT = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
 CHECKERS_YAML = REPO / "plumb-dfa" / "src" / "main" / "resources" / "checkers.yaml"
-RULE_REGISTRY = REPO / "plumb-rules" / "src" / "main" / "java" / "org" / "plumb" / "rules" / "RuleRegistry.java"
+RULE_REGISTRY = REPO / "plumb-rules" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "rules" / "RuleRegistry.java"
 CWE_MAPPINGS = REPO / "plumb-dfa" / "src" / "main" / "resources" / "cwe-mappings.yaml"
 TAINT_REGISTRY = DFA_ROOT / "taint" / "TaintRuleRegistry.java"
 
@@ -253,8 +253,8 @@ them.
 > is MEASURED from the source:
 > `plumb-dfa/src/main/resources/sink-families.yaml`,
 > `plumb-dfa/src/main/resources/checkers.yaml`,
-> `plumb-style/src/main/java/org/plumb/style/**`,
-> `plumb-main/src/main/java/org/plumb/main/ScanRunner.java`.
+> `plumb-style/src/main/java/io/github/maijunsec/plumb/style/**`,
+> `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java`.
 
 ## 1. Counts at a glance
 
@@ -281,7 +281,7 @@ them.
 
 ### 1.1 Distribution of the style rules over the sub-directories (measured)
 
-Counted over the classes under `plumb-style/src/main/java/org/plumb/style/**` that
+Counted over the classes under `plumb-style/src/main/java/io/github/maijunsec/plumb/style/**` that
 declare `implements AstChecker` / `extends AstChecker`:
 
 | Sub-directory | Count | Topic |
@@ -326,7 +326,7 @@ analysis (taint / boundary / points-to / control flow) are in
 
 | Dimension | Style | DFA checker | Taint rule |
 | --- | --- | --- | --- |
-| Where it is written | `plumb-style/<cat>/*Check.java` | `plumb-dfa/checkers/<family>/*Checker.java` | `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintRuleRegistry.java` |
+| Where it is written | `plumb-style/<cat>/*Check.java` | `plumb-dfa/checkers/<family>/*Checker.java` | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintRuleRegistry.java` |
 | How it is registered | classpath scan + `CheckerCategories` | `ScanRunner.buildDfaCheckers()` | an `m.put(...)` in `TaintRuleRegistry` |
 | Naming style | `ast-<category>-<bare>` | `dfa-taint-<bare>` | `dfa-taint-<bare>` |
 | On or off by default | mostly on | controlled by the `enabled` flag of `checkers.yaml` | all on (cannot be turned off individually) |
@@ -433,9 +433,9 @@ through `RuleDef.enabled()`, which is decided when `CheckerCategories` registers
 
 **Do not use the `RuleRegistry.java` of `plumb-rules` to infer the total number of
 rules**: it has %(rule_registry_register)d `register(...)` calls, and a great many of
-the `org.plumb.dfa.checker.*` / `org.plumb.dfa.taint.*` class names in it do not
+the `io.github.maijunsec.plumb.dfa.checker.*` / `io.github.maijunsec.plumb.dfa.taint.*` class names in it do not
 exist under `plumb-dfa` (for example the ones pointing at
-`org.plumb.dfa.taint.TaintAnalysis`); that registry is stale.
+`io.github.maijunsec.plumb.dfa.taint.TaintAnalysis`); that registry is stale.
 
 ## 7. Related documents
 
@@ -465,8 +465,8 @@ ZH_TEMPLATE = """# Plumb 规则清单
 > 本文档由 `scripts/gen_rules_overview.py` 生成，每个数字都从源码实测：
 > `plumb-dfa/src/main/resources/sink-families.yaml`、
 > `plumb-dfa/src/main/resources/checkers.yaml`、
-> `plumb-style/src/main/java/org/plumb/style/**`、
-> `plumb-main/src/main/java/org/plumb/main/ScanRunner.java`。
+> `plumb-style/src/main/java/io/github/maijunsec/plumb/style/**`、
+> `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java`。
 
 ## 1. 数量概览
 
@@ -491,7 +491,7 @@ ZH_TEMPLATE = """# Plumb 规则清单
 
 ### 1.1 Style 规则子目录分布（实测）
 
-按 `plumb-style/src/main/java/org/plumb/style/**` 里声明了 `implements AstChecker` /
+按 `plumb-style/src/main/java/io/github/maijunsec/plumb/style/**` 里声明了 `implements AstChecker` /
 `extends AstChecker` 的类统计：
 
 | 子目录 | 数量 | 主题 |
@@ -530,7 +530,7 @@ DFA 内部的实现形态细分见 [`../tech/ARCHITECTURE.md`](../tech/ARCHITECT
 
 | 维度 | Style | DFA checker | Taint rule |
 | --- | --- | --- | --- |
-| 写在哪 | `plumb-style/<cat>/*Check.java` | `plumb-dfa/checkers/<family>/*Checker.java` | `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintRuleRegistry.java` |
+| 写在哪 | `plumb-style/<cat>/*Check.java` | `plumb-dfa/checkers/<family>/*Checker.java` | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintRuleRegistry.java` |
 | 怎么注册 | classpath scan + `CheckerCategories` | `ScanRunner.buildDfaCheckers()` | `TaintRuleRegistry` 的 `m.put(...)` |
 | 命名风格 | `ast-<category>-<bare>` | `dfa-taint-<bare>` | `dfa-taint-<bare>` |
 | 默认开/关 | 大多 on | 受 `checkers.yaml` 的 `enabled` 控制 | 全部 on（不可单独关） |
@@ -631,8 +631,8 @@ DFA checker 的开关在 `plumb-dfa/src/main/resources/checkers.yaml`；style �
 `RuleDef.enabled()`，由 `CheckerCategories` 登记时确定。
 
 **不要用 `plumb-rules` 的 `RuleRegistry.java` 推断规则总数**：它有 %(rule_registry_register)d 处
-`register(...)`，其中大量 `org.plumb.dfa.checker.*` / `org.plumb.dfa.taint.*` 类名在
-`plumb-dfa` 下并不存在（例如指向 `org.plumb.dfa.taint.TaintAnalysis`），该 registry 已陈旧。
+`register(...)`，其中大量 `io.github.maijunsec.plumb.dfa.checker.*` / `io.github.maijunsec.plumb.dfa.taint.*` 类名在
+`plumb-dfa` 下并不存在（例如指向 `io.github.maijunsec.plumb.dfa.taint.TaintAnalysis`），该 registry 已陈旧。
 
 ## 7. 相关文档
 

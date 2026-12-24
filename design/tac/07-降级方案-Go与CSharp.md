@@ -22,7 +22,7 @@
 
 **目标**：① **完整支持**——Go（133 行台账）与 C#（160 行台账）的每一条构念都给出**真正降级出来的 TAC 形态**（既有指令组合），不允许用「`HAVOC` + 记 drop」代替；② 降不下来的地方在 IR 留机器可读的 `TacDrop`（IR-B），精度按统一口径推导（IR-A）；③ 每条 `BRANCH` 带 `TacGuard`（IR-C），路径条件可从 CFG 推出；④ 成员种类/owner/类型声明进 IR（IR-E、IR-I、IR-N）；⑤ 数值宽度进 `TacValueDomain`（IR-D）。
 
-**非目标**：不新增 instruction `Kind`、不新增 operand 变体（`plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java:50-57` 明文禁止；`01` §0.2 已量爆炸半径）；不改 `TacType.Kind` 既有 15 值；不改引擎侧 checker 行为；不动 sink 目录；**不做保守降级方案**。
+**非目标**：不新增 instruction `Kind`、不新增 operand 变体（`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/frontend/TacFrontend.java:50-57` 明文禁止；`01` §0.2 已量爆炸半径）；不改 `TacType.Kind` 既有 15 值；不改引擎侧 checker 行为；不动 sink 目录；**不做保守降级方案**。
 
 ---
 
@@ -79,7 +79,7 @@
 | — | `calleeParamTypes` | 无（`protocol.go:191-246`） | 无（`Protocol.cs:89-167`） | 新增（重载精确匹配的前提） |
 | P0-6 | `annotations`/`annotationValues` | 无 | 无 | 新增；C# 读特性；Go struct tag 走**独立字段** `fieldTags`（tag 不是注解） |
 
-**C# 不走共享 mapper 的影响**。共享 mapper 在 `plumb-frontend/src/main/java/org/plumb/tac/frontend/sidecar/SidecarTacMapper.java`；Go 与 C# 各有**私有副本**（`GoTacFrontend.java:681-754`、`CSharpTacFrontend.java:752-812`）。后果：① 改共享 mapper 对这两条线**零效果**——`SidecarTacMapper.java:144-147` 把 4 个注解槽位硬编码为空、`:150` 把 `tryRegions` 硬编码 `List.of()`、`:184` 读 `effect`，这三处修好后 Go 与 C# 仍什么都没拿到；② 两份私有 mapper **已经分叉**：Go 版读 `effect`（`GoTacFrontend.java:711-720`），C# 版不读（`CSharpTacFrontend.java:764-775`），同一协议版本下行为不同。⇒ 本方案要求两条线的 `toInstruction`/`toFunction` **各自实现全部字段**，字段集合与共享 mapper 对齐（验收门禁 G）。
+**C# 不走共享 mapper 的影响**。共享 mapper 在 `plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/sidecar/SidecarTacMapper.java`；Go 与 C# 各有**私有副本**（`GoTacFrontend.java:681-754`、`CSharpTacFrontend.java:752-812`）。后果：① 改共享 mapper 对这两条线**零效果**——`SidecarTacMapper.java:144-147` 把 4 个注解槽位硬编码为空、`:150` 把 `tryRegions` 硬编码 `List.of()`、`:184` 读 `effect`，这三处修好后 Go 与 C# 仍什么都没拿到；② 两份私有 mapper **已经分叉**：Go 版读 `effect`（`GoTacFrontend.java:711-720`），C# 版不读（`CSharpTacFrontend.java:764-775`），同一协议版本下行为不同。⇒ 本方案要求两条线的 `toInstruction`/`toFunction` **各自实现全部字段**，字段集合与共享 mapper 对齐（验收门禁 G）。
 
 ---
 

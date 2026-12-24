@@ -366,6 +366,6 @@ Each half has been mutated on purpose, to check that the other half notices:
 |---|---|
 | The grammar | A JavaScript port of the reference PHP parser, driven by the Node runtime |
 | The wire format | [`plumb-frontend/php-sidecar/PROTOCOL.md`](../../plumb-frontend/php-sidecar/PROTOCOL.md) |
-| The Java frontend | [`PhpTacFrontend.java`](../../plumb-frontend/src/main/java/org/plumb/tac/frontend/php/PhpTacFrontend.java) |
+| The Java frontend | [`PhpTacFrontend.java`](../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/php/PhpTacFrontend.java) |
 | The translator | [`plumb-frontend/php-sidecar/src/translator.mjs`](../../plumb-frontend/php-sidecar/src/translator.mjs) |
 | The smoke test | [`plumb-frontend/php-sidecar/smoketest.mjs`](../../plumb-frontend/php-sidecar/smoketest.mjs) |

@@ -33,7 +33,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DOC = REPO / "docs" / "tech" / "ARCHITECTURE.md"
-CAPTURE = REPO / "plumb-build" / "plumb-build-capture" / "src" / "main" / "java" / "org" / "plumb" / "build" / "capture"
+CAPTURE = REPO / "plumb-build" / "plumb-build-capture" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "build" / "capture"
 
 doc = DOC.read_text(encoding="utf-8", errors="replace")
 failures = []

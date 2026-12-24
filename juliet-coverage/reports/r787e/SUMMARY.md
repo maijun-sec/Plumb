@@ -8,7 +8,7 @@ R-Round: R787e — **the last of the 5 cwe57x source-reading checkers in `ClassT
 
 ### 1. Wrote plumb-style `DoubleCheckedLockingCheck` (AstChecker)
 
-`plumb-style/src/main/java/org/plumb/style/style/DoubleCheckedLockingCheck.java`
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/DoubleCheckedLockingCheck.java`
 (new file, ~280 lines):
 
 - `implements AstChecker` and overrides
@@ -128,8 +128,8 @@ identified on Juliet's marked-bad helper).
 
 ## Files (R787e)
 
-- new: `plumb-style/src/main/java/org/plumb/style/style/DoubleCheckedLockingCheck.java` (~280 lines)
-- new: `plumb-style/src/test/java/org/plumb/style/style/R787eDoubleCheckedLockingCheckTest.java` (7 tests, all pass)
+- new: `plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/DoubleCheckedLockingCheck.java` (~280 lines)
+- new: `plumb-style/src/test/java/io/github/maijunsec/plumb/style/style/R787eDoubleCheckedLockingCheckTest.java` (7 tests, all pass)
 - modified: `plumb-dfa/src/main/java/.../ClassThreadChecker.java` (cwe609 → deprecation stub; outer aggregator becomes no-op; file-level javadoc + R787e block in inner-class chain)
 - new: `D:\tmp\plumb_test\configs_v2_r760\CWE609.yaml`
 - new: `D:\Users\maijun\AppData\Local\Temp\r787e_scan.ps1` (single-CWE launcher)
@@ -167,7 +167,7 @@ identified on Juliet's marked-bad helper).
 
 After R787e, `ClassThreadChecker.java` is empty. The
 remaining 16 source-reading checkers live in
-`plumb-dfa/src/main/java/org/plumb/dfa/checkers/`. Many
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/`. Many
 already have `plumb-style` equivalents (with different
 rule IDs, e.g. `SuspiciousCommentCheck` →
 `dfa.cwe546-suspicious-comment`, `ReachableAssertionCheck`
@@ -182,7 +182,7 @@ others we write new `AstChecker` implementations.
 | R787g   | 5 source-reading → AST (cwe329 RandomIv, cwe759 UnsaltedOneWayHash, cwe248 UncaughtException, cwe523 UnprotectedCredTransport, cwe398 PoorCodeQuality 8 sub-patterns) | none in json → 0 regression always |
 | R787h   | 3 source-reading → AST (cwe580 ObjectModel clone-without-super, cwe491 ClassBasedIssue clone-not-final, cwe690 NullDerefFromReturn) | none in json → 0 regression always |
 | R787i   | Deprecate 5 dfa-side checkers already covered by plumb-style (SuspiciousComment / ReachableAssertion / SensitiveInfoUncleared / MissingPasswordMasking / ClassSource SystemExit) + update `plumb_rule_to_cwe.json` to map both legacy and canonical rule IDs to the same CWE | dfa rule ids removed from yaml; plumb-style rule ids already used |
-| R787j   | Full audit of `plumb-dfa/src/main/java/org/plumb/dfa/checkers/` to verify no source-reading remains; final 7-CWE eval to confirm 0 regression after all migrations | structural verification |
+| R787j   | Full audit of `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/` to verify no source-reading remains; final 7-CWE eval to confirm 0 regression after all migrations | structural verification |
 
 After R787j the cardinal principle is fully enforced:
 **every checker in plumb-style uses AST as input; every

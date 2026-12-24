@@ -24,6 +24,6 @@
     <root level="ERROR">
         <appender-ref ref="STDERR"/>
     </root>
-    <logger name="org.plumb" level="DEBUG"/>
-    <logger name="org.plumb.ai" level="DEBUG"/>
+    <logger name="io.github.maijunsec.plumb" level="DEBUG"/>
+    <logger name="io.github.maijunsec.plumb.ai" level="DEBUG"/>
 </configuration>

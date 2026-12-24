@@ -50,7 +50,7 @@ GATE = REPO / "scripts" / "check_test_coverage.py"
 PYTHON = sys.executable
 
 DFA_POM = REPO / "plumb-dfa" / "pom.xml"
-STYLE_TEST = REPO / "plumb-style" / "src" / "test" / "java" / "org" / "plumb" \
+STYLE_TEST = REPO / "plumb-style" / "src" / "test" / "java" / "io" / "github" / "maijunsec" / "plumb" \
     / "style" / "style" / "R790DebugParentWalk.java"
 
 
@@ -77,7 +77,7 @@ MUTANTS = [
     # running it.
     ("a-test-is-dropped-from-the-allow-list",
      DFA_POM,
-     "                        <include>org/plumb/dfa/checkers/taint/ResourceLeakAliasTest.java</include>\n",
+     "                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/ResourceLeakAliasTest.java</include>\n",
      ""),
 
     # --- a test is renamed so the default pattern misses it ---------

@@ -2,7 +2,7 @@
 """Final cleanup: convert CP1252 high-byte sequences to UTF-8-friendly ASCII."""
 import os
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 
 # Common 3-byte UTF-8 sequences javac misreads when file was edited in CP1252.
 # The byte sequence shown by od as "M-i M-^H ?" etc. = 0xE2 0x88 0x?? = element-of family.

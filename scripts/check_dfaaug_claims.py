@@ -71,8 +71,8 @@ if hasattr(sys.stderr, "reconfigure"):
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DOC = REPO / "docs" / "tech" / "DFA-AUGMENTATION-DESIGN.md"
 ZH_DOC = REPO / "docs" / "zh" / "tech" / "DFA-AUGMENTATION-DESIGN.md"
-DFA = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
-STYLE = REPO / "plumb-style" / "src" / "main" / "java" / "org" / "plumb" / "style"
+DFA = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
+STYLE = REPO / "plumb-style" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "style"
 
 # The naming-convention table. Each row is
 # (the shape the document claims, the example it gives).
@@ -108,9 +108,9 @@ DFA_CHECKERS = [
 
 # The AST checkers the document points at.
 AST_CHECKERS = [
-    "plumb-style/src/main/java/org/plumb/style/quality/UninitNonnullCheck.java",
-    "plumb-style/src/main/java/org/plumb/style/concurrency/SingletonRaceCheck.java",
-    "plumb-style/src/main/java/org/plumb/style/concurrency/ServletAtomicityCheck.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/quality/UninitNonnullCheck.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/concurrency/SingletonRaceCheck.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/concurrency/ServletAtomicityCheck.java",
 ]
 
 # The checkers the document says are NOT registered.
@@ -133,9 +133,9 @@ EMPTY_BRANCH_WORDING = (r"branch\w*\s+(?:are\s+|is\s+)?(?:deliberately\s+)?\**em
 
 # The names the document says do not exist.
 MUST_NOT_EXIST = [
-    ("plumb-dfa/src/main/java/org/plumb/dfa/checkers/controlflow/UninitNonnullDfaChecker.java",
+    ("plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/controlflow/UninitNonnullDfaChecker.java",
      "the DFA version of the uninit-nonnull rule was never shipped"),
-    ("plumb-dfa/src/main/java/org/plumb/dfa/checkers/controlflow/Interval.java",
+    ("plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/controlflow/Interval.java",
      "the interval abstraction is Range, not Interval"),
 ]
 
@@ -187,7 +187,7 @@ MUST_NOT_APPEAR = [
 #
 # The two lists are checked in opposite directions, and the construction
 # probe has to see EVERY spelling of a construction: `new Operation.V`
-# and `new org.plumb.dfa.summary.Operation.V` are the same construction.
+# and `new io.github.maijunsec.plumb.dfa.summary.Operation.V` are the same construction.
 # A probe that only saw the first one called a live variant inert, and
 # the document believed the probe.
 INERT_VARIANTS = ["UnmodelledCall"]
@@ -526,8 +526,8 @@ def check_document(doc, path):
         if not (REPO / rel).is_file():
             failures.append(prefix +
                 "the document points at %s, but that file does not exist" % rel)
-    runner = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ScanRunner.java"
-    config = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ScanConfig.java"
+    runner = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanRunner.java"
+    config = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanConfig.java"
     cfg = read(config) if config.is_file() else ""
     registrations = {}
     if runner.is_file():
@@ -629,7 +629,7 @@ def check_document(doc, path):
     # (3c) The switch the document names has to be the one the loader
     #      reads. The document says the per-rule switch is
     #      `checks.<rule>: {enabled: ...}`; the loader has to agree.
-    loader = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ConfigLoader.java"
+    loader = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ConfigLoader.java"
     if loader.is_file():
         body = read(loader)
         # The switch the document states, read out of the document.

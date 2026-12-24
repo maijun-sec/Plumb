@@ -321,17 +321,17 @@ The chain of evidence, each link read out of the code:
    and `.lookupAll` call `f.matches(calleeSignature)`, and
    `SinkFamily.matches(String, SourceLanguage)` returns false when the
    signature does not match one of the family's patterns ([MEASURED]:
-   `plumb-dfa/src/main/java/org/plumb/dfa/config/SinkFamily.java:661`,
+   `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/SinkFamily.java:661`,
    `SinkFamilyRegistry.java:88`).
 2. **The engine only consults the catalogue on `CALL` instructions.**
    `DfaEngine`'s instruction walk special-cases `ins.kind == TacInstruction.Kind.CALL`
    for the summary application and the side-effect consumer, and the taint
    checkers receive the instruction and match on its `calleeSig`
-   ([MEASURED]: `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:2003`).
+   ([MEASURED]: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java:2003`).
 3. **A `FIELDSTORE` carries a field name, not a callee signature.**
    `TacInstruction` gives `FIELDSTORE` a `fieldName` and a `dest`, and no
    `calleeSig` ([MEASURED]:
-   `plumb-tac/src/main/java/org/plumb/tac/ir/TacInstruction.java:173`).
+   `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacInstruction.java:173`).
 
 So a C# frontend that lowers
 
@@ -1371,7 +1371,7 @@ The measured facts:
 | `catch (IOException)` | `CATCH_HANDLER` with `ctorType = System.IO.IOException`. |
 
 The implementation is in `plumb-frontend/csharp-sidecar/` (the .NET side) and
-`plumb-frontend/src/main/java/org/plumb/tac/frontend/csharp/` (the Java side).
+`plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/csharp/` (the Java side).
 The protocol is `plumb-frontend/csharp-sidecar/PROTOCOL.md`.
 
 **The measurement changed one thing the plan had wrong.** The plan's
@@ -1638,28 +1638,28 @@ the scan reports that it could not analyse C#, and exits non-zero.
 
 | Fact | Location |
 | --- | --- |
-| `SourceLanguage` has `JAVA, KOTLIN, SCALA, GROOVY, UNKNOWN`, serialised by name | `plumb-tac/src/main/java/org/plumb/tac/ir/SourceLanguage.java:45` |
+| `SourceLanguage` has `JAVA, KOTLIN, SCALA, GROOVY, UNKNOWN`, serialised by name | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/SourceLanguage.java:45` |
 | `hasNonNullTypeSystem()` is Kotlin-only | `SourceLanguage.java:81` |
 | `supportsFullDataflow()` is Java/Kotlin/Scala | `SourceLanguage.java:86` |
-| The IR contract test pins the enum order | `plumb-tac/src/test/java/org/plumb/tac/ir/MultiLanguageIrContractTest.java:99` |
-| `TacType` has a `nullable` flag; every existing factory is nullable | `plumb-tac/src/main/java/org/plumb/tac/ir/TacType.java:113` |
-| `TacType.Kind` has 14 kinds, no `DECIMAL` | `plumb-tac/src/main/java/org/plumb/tac/ir/TacType.java:40` |
+| The IR contract test pins the enum order | `plumb-tac/src/test/java/io/github/maijunsec/plumb/tac/ir/MultiLanguageIrContractTest.java:99` |
+| `TacType` has a `nullable` flag; every existing factory is nullable | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacType.java:113` |
+| `TacType.Kind` has 14 kinds, no `DECIMAL` | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacType.java:40` |
 | `TacType` has no value/reference distinction | `TacType.java:197-209` |
-| `TacVar` identity is `name` + `isTemp`, type excluded | `plumb-tac/src/main/java/org/plumb/tac/ir/TacOperand.java:95` |
-| `Const.Kind` has no `DECIMAL` | `plumb-tac/src/main/java/org/plumb/tac/ir/TacOperand.java:109` |
-| `TacInstruction.Kind` includes `NULL_CHECK`, `HAVOC`, `UNINTERPRETED`, `CATCH_HANDLER` | `plumb-tac/src/main/java/org/plumb/tac/ir/TacInstruction.java:44-153` |
-| `FIELDSTORE` carries `fieldName`, not `calleeSig` | `plumb-tac/src/main/java/org/plumb/tac/ir/TacInstruction.java:173` |
-| The canonical callee key is `owner.method/arity`; the `$` suffix rule exists | `plumb-tac/src/main/java/org/plumb/tac/ir/CalleeKeyNormalizer.java:45` |
-| The sink catalogue matches on the callee signature | `plumb-dfa/src/main/java/org/plumb/dfa/config/SinkFamily.java:661` |
-| The registry looks families up by callee signature | `plumb-dfa/src/main/java/org/plumb/dfa/config/SinkFamilyRegistry.java:88` |
+| `TacVar` identity is `name` + `isTemp`, type excluded | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacOperand.java:95` |
+| `Const.Kind` has no `DECIMAL` | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacOperand.java:109` |
+| `TacInstruction.Kind` includes `NULL_CHECK`, `HAVOC`, `UNINTERPRETED`, `CATCH_HANDLER` | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacInstruction.java:44-153` |
+| `FIELDSTORE` carries `fieldName`, not `calleeSig` | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacInstruction.java:173` |
+| The canonical callee key is `owner.method/arity`; the `$` suffix rule exists | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/CalleeKeyNormalizer.java:45` |
+| The sink catalogue matches on the callee signature | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/SinkFamily.java:661` |
+| The registry looks families up by callee signature | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/SinkFamilyRegistry.java:88` |
 | `by_language` carries per-language patterns with `arg_index` | `plumb-dfa/src/main/resources/sink-families.yaml:59-85` |
-| `LanguageFilter` narrows the per-language table | `plumb-dfa/src/main/java/org/plumb/dfa/config/LanguageFilter.java:190` |
-| An unknown language is an error, not a silent skip | `plumb-dfa/src/main/java/org/plumb/dfa/config/LanguageFilter.java:100` |
-| The engine's instruction walk special-cases `CALL` | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:2003` |
-| Cross-function edges come from `CALL` instructions | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:1216` |
-| `TacFrontend` is the one extension point; no language-specific opcodes allowed | `plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java` |
-| The structured-problem channel exists | `plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java` (`StructuredParseResult`) |
-| The Scala frontend runs the compiler in-process via a plugin phase | `plumb-frontend/src/main/java/org/plumb/tac/frontend/scala/ScalaTacFrontend.java` |
+| `LanguageFilter` narrows the per-language table | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/LanguageFilter.java:190` |
+| An unknown language is an error, not a silent skip | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/LanguageFilter.java:100` |
+| The engine's instruction walk special-cases `CALL` | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java:2003` |
+| Cross-function edges come from `CALL` instructions | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java:1216` |
+| `TacFrontend` is the one extension point; no language-specific opcodes allowed | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/frontend/TacFrontend.java` |
+| The structured-problem channel exists | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/frontend/TacFrontend.java` (`StructuredParseResult`) |
+| The Scala frontend runs the compiler in-process via a plugin phase | `plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/scala/ScalaTacFrontend.java` |
 
 **[EXTERNAL]** — vendor documentation and public write-ups:
 

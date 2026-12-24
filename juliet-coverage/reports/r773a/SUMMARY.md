@@ -57,7 +57,7 @@ the body having no break point.
 
 ## Code change (~80 lines, 1 file)
 
-`plumb-dfa/src/main/java/org/plumb/dfa/checkers/ClassThreadChecker.java`:
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/ClassThreadChecker.java`:
 
 1. **2 new patterns** (private static final):
    ```java
@@ -98,7 +98,7 @@ the body having no break point.
 
 ## Unit tests (8 new tests, all pass)
 
-`plumb-dfa/src/test/java/org/plumb/dfa/checkers/R773aInfiniteLoopCheckerTest.java`:
+`plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/checkers/R773aInfiniteLoopCheckerTest.java`:
 
 | Test | Pattern | Expected |
 |------|---------|----------|

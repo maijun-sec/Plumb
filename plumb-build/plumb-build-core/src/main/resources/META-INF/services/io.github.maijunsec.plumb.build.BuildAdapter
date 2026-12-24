@@ -1,0 +1,4 @@
+io.github.maijunsec.plumb.build.maven.MavenAdapter
+io.github.maijunsec.plumb.build.gradle.GradleAdapter
+io.github.maijunsec.plumb.build.bazel.BazelAdapter
+io.github.maijunsec.plumb.build.ant.AntAdapter

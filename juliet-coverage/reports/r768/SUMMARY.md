@@ -21,7 +21,7 @@ The 4th numeric CWE (CWE-190, `IntOverflowChecker`) is the only one not yet depr
 
 ### R768a — Mark `DivByZeroChecker` `@Deprecated` (mirror of R765a + R767a)
 
-**File**: `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/DivByZeroChecker.java`
+**File**: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/DivByZeroChecker.java`
 
 - Added `@Deprecated` annotation + Javadoc explaining supersession by `DivZeroConstraintChecker` (`plumb.boundary.divide-by-zero`)
 - Javadoc highlights the unique observation: **heuristic produces 0 findings on Juliet CWE-369** (taint chain severed by abstract-method dispatch in s81 / cross-file propagation in s67a; boundary handles directly via `(divisor != 0)` Z3 refutation)
@@ -122,7 +122,7 @@ R765 + R767 cross-cutting principle (7 steps) holds. New addition from R768:
 ## Files
 
 ### Modified
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/DivByZeroChecker.java` (+47 lines javadoc + `@Deprecated` annotation; net +47 lines, no behavior change)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/DivByZeroChecker.java` (+47 lines javadoc + `@Deprecated` annotation; net +47 lines, no behavior change)
 - `D:\tmp\plumb_test\configs_v2_r760\CWE369.yaml` (added empirical A/B header comment + commented `checks:` block; behavior unchanged)
 
 ### Logs

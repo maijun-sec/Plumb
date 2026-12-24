@@ -128,7 +128,7 @@ def main():
 
     note("")
     note("=== what the sink-family MODEL can express ===")
-    sink_family = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa" / "config" / "SinkFamily.java"
+    sink_family = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa" / "config" / "SinkFamily.java"
     if sink_family.is_file():
         body = sink_family.read_text(encoding="utf-8", errors="replace")
         fields = re.findall(r"private final ([\w<>,\s\[\]]+) (\w+);", body)

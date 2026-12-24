@@ -40,7 +40,7 @@ public final class RandomIvCheck implements AstChecker {
           RuleDef.Severity.MEDIUM,
           RuleDef.Type.BAD_PRACTICE,
           List.of("CWE-329"),
-          "org.plumb.style.RandomIvCheck",
+          "io.github.maijunsec.plumb.style.RandomIvCheck",
           true,
           List.of("ast-style-random-iv-cbc-style", "random-iv-cbc")   // 历史 alias
       );
@@ -183,7 +183,7 @@ bin/sast-scan -i src --rule TAINT_SINK_SQL_INJECTION
 
 ## 3. 改规则参数
 
-每条 `RuleDef` 可以挂载 `RuleParameter`（见 `plumb-rules/src/main/java/org/plumb/rules/RuleParameter.java`）。
+每条 `RuleDef` 可以挂载 `RuleParameter`（见 `plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/RuleParameter.java`）。
 
 ### 9.1 运行时参数覆盖（已支持）
 

@@ -17,7 +17,7 @@ R769's investigation found 3 blockers for nested-guard refutation in the boundar
 
 ### R771a — `atomicRefutes` extended with `*` arithmetic
 
-**File**: `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java`
+**File**: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java`
 
 Two changes inside `atomicRefutes`:
 
@@ -134,10 +134,10 @@ After R772a+b+c, the deprecation chain can complete: `IntOverflowChecker` deprec
 ## Files
 
 ### Modified
-- `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java`:
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java`:
   - `atomicRefutes` regex: `[+\-]` → `[+\-*]` (R771a, 1 character)
   - `atomicRefutes` extended with `*` interval arithmetic refutation (~30 lines new code)
-- `plumb-dfa/src/test/java/org/plumb/dfa/boundary/BoundaryConstraintCheckerTest.java`:
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintCheckerTest.java`:
   - 2 new unit tests (`overflowSingleGuardedMulRefutes`, `overflowMulRefutesWithNarrowRange`)
   - R769d doc comment updated to note R771a addresses blocker 3
 

@@ -68,8 +68,8 @@ construction sites now pass `config.ruleParams` (line 1586 in
 ### 6. R760 cleanup recovery: 2 JSON metadata files restored
 
 `plumb-rules/src/main/resources/rules/ast/`:
-- `object-hijack.json` — CWE-491, `org.plumb.style.ObjectHijackCheck`
-- `uncaught-exception.json` — CWE-248, `org.plumb.style.UncaughtExceptionCheck`
+- `object-hijack.json` — CWE-491, `io.github.maijunsec.plumb.style.ObjectHijackCheck`
+- `uncaught-exception.json` — CWE-248, `io.github.maijunsec.plumb.style.UncaughtExceptionCheck`
 
 These were written during R759-F (R-PATCH v2 spec §4) but the
 R760 large-cleanup pass deleted the empty `plumb-rules/.../
@@ -81,7 +81,7 @@ the loader exists. They have no runtime effect today.
 
 ## Tests added
 
-`plumb-main/src/test/java/org/plumb/main/R761ParamsTest.java`
+`plumb-main/src/test/java/io/github/maijunsec/plumb/main/R761ParamsTest.java`
 (R762 in code, named for the audit round that identified the
 gap):
 

@@ -46,8 +46,8 @@ DOCS = [
     "docs/zh/usage/ENVIRONMENT.md",
 ]
 
-DFA = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
-MAIN = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main"
+DFA = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
+MAIN = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main"
 
 
 def header_height(path):

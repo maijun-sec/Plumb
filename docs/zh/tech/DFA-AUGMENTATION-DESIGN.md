@@ -301,7 +301,7 @@ DFA 增强 checker 需要三类测试覆盖：
 | **负样本** | 给 AST 版本会漏、DFA 版本能命中的代码 |
 | **回归样本** | AST 版本已能命中、DFA 版本不破坏 |
 
-测试放在 `plumb-dfa/src/test/java/org/plumb/dfa/` 下与 checker 匹配的包里：
+测试放在 `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/` 下与 checker 匹配的包里：
 `checkers/taint/`、`checkers/boundary/`、`checkers/controlflow/` 和 `taint/`。
 并不是每个 checker 都有专门的测试类——其中若干的行为是通过共享的引擎测试
 （alias-guard 矩阵、null-fact 域、v2 trace 校验）覆盖的，而不是每个 checker 一个文件。

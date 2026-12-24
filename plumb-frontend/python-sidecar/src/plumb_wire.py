@@ -3,8 +3,8 @@
 These are the TAC's own shapes, but they are a WIRE MODEL, not the IR
 itself: they live on the Python side of a process boundary, so they cannot
 be the Java classes. The Java side maps them into
-``org.plumb.tac.ir.TacInstruction`` and friends -- see
-``org.plumb.tac.frontend.sidecar.SidecarTacMapper``.
+``io.github.maijunsec.plumb.tac.ir.TacInstruction`` and friends -- see
+``io.github.maijunsec.plumb.tac.frontend.sidecar.SidecarTacMapper``.
 
 The field names are the JSON property names, so they are lower-camel-cased
 to match the wire format.

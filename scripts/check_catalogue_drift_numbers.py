@@ -44,8 +44,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE_COMMIT = "eb18c11"
 BASE = "%s~1" % CATALOGUE_COMMIT
 
-TAINT = "plumb-dfa/src/main/java/org/plumb/dfa/taint/FrameworkEntryPoints.java"
-VALIDATION = ("plumb-style/src/main/java/org/plumb/style/security/"
+TAINT = "plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/FrameworkEntryPoints.java"
+VALIDATION = ("plumb-style/src/main/java/io/github/maijunsec/plumb/style/security/"
               "MissingInputValidationCheck.java")
 
 # The javadoc sites that quote a drift number, and the number word each
@@ -90,20 +90,20 @@ CLAIM_SITES = (
     (VALIDATION,
      "annotations were an HTTP trust",
      "invisible_to_validation"),
-    (RULES_CATALOGUE := "plumb-rules/src/main/java/org/plumb/rules/framework/"
+    (RULES_CATALOGUE := "plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/framework/"
      "FrameworkInputAnnotations.java",
      "annotations were an HTTP trust boundary to the taint engine but invisible to the",
      "invisible_to_validation"),
-    ("plumb-rules/src/test/java/org/plumb/rules/framework/FrameworkInputAnnotationsTest.java",
+    ("plumb-rules/src/test/java/io/github/maijunsec/plumb/rules/framework/FrameworkInputAnnotationsTest.java",
      "annotations were an HTTP trust boundary to the taint engine but invisible to",
      "invisible_to_validation"),
-    ("plumb-dfa/src/test/java/org/plumb/dfa/taint/FrameworkAnnotationAgreementTest.java",
+    ("plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/taint/FrameworkAnnotationAgreementTest.java",
      "annotations were an HTTP trust boundary to the taint engine but invisible to the",
      "invisible_to_validation"),
-    ("plumb-style/src/test/java/org/plumb/style/security/MissingInputValidationFrameworkTest.java",
+    ("plumb-style/src/test/java/io/github/maijunsec/plumb/style/security/MissingInputValidationFrameworkTest.java",
      "annotations were an HTTP trust boundary to the taint engine but invisible to",
      "invisible_to_validation"),
-    ("plumb-dfa/src/main/java/org/plumb/dfa/taint/FrameworkEntryPoints.java",
+    ("plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/FrameworkEntryPoints.java",
      "annotations were an HTTP trust boundary to the taint engine but invisible to the",
      "invisible_to_validation"),
 )

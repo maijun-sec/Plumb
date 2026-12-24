@@ -18,7 +18,7 @@ import sys
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-TAC_SRC = REPO / "plumb-tac" / "src" / "main" / "java" / "org" / "plumb" / "tac"
+TAC_SRC = REPO / "plumb-tac" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "tac"
 DOC = REPO / "docs" / "tech" / "TAC.md"
 
 doc = DOC.read_text(encoding="utf-8", errors="replace")

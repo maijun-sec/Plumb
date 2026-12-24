@@ -234,8 +234,8 @@ pattern is correct only when both operands are taint
 
 ## Files (R781)
 
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/IntOverflowChecker.java` (BINOP emit gate; 2 new static helpers)
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/IntUnderflowChecker.java` (same; symmetric gate)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/IntOverflowChecker.java` (BINOP emit gate; 2 new static helpers)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/IntUnderflowChecker.java` (same; symmetric gate)
 - `juliet-coverage/reports/r781/SUMMARY.md` (this file)
 - `D:\tmp\plumb_test\scan\r781\CWE{129,190,191,369,835}.ndjson` (5 files, 158k findings, 100% flow steps, 0 unknown-file, 1 923 fewer cwe-mismatch findings vs R780)
 - `D:\tmp\plumb_test\eval\r781\global_per_cwe.csv` (CWE190 precision 0.4214 → 0.4220)

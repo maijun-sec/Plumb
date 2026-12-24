@@ -61,7 +61,7 @@ cat > "$DIST/bin/sast-scan" <<EOF
 #!/usr/bin/env bash
 # Plumb sast-scan launcher
 DIR="\$(cd "\$(dirname "\$0")"/.. && pwd)"
-exec java -cp "\$DIR/lib/*" -Dlogback.configurationFile="\$DIR/conf/logback.xml" org.plumb.main.SastMain "\$@"
+exec java -cp "\$DIR/lib/*" -Dlogback.configurationFile="\$DIR/conf/logback.xml" io.github.maijunsec.plumb.main.SastMain "\$@"
 EOF
 chmod +x "$DIST/bin/sast-scan"
 
@@ -71,7 +71,7 @@ cat > "$DIST/bin/sast-scan.bat" <<'EOF'
 rem Plumb sast-scan launcher (Windows)
 setlocal
 set DIR=%~dp0..
-java -cp "%DIR%\lib\*" -Dlogback.configurationFile="%DIR%\conf\logback.xml" org.plumb.main.SastMain %*
+java -cp "%DIR%\lib\*" -Dlogback.configurationFile="%DIR%\conf\logback.xml" io.github.maijunsec.plumb.main.SastMain %*
 EOF
 
 # Quick start

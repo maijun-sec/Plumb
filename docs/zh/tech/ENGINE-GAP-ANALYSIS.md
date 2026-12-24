@@ -45,7 +45,7 @@
 | 3 | `plumb-dfa/src/main/resources/tuning.yaml:16` | summary 缓存大小 | **0** | **失效** |
 | 4 | `plumb-dfa/src/main/resources/tuning.yaml:17` | 反向遍历深度 | **0** | **失效** —— 它命名的类并不存在 |
 | 5 | `plumb-dfa/src/main/resources/checkers.yaml`（按 checker） | 按 checker 的上下文深度 | **0** | **失效** |
-| 6 | `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java:4123` | sink 的路径条件 | 声明 + 2 个调用点，**0 个覆写** | **从未被喂入** |
+| 6 | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java:4123` | sink 的路径条件 | 声明 + 2 个调用点，**0 个覆写** | **从未被喂入** |
 
 第 6 行最尖锐。这个钩子是完整且正确的：`composePathCondition`
 （`TaintedCheckerBase.java:607`）把本地谓词和被调用方提供的片段合并，bridge 在
@@ -62,13 +62,13 @@
 §2.4）。把它们留在这里，是因为**它们当时的形态才是重点：一个只有声明、没有生产者的能力，
 读起来和一个能工作的能力一模一样。**
 
-- `plumb-dfa/src/main/java/org/plumb/dfa/taint/AccessPathTaintStore.java` —— 为
-  `TacAccessPath`（`plumb-tac/src/main/java/org/plumb/tac/ir/TacAccessPath.java`）准备的
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/AccessPathTaintStore.java` —— 为
+  `TacAccessPath`（`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacAccessPath.java`）准备的
   按路径索引的污点存储。它**在它自己的文件之外零消费方**，
   而且这条链是**两头**都断的，不只断一头：全树统计 `TacAccessPath`（除了它自己的定义），
   只剩这个存储和 IR 自己的测试——**没有任何引擎代码构造过路径**。
   所以它不是一个「在等读者」的存储，而是一个存储加一套词汇在**等一个生产者**。§2.4 两头都补上了。
-- `plumb-dfa/src/main/java/org/plumb/dfa/summary/Operation.java:383` ——
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/Operation.java:383` ——
   `PointsToPropagate(allocSites)`。**零生产者，零消费者。** 指向分析算出了堆对象，
   而堆模型从未抵达污点格。§2.3 把它接上了。
 
@@ -77,12 +77,12 @@
 直说，免得下游还要猜：
 
 - 分析是**流敏感**的 —— 指令按 BB-RPO 顺序访问，块内向前
-  （`plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:94`）。
+  （`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java:94`）。
 - 分析**不是路径敏感**的 —— 没有 CFG 合流，没有格的 meet。每个函数一遍前向扫描
   （`DfaEngine.java:1739-1744`），一个扁平的事实表，不重迭代。
 - 分析**在调用点上是调用字符串上下文敏感的，在被调方内部是上下文无关的** —— 被调方自己的事实
   只算一次，按普通签名做键
-  （`plumb-dfa/src/main/java/org/plumb/dfa/summary/FunctionSummaryCache.java:77`）；
+  （`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/FunctionSummaryCache.java:77`）；
   调用方一侧按调用点的参数绑定把这些事实投影一遍，键是
   `SummaryKey(signature, callString)`（`FunctionSummaryCache.java:90`）。
   调用串是调用方签名加上该指令在调用方内部的序号，于是同一被调方的两个调用点不再共用一份答案
@@ -324,7 +324,7 @@ finding 到底是哪条规则产生的，好让下一个读到它的人不被误
 
 ### 第三梯队 —— 表达力天花板
 
-IR 有 22 个操作码（`plumb-tac/src/main/java/org/plumb/tac/ir/TacInstruction.java:44`）。
+IR 有 22 个操作码（`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacInstruction.java:44`）。
 它没有循环、没有 switch、没有 lambda、没有并发、没有动态分派操作码。
 这本身不是缺陷 —— 前端把这些构造降解成分支和调用，这正是既定设计。
 它之所以重要，是因为**第二梯队的三档精度全部受它约束**：
@@ -346,9 +346,9 @@ IR 有 22 个操作码（`plumb-tac/src/main/java/org/plumb/tac/ir/TacInstructio
 
 **第一种是守恒的，值得把理由说清楚。** 未识别的被调用方被假设为把输入传下去
 （`LanguageSemantics.preservesTaint` 对未识别的被调用方返回 `true`，
-`plumb-dfa/src/main/java/org/plumb/dfa/semantics/LanguageSemantics.java:290-310`），
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/semantics/LanguageSemantics.java:290-310`），
 因为假设它不传，就会在每一个 API 边界上丢污点，而丢掉的污点就是一个漏掉的漏洞
-（`plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java:1256-1287`）。
+（`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java:1256-1287`）。
 
 **第二种不守恒，而且原因比"这个值不知道"更强。** 那个函数的**函数体不在 IR 里**：
 没有函数可分析，于是它内部的 sink 不是一个未知的污点，而是一条**从不会被分析的指令**。
@@ -396,7 +396,7 @@ lambda 被持有的那个**值**仍然是未知值 —— IR 装不下函数值 
 sink 是看不见的，而看不见的 sink 不是一条报告能弄错的告警。
 
 **IR 没有办法表达"函数值"。** `TacOperand` 是 sealed 的，只允许变量和常量
-（`plumb-tac/src/main/java/org/plumb/tac/ir/TacOperand.java:34-35`），
+（`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacOperand.java:34-35`），
 所以函数值只能是一个装着名字的变量，而留下的只有那个名字。
 
 **修法在本仓库里已经有两份可用的样板。**
@@ -404,11 +404,11 @@ sink 是看不见的，而看不见的 sink 不是一条报告能弄错的告警
 | 语言 | 做法 | 位置 |
 |---|---|---|
 | Go | 闭包的体变成它自己的函数，**被捕获的变量变成它的前导形参**，调用点把捕获值传进去 | `plumb-frontend/go-sidecar/translator.go:396-407`、`:466-471`、`:852-862`、`:2811-2824` |
-| Java（源码前端） | lambda 的体变成合成函数 `lambda$N`，变量绑到 lambda 的签名上，于是引擎能把 `f.apply(...)` 跟进函数体 | `plumb-tac/src/main/java/org/plumb/tac/translate/ExpressionTranslator.java:1623`、`.../StatementTranslator.java:321`、`.../TacTranslator.java:218-229` |
+| Java（源码前端） | lambda 的体变成合成函数 `lambda$N`，变量绑到 lambda 的签名上，于是引擎能把 `f.apply(...)` 跟进函数体 | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/ExpressionTranslator.java:1623`、`.../StatementTranslator.java:321`、`.../TacTranslator.java:218-229` |
 
 **"前导形参"这个形式不只是为了在调用点传参：它同时把捕获值变成了闭包函数的形参，
 而形参就是一个 source**（每个形参都被标成 source，
-`plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java:985`）。
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java:985`）。
 于是闭包体是带着"捕获值已被污染"被分析的 —— **结构上不可能丢掉告警** ——
 而调用点可见时，同一个形状又能给出精确的路径。
 
@@ -524,7 +524,7 @@ T1 那一项留下了一个洞，而正是这个洞决定门控有没有牙齿�
 
 | ID | 工作 | 理由 |
 |---|---|---|
-| **G11** | 每语言的 `TaintBehaviour.PRODUCES_TAINT` 与 `BLACK_BOX` | 两个枚举常量都存在，**没有任何表填它们**。注册表现在覆盖 Java、Kotlin、Scala 和 C#（`plumb-dfa/src/main/java/org/plumb/dfa/semantics/LanguageSemanticsRegistry.java:79-82`）；只有 Groovy 和 `UNKNOWN` 拿到的是空表。 |
+| **G11** | 每语言的 `TaintBehaviour.PRODUCES_TAINT` 与 `BLACK_BOX` | 两个枚举常量都存在，**没有任何表填它们**。注册表现在覆盖 Java、Kotlin、Scala 和 C#（`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/semantics/LanguageSemanticsRegistry.java:79-82`）；只有 Groovy 和 `UNKNOWN` 拿到的是空表。 |
 | **G12** | 一个 `ReverseTaintWalker` | 配置里点名了，它不存在。G4 会把名字删掉；如果这项技术以后需要，它会作为一个真类回来。 |
 
 ### 2.5 G11 在**两端**都是惰性的，而只填表根本不会改变任何东西
@@ -566,7 +566,7 @@ T1 那一项留下了一个洞，而正是这个洞决定门控有没有牙齿�
 
 ### 3.1 语言通道已经做到的部分
 
-- IR 层与语言无关：`plumb-tac/src/main/java/org/plumb/tac/ir/` 里没有任何语言特定 API 的引用。
+- IR 层与语言无关：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/` 里没有任何语言特定 API 的引用。
 - 规则层与语言无关：`TaintRule` 带一个可选的 `languages` 集合，
   除非 `by_language` 块收窄，否则同一个 family 服务三种语言。
 - sink 目录有 26 个 `by_language` 块，语言差异表达在配置里而不是代码里。
@@ -575,10 +575,10 @@ T1 那一项留下了一个洞，而正是这个洞决定门控有没有牙齿�
 
 | 缺口 | 出现在哪 | 后果 |
 |---|---|---|
-| Scala 闭包捕获的可变状态没有写回调用方 | `plumb-frontend/src/main/java/org/plumb/tac/frontend/scala/ScalaTacTranslator.java` | 闭包对捕获 `var` 的写入丢失，调用方读到陈旧值。静默发生，因此给出的是错误的"干净"结论，而不是一条告警。 |
+| Scala 闭包捕获的可变状态没有写回调用方 | `plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/scala/ScalaTacTranslator.java` | 闭包对捕获 `var` 的写入丢失，调用方读到陈旧值。静默发生，因此给出的是错误的"干净"结论，而不是一条告警。 |
 | Scala `for` comprehension 降解进匿名函数 | 同上 | 调用点处累加器的值不反映循环体的效果。 |
-| Kotlin `is` 模式分支 | `plumb-frontend/src/main/java/org/plumb/tac/frontend/kotlin/KotlinTacTranslator.java` | 现在会作为降解缺口**被报告**，而不是被静默跳过 —— 是变显式了，还不是变正确了。 |
-| Java switch 守卫、枚举常量体覆写 | `plumb-tac/src/main/java/org/plumb/tac/translate/` | 仍然静默。 |
+| Kotlin `is` 模式分支 | `plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/kotlin/KotlinTacTranslator.java` | 现在会作为降解缺口**被报告**，而不是被静默跳过 —— 是变显式了，还不是变正确了。 |
+| Java switch 守卫、枚举常量体覆写 | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` | 仍然静默。 |
 
 这些的契约都在 `docs/tech/TAC-COVERAGE.md`：**一个缺口要么被正确降解，
 要么作为 `FunctionProblem` 被报告，要么它就是缺陷。**

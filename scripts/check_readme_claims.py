@@ -45,11 +45,11 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import capability_baseline as cb  # noqa: E402
 
-STYLE_ROOT = REPO / "plumb-style" / "src" / "main" / "java" / "org" / "plumb" / "style"
-DFA_ROOT = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
+STYLE_ROOT = REPO / "plumb-style" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "style"
+DFA_ROOT = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
 CATEGORIES = STYLE_ROOT / "CheckerCategories.java"
-SCAN_RUNNER = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ScanRunner.java"
-CONFIG_LOADER = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ConfigLoader.java"
+SCAN_RUNNER = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanRunner.java"
+CONFIG_LOADER = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ConfigLoader.java"
 
 # The two READMEs. The Chinese one must carry the same numbers as the
 # English one -- a bilingual README that disagrees with itself is worse

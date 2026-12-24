@@ -30,7 +30,7 @@ turns out cleaner).
 
 ## Code changes (4 new files, 1 test file)
 
-### `plumb-dfa/src/main/java/org/plumb/dfa/checker/AstChecker.java`
+### `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checker/AstChecker.java`
 
 Marker interface. Three methods:
 
@@ -47,16 +47,16 @@ that R785's blueprint made:
   — DfaChecker's 6-method lifecycle doesn't fit AST
   rules. The original "AST rule as DfaChecker with
   no-op methods" is the sin this interface fixes.
-- **Why not reuse `org.plumb.style.StyleCheck`** —
+- **Why not reuse `io.github.maijunsec.plumb.style.StyleCheck`** —
   plumb-dfa owns the AST contract. The 564
   plumb-style `StyleCheck` implementations stay in
   plumb-style as reference; a future bulk-import is a
   package rename, not a redesign.
 
-### `plumb-dfa/src/main/java/org/plumb/dfa/checker/ast/AstContext.java`
+### `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checker/ast/AstContext.java`
 
 Per-file context. Mirrors the shape of
-`org.plumb.style.StyleContext` (type / declaration
+`io.github.maijunsec.plumb.style.StyleContext` (type / declaration
 resolution helpers, per-file findings list,
 ruleId-scoped parameter override hook is deferred
 to R787+ when we have a checker that needs it).
@@ -79,7 +79,7 @@ The `cweFor(ruleId)` helper currently returns `""`
 `plumb-dfa/.../config/plumb_rule_to_cwe.csv` when
 the first AST check needs the CWE tag.
 
-### `plumb-dfa/src/main/java/org/plumb/dfa/checker/ast/AstRunner.java`
+### `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checker/ast/AstRunner.java`
 
 The per-file entry point. Constructor takes an
 immutable copy of the checker list; `runOn(ParsedSource)`
@@ -91,7 +91,7 @@ Static helpers `AstRunner.empty()` and
 `AstRunner.runAll(checks, source)` for one-off usage
 without constructing a runner.
 
-### `plumb-dfa/src/main/java/org/plumb/dfa/checker/ast/AstReport.java`
+### `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checker/ast/AstReport.java`
 
 Per-checker dedup wrapper. A `VoidVisitorAdapter` may
 visit the same node from multiple paths (e.g. once via a
@@ -105,7 +105,7 @@ the checker's rule id (either as a string or as an
 severity, dataflowHead)` emits; later emits at the
 same `(line, ruleId)` are dropped.
 
-### `plumb-dfa/src/test/java/org/plumb/dfa/checker/ast/AstRunnerTest.java`
+### `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/checker/ast/AstRunnerTest.java`
 
 6 unit tests:
 
@@ -222,12 +222,12 @@ compiler is happy; R787 will populate it from
 already maps 211 rule ids to CWEs) when the first
 migrated check needs the CWE tag for eval.
 
-### Why the package is `org.plumb.dfa.checker.ast` (not `org.plumb.dfa.ast`)
+### Why the package is `io.github.maijunsec.plumb.dfa.checker.ast` (not `io.github.maijunsec.plumb.dfa.ast`)
 
 The `checker/` package is the new home for the rule
 class hierarchy: `DfaChecker` lives in
-`org.plumb.dfa.engine` (existing); the new
-`AstChecker` lives in `org.plumb.dfa.checker` (one
+`io.github.maijunsec.plumb.dfa.engine` (existing); the new
+`AstChecker` lives in `io.github.maijunsec.plumb.dfa.checker` (one
 level down from `engine/`, parallel to `fact/`,
 `points/`, `solver/`, etc.). The `ast/` sub-package
 holds the AST-rule implementations and their
@@ -288,11 +288,11 @@ real migration needs it.
 
 ## Files (R786)
 
-- `plumb-dfa/src/main/java/org/plumb/dfa/checker/AstChecker.java` (NEW, 3.8 KB) — **DELETED in R787a**
-- `plumb-dfa/src/main/java/org/plumb/dfa/checker/ast/AstContext.java` (NEW, 7.6 KB) — **DELETED in R787a**
-- `plumb-dfa/src/main/java/org/plumb/dfa/checker/ast/AstRunner.java` (NEW, 3.5 KB) — **DELETED in R787a**
-- `plumb-dfa/src/main/java/org/plumb/dfa/checker/ast/AstReport.java` (NEW, 3.6 KB) — **DELETED in R787a**
-- `plumb-dfa/src/test/java/org/plumb/dfa/checker/ast/AstRunnerTest.java` (NEW, 5.6 KB) — **DELETED in R787a**
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checker/AstChecker.java` (NEW, 3.8 KB) — **DELETED in R787a**
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checker/ast/AstContext.java` (NEW, 7.6 KB) — **DELETED in R787a**
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checker/ast/AstRunner.java` (NEW, 3.5 KB) — **DELETED in R787a**
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checker/ast/AstReport.java` (NEW, 3.6 KB) — **DELETED in R787a**
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/checker/ast/AstRunnerTest.java` (NEW, 5.6 KB) — **DELETED in R787a**
 - `juliet-coverage/reports/r786/SUMMARY.md` (this file)
 - `D:\tmp\plumb_test\scan\r786\CWE{129,190,191,369,835}.ndjson` (5 files, 40,278 findings, 0 unknown-file, 100% flow-step)
 - `D:\tmp\plumb_test\eval\r786\global_per_cwe.csv` (5-CWE prec 0.4341 = R784)

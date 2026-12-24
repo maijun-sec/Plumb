@@ -228,7 +228,7 @@ The dataflow engine uses `succs(blockId)` to get the normal successors and `exce
 
 ## 6. Serialization (IrSerializer)
 
-All IR classes implement `java.io.Serializable` + `serialVersionUID = 1L`. `org.plumb.tac.io.IrSerializer` provides `writeProgram / readProgram / writeMerged / readMerged / writeObject / readObject`, backed by `ObjectOutputStream` + `BufferedOutputStream`, with an optional `.gz` suffix triggering GZIP wrapping.
+All IR classes implement `java.io.Serializable` + `serialVersionUID = 1L`. `io.github.maijunsec.plumb.tac.io.IrSerializer` provides `writeProgram / readProgram / writeMerged / readMerged / writeObject / readObject`, backed by `ObjectOutputStream` + `BufferedOutputStream`, with an optional `.gz` suffix triggering GZIP wrapping.
 
 File format:
 
@@ -260,7 +260,7 @@ See `docs/usage/CLI.md` §5.3 and `plumb-main/.../OutputLayout.java` for the fil
                                           DfaEngine（plumb-dfa）
 ```
 
-The implementation of `TacTranslator` lives in `plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java`. It recursively visits every node of the CompilationUnit and translates statements into a linear `TacInstruction` stream. The CFG is built offline by `TacCfgBuilder` (`plumb-tac/.../TacCfgBuilder.java`).
+The implementation of `TacTranslator` lives in `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java`. It recursively visits every node of the CompilationUnit and translates statements into a linear `TacInstruction` stream. The CFG is built offline by `TacCfgBuilder` (`plumb-tac/.../TacCfgBuilder.java`).
 
 The bytecode path (`.jar` / `.class`) goes through `BytecodeAnalyzer` (inside plumb-tac), which lowers SootUp's Jimple further down to TAC, with the same structure as the source code path.
 

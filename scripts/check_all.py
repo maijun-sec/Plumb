@@ -92,7 +92,7 @@ The gates are:
                               a test cannot exist without running
     mutate_test_coverage        the coverage gate is not checking air:
                               every plausible drift is caught
-    check_imports_resolve       every tracked file's org.plumb import
+    check_imports_resolve       every tracked file's io.github.maijunsec.plumb import
                               names a package the tree declares and a
                               type that package declares, so a commit
                               that depends on a file nobody committed

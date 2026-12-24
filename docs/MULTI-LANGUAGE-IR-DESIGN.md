@@ -16,7 +16,7 @@ Key findings (based on an actual audit of the existing code, not speculation):
 
 | Conclusion | Evidence |
 |---|---|
-| The IR layer is **completely language-agnostic** | A full-package grep over `plumb-tac/src/main/java/org/plumb/tac/ir/` finds no `javax`/`javaparser`/language-specific references; `TacType` only expresses the JVM type system (`CLASS`/`ARRAY`/primitives), and Kotlin/Scala generics/Union types degrade into it just as well |
+| The IR layer is **completely language-agnostic** | A full-package grep over `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/` finds no `javax`/`javaparser`/language-specific references; `TacType` only expresses the JVM type system (`CLASS`/`ARRAY`/primitives), and Kotlin/Scala generics/Union types degrade into it just as well |
 | There are already **two frontends** | `plumb-tac/translate/` (JavaParser AST → TAC) + `plumb-tac/bytecode/jimple/` (SootUp Jimple → TAC). The multi-language frontend is the **third instance of the same pattern**, not a new architecture |
 | The rule layer has **zero language coupling** | `checkers.yaml` declares rules with `sink_family` / `source_kind` / `taint_domain`; `TaintRule` is only strings plus a domain enum. Kotlin/Scala rules **need no new syntax** — reuse the existing YAML |
 | The analysis engine **needs no change** | The `DfaChecker` lifecycle only consumes `TacInstruction` / `TacFunction`; the Z3 solver, Points-to, and the Summary mechanism are all language-agnostic |
@@ -135,7 +135,7 @@ Details and trade-offs are in §3.3 / §3.4.
 
 **This is a real problem found in this round of auditing. It is unrelated to multi-language support, but it does affect the requirement of "targeting the latest version".**
 
-**Current state** (`plumb-parser/src/main/java/org/plumb/parser/JavaSourceParser.java`):
+**Current state** (`plumb-parser/src/main/java/io/github/maijunsec/plumb/parser/JavaSourceParser.java`):
 
 ```java
 public JavaSourceParser() {
@@ -274,7 +274,7 @@ but it is still "layered by API risk" — `kotlin.version` (the DSL engine), `ko
 
 **J1 (the language level chain) has been connected.**
 
-New file `plumb-parser/src/main/java/org/plumb/parser/JavaLanguageLevel.java`:
+New file `plumb-parser/src/main/java/io/github/maijunsec/plumb/parser/JavaLanguageLevel.java`:
 
 ```java
 public static ParserConfiguration.LanguageLevel resolve(String level);
@@ -286,7 +286,7 @@ Supports `"8"`–`"25"`, `"1.8"`, `"latest"`, `"current"`, `"bleeding-edge"`.
 
 **J2 (the Java 14+ translation) has been implemented.**
 
-New file `plumb-tac/src/main/java/org/plumb/tac/translate/JavaModernFeatures.java`:
+New file `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/JavaModernFeatures.java`:
 
 | Java syntax | Degraded into |
 |---|---|
@@ -475,7 +475,7 @@ The existing `TacFunction` already has: `classAnnotations` / `methodAnnotations`
 #### Extension 1: the `SourceLanguage` enum (new file)
 
 ```java
-package org.plumb.tac.ir;
+package io.github.maijunsec.plumb.tac.ir;
 
 /**
  * The source language. It decides whether a checker sees the language's
@@ -505,7 +505,7 @@ public enum SourceLanguage {
 #### Extension 2: the `IrPrecision` enum (new file)
 
 ```java
-package org.plumb.tac.ir;
+package io.github.maijunsec.plumb.tac.ir;
 
 /**
  * The IR precision level. A checker can use it to decide whether to trust
@@ -810,7 +810,7 @@ So it is split into two methods:
 All frontends implement the same interface. This is the **only** multi-language extension point.
 
 ```java
-package org.plumb.tac.frontend;
+package io.github.maijunsec.plumb.tac.frontend;
 
 /**
  * The language frontend contract: source code -> TAC.
@@ -843,7 +843,7 @@ public interface TacFrontend {
 **The new compile-context contract** (the core difficulty of the source path):
 
 ```java
-package org.plumb.tac.frontend;
+package io.github.maijunsec.plumb.tac.frontend;
 
 /**
  * The compile context: the shared state of one analysis session.
@@ -1257,7 +1257,7 @@ Kotlin coroutines (`suspend fun`) are a **source-path-exclusive gain**.
 **The key design**: **use one shared symbol-resolution layer**, rather than letting each frontend resolve on its own.
 
 ```java
-package org.plumb.tac.frontend;
+package io.github.maijunsec.plumb.tac.frontend;
 
 /**
  * The cross-language symbol resolver: it abstracts the "call site -> the callee"
@@ -2212,7 +2212,7 @@ The `ScriptEngineClassLoader` of `plumb-dsl-kotlin` (a child loader, child-first
   and `kotlin.script.*` (the script API, i.e. where the base class of every compiled rule script lives).
 - **Resources**: child-first as well, serving `META-INF/extensions/**` and
   `org/jetbrains/kotlin/**`, `kotlin/script/**`.
-- **Shared**: the `kotlin.*` standard library (it has to be unique), `org.plumb.*` (the DSL API),
+- **Shared**: the `kotlin.*` standard library (it has to be unique), `io.github.maijunsec.plumb.*` (the DSL API),
   and `com.github.javaparser.*` (the AST the rules inspect).
 
 **Why the "resource" half is equally important** — this is the most insidious link in the chain:
@@ -2301,10 +2301,10 @@ and the 7 cases of `IrAnalysisConsumerTest` took **795 seconds** — while they 
 The thread dump pointed straight at the location:
 
 ```
-at org.plumb.dfa.resolve.StaticFieldResolver.indexOne(StaticFieldResolver.java:141)
-at org.plumb.dfa.resolve.StaticFieldResolver.index(StaticFieldResolver.java:88)
-at org.plumb.dfa.engine.DfaEngine.withFunctionSourcePaths(DfaEngine.java:255)
-at org.plumb.main.IrAnalysisRunner.analyze(IrAnalysisRunner.java:263)
+at io.github.maijunsec.plumb.dfa.resolve.StaticFieldResolver.indexOne(StaticFieldResolver.java:141)
+at io.github.maijunsec.plumb.dfa.resolve.StaticFieldResolver.index(StaticFieldResolver.java:88)
+at io.github.maijunsec.plumb.dfa.engine.DfaEngine.withFunctionSourcePaths(DfaEngine.java:255)
+at io.github.maijunsec.plumb.main.IrAnalysisRunner.analyze(IrAnalysisRunner.java:263)
 ```
 
 The responsibility of `StaticFieldResolver` is to resolve **cross-file** `public static final` constants
@@ -2496,9 +2496,9 @@ The audit changed both layers:
 
 Two permanent regressions, both in the surefire allow list:
 
-- `plumb-main/src/test/java/org/plumb/main/TacTaintSurvivalTest` — **26 tests**. 21 positive constructs, the
+- `plumb-main/src/test/java/io/github/maijunsec/plumb/main/TacTaintSurvivalTest` — **26 tests**. 21 positive constructs, the
   static field and the record accessor, plus the three negative / completeness assertions.
-- `plumb-tac/src/test/java/org/plumb/tac/translate/StaticCallScopeTest` — **6 tests**. The static class scope
+- `plumb-tac/src/test/java/io/github/maijunsec/plumb/tac/translate/StaticCallScopeTest` — **6 tests**. The static class scope
   must not produce a phantom `FIELDLOAD`, the callee signature must be the FQN, and the argument layout of a
   static callee must be `args[0]` = type constant, `args[1..]` = the real arguments.
 
@@ -3173,7 +3173,7 @@ plumb-tac/
 plumb-frontend/                # [new] the non-Java frontends (Kotlin + Scala, isolated from plumb-tac)
 ├── pom.xml                    #   isolates the kotlin / scala3 compiler dependencies
 ├── docs/KOTLIN-ANALYSIS-API-NOTES.md
-└── src/main/java/org/plumb/tac/frontend/
+└── src/main/java/io/github/maijunsec/plumb/tac/frontend/
     ├── kotlin/                 #   Analysis API Standalone
     │   ├── KotlinTacFrontend.java
     │   ├── KotlinTacTranslator.java    #   owner.method/arity
@@ -3216,7 +3216,7 @@ plumb-main/
 └── IrAnalysisRunner.java      # [new] the source-code-free consumer entry point
 
 plumb-dsl-kotlin/              # [changed] the classloader boundary of the script engine (§12.5)
-└── src/main/kotlin/org/plumb/dsl/kotlin/
+└── src/main/kotlin/io/github/maijunsec/plumb/dsl/kotlin/
     ├── ScriptEngineClassLoader.kt   # the child loader: both the classes and the resources are child-first
     └── ScriptEngineHolder.kt        # switches the context classloader at both the compile time and the evaluation time
 ```

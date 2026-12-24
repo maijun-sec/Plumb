@@ -10,7 +10,7 @@ R-Round: R787h — **3 cwe source-reading batch (CWE-580/491/690)** moved from
 
 ### 1. Three new plumb-style `AstChecker` files
 
-`plumb-style/src/main/java/org/plumb/style/style/`:
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/`:
 
 | Old dfa-side (now stub) | New plumb-style (AST) | Detection strategy |
 |---|---|---|
@@ -24,7 +24,7 @@ finding isn't cwe-mismatch-skipped (Lesson 1154).
 
 ### 2. Three dfa-side stubs (Lesson 1148 pattern)
 
-`plumb-dfa/src/main/java/org/plumb/dfa/checkers/`:
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/`:
 
 - `ObjectModelChecker` → `@Deprecated` private-ctor that throws
 - `ClassBasedIssueChecker` → same (note: only CWE-491 sub-pattern; the
@@ -36,7 +36,7 @@ finding isn't cwe-mismatch-skipped (Lesson 1154).
 
 ### 3. ScanRunner wiring (Lesson 1148 + R787a template)
 
-`plumb-main/src/main/java/org/plumb/main/ScanRunner.java`:
+`plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java`:
 
 - Removed `NullDerefFromReturnChecker` registration. (ObjectModelChecker
   and ClassBasedIssueChecker were never registered in R-Round; the

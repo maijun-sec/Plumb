@@ -219,7 +219,7 @@ exec "$JAVA" $JVM_OPTS \
   -Dplumb.home="$DIR" \
   -Dlogback.configurationFile="$DIR/conf/logback.xml" \
   -cp "$DIR/lib/*" \
-  org.plumb.main.SastMain "$@"
+  io.github.maijunsec.plumb.main.SastMain "$@"
 EOF
 chmod +x "$DIST/bin/plumb"
 
@@ -242,7 +242,7 @@ if exist "%JRE%\bin\java.exe" (
   )
 )
 if not defined PLUMB_JAVA_OPTS set PLUMB_JAVA_OPTS=-Xmx4g -XX:+UseG1GC
-"%JAVA%" %PLUMB_JAVA_OPTS% -Dplumb.home="%DIR%" -Dlogback.configurationFile="%DIR%\conf\logback.xml" -cp "%DIR%\lib\*" org.plumb.main.SastMain %*
+"%JAVA%" %PLUMB_JAVA_OPTS% -Dplumb.home="%DIR%" -Dlogback.configurationFile="%DIR%\conf\logback.xml" -cp "%DIR%\lib\*" io.github.maijunsec.plumb.main.SastMain %*
 EOF
 
 # 4e. docs

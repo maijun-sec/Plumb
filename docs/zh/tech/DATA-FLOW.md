@@ -3,7 +3,7 @@
 [English](../../tech/DATA-FLOW.md) | [中文](../README.md)
 
 本文档描述 `plumb-dfa` 的实际实现。全部内容对照源码核实；文中每个类名都可在
-`plumb-dfa/src/main/java/org/plumb/dfa/` 下找到，引用格式为 `文件:行号`。
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/` 下找到，引用格式为 `文件:行号`。
 
 引擎既不是 IFDS，也不是 tabulation solver；它是一个 per-checker 的正向数据流引擎，
 配一个独立的指向性求解器和一个只在特定检查里启用的 Z3 误报过滤器。
@@ -91,7 +91,7 @@ initEngine(ctx)
 `FactKind.Trait` **不是引擎执行的机制,而是意图声明**。没有任何生产代码读取 trait:
 `FactKind.has(Trait)` 存在,但只有测试调用它,引擎从不调用。事实的实际传播由**拥有它的
 checker** 自己实现 —— 污点传播在 `taint/TaintedCheckerBase.propagateMOVE(...)` 里直接
-完成,和 trait 无关。`plumb-dfa/src/test/java/org/plumb/dfa/fact/FactTraitSemanticsTest.java`
+完成,和 trait 无关。`plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/fact/FactTraitSemanticsTest.java`
 把这个事实钉住:它断言生产代码里不存在任何 `.has(...Trait...)` 调用。
 
 > 为什么值得写清楚:`PROPAGATED_BY_DECL` 读起来像一个开关 —— 加上它,引擎就应该把事实从
@@ -119,8 +119,8 @@ checker** 自己实现 —— 污点传播在 `taint/TaintedCheckerBase.propagat
 | `plumb.call.return-value-folded` | `RETURN_VALUE_FOLDED` | `:226` | BY_DECL |
 | `plumb.call.side-effect-recorded` | `SIDE_EFFECT_RECORDED` | `:238` | BY_DECL |
 
-**这是两个不同的清单,不是一个**:`org.plumb.dfa.config.ConfigLoader.parseFactKinds`
-(`plumb-dfa/src/main/java/org/plumb/dfa/config/ConfigLoader.java:867-904`)先把这 15 个内置 kind 放进 registry,再用
+**这是两个不同的清单,不是一个**:`io.github.maijunsec.plumb.dfa.config.ConfigLoader.parseFactKinds`
+(`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/ConfigLoader.java:867-904`)先把这 15 个内置 kind 放进 registry,再用
 `fact-kinds.yaml` 的 **12 个** 条目覆盖或追加 —— YAML 的条目用另一套命名
 (`UntrustedSource`、`MayBeNull`、`Freed` 等)。两者名字空间不同但**落在同一个 registry 里**,
 所以有效的事务种类是 27 个。`capability_baseline` 把两个清单分开测量(`builtin:` /
@@ -149,7 +149,7 @@ checker** 自己实现 —— 污点传播在 `taint/TaintedCheckerBase.propagat
 - 状态：`taintedVars: Map<TacVar, String>`（`:290`）与 `taintPaths`（`:931`）
 - 传播：`propagateMOVE`（`:3378`）等按指令种类分派
 - sink 判定：按 `sinkFamilyKey` 查 `SinkFamilyRegistry`（`config/SinkFamilyRegistry.java:22`，在
-  `org.plumb.dfa.config` 包），**不是** IFDS 框架
+  `io.github.maijunsec.plumb.dfa.config` 包），**不是** IFDS 框架
 - 跨函数：`FunctionSummary` + `Operation.TaintPropagate`
 
 **source / sink / sanitizer 表在哪里**：没有 `TaintCatalog`。实际是两个 registry：
@@ -213,7 +213,7 @@ public void search(@RequestParam("customer") String customer) {
 （`TacFunction.paramAnnotations()`）。
 
 注解清单只有一份：`plumb-rules` 的
-`org.plumb.rules.framework.FrameworkInputAnnotations`，共 **30** 个绑定注解，覆盖 5 个框架：
+`io.github.maijunsec.plumb.rules.framework.FrameworkInputAnnotations`，共 **30** 个绑定注解，覆盖 5 个框架：
 
 | 框架 | 注解 |
 | --- | --- |
@@ -2094,8 +2094,8 @@ sink 是在程序里的，值也是用户的。**实测：没有发现。** 同�
 **[实测]** 其中两项在文件里被关掉了：`SingletonRaceDfa` 与 `ServletAtomicityDfa`。
 所以一次运行加载的是 42 个检查器，而早期文档给出的那个 16，是这个文件刚写下来时的条目数。
 
-⚠️ `RuleRegistry.java` 里登记的许多 `org.plumb.dfa.checker.*` / `org.plumb.dfa.taint.*`
-类名在 `plumb-dfa` 下**不存在**（例如 `:1010` 指向 `org.plumb.dfa.taint.TaintAnalysis`），
+⚠️ `RuleRegistry.java` 里登记的许多 `io.github.maijunsec.plumb.dfa.checker.*` / `io.github.maijunsec.plumb.dfa.taint.*`
+类名在 `plumb-dfa` 下**不存在**（例如 `:1010` 指向 `io.github.maijunsec.plumb.dfa.taint.TaintAnalysis`），
 该 registry 明显陈旧，**不能**用它推断规则总数。
 
 ---

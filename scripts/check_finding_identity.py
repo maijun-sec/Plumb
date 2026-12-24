@@ -63,10 +63,10 @@ JAR = REPO / "plumb-main" / "target" / "plumb-main-0.1.0-SNAPSHOT-all.jar"
 FIXTURE_DIR = REPO / "testcase" / "04-polymorphic-callgraph" / "src"
 
 # The source of the method that attaches a verdict to a finding.
-SCAN_RUNNER = REPO / "plumb-main/src/main/java/org/plumb/main/ScanRunner.java"
+SCAN_RUNNER = REPO / "plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java"
 
 # The source of the translator that decides a function's enclosing class.
-TRANSLATOR = REPO / "plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java"
+TRANSLATOR = REPO / "plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java"
 
 
 def run_scan(extra_args, rules):

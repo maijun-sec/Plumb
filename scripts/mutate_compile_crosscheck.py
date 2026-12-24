@@ -22,16 +22,16 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 
 CROSS_CHECK = (
     REPO
-    / "plumb-build/plumb-build-maven/src/main/java/org/plumb/build/maven/CompileCrossCheck.java"
+    / "plumb-build/plumb-build-maven/src/main/java/io/github/maijunsec/plumb/build/maven/CompileCrossCheck.java"
 )
 DISCREPANCY = (
-    REPO / "plumb-build/plumb-build-core/src/main/java/org/plumb/build/CompileDiscrepancy.java"
+    REPO / "plumb-build/plumb-build-core/src/main/java/io/github/maijunsec/plumb/build/CompileDiscrepancy.java"
 )
 ADAPTER = (
     REPO
-    / "plumb-build/plumb-build-maven/src/main/java/org/plumb/build/maven/MavenResolverAdapter.java"
+    / "plumb-build/plumb-build-maven/src/main/java/io/github/maijunsec/plumb/build/maven/MavenResolverAdapter.java"
 )
-MAIN = REPO / "plumb-main/src/main/java/org/plumb/main/SastMain.java"
+MAIN = REPO / "plumb-main/src/main/java/io/github/maijunsec/plumb/main/SastMain.java"
 
 GATE = REPO / "scripts" / "check_compile_crosscheck.py"
 

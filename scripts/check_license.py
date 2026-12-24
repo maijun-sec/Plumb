@@ -50,8 +50,8 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 # does not emit is a header that disappears the next time somebody
 # runs the generator.
 GENERATED_JAVA = [
-    "plumb-style/src/main/java/org/plumb/style/CheckerCategories.java",
-    "plumb-rules/src/main/java/org/plumb/rules/framework/FrameworkInputAnnotations.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/CheckerCategories.java",
+    "plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/framework/FrameworkInputAnnotations.java",
 ]
 
 GENERATORS = [

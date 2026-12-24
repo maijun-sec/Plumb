@@ -68,7 +68,7 @@ predicate, Z3 correctly evaluates `(data > Long.MIN_VALUE) &&
 
 ## Fix
 
-`plumb-dfa/src/main/java/org/plumb/dfa/boundary/UnderflowConstraintChecker.java`:
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/UnderflowConstraintChecker.java`:
 
 ```java
 TacType t = dest.type();

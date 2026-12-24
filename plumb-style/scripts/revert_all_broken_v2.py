@@ -1,6 +1,6 @@
 import os, re
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 PAT = re.compile(r'public void visit\(([^,]+?),\s*([a-zA-Z]+)\)\s*\{')
 LP = re.compile(r'for\s*\(([^)]*?)\s+(\w+)\s*:\s*n\.findAll\(')
 

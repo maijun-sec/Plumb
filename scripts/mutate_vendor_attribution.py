@@ -64,7 +64,7 @@ GATE = REPO / "scripts" / "check_vendor_attribution.py"
 PYTHON = sys.executable
 
 # A live source file that the gate must watch.
-SOURCE = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa" / "config" / "ConfigLoader.java"
+SOURCE = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa" / "config" / "ConfigLoader.java"
 
 # A rule configuration file that the gate must watch.
 CONFIG = REPO / "plumb-dfa" / "src" / "main" / "resources" / "sink-families.yaml"
@@ -74,7 +74,7 @@ PROSE = REPO / "docs" / "tech" / "LANGUAGE-RULES.md"
 
 # The file the PLANTS are written into. It is a real source file, and
 # the plant is removed again when the mutation ends.
-PLANT_FILE = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa" \
+PLANT_FILE = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa" \
     / "config" / "ConfigLoader.java"
 
 

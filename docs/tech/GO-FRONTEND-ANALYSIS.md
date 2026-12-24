@@ -87,7 +87,7 @@ downstream is unchanged:
 | --- | --- | --- |
 | The sidecar | A native process that runs the language's own front end | Yes: it is a Go program, not a .NET one |
 | The wire format | Length-prefixed JSON, mirrored on the TAC's shape | No |
-| The IR | `org.plumb.tac.ir.*`, produced by the frontend, serialised by `IrSerializer` | No |
+| The IR | `io.github.maijunsec.plumb.tac.ir.*`, produced by the frontend, serialised by `IrSerializer` | No |
 | The engine | The CFG builder, the DFA engine, the sink catalogue | The catalogue gains Go families; the engine does not change |
 | The disk cache | The same `.tac` contract, the same version handshake | No |
 

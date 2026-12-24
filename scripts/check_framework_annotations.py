@@ -36,13 +36,13 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYERS = (
     (
         "DFA taint engine",
-        os.path.join(REPO, "plumb-dfa", "src", "main", "java", "org", "plumb", "dfa",
+        os.path.join(REPO, "plumb-dfa", "src", "main", "java", "io", "github", "maijunsec", "plumb", "dfa",
                      "taint", "FrameworkEntryPoints.java"),
         "USER_INPUT_PARAM_ANNOTATIONS",
     ),
     (
         "AST input validation",
-        os.path.join(REPO, "plumb-style", "src", "main", "java", "org", "plumb", "style",
+        os.path.join(REPO, "plumb-style", "src", "main", "java", "io", "github", "maijunsec", "plumb", "style",
                      "security", "MissingInputValidationCheck.java"),
         "USER_INPUT_PARAM_ANNOS",
     ),
@@ -56,7 +56,7 @@ LAYERS = (
 CONTAINER_LAYERS = (
     (
         "DFA field bindings",
-        os.path.join(REPO, "plumb-dfa", "src", "main", "java", "org", "plumb", "dfa",
+        os.path.join(REPO, "plumb-dfa", "src", "main", "java", "io", "github", "maijunsec", "plumb", "dfa",
                      "taint", "FrameworkFieldBindings.java"),
         "isContainerAnnotation",
     ),

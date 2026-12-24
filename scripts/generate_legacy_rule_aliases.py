@@ -44,16 +44,16 @@ import java.util.*;
 
 public class DumpAllRuleIds {
   public static void main(String[] a) {
-    org.plumb.style.AstCheckerRegistry reg = new org.plumb.style.AstCheckerRegistry();
-    org.plumb.rules.RuleRegistry r = new org.plumb.rules.RuleRegistry().withBuiltinDefaults();
-    for (org.plumb.style.AstChecker c : reg.builtins().all()) {
+    io.github.maijunsec.plumb.style.AstCheckerRegistry reg = new io.github.maijunsec.plumb.style.AstCheckerRegistry();
+    io.github.maijunsec.plumb.rules.RuleRegistry r = new io.github.maijunsec.plumb.rules.RuleRegistry().withBuiltinDefaults();
+    for (io.github.maijunsec.plumb.style.AstChecker c : reg.builtins().all()) {
       try {
         r.registerFromChecker(c);
       } catch (Throwable ignored) {
       }
     }
     List<String> lines = new ArrayList<>();
-    for (org.plumb.rules.RuleDef d : r.all()) {
+    for (io.github.maijunsec.plumb.rules.RuleDef d : r.all()) {
       lines.add(
           String.join(
               "\\t",
@@ -69,11 +69,11 @@ public class DumpAllRuleIds {
     String classesDir = System.getProperty("dfa.classes.dir");
     if (classesDir != null) {
       String[] pkgs = {
-        "org.plumb.dfa.checkers.taint",
-        "org.plumb.dfa.checkers.controlflow",
-        "org.plumb.dfa.checkers.boundary",
-        "org.plumb.dfa.checkers",
-        "org.plumb.dfa.taint",
+        "io.github.maijunsec.plumb.dfa.checkers.taint",
+        "io.github.maijunsec.plumb.dfa.checkers.controlflow",
+        "io.github.maijunsec.plumb.dfa.checkers.boundary",
+        "io.github.maijunsec.plumb.dfa.checkers",
+        "io.github.maijunsec.plumb.dfa.taint",
       };
       for (String pkg : pkgs) {
         File dir = new File(classesDir, pkg.replace('.', File.separatorChar));
@@ -88,11 +88,11 @@ public class DumpAllRuleIds {
           String cn = pkg + "." + f.getName().substring(0, f.getName().length() - 6);
           try {
             Class<?> c = Class.forName(cn);
-            if (!org.plumb.dfa.engine.DfaChecker.class.isAssignableFrom(c)) {
+            if (!io.github.maijunsec.plumb.dfa.engine.DfaChecker.class.isAssignableFrom(c)) {
               continue;
             }
-            org.plumb.dfa.engine.DfaChecker ck =
-                (org.plumb.dfa.engine.DfaChecker) c.getDeclaredConstructor().newInstance();
+            io.github.maijunsec.plumb.dfa.engine.DfaChecker ck =
+                (io.github.maijunsec.plumb.dfa.engine.DfaChecker) c.getDeclaredConstructor().newInstance();
             // The taint checkers carry a TaintRule whose sinkFamilyKey is the
             // family they consume. The config entries that name a family
             // (`SensitiveDataLeak_log`) are resolved through it.
@@ -108,7 +108,7 @@ public class DumpAllRuleIds {
                 java.lang.reflect.Field fld = k.getDeclaredField("rule");
                 fld.setAccessible(true);
                 Object rule = fld.get(ck);
-                if (rule instanceof org.plumb.dfa.taint.TaintRule tr) {
+                if (rule instanceof io.github.maijunsec.plumb.dfa.taint.TaintRule tr) {
                   family = tr.sinkFamilyKey();
                 }
               } catch (NoSuchFieldException ignored) {

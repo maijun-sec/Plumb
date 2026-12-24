@@ -66,8 +66,8 @@ def source_roots():
 # the generated one wins: the generator is what the build runs, and
 # whatever it does not emit is gone on the next run.
 GENERATED_JAVA = {
-    "plumb-style/src/main/java/org/plumb/style/CheckerCategories.java",
-    "plumb-rules/src/main/java/org/plumb/rules/framework/FrameworkInputAnnotations.java",
+    "plumb-style/src/main/java/io/github/maijunsec/plumb/style/CheckerCategories.java",
+    "plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/framework/FrameworkInputAnnotations.java",
 }
 
 

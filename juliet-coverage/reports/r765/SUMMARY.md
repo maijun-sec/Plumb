@@ -22,7 +22,7 @@ R765 picks up the 2 candidate fixes (R765a, R765b) and runs the same investigati
 
 ### R765a — Mark `IntUnderflowChecker` `@Deprecated` (L1093)
 
-**File**: `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/IntUnderflowChecker.java`
+**File**: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/IntUnderflowChecker.java`
 
 - Added `@Deprecated` annotation + Javadoc explaining supersession by boundary framework
 - Class kept (not deleted): unit tests still reference it, user configs may explicitly enable
@@ -33,9 +33,9 @@ R765 picks up the 2 candidate fixes (R765a, R765b) and runs the same investigati
 
 ### R765b — BoundaryConstraintChecker sink_function emit (L1092)
 
-**File**: `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java`
+**File**: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java`
 
-- Added `import org.plumb.dfa.engine.FlowStep;`
+- Added `import io.github.maijunsec.plumb.dfa.engine.FlowStep;`
 - `reportFinding(TacInstruction, AnalysisContext, String)` → `reportFinding(TacInstruction, TacFunction, AnalysisContext, String)` (added fn param)
 - `checkInstruction` passes `fn` to `reportFinding`
 - `reportFinding` now constructs a single `FlowStep("violation", "", line, column, fn.signature(), flow)` and uses the **11-arg `Finding` ctor** with the FlowStep list, instead of the legacy 9-arg ctor that leaves `flowSteps()` empty
@@ -214,8 +214,8 @@ Per the **R759-G withdrawal principle** (绝对不能在引擎里硬编码 Julie
 ## Files
 
 ### Modified
-- `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java` (+7 lines / -2 lines)
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/IntUnderflowChecker.java` (+25 lines javadoc + `@Deprecated` annotation)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java` (+7 lines / -2 lines)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/IntUnderflowChecker.java` (+25 lines javadoc + `@Deprecated` annotation)
 
 ### Added (eval data + scripts)
 - `D:\tmp\plumb_test\scan\baseline\CWE{129,190,191,369}.ndjson` (7.6–21.6 MB each)

@@ -2,7 +2,7 @@
 """Revert the 25 broken-style-migrated files back to visit(CompilationUnit)."""
 import os, re
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 RE = re.compile(r'public\s+void\s+visit\(([^,]+?),\s*(\w+)\)\s*\{')
 
 def fix(path):

@@ -639,7 +639,7 @@ go test ./...
 ```
 
 **The Maven build runs this too.** A test in
-`plumb-frontend/src/test/java/org/plumb/tac/frontend/go/GoSidecarBuildTest.java`
+`plumb-frontend/src/test/java/io/github/maijunsec/plumb/tac/frontend/go/GoSidecarBuildTest.java`
 runs the same command inside the reactor, so a change to this directory is
 measured by the Java build and not only by a developer who remembers to run
 the Go toolchain. It needs a Go toolchain on the PATH; without one the check

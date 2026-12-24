@@ -72,7 +72,7 @@ INCLUDE_PATTERNS = {"**/*IT.java", "**/*Test.java", "**/Test*.java", "**/*Tests.
 # regression.
 EVALUATION_TESTS = {
     "plumb-dfa": {
-        "org/plumb/dfa/integration/R253JulietProjectRootSweepTest.java":
+        "io/github/maijunsec/plumb/dfa/integration/R253JulietProjectRootSweepTest.java":
             "reads the Juliet corpus from D:/work/tmp/Juliet_Java, which is "
             "not in version control",
     },

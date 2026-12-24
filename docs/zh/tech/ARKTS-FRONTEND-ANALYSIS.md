@@ -268,5 +268,5 @@ Java 侧用一台讲同样协议的替身 sidecar 来测，于是分帧、握手
 | 组件名 | SDK 自己的声明，由 [`tools/generate-components.mjs`](../../../plumb-frontend/arkts-sidecar/tools/generate-components.mjs) 重新生成 |
 | 模块映射 | SDK 自己的配置文件，是读来的，不是抄来的 |
 | 线格式 | [`plumb-frontend/arkts-sidecar/PROTOCOL.md`](../../../plumb-frontend/arkts-sidecar/PROTOCOL.md) |
-| Java 前端 | [`ArktsTacFrontend.java`](../../../plumb-frontend/src/main/java/org/plumb/tac/frontend/arkts/ArktsTacFrontend.java) |
+| Java 前端 | [`ArktsTacFrontend.java`](../../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/arkts/ArktsTacFrontend.java) |
 | 翻译器 | [`plumb-frontend/arkts-sidecar/src/translator.mjs`](../../../plumb-frontend/arkts-sidecar/src/translator.mjs) |

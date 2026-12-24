@@ -318,7 +318,7 @@ A DFA-augmented checker needs three kinds of test coverage:
 | **Negative sample** | Give code that the AST version misses but the DFA version hits |
 | **Regression sample** | The AST version already hits it, the DFA version does not break it |
 
-The tests live under `plumb-dfa/src/test/java/org/plumb/dfa/`, in the package that matches the
+The tests live under `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/`, in the package that matches the
 checker: `checkers/taint/`, `checkers/boundary/`, `checkers/controlflow/` and `taint/`. Not
 every checker has a dedicated test class -- the behaviour of several of them is covered
 through the shared engine tests (the alias-guard matrix, the null-fact domain, the v2 trace

@@ -52,11 +52,11 @@ PYTHON = sys.executable
 # checked by the gate, and it is not one of the files this round touches:
 # the battery restores the bytes, but a file nobody else is editing is
 # one less thing to get in the way of.
-TARGET = REPO / "plumb-parser" / "src" / "main" / "java" / "org" / "plumb" \
+TARGET = REPO / "plumb-parser" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" \
     / "parser" / "JavaModule.java"
 
 # A file the formatter cannot parse: the brace is never closed.
-UNPARSABLE = b"""package org.plumb.parser;
+UNPARSABLE = b"""package io.github.maijunsec.plumb.parser;
 
 class JavaModule {
   String name() {

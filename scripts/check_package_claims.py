@@ -151,9 +151,9 @@ def main():
     if LOGBACK.is_file():
         logback = LOGBACK.read_text(encoding="utf-8", errors="replace")
         root = re.search(r'<root\s+level="(\w+)"', logback)
-        plumb = re.search(r'<logger\s+name="org\.plumb"\s+level="(\w+)"', logback)
+        plumb = re.search(r'<logger\s+name="io\.github\.maijunsec\.plumb"\s+level="(\w+)"', logback)
         if root and plumb:
-            print("INFO  logback: root=%s org.plumb=%s" % (root.group(1), plumb.group(1)))
+            print("INFO  logback: root=%s io.github.maijunsec.plumb=%s" % (root.group(1), plumb.group(1)))
             if "root = `ERROR`" not in text and "root = ERROR" not in text:
                 if root.group(1) != "ERROR":
                     failures.append(
@@ -162,7 +162,7 @@ def main():
             if "INFO 级别" in text or "INFO level" in text:
                 failures.append(
                     "the documentation says the shipped logback config is INFO level, "
-                    "but it is root=%s / org.plumb=%s"
+                    "but it is root=%s / io.github.maijunsec.plumb=%s"
                     % (root.group(1), plumb.group(1)))
         else:
             print("NOTE: could not read the root/logger levels from logback.xml")

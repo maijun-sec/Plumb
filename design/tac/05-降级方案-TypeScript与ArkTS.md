@@ -2,8 +2,8 @@
 
 **路径缩写**（下文所有 `file:line` 均相对于仓库根 `D:\work\workspace\idea\engine\Plumb`）：
 `TS/` = `plumb-frontend/ts-sidecar/src/`；`AK/` = `plumb-frontend/arkts-sidecar/src/`；
-`IR/` = `plumb-tac/src/main/java/org/plumb/tac/ir/`；`FE/` = `plumb-frontend/src/main/java/org/plumb/tac/frontend/`；
-`DFA/` = `plumb-dfa/src/main/java/org/plumb/dfa/`；
+`IR/` = `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/`；`FE/` = `plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/`；
+`DFA/` = `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/`；
 `npm/ts` = `plumb-frontend/ts-sidecar/node_modules/typescript/`；`npm/ohos` = `plumb-frontend/arkts-sidecar/node_modules/ohos-typescript/`。
 
 **前提**：IR v2 形状已定稿（`01-TAC-IR-扩展设计.md`，下称 `IR v2 §IR-A`…`§IR-H`），本文只做前端降级方案，不重设 IR。
@@ -1118,10 +1118,10 @@ ArkTS 侧 `npm/ohos/lib/typescript.d.ts:2576`）⇒ 实参具体时按上表「�
 |---|---|---|
 | G-TS | `plumb-frontend/ts-sidecar/smoketest.mjs` | §11.1 逐条断言 |
 | G-ArkTS | `plumb-frontend/arkts-sidecar/smoketest.mjs` | 同上 |
-| G-wire-TS | `plumb-frontend/src/test/java/org/plumb/tac/frontend/ts/TsSidecarWireTest.java` | 新键映射（`drops`/`guard`/`labelRef`/`domain`/`tryRegions`/`memberKind`） |
-| G-e2e-TS | `plumb-frontend/src/test/java/org/plumb/tac/frontend/ts/TsSidecarEndToEndTest.java` | 端到端：函数精度 + 指令序列 |
-| G-wire-ArkTS | `plumb-frontend/src/test/java/org/plumb/tac/frontend/arkts/ArktsSidecarWireTest.java` | 同 G-wire-TS |
-| G-e2e-ArkTS | `plumb-frontend/src/test/java/org/plumb/tac/frontend/arkts/ArktsSidecarEndToEndTest.java` | 同 G-e2e-TS |
+| G-wire-TS | `plumb-frontend/src/test/java/io/github/maijunsec/plumb/tac/frontend/ts/TsSidecarWireTest.java` | 新键映射（`drops`/`guard`/`labelRef`/`domain`/`tryRegions`/`memberKind`） |
+| G-e2e-TS | `plumb-frontend/src/test/java/io/github/maijunsec/plumb/tac/frontend/ts/TsSidecarEndToEndTest.java` | 端到端：函数精度 + 指令序列 |
+| G-wire-ArkTS | `plumb-frontend/src/test/java/io/github/maijunsec/plumb/tac/frontend/arkts/ArktsSidecarWireTest.java` | 同 G-wire-TS |
+| G-e2e-ArkTS | `plumb-frontend/src/test/java/io/github/maijunsec/plumb/tac/frontend/arkts/ArktsSidecarEndToEndTest.java` | 同 G-e2e-TS |
 | **G-conform** | 新增 | **两侧对同一 construct id 产出同样的 TAC 形状**（字段级比较，忽略行号）⇒ 防漂移主门禁 |
 | G-drift | 新增 | CI 检查两侧无 `protocol.mjs` 副本；`constructs.json` 与 wire 键一致 |
 | G-baseline | 新增 | 同语料新旧对比：新增能力处 finding **增加**，其它处 **不变** |

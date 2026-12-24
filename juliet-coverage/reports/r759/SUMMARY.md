@@ -143,9 +143,9 @@ in addition to the legacy `plumb.dfa.unchecked-loop-condition` entry.
 
 **Engine source (4 files)**:
 1. `plumb-dfa/src/main/resources/sink-families.yaml` — added `default_arg_index: 1` to `ldap.sinks`
-2. `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/UncheckedLoopConditionChecker.java` — fixed `containsKey(name)` bug in `isTainted` + `taintedName`, swapped `Finding.violation` arg order
-3. `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java` — added temporary debug logging (subsequently removed)
-4. `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/LdapInjectionChecker.java` — added temporary debug logging (subsequently removed)
+2. `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/UncheckedLoopConditionChecker.java` — fixed `containsKey(name)` bug in `isTainted` + `taintedName`, swapped `Finding.violation` arg order
+3. `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java` — added temporary debug logging (subsequently removed)
+4. `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/LdapInjectionChecker.java` — added temporary debug logging (subsequently removed)
 
 **Test config**:
 5. `tmp/plumb_test/configs_v2/r720_full_strategy.yaml` — added `plumb.numeric.unchecked-loop-condition` to whitelist

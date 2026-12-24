@@ -42,9 +42,9 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 GATE = REPO / "scripts" / "check_ai_prompts.py"
 PYTHON = sys.executable
 
-PROMPTS = REPO / "plumb-ai" / "src" / "main" / "java" / "org" / "plumb" / "ai" / "prompts" / "FalsePositivePrompts.java"
-AGENT = REPO / "plumb-ai" / "src" / "main" / "java" / "org" / "plumb" / "ai" / "prompts" / "AgentPrompts.java"
-RUNNER = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ScanRunner.java"
+PROMPTS = REPO / "plumb-ai" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "ai" / "prompts" / "FalsePositivePrompts.java"
+AGENT = REPO / "plumb-ai" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "ai" / "prompts" / "AgentPrompts.java"
+RUNNER = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanRunner.java"
 
 
 def run_gate():
@@ -129,8 +129,8 @@ MUTANTS = [
     # --- the runner stops using the active prompt --------------------
     ("runner-uses-the-deprecated-alias",
      RUNNER,
-     "org.plumb.ai.prompts.FalsePositivePrompts.FALSE_POSITIVE_REDUCTION,",
-     "org.plumb.ai.prompts.AgentPrompts.FP_REDUCER,"),
+     "io.github.maijunsec.plumb.ai.prompts.FalsePositivePrompts.FALSE_POSITIVE_REDUCTION,",
+     "io.github.maijunsec.plumb.ai.prompts.AgentPrompts.FP_REDUCER,"),
 ]
 
 

@@ -105,11 +105,11 @@ CWE-191 boundary precision cumulative R770 → R772a: **+0.104** (0.358 → 0.46
 ## Files
 
 ### Modified (then reverted)
-- `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java`:
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java`:
   - R772b: added `isTypeBoundRefuted` + `isTypeBoundRefutedRec` (~100 lines)
   - R772b revert: removed both methods and the call site in `isReachable`
   - **Net effect on file: 0 lines** (R772a state preserved)
-- `plumb-dfa/src/test/java/org/plumb/dfa/boundary/BoundaryConstraintCheckerTest.java`:
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintCheckerTest.java`:
   - R772b: added `overflowTypeBoundImpossibleRefutes` test
   - R772b revert: removed test, added doc comment pointing to this SUMMARY
   - **Net effect on file: 0 lines** (R772a state preserved)

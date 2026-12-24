@@ -8,7 +8,7 @@ R-Round: R787b (continuation of R787a's AST/DFA cardinal principle lock-in).
 
 ### 1. Wrote plumb-style `InfiniteLoopCheck` (AstChecker)
 
-`plumb-style/src/main/java/org/plumb/style/style/InfiniteLoopCheck.java`
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/InfiniteLoopCheck.java`
 (new file, ~330 lines):
 
 - `implements AstChecker` and overrides `visit(WhileStmt, StyleContext)`,
@@ -48,7 +48,7 @@ R-Round: R787b (continuation of R787a's AST/DFA cardinal principle lock-in).
 
 ### 2. Deprecated the dfa-side `InfiniteLoopChecker`
 
-`plumb-dfa/src/main/java/org/plumb\dfa\checkers\ClassThreadChecker.java`:
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb\dfa\checkers\ClassThreadChecker.java`:
 
 - The package-private `final class InfiniteLoopChecker implements
   DfaChecker` was rewritten as a deprecation stub. Its private
@@ -97,7 +97,7 @@ R-Round: R787b (continuation of R787a's AST/DFA cardinal principle lock-in).
   alignment is tested, not assumed.
 
 The dfa-side test file is preserved with `@Disabled("R787b:
-InfiniteLoopChecker migrated to org.plumb.style.style.
+InfiniteLoopChecker migrated to io.github.maijunsec.plumb.style.style.
 InfiniteLoopCheck. The dfa-side checker is a deprecation stub
 whose constructor throws. See R787bInfiniteLoopCheckTest in
 plumb-style for the replacement test suite covering the same
@@ -129,10 +129,10 @@ verbatim. The eval harness's `plumb_rule_to_cwe.json` mapping
 
 ## Files (R787b)
 
-- new: `plumb-style/src/main/java/org/plumb/style/style/InfiniteLoopCheck.java` (~330 lines)
-- modified: `plumb-dfa/src/main/java/org/plumb/dfa/checkers/ClassThreadChecker.java` (cwe835 → deprecation stub; outer aggregator drops cwe835; file-level javadoc updated)
-- modified: `plumb-style/src/test/java/org/plumb/style/style/R787bInfiniteLoopCheckTest.java` (new file, 13 tests, all pass)
-- modified: `plumb-dfa/src/test/java/org/plumb/dfa/checkers/R774InfiniteLoopCheckerTest.java` (`@Disabled` with redirect message; 10 tests skipped, not failed)
+- new: `plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/InfiniteLoopCheck.java` (~330 lines)
+- modified: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/ClassThreadChecker.java` (cwe835 → deprecation stub; outer aggregator drops cwe835; file-level javadoc updated)
+- modified: `plumb-style/src/test/java/io/github/maijunsec/plumb/style/style/R787bInfiniteLoopCheckTest.java` (new file, 13 tests, all pass)
+- modified: `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/checkers/R774InfiniteLoopCheckerTest.java` (`@Disabled` with redirect message; 10 tests skipped, not failed)
 - modified: `D:\tmp\plumb_test\configs_v2_r760\CWE835.yaml` (whitelist plumb-style rule names; document the migration)
 - new: `D:\Users\maijun\AppData\Local\Temp\r787b_scan_5cwe.ps1` (6-CWE launcher: per-CWE dir input, sequential `cmd /c` with NDJSON-size polling)
 - new: this SUMMARY.md

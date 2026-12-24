@@ -1,6 +1,6 @@
 import os, re
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 PAT = re.compile(r'public void visit\(([^,]+?),\s*([a-zA-Z]+)\)\s*\{')
 fixed = 0
 for f in sorted(os.listdir(DIR)):

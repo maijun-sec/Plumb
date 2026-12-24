@@ -1,6 +1,6 @@
 import re, os
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 for f in sorted(os.listdir(DIR)):
     if not f.endswith('Check.java'): continue
     p = os.path.join(DIR, f)

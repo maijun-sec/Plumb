@@ -50,7 +50,7 @@ public final class RandomIvCheck implements AstChecker {
           RuleDef.Severity.MEDIUM,
           RuleDef.Type.BAD_PRACTICE,
           List.of("CWE-329"),
-          "org.plumb.style.RandomIvCheck",
+          "io.github.maijunsec.plumb.style.RandomIvCheck",
           true,
           List.of("ast-style-random-iv-cbc-style", "random-iv-cbc")   // legacy alias
       );
@@ -207,7 +207,7 @@ behaviour** -- a later layer overrides the setting of an earlier one:
 ## 3. Changing rule parameters
 
 Every `RuleDef` can carry a `RuleParameter` (see
-`plumb-rules/src/main/java/org/plumb/rules/RuleParameter.java`).
+`plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/RuleParameter.java`).
 
 ### 9.1 Runtime parameter overrides (already supported)
 

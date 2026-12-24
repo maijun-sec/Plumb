@@ -137,8 +137,8 @@ fires on line 17 of the BAD method, matching the Juliet ground truth.
 
 ## 7. Files
 
-- `plumb-style/src/main/java/org/plumb/style/ObjectHijackCheck.java` (NEW)
-- `plumb-style/src/main/java/org/plumb/style/UncaughtExceptionCheck.java` (NEW)
+- `plumb-style/src/main/java/io/github/maijunsec/plumb/style/ObjectHijackCheck.java` (NEW)
+- `plumb-style/src/main/java/io/github/maijunsec/plumb/style/UncaughtExceptionCheck.java` (NEW)
 - `plumb-rules/src/main/resources/rules/ast/object-hijack.json` (NEW)
 - `plumb-rules/src/main/resources/rules/ast/uncaught-exception.json` (NEW)
 - `juliet-coverage/configs/CWE{248,491,500,580,585,674,499,581,190,191}.yaml` (modified)

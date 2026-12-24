@@ -687,7 +687,7 @@
 
 ### ast-bug-bc-equals-no-null  —  `BC_EQUALS_NO_NULL`
 
-- **规则类**: `org.plumb.style.bug.BcEqualsNoNullCheckCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.BcEqualsNoNullCheckCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -702,7 +702,7 @@
 
 ### ast-bug-comparator-compare  —  `COMPARATOR_COMPARE`
 
-- **规则类**: `org.plumb.style.bug.ComparatorCompareCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.ComparatorCompareCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -731,7 +731,7 @@
 
 ### ast-bug-compare-objects-with-equals  —  `COMPARE_OBJECTS_WITH_EQUALS`
 
-- **规则类**: `org.plumb.style.bug.CompareObjectsWithEqualsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.CompareObjectsWithEqualsCheck`
 - **分类**: `bug`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -746,7 +746,7 @@
 
 ### ast-bug-compareto-return-value  —  `COMPARETO_RETURN_VALUE`
 
-- **规则类**: `org.plumb.style.bug.CompareToReturnValueCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.CompareToReturnValueCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -760,7 +760,7 @@
 
 ### ast-bug-covariant-equals  —  `COVARIANT_EQUALS`
 
-- **规则类**: `org.plumb.style.bug.CovariantEqualsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.CovariantEqualsCheck`
 - **分类**: `bug`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -775,7 +775,7 @@
 
 ### ast-bug-equals-avoid-null  —  `EQUALS_AVOID_NULL`
 
-- **规则类**: `org.plumb.style.bug.EqualsAvoidNullCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.EqualsAvoidNullCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -800,7 +800,7 @@
 
 ### ast-bug-equals-null  —  `EQUALS_NULL`
 
-- **规则类**: `org.plumb.style.bug.EqualsNullCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.EqualsNullCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -819,7 +819,7 @@
 
 ### ast-bug-incorrect-return-comparison  —  `INCORRECT_RETURN_COMPARISON`
 
-- **规则类**: `org.plumb.style.bug.IncorrectReturnComparisonCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.IncorrectReturnComparisonCheck`
 - **分类**: `bug`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -851,7 +851,7 @@
 
 ### ast-bug-incorrect-return-check  —  `INCORRECT_RETURN_CHECK`
 
-- **规则类**: `org.plumb.style.bug.IncorrectReturnValueCheckChecker`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.IncorrectReturnValueCheckChecker`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -875,7 +875,7 @@
 
 ### ast-bug-invalidcomparetoobject  —  `INVALIDCOMPARETOOBJECT`
 
-- **规则类**: `org.plumb.style.bug.InvalidCompareToObjectCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.InvalidCompareToObjectCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: BUG
@@ -889,7 +889,7 @@
 
 ### ast-bug-jumbled-incrementer  —  `JUMBLED_INCREMENTER`
 
-- **规则类**: `org.plumb.style.bug.JumbledIncrementerCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.JumbledIncrementerCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -903,7 +903,7 @@
 
 ### ast-bug-method-signature  —  `METHOD_SIGNATURE`
 
-- **规则类**: `org.plumb.style.bug.MethodSignatureCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.MethodSignatureCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -917,7 +917,7 @@
 
 ### ast-bug-np-always-null  —  `NP_ALWAYS_NULL`
 
-- **规则类**: `org.plumb.style.bug.NpAlwaysNullCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.NpAlwaysNullCheck`
 - **分类**: `bug`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -932,7 +932,7 @@
 
 ### ast-bug-np-load-null  —  `NP_LOAD_NULL`
 
-- **规则类**: `org.plumb.style.bug.NpLoadOfKnownNullCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.NpLoadOfKnownNullCheck`
 - **分类**: `bug`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -947,7 +947,7 @@
 
 ### ast-bug-redundant-nullcheck  —  `REDUNDANT_NULLCHECK`
 
-- **规则类**: `org.plumb.style.bug.RedundantNullCheckCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.RedundantNullCheckCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -961,7 +961,7 @@
 
 ### ast-bug-redundantnullofnullvalue-sb  —  `REDUNDANTNULLOFNULLVALUE_SB`
 
-- **规则类**: `org.plumb.style.bug.RedundantNullCheckOfNullValueCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.RedundantNullCheckOfNullValueCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -975,7 +975,7 @@
 
 ### ast-bug-return-count  —  `RETURN_COUNT`
 
-- **规则类**: `org.plumb.style.bug.ReturnCountCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.ReturnCountCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -992,7 +992,7 @@
 
 ### ast-bug-rv-negating-compareto  —  `RV_NEGATING_COMPARETO`
 
-- **规则类**: `org.plumb.style.bug.RvNegatingCompareToCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.RvNegatingCompareToCheck`
 - **分类**: `bug`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -1007,7 +1007,7 @@
 
 ### ast-bug-unnecessaryfornotnull-sb  —  `UNNECESSARYFORNOTNULL_SB`
 
-- **规则类**: `org.plumb.style.bug.UnnecessaryCheckForNotNullCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.UnnecessaryCheckForNotNullCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1021,7 +1021,7 @@
 
 ### ast-bug-unusednullinequals  —  `UNUSEDNULLINEQUALS`
 
-- **规则类**: `org.plumb.style.bug.UnusedNullCheckInEqualsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.bug.UnusedNullCheckInEqualsCheck`
 - **分类**: `bug`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1035,7 +1035,7 @@
 
 ### ast-design-abstract-coupling  —  `ABSTRACT_COUPLING`
 
-- **规则类**: `org.plumb.style.design.AbstractClassCouplingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.AbstractClassCouplingCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1060,7 +1060,7 @@
 
 ### ast-design-abstract-no-method  —  `ABSTRACT_NO_METHOD`
 
-- **规则类**: `org.plumb.style.design.AbstractClassWithoutAbstractMethodCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.AbstractClassWithoutAbstractMethodCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1074,7 +1074,7 @@
 
 ### ast-design-boolean-expression-complexity  —  `BOOLEAN_EXPRESSION_COMPLEXITY`
 
-- **规则类**: `org.plumb.style.design.BooleanExpressionComplexityCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.BooleanExpressionComplexityCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1091,7 +1091,7 @@
 
 ### ast-design-classfanoutcomplexity  —  `CLASSFANOUTCOMPLEXITY`
 
-- **规则类**: `org.plumb.style.design.ClassFanOutComplexityCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.ClassFanOutComplexityCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1105,7 +1105,7 @@
 
 ### ast-design-inheritance-depth  —  `INHERITANCE_DEPTH`
 
-- **规则类**: `org.plumb.style.design.ClassInheritanceDepthCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.ClassInheritanceDepthCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1119,7 +1119,7 @@
 
 ### ast-design-confused-inheritance  —  `CONFUSED_INHERITANCE`
 
-- **规则类**: `org.plumb.style.design.ConfusedInheritanceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.ConfusedInheritanceCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1157,7 +1157,7 @@
 
 ### ast-design-ctor-calling-overridable  —  `CTOR_CALLING_OVERRIDABLE`
 
-- **规则类**: `org.plumb.style.design.ConstructorCallingOverridableCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.ConstructorCallingOverridableCheck`
 - **分类**: `design`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -1172,7 +1172,7 @@
 
 ### ast-design-coupling  —  `COUPLING`
 
-- **规则类**: `org.plumb.style.design.CouplingBetweenObjectsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.CouplingBetweenObjectsCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1186,7 +1186,7 @@
 
 ### ast-design-cyclomatic-complexity  —  `CYCLOMATIC_COMPLEXITY`
 
-- **规则类**: `org.plumb.style.design.CyclomaticComplexityCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.CyclomaticComplexityCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1200,7 +1200,7 @@
 
 ### ast-design-data-class  —  `DATA_CLASS`
 
-- **规则类**: `org.plumb.style.design.DataClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.DataClassCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1214,7 +1214,7 @@
 
 ### ast-design-design-for-extension  —  `DESIGN_FOR_EXTENSION`
 
-- **规则类**: `org.plumb.style.design.DesignForExtensionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.DesignForExtensionCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1228,7 +1228,7 @@
 
 ### ast-design-uncommented-empty  —  `UNCOMMENTED_EMPTY`
 
-- **规则类**: `org.plumb.style.design.EmptyMethodInAbstractClass2Check`
+- **规则类**: `io.github.maijunsec.plumb.style.design.EmptyMethodInAbstractClass2Check`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1242,7 +1242,7 @@
 
 ### ast-design-java-ncss  —  `JAVA_NCSS`
 
-- **规则类**: `org.plumb.style.design.JavaNCSSCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.JavaNCSSCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1269,7 +1269,7 @@
 
 ### ast-design-law-of-demeter  —  `LAW_OF_DEMETER`
 
-- **规则类**: `org.plumb.style.design.LawOfDemeterCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.LawOfDemeterCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1284,7 +1284,7 @@
 
 ### ast-design-loose-coupling  —  `LOOSE_COUPLING`
 
-- **规则类**: `org.plumb.style.design.LooseCouplingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.LooseCouplingCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1307,7 +1307,7 @@
 
 ### ast-design-loose-coupling-2  —  `LOOSE_COUPLING_2`
 
-- **规则类**: `org.plumb.style.design.LoosePackageCouplingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.LoosePackageCouplingCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1321,7 +1321,7 @@
 
 ### ast-design-method-count  —  `METHOD_COUNT`
 
-- **规则类**: `org.plumb.style.design.MethodCountCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.MethodCountCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1335,7 +1335,7 @@
 
 ### ast-design-public-ctor-abstract  —  `PUBLIC_CTOR_ABSTRACT`
 
-- **规则类**: `org.plumb.style.design.PublicConstructorInAbstractClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.design.PublicConstructorInAbstractClassCheck`
 - **分类**: `design`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1349,7 +1349,7 @@
 
 ### ast-error-assignmenttocatchblockparameter  —  `ASSIGNMENTTOCATCHBLOCKPARAMETER`
 
-- **规则类**: `org.plumb.style.error.AssignmentToCatchBlockParameterCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.AssignmentToCatchBlockParameterCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: BUG
@@ -1363,7 +1363,7 @@
 
 ### ast-error-avoid-throwable  —  `AVOID_THROWABLE`
 
-- **规则类**: `org.plumb.style.error.AvoidCatchingThrowableCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.AvoidCatchingThrowableCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1377,7 +1377,7 @@
 
 ### ast-error-instanceof-in-catch  —  `INSTANCEOF_IN_CATCH`
 
-- **规则类**: `org.plumb.style.error.AvoidInstanceofChecksInCatchClauseCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.AvoidInstanceofChecksInCatchClauseCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1391,7 +1391,7 @@
 
 ### ast-error-lose-exception-info  —  `LOSE_EXCEPTION_INFO`
 
-- **规则类**: `org.plumb.style.error.AvoidLosingExceptionInformationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.AvoidLosingExceptionInformationCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1406,7 +1406,7 @@
 
 ### ast-error-catch-log  —  `CATCH_LOG`
 
-- **规则类**: `org.plumb.style.error.CatchExceptionForLoggingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.CatchExceptionForLoggingCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1421,7 +1421,7 @@
 
 ### ast-error-catch-generic-exception  —  `STYLE_CATCH_GENERIC`
 
-- **规则类**: `org.plumb.style.error.CatchGenericCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.CatchGenericCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1435,7 +1435,7 @@
 
 ### ast-error-catch-nullpointer-exception  —  `CATCH_NULLPOINTER_EXCEPTION`
 
-- **规则类**: `org.plumb.style.error.CatchNpeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.CatchNpeCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1450,7 +1450,7 @@
 
 ### ast-error-catch-of-throwable  —  `CATCH_OF_THROWABLE`
 
-- **规则类**: `org.plumb.style.error.CatchOfThrowableCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.CatchOfThrowableCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -1465,7 +1465,7 @@
 
 ### ast-error-catch-throwable  —  `CATCH_THROWABLE`
 
-- **规则类**: `org.plumb.style.error.CatchThrowableCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.CatchThrowableCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1480,7 +1480,7 @@
 
 ### ast-error-do-not-extend-error  —  `DO_NOT_EXTEND_ERROR`
 
-- **规则类**: `org.plumb.style.error.DoNotExtendJavaLangErrorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.DoNotExtendJavaLangErrorCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1494,7 +1494,7 @@
 
 ### ast-error-dropped-exception  —  `DROPPED_EXCEPTION`
 
-- **规则类**: `org.plumb.style.error.DroppedExceptionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.DroppedExceptionCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1508,7 +1508,7 @@
 
 ### ast-error-empty-catch-block  —  `EMPTY_CATCH_BLOCK`
 
-- **规则类**: `org.plumb.style.error.EmptyCatchBlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.EmptyCatchBlockCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1522,7 +1522,7 @@
 
 ### ast-error-empty-finalizer  —  `EMPTY_FINALIZER`
 
-- **规则类**: `org.plumb.style.error.EmptyFinalizerCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.EmptyFinalizerCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1536,7 +1536,7 @@
 
 ### ast-error-error-message-info-leak  —  `ERROR_MESSAGE_INFO_LEAK`
 
-- **规则类**: `org.plumb.style.error.ErrorMessageInfoLeakCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.ErrorMessageInfoLeakCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -1551,7 +1551,7 @@
 
 ### ast-error-explicit-finalize  —  `EXPLICIT_FINALIZE`
 
-- **规则类**: `org.plumb.style.error.ExplicitFinalizeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.ExplicitFinalizeCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1566,7 +1566,7 @@
 
 ### ast-error-finalize-only-overridden  —  `FINALIZE_ONLY_OVERRIDDEN`
 
-- **规则类**: `org.plumb.style.error.FinalizeOnlyOverriddenCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.FinalizeOnlyOverriddenCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -1581,7 +1581,7 @@
 
 ### ast-error-finalize-protected  —  `FINALIZE_PROTECTED`
 
-- **规则类**: `org.plumb.style.error.FinalizeShouldBeProtectedCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.FinalizeShouldBeProtectedCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -1595,7 +1595,7 @@
 
 ### ast-error-finalize-without-super  —  `FINALIZE_WITHOUT_SUPER`
 
-- **规则类**: `org.plumb.style.error.FinalizeWithoutSuperCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.FinalizeWithoutSuperCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1610,7 +1610,7 @@
 
 ### ast-error-generic-exception  —  `GENERIC_EXCEPTION`
 
-- **规则类**: `org.plumb.style.error.GenericExceptionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.GenericExceptionCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1624,7 +1624,7 @@
 
 ### ast-error-identical-catch  —  `IDENTICAL_CATCH`
 
-- **规则类**: `org.plumb.style.error.IdenticalCatchBranchesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.IdenticalCatchBranchesCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1638,7 +1638,7 @@
 
 ### ast-error-illegal-catch  —  `ILLEGAL_CATCH`
 
-- **规则类**: `org.plumb.style.error.IllegalCatchCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.IllegalCatchCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1652,7 +1652,7 @@
 
 ### ast-error-iterator-next-exception  —  `ITERATOR_NEXT_EXCEPTION`
 
-- **规则类**: `org.plumb.style.error.IteratorNextExceptionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.IteratorNextExceptionCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: BUG
@@ -1667,7 +1667,7 @@
 
 ### ast-error-nested-try  —  `NESTED_TRY`
 
-- **规则类**: `org.plumb.style.error.NestedTryCatchCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.NestedTryCatchCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1681,7 +1681,7 @@
 
 ### ast-error-no-finalizer  —  `NO_FINALIZER`
 
-- **规则类**: `org.plumb.style.error.NoFinalizerCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.NoFinalizerCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1695,7 +1695,7 @@
 
 ### ast-error-suppression-marker-comment  —  `SUPPRESSION_MARKER_COMMENT`
 
-- **规则类**: `org.plumb.style.error.NosonarCommentCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.NosonarCommentCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1709,7 +1709,7 @@
 
 ### ast-error-object-finalize-overload  —  `OBJECT_FINALIZE_OVERLOAD`
 
-- **规则类**: `org.plumb.style.error.ObjectFinalizeOverloadCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.ObjectFinalizeOverloadCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1723,7 +1723,7 @@
 
 ### ast-error-parse-error-logging  —  `PARSE_ERROR_LOGGING`
 
-- **规则类**: `org.plumb.style.error.ParseErrorLoggingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.ParseErrorLoggingCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1738,7 +1738,7 @@
 
 ### ast-error-unchecked-throws  —  `UNCHECKED_THROWS`
 
-- **规则类**: `org.plumb.style.error.PublicMethodNoUncheckedExceptionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.PublicMethodNoUncheckedExceptionCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1752,7 +1752,7 @@
 
 ### ast-error-raw-exception  —  `RAW_EXCEPTION`
 
-- **规则类**: `org.plumb.style.error.RawExceptionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.RawExceptionCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1766,7 +1766,7 @@
 
 ### ast-error-super-finalize  —  `SUPER_FINALIZE`
 
-- **规则类**: `org.plumb.style.error.SuperFinalizeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.SuperFinalizeCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -1784,7 +1784,7 @@
 
 ### ast-error-throwable-not-thrown  —  `THROWABLE_NOT_THROWN`
 
-- **规则类**: `org.plumb.style.error.ThrowableNotThrownCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.ThrowableNotThrownCheck`
 - **分类**: `error`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1799,7 +1799,7 @@
 
 ### ast-error-throw-generic-exception  —  `THROW_GENERIC_EXCEPTION`
 
-- **规则类**: `org.plumb.style.error.ThrowGenericExceptionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.ThrowGenericExceptionCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -1817,7 +1817,7 @@
 
 ### ast-error-throw-in-finally  —  `THROW_IN_FINALLY`
 
-- **规则类**: `org.plumb.style.error.ThrowInFinallyCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.ThrowInFinallyCheck`
 - **分类**: `error`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -1832,7 +1832,7 @@
 
 ### ast-error-throws-count  —  `THROWS_COUNT`
 
-- **规则类**: `org.plumb.style.error.ThrowsCountCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.ThrowsCountCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1846,7 +1846,7 @@
 
 ### ast-error-unused-throws  —  `UNUSED_THROWS`
 
-- **规则类**: `org.plumb.style.error.UnusedThrowsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.error.UnusedThrowsCheck`
 - **分类**: `error`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1869,7 +1869,7 @@
 
 ### ast-naming-abstract  —  `ABSTRACT`
 
-- **规则类**: `org.plumb.style.naming.AbstractCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.AbstractCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1892,7 +1892,7 @@
 
 ### ast-naming-abstract-naming  —  `ABSTRACT_NAMING`
 
-- **规则类**: `org.plumb.style.naming.AbstractNamingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.AbstractNamingCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1906,7 +1906,7 @@
 
 ### ast-naming-arraynaming  —  `ARRAYNAMING`
 
-- **规则类**: `org.plumb.style.naming.ArrayNamingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ArrayNamingCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1925,7 +1925,7 @@
 
 ### ast-naming-at-least-one-constructor  —  `AT_LEAST_ONE_CONSTRUCTOR`
 
-- **规则类**: `org.plumb.style.naming.AtLeastOneConstructorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.AtLeastOneConstructorCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1950,7 +1950,7 @@
 
 ### ast-naming-avoid-final-local-variable  —  `AVOID_FINAL_LOCAL_VARIABLE`
 
-- **规则类**: `org.plumb.style.naming.AvoidFinalLocalVariableCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.AvoidFinalLocalVariableCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -1964,7 +1964,7 @@
 
 ### ast-naming-bad-abstract-class-name  —  `BAD_ABSTRACT_CLASS_NAME`
 
-- **规则类**: `org.plumb.style.naming.BadAbstractClassNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.BadAbstractClassNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -1980,7 +1980,7 @@
 
 ### ast-naming-bean-members-serialize  —  `BEAN_MEMBERS_SERIALIZE`
 
-- **规则类**: `org.plumb.style.naming.BeanMembersShouldSerializeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.BeanMembersShouldSerializeCheck`
 - **分类**: `naming`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -1994,7 +1994,7 @@
 
 ### ast-naming-boolean-get-method-name  —  `BOOLEAN_GET_METHOD_NAME`
 
-- **规则类**: `org.plumb.style.naming.BooleanGetMethodNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.BooleanGetMethodNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2010,7 +2010,7 @@
 
 ### ast-naming-class-data-abstraction-coupling  —  `CLASS_DATA_ABSTRACTION_COUPLING`
 
-- **规则类**: `org.plumb.style.naming.ClassDataAbstractionCouplingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ClassDataAbstractionCouplingCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2024,7 +2024,7 @@
 
 ### ast-naming-class-name-long  —  `CLASS_NAME_LONG`
 
-- **规则类**: `org.plumb.style.naming.ClassNameTooLongCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ClassNameTooLongCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2038,7 +2038,7 @@
 
 ### ast-naming-class-naming  —  `CLASS_NAMING`
 
-- **规则类**: `org.plumb.style.naming.ClassNamingConventionsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ClassNamingConventionsCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2066,7 +2066,7 @@
 
 ### ast-naming-class-type-parameter-name  —  `CLASS_TYPE_PARAMETER_NAME`
 
-- **规则类**: `org.plumb.style.naming.ClassTypeParameterNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ClassTypeParameterNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2080,7 +2080,7 @@
 
 ### ast-naming-class-only-private-ctors  —  `CLASS_ONLY_PRIVATE_CTORS`
 
-- **规则类**: `org.plumb.style.naming.ClassWithOnlyPrivateConstructorsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ClassWithOnlyPrivateConstructorsCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2094,7 +2094,7 @@
 
 ### ast-naming-compare-class-names  —  `COMPARE_CLASS_NAMES`
 
-- **规则类**: `org.plumb.style.naming.CompareClassNamesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.CompareClassNamesCheck`
 - **分类**: `naming`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -2109,7 +2109,7 @@
 
 ### ast-naming-constant-name  —  `CONSTANT_NAME`
 
-- **规则类**: `org.plumb.style.naming.ConstantNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ConstantNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2125,7 +2125,7 @@
 
 ### ast-naming-constants  —  `STYLE_CONSTANT_NAMING`
 
-- **规则类**: `org.plumb.style.naming.ConstantNamingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ConstantNamingCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2141,7 +2141,7 @@
 
 ### ast-naming-empty-method  —  `EMPTY_METHOD`
 
-- **规则类**: `org.plumb.style.naming.EmptyMethodCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.EmptyMethodCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2171,7 +2171,7 @@
 
 ### ast-naming-uncommented-empty-method  —  `UNCOMMENTED_EMPTY_METHOD`
 
-- **规则类**: `org.plumb.style.naming.EmptyMethodInAbstractClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.EmptyMethodInAbstractClassCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2195,7 +2195,7 @@
 
 ### ast-naming-field-naming  —  `FIELD_NAMING`
 
-- **规则类**: `org.plumb.style.naming.FieldNamingConventionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.FieldNamingConventionCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2209,7 +2209,7 @@
 
 ### ast-naming-final-local-variable  —  `FINAL_LOCAL_VARIABLE`
 
-- **规则类**: `org.plumb.style.naming.FinalLocalVariableCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.FinalLocalVariableCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2223,7 +2223,7 @@
 
 ### ast-naming-generic-naming  —  `GENERIC_NAMING`
 
-- **规则类**: `org.plumb.style.naming.GenericNamingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.GenericNamingCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2249,7 +2249,7 @@
 
 ### ast-naming-interface-type-parameter-name  —  `INTERFACE_TYPE_PARAMETER_NAME`
 
-- **规则类**: `org.plumb.style.naming.InterfaceTypeParameterNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.InterfaceTypeParameterNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2263,7 +2263,7 @@
 
 ### ast-naming-invalid-log  —  `INVALID_LOG`
 
-- **规则类**: `org.plumb.style.naming.InvalidLogMessageFormatCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.InvalidLogMessageFormatCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -2277,7 +2277,7 @@
 
 ### ast-naming-local-final-variable-name  —  `LOCAL_FINAL_VARIABLE_NAME`
 
-- **规则类**: `org.plumb.style.naming.LocalFinalVariableNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.LocalFinalVariableNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2291,7 +2291,7 @@
 
 ### ast-naming-local-home-naming-NOT-IMPLEMENTED  —  `LOCAL_HOME_NAMING_NOT_IMPLEMENTED`
 
-- **规则类**: `org.plumb.style.naming.LocalHomeNamingConventionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.LocalHomeNamingConventionCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2305,7 +2305,7 @@
 
 ### ast-naming-local-var-could-be-final  —  `LOCAL_VAR_COULD_BE_FINAL`
 
-- **规则类**: `org.plumb.style.naming.LocalVariableCouldBeFinalCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.LocalVariableCouldBeFinalCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2319,7 +2319,7 @@
 
 ### ast-naming-local-variable-name  —  `LOCAL_VARIABLE_NAME`
 
-- **规则类**: `org.plumb.style.naming.LocalVariableNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.LocalVariableNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2335,7 +2335,7 @@
 
 ### ast-naming-local-var-naming  —  `LOCAL_VAR_NAMING`
 
-- **规则类**: `org.plumb.style.naming.LocalVariableNamingConventionsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.LocalVariableNamingConventionsCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2349,7 +2349,7 @@
 
 ### ast-naming-shadow-field  —  `SHADOW_FIELD`
 
-- **规则类**: `org.plumb.style.naming.LocalVariableShadowingFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.LocalVariableShadowingFieldCheck`
 - **分类**: `naming`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -2363,7 +2363,7 @@
 
 ### ast-naming-local-var-return  —  `LOCAL_VAR_RETURN`
 
-- **规则类**: `org.plumb.style.naming.LocalVariableThenReturnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.LocalVariableThenReturnCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2377,7 +2377,7 @@
 
 ### ast-naming-long-variable  —  `LONG_VARIABLE`
 
-- **规则类**: `org.plumb.style.naming.LongVariableCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.LongVariableCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2392,7 +2392,7 @@
 
 ### ast-naming-membername  —  `MEMBERNAME`
 
-- **规则类**: `org.plumb.style.naming.MemberNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.MemberNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2409,7 +2409,7 @@
 
 ### ast-naming-method-name  —  `METHOD_NAME`
 
-- **规则类**: `org.plumb.style.naming.MethodNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.MethodNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2425,7 +2425,7 @@
 
 ### ast-naming-method-naming  —  `METHOD_NAMING`
 
-- **规则类**: `org.plumb.style.naming.MethodNamingConventionsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.MethodNamingConventionsCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2446,7 +2446,7 @@
 
 ### ast-naming-missing-override  —  `MISSING_OVERRIDE`
 
-- **规则类**: `org.plumb.style.naming.MissingOverrideCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.MissingOverrideCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2460,7 +2460,7 @@
 
 ### ast-naming-naming-convention  —  `NAMING_CONVENTION`
 
-- **规则类**: `org.plumb.style.naming.NamingConventionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.NamingConventionCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2474,7 +2474,7 @@
 
 ### ast-naming-outer-type-filename  —  `OUTER_TYPE_FILENAME`
 
-- **规则类**: `org.plumb.style.naming.OuterTypeFilenameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.OuterTypeFilenameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2492,7 +2492,7 @@
 
 ### ast-naming-equals-hash  —  `EQUALS_HASH`
 
-- **规则类**: `org.plumb.style.naming.OverrideEqualsAndHashCodeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.OverrideEqualsAndHashCodeCheck`
 - **分类**: `naming`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -2507,7 +2507,7 @@
 
 ### ast-naming-package-case  —  `PACKAGE_CASE`
 
-- **规则类**: `org.plumb.style.naming.PackageCaseCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.PackageCaseCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2525,7 +2525,7 @@
 
 ### ast-naming-public-constant  —  `PUBLIC_CONSTANT`
 
-- **规则类**: `org.plumb.style.naming.PublicConstantFieldNamingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.PublicConstantFieldNamingCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2539,7 +2539,7 @@
 
 ### ast-naming-short-class  —  `SHORT_CLASS`
 
-- **规则类**: `org.plumb.style.naming.ShortClassNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ShortClassNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2553,7 +2553,7 @@
 
 ### ast-naming-short-method  —  `SHORT_METHOD`
 
-- **规则类**: `org.plumb.style.naming.ShortMethodNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ShortMethodNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2567,7 +2567,7 @@
 
 ### ast-naming-short-variable  —  `SHORT_VARIABLE`
 
-- **规则类**: `org.plumb.style.naming.ShortVariableCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.ShortVariableCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -2582,7 +2582,7 @@
 
 ### ast-naming-singleton-class  —  `SINGLETON_CLASS`
 
-- **规则类**: `org.plumb.style.naming.SingletonClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.SingletonClassCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2596,7 +2596,7 @@
 
 ### ast-naming-suspicious-equals  —  `SUSPICIOUS_EQUALS`
 
-- **规则类**: `org.plumb.style.naming.SuspiciousEqualsMethodNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.SuspiciousEqualsMethodNameCheck`
 - **分类**: `naming`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -2611,7 +2611,7 @@
 
 ### ast-naming-type-name  —  `TYPE_NAME`
 
-- **规则类**: `org.plumb.style.naming.TypeNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.TypeNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2630,7 +2630,7 @@
 
 ### ast-naming-unnecessary-fqn  —  `UNNECESSARY_FQN`
 
-- **规则类**: `org.plumb.style.naming.UnnecessaryFullyQualifiedClassNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.UnnecessaryFullyQualifiedClassNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2651,7 +2651,7 @@
 
 ### ast-naming-unnecessary-fqn-enum  —  `UNNECESSARY_FQN_ENUM`
 
-- **规则类**: `org.plumb.style.naming.UnnecessaryFullyQualifiedEnumNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.UnnecessaryFullyQualifiedEnumNameCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2670,7 +2670,7 @@
 
 ### ast-naming-unused-local-var  —  `UNUSED_LOCAL_VAR`
 
-- **规则类**: `org.plumb.style.naming.UnusedLocalVariableCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.UnusedLocalVariableCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2684,7 +2684,7 @@
 
 ### ast-naming-use-underscores-in-numeric-literals  —  `USE_UNDERSCORES_IN_NUMERIC_LITERALS`
 
-- **规则类**: `org.plumb.style.naming.UseUnderscoresInNumericLiteralsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.UseUnderscoresInNumericLiteralsCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2709,7 +2709,7 @@
 
 ### ast-naming-use-utility-class  —  `USE_UTILITY_CLASS`
 
-- **规则类**: `org.plumb.style.naming.UseUtilityClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.naming.UseUtilityClassCheck`
 - **分类**: `naming`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2723,7 +2723,7 @@
 
 ### ast-performance-array-key  —  `ARRAY_KEY`
 
-- **规则类**: `org.plumb.style.performance.ArrayAsKeyOfSetOrMapCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ArrayAsKeyOfSetOrMapCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -2738,7 +2738,7 @@
 
 ### ast-performance-array-equality  —  `ARRAY_EQUALITY`
 
-- **规则类**: `org.plumb.style.performance.ArrayEqualityCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ArrayEqualityCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -2753,7 +2753,7 @@
 
 ### ast-performance-array-hashcode-tostring  —  `ARRAY_HASHCODE_TOSTRING`
 
-- **规则类**: `org.plumb.style.performance.ArrayHashCodeAndToStringCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ArrayHashCodeAndToStringCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -2768,7 +2768,7 @@
 
 ### ast-performance-array-store-incompatible  —  `ARRAY_STORE_INCOMPATIBLE`
 
-- **规则类**: `org.plumb.style.performance.ArrayStoreIncompatibleCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ArrayStoreIncompatibleCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2782,7 +2782,7 @@
 
 ### ast-performance-array-too-large  —  `ARRAY_TOO_LARGE`
 
-- **规则类**: `org.plumb.style.performance.ArrayTooLargeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ArrayTooLargeCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2796,7 +2796,7 @@
 
 ### ast-performance-array-type  —  `ARRAY_TYPE`
 
-- **规则类**: `org.plumb.style.performance.ArrayTypeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ArrayTypeCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2821,7 +2821,7 @@
 
 ### ast-performance-avoid-array-loops  —  `AVOID_ARRAY_LOOPS`
 
-- **规则类**: `org.plumb.style.performance.AvoidArrayLoopsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.AvoidArrayLoopsCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2835,7 +2835,7 @@
 
 ### ast-performance-avoid-calendar-date-instance  —  `AVOID_CALENDAR_DATE_INSTANCE`
 
-- **规则类**: `org.plumb.style.performance.AvoidCalendarDateInstanceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.AvoidCalendarDateInstanceCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -2849,7 +2849,7 @@
 
 ### ast-performance-avoid-stringbuffer-field  —  `AVOID_STRINGBUFFER_FIELD`
 
-- **规则类**: `org.plumb.style.performance.AvoidStringBufferFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.AvoidStringBufferFieldCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -2863,7 +2863,7 @@
 
 ### ast-performance-bc-bad-cast-abstract  —  `BC_BAD_CAST_ABSTRACT`
 
-- **规则类**: `org.plumb.style.performance.BcBadCastToAbstractCollectionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.BcBadCastToAbstractCollectionCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -2878,7 +2878,7 @@
 
 ### bu-0607-big-decimal-equals  —  `BIG_DECIMAL_EQUALS`
 
-- **规则类**: `org.plumb.style.performance.BigDecimalEqualsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.BigDecimalEqualsCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -2893,7 +2893,7 @@
 
 ### ast-performance-boxed-constructor  —  `BOXED_CONSTRUCTOR`
 
-- **规则类**: `org.plumb.style.performance.BoxedConstructorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.BoxedConstructorCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2908,7 +2908,7 @@
 
 ### ast-performance-collection-inappropriate  —  `COLLECTION_INAPPROPRIATE`
 
-- **规则类**: `org.plumb.style.performance.CollectionInappropriateCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.CollectionInappropriateCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -2923,7 +2923,7 @@
 
 ### ast-performance-string-eq  —  `STRING_EQ`
 
-- **规则类**: `org.plumb.style.performance.CompareStringsWithEqualsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.CompareStringsWithEqualsCheck`
 - **分类**: `performance`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -2948,7 +2948,7 @@
 
 ### ast-performance-dm-boxed-primitive  —  `DM_BOXED_PRIMITIVE`
 
-- **规则类**: `org.plumb.style.performance.DmBoxedPrimitiveForParsingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.DmBoxedPrimitiveForParsingCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -2963,7 +2963,7 @@
 
 ### ast-performance-dmi-collection-urls  —  `DMI_COLLECTION_URLS`
 
-- **规则类**: `org.plumb.style.performance.DmiCollectionOfUrlsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.DmiCollectionOfUrlsCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -2978,7 +2978,7 @@
 
 ### ast-performance-do-not-call-gc  —  `DO_NOT_CALL_GC`
 
-- **规则类**: `org.plumb.style.performance.DoNotCallGarbageCollectionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.DoNotCallGarbageCollectionCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -2993,7 +2993,7 @@
 
 ### ast-performance-no-float-loop-index  —  `NO_FLOAT_LOOP_INDEX`
 
-- **规则类**: `org.plumb.style.performance.DontUseFloatTypeForLoopIndicesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.DontUseFloatTypeForLoopIndicesCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3007,7 +3007,7 @@
 
 ### ast-performance-dup-string  —  `DUP_STRING`
 
-- **规则类**: `org.plumb.style.performance.DuplicatedStringLiteralCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.DuplicatedStringLiteralCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3021,7 +3021,7 @@
 
 ### ast-performance-ec-bad-array-compare  —  `EC_BAD_ARRAY_COMPARE`
 
-- **规则类**: `org.plumb.style.performance.EcBadArrayCompareCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.EcBadArrayCompareCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -3036,7 +3036,7 @@
 
 ### ast-performance-ec-bad-array-store  —  `EC_BAD_ARRAY_STORE`
 
-- **规则类**: `org.plumb.style.performance.EcBadArrayStoreCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.EcBadArrayStoreCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -3051,7 +3051,7 @@
 
 ### ast-performance-floating-point-loops  —  `FLOATING_POINT_LOOPS`
 
-- **规则类**: `org.plumb.style.performance.FloatingPointLoopsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.FloatingPointLoopsCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: BUG
@@ -3065,7 +3065,7 @@
 
 ### ast-performance-for-loop-variable-type  —  `FOR_LOOP_VARIABLE_TYPE`
 
-- **规则类**: `org.plumb.style.performance.ForLoopVariableTypeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ForLoopVariableTypeCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -3080,7 +3080,7 @@
 
 ### ast-performance-for-size  —  `FOR_SIZE`
 
-- **规则类**: `org.plumb.style.performance.ForLoopWithSizeMethodCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ForLoopWithSizeMethodCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: PERFORMANCE
@@ -3100,7 +3100,7 @@
 
 ### ast-performance-jdk-obsolete-collection  —  `JDK_OBSOLETE_COLLECTION`
 
-- **规则类**: `org.plumb.style.performance.JdkObsoleteCollectionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.JdkObsoleteCollectionCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3114,7 +3114,7 @@
 
 ### ast-performance-jumbled-incrementer  —  `JUMBLED_INCREMENTER_2`
 
-- **规则类**: `org.plumb.style.performance.JumbledIncrementerLoopCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.JumbledIncrementerLoopCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -3138,7 +3138,7 @@
 
 ### ast-performance-loops-same-condition  —  `LOOPS_SAME_CONDITION`
 
-- **规则类**: `org.plumb.style.performance.LoopsWithSameConditionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.LoopsWithSameConditionCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: BUG
@@ -3152,7 +3152,7 @@
 
 ### ast-performance-malformed-format-string  —  `MALFORMED_FORMAT_STRING`
 
-- **规则类**: `org.plumb.style.performance.MalformedFormatStringCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.MalformedFormatStringCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: BUG
@@ -3166,7 +3166,7 @@
 
 ### ast-performance-method-return  —  `METHOD_RETURN`
 
-- **规则类**: `org.plumb.style.performance.MethodReturnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.MethodReturnCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3180,7 +3180,7 @@
 
 ### ast-performance-no-array-trailing-comma  —  `NO_ARRAY_TRAILING_COMMA`
 
-- **规则类**: `org.plumb.style.performance.NoArrayTrailingCommaCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.NoArrayTrailingCommaCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3194,7 +3194,7 @@
 
 ### ast-performance-non-singleton-primitive-constructor  —  `NON_SINGLETON_PRIMITIVE_CONSTRUCTOR`
 
-- **规则类**: `org.plumb.style.performance.NonSingletonPrimitiveConstructorInCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.NonSingletonPrimitiveConstructorInCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: BUG
@@ -3208,7 +3208,7 @@
 
 ### ast-performance-null-returned-tostring  —  `NULL_RETURNED_TOSTRING`
 
-- **规则类**: `org.plumb.style.performance.NullReturnedToStringCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.NullReturnedToStringCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3226,7 +3226,7 @@
 
 ### ast-performance-prefer-zero-length-arrays  —  `PREFER_ZERO_LENGTH_ARRAYS`
 
-- **规则类**: `org.plumb.style.performance.PreferZeroLengthArraysCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.PreferZeroLengthArraysCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: BUG
@@ -3242,7 +3242,7 @@
 
 ### ast-performance-primitives-boxed  —  `PRIMITIVES_BOXED`
 
-- **规则类**: `org.plumb.style.performance.PrimitivesBoxedCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.PrimitivesBoxedCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -3257,7 +3257,7 @@
 
 ### ast-performance-range-array-index  —  `RANGE_ARRAY_INDEX`
 
-- **规则类**: `org.plumb.style.performance.RangeArrayIndexCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.RangeArrayIndexCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -3273,7 +3273,7 @@
 
 ### ast-performance-range-array-length  —  `RANGE_ARRAY_LENGTH`
 
-- **规则类**: `org.plumb.style.performance.RangeArrayLengthCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.RangeArrayLengthCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -3288,7 +3288,7 @@
 
 ### ast-performance-range-array-offset  —  `RANGE_ARRAY_OFFSET`
 
-- **规则类**: `org.plumb.style.performance.RangeArrayOffsetCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.RangeArrayOffsetCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -3303,7 +3303,7 @@
 
 ### ast-performance-range-string-index  —  `RANGE_STRING_INDEX`
 
-- **规则类**: `org.plumb.style.performance.RangeStringIndexCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.RangeStringIndexCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3317,7 +3317,7 @@
 
 ### ast-performance-range-string-length  —  `RANGE_STRING_LENGTH`
 
-- **规则类**: `org.plumb.style.performance.RangeStringLengthCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.RangeStringLengthCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -3332,7 +3332,7 @@
 
 ### ast-performance-return-empty-not-null  —  `RETURN_EMPTY_NOT_NULL`
 
-- **规则类**: `org.plumb.style.performance.ReturnEmptyCollectionNotNullCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ReturnEmptyCollectionNotNullCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -3346,7 +3346,7 @@
 
 ### ast-performance-return-null-collection  —  `RETURN_NULL_COLLECTION`
 
-- **规则类**: `org.plumb.style.performance.ReturnEmptyCollectionRatherThanNullCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ReturnEmptyCollectionRatherThanNullCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -3360,7 +3360,7 @@
 
 ### ast-performance-returns-null-collection  —  `RETURNS_NULL_COLLECTION`
 
-- **规则类**: `org.plumb.style.performance.ReturnsNullInsteadOfEmptyCollectionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.ReturnsNullInsteadOfEmptyCollectionCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: BUG
@@ -3374,7 +3374,7 @@
 
 ### ast-performance-simplify-bool  —  `SIMPLIFY_BOOL`
 
-- **规则类**: `org.plumb.style.performance.SimplifyBooleanExpressionsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.SimplifyBooleanExpressionsCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3388,7 +3388,7 @@
 
 ### ast-performance-simplify-conditional  —  `SIMPLIFY_CONDITIONAL`
 
-- **规则类**: `org.plumb.style.performance.SimplifyConditionalCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.SimplifyConditionalCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3402,7 +3402,7 @@
 
 ### ast-performance-string-buffer-constructor  —  `STRING_BUFFER_CONSTRUCTOR`
 
-- **规则类**: `org.plumb.style.performance.StringBufferConstructorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.StringBufferConstructorCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3416,7 +3416,7 @@
 
 ### ast-performance-string-buffer-field-serial  —  `STRING_BUFFER_FIELD_SERIAL`
 
-- **规则类**: `org.plumb.style.performance.StringBufferFieldInSerialClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.StringBufferFieldInSerialClassCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: BUG
@@ -3430,7 +3430,7 @@
 
 ### ast-performance-string-builder-concatenation-in-loop  —  `STRING_BUILDER_CONCATENATION_IN_LOOP`
 
-- **规则类**: `org.plumb.style.performance.StringBuilderConcatenationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.StringBuilderConcatenationCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: PERFORMANCE
@@ -3444,7 +3444,7 @@
 
 ### ast-performance-string-equality-with-equals  —  `STRING_EQUALITY_WITH_EQUALS`
 
-- **规则类**: `org.plumb.style.performance.StringEqualityWithEqualsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.StringEqualityWithEqualsCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -3459,7 +3459,7 @@
 
 ### ast-performance-string-instantiation  —  `STRING_INSTANTIATION`
 
-- **规则类**: `org.plumb.style.performance.StringInstantiationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.StringInstantiationCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3473,7 +3473,7 @@
 
 ### ast-performance-string-literal-equality  —  `STRING_LITERAL_EQUALITY`
 
-- **规则类**: `org.plumb.style.performance.StringLiteralEqualityCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.StringLiteralEqualityCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3487,7 +3487,7 @@
 
 ### ast-performance-synchronization-on-string-or-boxed  —  `SYNCHRONIZATION_ON_STRING_OR_BOXED`
 
-- **规则类**: `org.plumb.style.performance.SynchronizationOnStringOrBoxedCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.SynchronizationOnStringOrBoxedCheck`
 - **分类**: `performance`
 - **严重度**: HIGH
 - **类型**: MULTITHREADING
@@ -3502,7 +3502,7 @@
 
 ### ast-performance-unnecessary-boxing  —  `UNNECESSARY_BOXING`
 
-- **规则类**: `org.plumb.style.performance.UnnecessaryBoxingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UnnecessaryBoxingCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3516,7 +3516,7 @@
 
 ### ast-performance-unnecessary-case-change  —  `UNNECESSARY_CASE_CHANGE`
 
-- **规则类**: `org.plumb.style.performance.UnnecessaryCaseChangeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UnnecessaryCaseChangeCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3530,7 +3530,7 @@
 
 ### ast-performance-unnecessary-cast  —  `UNNECESSARY_CAST`
 
-- **规则类**: `org.plumb.style.performance.UnnecessaryCastCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UnnecessaryCastCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3544,7 +3544,7 @@
 
 ### ast-performance-unnecessary-constructor  —  `UNNECESSARY_CONSTRUCTOR`
 
-- **规则类**: `org.plumb.style.performance.UnnecessaryConstructorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UnnecessaryConstructorCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3558,7 +3558,7 @@
 
 ### ast-performance-use-arraylist-instead-of-vector  —  `USE_ARRAYLIST_INSTEAD_OF_VECTOR`
 
-- **规则类**: `org.plumb.style.performance.UseArrayListInsteadOfVectorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UseArrayListInsteadOfVectorCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: PERFORMANCE
@@ -3572,7 +3572,7 @@
 
 ### ast-performance-use-assertequals  —  `USE_ASSERTEQUALS`
 
-- **规则类**: `org.plumb.style.performance.UseAssertEqualsInsteadOfAssertTrueCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UseAssertEqualsInsteadOfAssertTrueCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3586,7 +3586,7 @@
 
 ### ast-performance-use-asserttrue  —  `USE_ASSERTTRUE`
 
-- **规则类**: `org.plumb.style.performance.UseAssertTrueInsteadOfAssertEqualsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UseAssertTrueInsteadOfAssertEqualsCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3600,7 +3600,7 @@
 
 ### ast-performance-use-collection-is-empty  —  `USE_COLLECTION_IS_EMPTY`
 
-- **规则类**: `org.plumb.style.performance.UseCollectionIsEmptyCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UseCollectionIsEmptyCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: PERFORMANCE
@@ -3614,7 +3614,7 @@
 
 ### ast-performance-use-indexof-char  —  `USE_INDEXOF_CHAR`
 
-- **规则类**: `org.plumb.style.performance.UseIndexOfCharCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UseIndexOfCharCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: PERFORMANCE
@@ -3628,7 +3628,7 @@
 
 ### ast-performance-useless-string-valueof  —  `USELESS_STRING_VALUEOF`
 
-- **规则类**: `org.plumb.style.performance.UselessStringValueOfCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UselessStringValueOfCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: PERFORMANCE
@@ -3642,7 +3642,7 @@
 
 ### ast-performance-use-short-array-init  —  `USE_SHORT_ARRAY_INIT`
 
-- **规则类**: `org.plumb.style.performance.UseShortArrayInitializerCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UseShortArrayInitializerCheck`
 - **分类**: `performance`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3656,7 +3656,7 @@
 
 ### ast-performance-use-stringbuffer  —  `USE_STRINGBUFFER`
 
-- **规则类**: `org.plumb.style.performance.UseStringBufferForStringAppendsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.performance.UseStringBufferForStringAppendsCheck`
 - **分类**: `performance`
 - **严重度**: MEDIUM
 - **类型**: PERFORMANCE
@@ -3670,7 +3670,7 @@
 
 ### ast-security-avoid-coded-ip  —  `AVOID_CODED_IP`
 
-- **规则类**: `org.plumb.style.security.AvoidUsingHardCodedIPCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.AvoidUsingHardCodedIPCheck`
 - **分类**: `security`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3684,7 +3684,7 @@
 
 ### ast-security-case-insensitive-comparison  —  `CASE_INSENSITIVE_COMPARISON`
 
-- **规则类**: `org.plumb.style.security.CaseInsensitiveComparisonCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.CaseInsensitiveComparisonCheck`
 - **分类**: `security`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -3698,7 +3698,7 @@
 
 ### ast-security-cleartext-socket-usage  —  `CLEARTEXT_SOCKET_USAGE`
 
-- **规则类**: `org.plumb.style.security.CleartextSocketUsageCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.CleartextSocketUsageCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -3719,7 +3719,7 @@
 
 ### ast-security-compare-classes-by-name  —  `COMPARE_CLASSES_BY_NAME`
 
-- **规则类**: `org.plumb.style.security.CompareClassesByNameCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.CompareClassesByNameCheck`
 - **分类**: `security`
 - **严重度**: LOW
 - **类型**: SECURITY
@@ -3734,7 +3734,7 @@
 
 ### ast-security-cors-misconfig  —  `CORS_MISCONFIG`
 
-- **规则类**: `org.plumb.style.security.CorsMisconfigurationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.CorsMisconfigurationCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -3749,7 +3749,7 @@
 
 ### ast-security-dc-dangerous  —  `DC_DANGEROUS`
 
-- **规则类**: `org.plumb.style.security.DcDangerousCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.DcDangerousCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -3764,7 +3764,7 @@
 
 ### ast-security-dc-deadlock  —  `DC_DEADLOCK`
 
-- **规则类**: `org.plumb.style.security.DcDeadlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.DcDeadlockCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -3779,7 +3779,7 @@
 
 ### ast-security-hardcoded-absolute-path  —  `HARDCODED_ABSOLUTE_PATH`
 
-- **规则类**: `org.plumb.style.security.DmiHardcodedAbsolutePathCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.DmiHardcodedAbsolutePathCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -3794,7 +3794,7 @@
 
 ### ast-security-env-var-info-exposure-ast  —  `ENV_VAR_INFO_EXPOSURE_AST`
 
-- **规则类**: `org.plumb.style.security.EnvVarInfoExposureAstCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.EnvVarInfoExposureAstCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -3809,7 +3809,7 @@
 
 ### ast-security-hardcoded-credentials  —  `HARDCODED_CREDENTIALS`
 
-- **规则类**: `org.plumb.style.security.HardcodedCredentialsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.HardcodedCredentialsCheck`
 - **分类**: `security`
 - **严重度**: CRITICAL
 - **类型**: SECURITY
@@ -3830,7 +3830,7 @@
 
 ### ast-security-hardcoded-crypto-key  —  `HARDCODED_CRYPTO_KEY`
 
-- **规则类**: `org.plumb.style.security.HardCodedCryptoKeyCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.HardCodedCryptoKeyCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -3864,7 +3864,7 @@
 
 ### ast-security-hardcoded-ip  —  `HARDCODED_IP`
 
-- **规则类**: `org.plumb.style.security.HardcodedIpCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.HardcodedIpCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -3879,7 +3879,7 @@
 
 ### ast-security-hardcoded-password-sink-ast  —  `HARDCODED_PASSWORD_SINK_AST`
 
-- **规则类**: `org.plumb.style.security.HardcodedPasswordSinkAstCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.HardcodedPasswordSinkAstCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -3894,7 +3894,7 @@
 
 ### ast-security-hardcoded-uri  —  `HARDCODED_URI`
 
-- **规则类**: `org.plumb.style.security.HardcodedURICheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.HardcodedURICheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: STYLE
@@ -3908,7 +3908,7 @@
 
 ### ast-security-high-entropy-string  —  `HIGH_ENTROPY_STRING`
 
-- **规则类**: `org.plumb.style.security.HighEntropyStringCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.HighEntropyStringCheck`
 - **分类**: `security`
 - **严重度**: LOW
 - **类型**: SECURITY
@@ -3927,7 +3927,7 @@
 
 ### ast-security-information-exposure  —  `INFORMATION_EXPOSURE`
 
-- **规则类**: `org.plumb.style.security.InformationExposureCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.InformationExposureCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -3942,7 +3942,7 @@
 
 ### ast-security-insecure-communication  —  `INSECURE_COMMUNICATION`
 
-- **规则类**: `org.plumb.style.security.InsecureCommunicationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.InsecureCommunicationCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -3957,7 +3957,7 @@
 
 ### ast-security-insecure-cookie  —  `INSECURE_COOKIE`
 
-- **规则类**: `org.plumb.style.security.InsecureCookieCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.InsecureCookieCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -3972,7 +3972,7 @@
 
 ### ast-security-insecure-crypto  —  `INSECURE_CRYPTO`
 
-- **规则类**: `org.plumb.style.security.InsecureCryptoCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.InsecureCryptoCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -3988,7 +3988,7 @@
 
 ### dfa-security-insecure-temp-file  —  `INSECURE_TEMP_FILE`
 
-- **规则类**: `org.plumb.style.security.InsecureTempFileCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.InsecureTempFileCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4006,7 +4006,7 @@
 
 ### ast-security-insecure-temp-file-perms  —  `INSECURE_TEMP_FILE_PERMS`
 
-- **规则类**: `org.plumb.style.security.InsecureTempFilePermsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.InsecureTempFilePermsCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4021,7 +4021,7 @@
 
 ### ast-security-literal-sourced-hint  —  `LITERAL_SOURCED_HINT`
 
-- **规则类**: `org.plumb.style.security.LiteralSourcedHintCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.LiteralSourcedHintCheck`
 - **分类**: `security`
 - **严重度**: LOW
 - **类型**: SECURITY
@@ -4040,7 +4040,7 @@
 
 ### ast-security-loop-once  —  `LOOP_ONCE`
 
-- **规则类**: `org.plumb.style.security.LoopExecutingAtMostOnceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.LoopExecutingAtMostOnceCheck`
 - **分类**: `security`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4054,7 +4054,7 @@
 
 ### ast-security-missing-authorization  —  `MISSING_AUTHORIZATION`
 
-- **规则类**: `org.plumb.style.security.MissingAuthorizationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.MissingAuthorizationCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -4069,7 +4069,7 @@
 
 ### ast-security-missing-input-validation  —  `MISSING_INPUT_VALIDATION`
 
-- **规则类**: `org.plumb.style.security.MissingInputValidationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.MissingInputValidationCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4084,7 +4084,7 @@
 
 ### ast-security-mutable-static-field  —  `MUTABLE_STATIC_FIELD`
 
-- **规则类**: `org.plumb.style.security.MutableStaticFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.MutableStaticFieldCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4117,7 +4117,7 @@
 
 ### ast-security-null-deref-from-return-ast  —  `NULL_DEREF_FROM_RETURN_AST`
 
-- **规则类**: `org.plumb.style.security.NullDerefFromReturnAstCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.NullDerefFromReturnAstCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4132,7 +4132,7 @@
 
 ### ast-security-obsolete-api  —  `OBSOLETE_API`
 
-- **规则类**: `org.plumb.style.security.ObsoleteApiCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.ObsoleteApiCheck`
 - **分类**: `security`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -4150,7 +4150,7 @@
 
 ### ast-security-orm-sql-interpolation  —  `ORM_SQL_INTERPOLATION`
 
-- **规则类**: `org.plumb.style.security.OrmSqlInterpolationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.OrmSqlInterpolationCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -4208,7 +4208,7 @@
 
 ### ast-security-path  —  `PATH`
 
-- **规则类**: `org.plumb.style.security.PathCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.PathCheck`
 - **分类**: `security`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4222,7 +4222,7 @@
 
 ### dfa-security-persistent-cookie  —  `PERSISTENT_COOKIE`
 
-- **规则类**: `org.plumb.style.security.PersistentCookieCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.PersistentCookieCheck`
 - **分类**: `security`
 - **严重度**: LOW
 - **类型**: SECURITY
@@ -4240,7 +4240,7 @@
 
 ### ast-security-plaintext-cookie  —  `PLAINTEXT_COOKIE`
 
-- **规则类**: `org.plumb.style.security.PlaintextCookieCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.PlaintextCookieCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4267,7 +4267,7 @@
 
 ### ast-security-predictable-key-password  —  `PREDICTABLE_KEY_PASSWORD`
 
-- **规则类**: `org.plumb.style.security.PredictableKeyPasswordCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.PredictableKeyPasswordCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -4282,7 +4282,7 @@
 
 ### ast-security-predictable-random-seed  —  `PREDICTABLE_RANDOM_SEED`
 
-- **规则类**: `org.plumb.style.security.PredictableRandomSeedCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.PredictableRandomSeedCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4297,7 +4297,7 @@
 
 ### ast-security-process-control  —  `PROCESS_CONTROL`
 
-- **规则类**: `org.plumb.style.security.ProcessControlCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.ProcessControlCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -4312,7 +4312,7 @@
 
 ### dfa-security-runtime-exec  —  `RUNTIME_EXEC`
 
-- **规则类**: `org.plumb.style.security.RuntimeExecCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.RuntimeExecCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4330,7 +4330,7 @@
 
 ### dfa-security-shell-error-exposure  —  `SHELL_ERROR_EXPOSURE`
 
-- **规则类**: `org.plumb.style.security.ShellErrorExposureCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.ShellErrorExposureCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4348,7 +4348,7 @@
 
 ### ast-security-static-api-key  —  `STATIC_API_KEY`
 
-- **规则类**: `org.plumb.style.security.StaticApiKeyCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.StaticApiKeyCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -4363,7 +4363,7 @@
 
 ### ast-security-unbounded-mem-alloc  —  `UNBOUNDED_MEM_ALLOC`
 
-- **规则类**: `org.plumb.style.security.UnboundedMemAllocCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.UnboundedMemAllocCheck`
 - **分类**: `security`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -4378,7 +4378,7 @@
 
 ### ast-security-unchecked-return  —  `UNCHECKED_RETURN`
 
-- **规则类**: `org.plumb.style.security.UncheckedReturnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.UncheckedReturnCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4393,7 +4393,7 @@
 
 ### ast-security-unclosed-resource  —  `UNCLOSED_RESOURCE`
 
-- **规则类**: `org.plumb.style.security.UnclosedResourceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.UnclosedResourceCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4428,7 +4428,7 @@
 
 ### ast-security-unlogged-security-exception  —  `UNLOGGED_SECURITY_EXCEPTION`
 
-- **规则类**: `org.plumb.style.security.UnloggedSecurityExceptionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.UnloggedSecurityExceptionCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4443,7 +4443,7 @@
 
 ### ast-security-unused-variable-assignment  —  `UNUSED_VARIABLE_ASSIGNMENT`
 
-- **规则类**: `org.plumb.style.security.UnusedVariableAstCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.UnusedVariableAstCheck`
 - **分类**: `security`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4458,7 +4458,7 @@
 
 ### ast-security-weak-hash  —  `WEAK_HASH`
 
-- **规则类**: `org.plumb.style.security.WeakHashChecker`
+- **规则类**: `io.github.maijunsec.plumb.style.security.WeakHashChecker`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4477,7 +4477,7 @@
 
 ### ast-security-weak-prng  —  `WEAK_PRNG`
 
-- **规则类**: `org.plumb.style.security.WeakPrngCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.WeakPrngCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4492,7 +4492,7 @@
 
 ### ast-security-weak-url-sanitization  —  `WEAK_URL_SANITIZATION`
 
-- **规则类**: `org.plumb.style.security.WeakUrlSanitizationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.security.WeakUrlSanitizationCheck`
 - **分类**: `security`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -4507,7 +4507,7 @@
 
 ### ast-style-absent-codeblock-in-case  —  `ABSENT_CODEBLOCK_IN_CASE`
 
-- **规则类**: `org.plumb.style.style.AbsentCodeblockInCaseCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AbsentCodeblockInCaseCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -4531,7 +4531,7 @@
 
 ### ast-style-ambiguous-precedence  —  `AMBIGUOUS_PRECEDENCE`
 
-- **规则类**: `org.plumb.style.style.AmbiguousOperatorPrecedenceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AmbiguousOperatorPrecedenceCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -4546,7 +4546,7 @@
 
 ### ast-style-annotation-location  —  `ANNOTATION_LOCATION`
 
-- **规则类**: `org.plumb.style.style.AnnotationLocationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AnnotationLocationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4560,7 +4560,7 @@
 
 ### ast-style-annotation-on-same-line  —  `ANNOTATION_ON_SAME_LINE`
 
-- **规则类**: `org.plumb.style.style.AnnotationOnSameLineCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AnnotationOnSameLineCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4574,7 +4574,7 @@
 
 ### ast-style-annotation-table  —  `ANNOTATION_TABLE`
 
-- **规则类**: `org.plumb.style.style.AnnoTblCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AnnoTblCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4588,7 +4588,7 @@
 
 ### ast-style-anon-inner-length  —  `ANON_INNER_LENGTH`
 
-- **规则类**: `org.plumb.style.style.AnonInnerLengthCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AnonInnerLengthCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4611,7 +4611,7 @@
 
 ### ast-style-assertion-boundary  —  `ASSERTION_BOUNDARY`
 
-- **规则类**: `org.plumb.style.style.AssertionBoundaryCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AssertionBoundaryCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4625,7 +4625,7 @@
 
 ### ast-style-assignment-in-condition  —  `ASSIGNMENT_IN_CONDITION`
 
-- **规则类**: `org.plumb.style.style.AssignmentInConditionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AssignmentInConditionCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -4640,7 +4640,7 @@
 
 ### ast-style-assign-in-operand  —  `ASSIGN_IN_OPERAND`
 
-- **规则类**: `org.plumb.style.style.AssignmentInOperandCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AssignmentInOperandCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -4655,7 +4655,7 @@
 
 ### ast-style-assignment-to-non-final-static  —  `ASSIGNMENT_TO_NON_FINAL_STATIC`
 
-- **规则类**: `org.plumb.style.style.AssignmentToNonFinalStaticCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AssignmentToNonFinalStaticCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -4678,7 +4678,7 @@
 
 ### ast-style-atclause-order  —  `ATCLAUSE_ORDER`
 
-- **规则类**: `org.plumb.style.style.AtclauseOrderCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AtclauseOrderCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4692,7 +4692,7 @@
 
 ### ast-style-deeply-nested-if  —  `DEEPLY_NESTED_IF`
 
-- **规则类**: `org.plumb.style.style.AvoidDeeplyNestedIfStmtsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidDeeplyNestedIfStmtsCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -4706,7 +4706,7 @@
 
 ### ast-style-avoid-enums  —  `AVOID_ENUMS`
 
-- **规则类**: `org.plumb.style.style.AvoidEnumsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidEnumsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4720,7 +4720,7 @@
 
 ### ast-style-avoidescapedunicode  —  `AVOIDESCAPEDUNICODE`
 
-- **规则类**: `org.plumb.style.style.AvoidEscapedUnicodeCharactersCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidEscapedUnicodeCharactersCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4734,7 +4734,7 @@
 
 ### ast-style-avoid-literals-in-if  —  `AVOID_LITERALS_IN_IF`
 
-- **规则类**: `org.plumb.style.style.AvoidLiteralsInIfConditionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidLiteralsInIfConditionCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4748,7 +4748,7 @@
 
 ### ast-style-avoid-messagedigest-field  —  `AVOID_MESSAGEDIGEST_FIELD`
 
-- **规则类**: `org.plumb.style.style.AvoidMessageDigestFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidMessageDigestFieldCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -4763,7 +4763,7 @@
 
 ### ast-style-avoid-native-methods  —  `AVOID_NATIVE_METHODS`
 
-- **规则类**: `org.plumb.style.style.AvoidNativeMethodsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidNativeMethodsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -4777,7 +4777,7 @@
 
 ### ast-style-avoid-nested-blocks  —  `AVOID_NESTED_BLOCKS`
 
-- **规则类**: `org.plumb.style.style.AvoidNestedBlocksCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidNestedBlocksCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4791,7 +4791,7 @@
 
 ### ast-style-avoid-print-stack-trace  —  `AVOID_PRINT_STACK_TRACE`
 
-- **规则类**: `org.plumb.style.style.AvoidPrintStackTraceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidPrintStackTraceCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -4806,7 +4806,7 @@
 
 ### ast-style-avoid-protected-field-in-final-class  —  `AVOID_PROTECTED_FIELD_IN_FINAL_CLASS`
 
-- **规则类**: `org.plumb.style.style.AvoidProtectedFieldInFinalClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidProtectedFieldInFinalClassCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4820,7 +4820,7 @@
 
 ### ast-style-avoid-protected-method-in-final-class  —  `AVOID_PROTECTED_METHOD_IN_FINAL_CLASS`
 
-- **规则类**: `org.plumb.style.style.AvoidProtectedMethodInFinalClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidProtectedMethodInFinalClassCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4834,7 +4834,7 @@
 
 ### ast-style-reassign-loop-var  —  `REASSIGN_LOOP_VAR`
 
-- **规则类**: `org.plumb.style.style.AvoidReassigningLoopVariablesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidReassigningLoopVariablesCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -4849,7 +4849,7 @@
 
 ### ast-style-reassign-parameter  —  `REASSIGN_PARAMETER`
 
-- **规则类**: `org.plumb.style.style.AvoidReassigningParametersCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidReassigningParametersCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -4863,7 +4863,7 @@
 
 ### ast-style-avoid-star-import  —  `AVOID_STAR_IMPORT`
 
-- **规则类**: `org.plumb.style.style.AvoidStarImportCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidStarImportCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4887,7 +4887,7 @@
 
 ### ast-style-avoid-static-import  —  `AVOID_STATIC_IMPORT`
 
-- **规则类**: `org.plumb.style.style.AvoidStaticImportCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidStaticImportCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4901,7 +4901,7 @@
 
 ### ast-style-avoid-threadgroup  —  `AVOID_THREADGROUP`
 
-- **规则类**: `org.plumb.style.style.AvoidThreadGroupCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidThreadGroupCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -4915,7 +4915,7 @@
 
 ### ast-style-avoid-octal-values  —  `AVOID_OCTAL_VALUES`
 
-- **规则类**: `org.plumb.style.style.AvoidUsingOctalValuesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidUsingOctalValuesCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -4930,7 +4930,7 @@
 
 ### ast-style-avoid-volatile  —  `AVOID_VOLATILE`
 
-- **规则类**: `org.plumb.style.style.AvoidUsingVolatileCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.AvoidUsingVolatileCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -4944,7 +4944,7 @@
 
 ### ast-style-bad-check-for-odd  —  `BAD_CHECK_FOR_ODD`
 
-- **规则类**: `org.plumb.style.style.BadCheckForOddCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BadCheckForOddCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -4958,7 +4958,7 @@
 
 ### ast-style-badly-overridden-adapter  —  `BADLY_OVERRIDDEN_ADAPTER`
 
-- **规则类**: `org.plumb.style.style.BadlyOverriddenAdapterCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BadlyOverriddenAdapterCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -4972,7 +4972,7 @@
 
 ### ast-style-bad-shift  —  `BAD_SHIFT`
 
-- **规则类**: `org.plumb.style.style.BadShiftCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BadShiftCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -4987,7 +4987,7 @@
 
 ### ast-style-badsyntaxinregex  —  `BADSYNTAXINREGEX`
 
-- **规则类**: `org.plumb.style.style.BadSyntaxInRegexCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BadSyntaxInRegexCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5001,7 +5001,7 @@
 
 ### ast-style-bc-equals-no-hash  —  `BC_EQUALS_NO_HASH`
 
-- **规则类**: `org.plumb.style.style.BcEqualsNoHashcodeCallCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BcEqualsNoHashcodeCallCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5016,7 +5016,7 @@
 
 ### ast-style-bigdec-double  —  `BIGDEC_DOUBLE`
 
-- **规则类**: `org.plumb.style.style.BigDecimalDoubleConstructorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BigDecimalDoubleConstructorCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -5031,7 +5031,7 @@
 
 ### ast-style-bitwise-and  —  `BITWISE_AND`
 
-- **规则类**: `org.plumb.style.style.BitwiseAndCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BitwiseAndCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5046,7 +5046,7 @@
 
 ### ast-style-bitwise-or  —  `BITWISE_OR`
 
-- **规则类**: `org.plumb.style.style.BitwiseOrCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BitwiseOrCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5061,7 +5061,7 @@
 
 ### ast-style-bool-if  —  `BOOL_IF`
 
-- **规则类**: `org.plumb.style.style.BooleanLiteralInIfCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BooleanLiteralInIfCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5075,7 +5075,7 @@
 
 ### ast-style-bool-negation  —  `BOOL_NEGATION`
 
-- **规则类**: `org.plumb.style.style.BooleanLiteralNegationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BooleanLiteralNegationCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5089,7 +5089,7 @@
 
 ### ast-style-boolean-method-returns-null  —  `BOOLEAN_METHOD_RETURNS_NULL`
 
-- **规则类**: `org.plumb.style.style.BooleanMethodReturnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.BooleanMethodReturnCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -5104,7 +5104,7 @@
 
 ### ast-style-call-super-in-constructor  —  `CALL_SUPER_IN_CONSTRUCTOR`
 
-- **规则类**: `org.plumb.style.style.CallSuperInConstructorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CallSuperInConstructorCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -5118,7 +5118,7 @@
 
 ### ast-style-call-to-thread-run  —  `CALL_TO_THREAD_RUN`
 
-- **规则类**: `org.plumb.style.style.CallToThreadRunCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CallToThreadRunCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -5142,7 +5142,7 @@
 
 ### ast-style-call-to-unsupported-method  —  `CALL_TO_UNSUPPORTED_METHOD`
 
-- **规则类**: `org.plumb.style.style.CallToUnsupportedMethodCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CallToUnsupportedMethodCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5156,7 +5156,7 @@
 
 ### ast-style-cast-arithmetic-operand  —  `CAST_ARITHMETIC_OPERAND`
 
-- **规则类**: `org.plumb.style.style.CastArithmeticOperandCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CastArithmeticOperandCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5170,7 +5170,7 @@
 
 ### ast-style-catch-nullpointer-exception  —  `CATCH_NULLPOINTER_EXCEPTION_2`
 
-- **规则类**: `org.plumb.style.style.CatchNullPointerExceptionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CatchNullPointerExceptionCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5185,7 +5185,7 @@
 
 ### ast-style-comparator-result  —  `COMPARATOR_RESULT`
 
-- **规则类**: `org.plumb.style.style.CheckTypeOfResultOfComparatorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CheckTypeOfResultOfComparatorCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5199,7 +5199,7 @@
 
 ### ast-style-child-class-shadow-field  —  `CHILD_CLASS_SHADOW_FIELD`
 
-- **规则类**: `org.plumb.style.style.ChildClassShadowFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ChildClassShadowFieldCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5214,7 +5214,7 @@
 
 ### ast-style-class-based-issue-491  —  `CLASS_BASED_ISSUE_491`
 
-- **规则类**: `org.plumb.style.style.ClassBasedIssueCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ClassBasedIssueCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -5229,7 +5229,7 @@
 
 ### ast-style-class-field-shadow  —  `CLASS_FIELD_SHADOW`
 
-- **规则类**: `org.plumb.style.style.ClassFieldShadowingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ClassFieldShadowingCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -5243,7 +5243,7 @@
 
 ### ast-style-private-members  —  `PRIVATE_MEMBERS`
 
-- **规则类**: `org.plumb.style.style.ClassMembersShouldBePrivateCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ClassMembersShouldBePrivateCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5257,7 +5257,7 @@
 
 ### ast-style-class-variable-visibility  —  `CLASS_VAR_VISIBILITY`
 
-- **规则类**: `org.plumb.style.style.ClassVariableVisibilityCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ClassVariableVisibilityCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5272,7 +5272,7 @@
 
 ### ast-style-private-ctors-final  —  `PRIVATE_CTORS_FINAL`
 
-- **规则类**: `org.plumb.style.style.ClassWithOnlyPrivateConstructorsShouldBeFinalCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ClassWithOnlyPrivateConstructorsShouldBeFinalCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5286,7 +5286,7 @@
 
 ### ast-style-clone-without-super  —  `CLONE_WITHOUT_SUPER`
 
-- **规则类**: `org.plumb.style.style.CloneWithoutSuperCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CloneWithoutSuperCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -5301,7 +5301,7 @@
 
 ### ast-style-collapsible-if  —  `COLLAPSIBLE_IF`
 
-- **规则类**: `org.plumb.style.style.CollapsibleIfCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CollapsibleIfCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5315,7 +5315,7 @@
 
 ### ast-style-collapsible-if-statements  —  `COLLAPSIBLE_IF_STATEMENTS`
 
-- **规则类**: `org.plumb.style.style.CollapsibleIfStatementsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CollapsibleIfStatementsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5338,7 +5338,7 @@
 
 ### ast-style-comment-default-access  —  `COMMENT_DEFAULT_ACCESS`
 
-- **规则类**: `org.plumb.style.style.CommentDefaultAccessCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CommentDefaultAccessCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5352,7 +5352,7 @@
 
 ### ast-style-comment-info-leak  —  `COMMENT_INFO_LEAK`
 
-- **规则类**: `org.plumb.style.style.CommentInfoLeakCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CommentInfoLeakCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -5378,7 +5378,7 @@
 
 ### ast-style-commentsindentation  —  `COMMENTSINDENTATION`
 
-- **规则类**: `org.plumb.style.style.CommentsIndentationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CommentsIndentationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5392,7 +5392,7 @@
 
 ### ast-style-compare-instead-of-assigning  —  `COMPARE_INSTEAD_OF_ASSIGNING`
 
-- **规则类**: `org.plumb.style.style.CompareInsteadOfAssigningCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CompareInsteadOfAssigningCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5415,7 +5415,7 @@
 
 ### ast-style-conditional-constant  —  `CONDITIONAL_CONSTANT`
 
-- **规则类**: `org.plumb.style.style.ConditionalOnConstantCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ConditionalOnConstantCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -5430,7 +5430,7 @@
 
 ### ast-style-confusing-ternary  —  `CONFUSING_TERNARY`
 
-- **规则类**: `org.plumb.style.style.ConfusingTernaryCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ConfusingTernaryCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -5444,7 +5444,7 @@
 
 ### ast-style-interface-constants  —  `INTERFACE_CONSTANTS`
 
-- **规则类**: `org.plumb.style.style.ConstantsInInterfaceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ConstantsInInterfaceCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5458,7 +5458,7 @@
 
 ### ast-style-control-statement-braces  —  `CONTROL_STATEMENT_BRACES`
 
-- **规则类**: `org.plumb.style.style.ControlStatementBracesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ControlStatementBracesCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5472,7 +5472,7 @@
 
 ### ast-style-ctor-parameter-count  —  `CTOR_PARAMETER_COUNT`
 
-- **规则类**: `org.plumb.style.style.CtorParameterCountCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.CtorParameterCountCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5486,7 +5486,7 @@
 
 ### ast-style-dataflow-anomaly-NOT-IMPLEMENTED  —  `DATAFLOW_ANOMALY_NOT_IMPLEMENTED`
 
-- **规则类**: `org.plumb.style.style.DataflowAnomalyAnalysisCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DataflowAnomalyAnalysisCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5500,7 +5500,7 @@
 
 ### ast-style-deadcode  —  `DEADCODE`
 
-- **规则类**: `org.plumb.style.style.DeadcodeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DeadcodeCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: CORRECTNESS
@@ -5515,7 +5515,7 @@
 
 ### ast-style-declaration-order  —  `DECLARATION_ORDER`
 
-- **规则类**: `org.plumb.style.style.DeclarationOrderCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DeclarationOrderCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5540,7 +5540,7 @@
 
 ### ast-style-default-charset  —  `DEFAULT_CHARSET`
 
-- **规则类**: `org.plumb.style.style.DefaultCharsetCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DefaultCharsetCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5554,7 +5554,7 @@
 
 ### ast-style-default-package  —  `DEFAULT_PACKAGE`
 
-- **规则类**: `org.plumb.style.style.DefaultPackageCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DefaultPackageCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5568,7 +5568,7 @@
 
 ### ast-style-deprecated-annotation  —  `DEPRECATED_ANNOTATION`
 
-- **规则类**: `org.plumb.style.style.DeprecatedAnnotationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DeprecatedAnnotationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5585,7 +5585,7 @@
 
 ### ast-style-diamond-operator  —  `DIAMOND_OPERATOR`
 
-- **规则类**: `org.plumb.style.style.DiamondOperatorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DiamondOperatorCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5599,7 +5599,7 @@
 
 ### ast-style-dmi-bad-month  —  `DMI_BAD_MONTH`
 
-- **规则类**: `org.plumb.style.style.DmiBadMonthCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DmiBadMonthCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5613,7 +5613,7 @@
 
 ### ast-style-dmi-done  —  `DMI_DONE`
 
-- **规则类**: `org.plumb.style.style.DmiDoneCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DmiDoneCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5627,7 +5627,7 @@
 
 ### ast-style-dmi-random  —  `DMI_RANDOM`
 
-- **规则类**: `org.plumb.style.style.DmiRandomCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DmiRandomCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -5641,7 +5641,7 @@
 
 ### ast-style-dmi-useless-method  —  `DMI_USELESS_METHOD`
 
-- **规则类**: `org.plumb.style.style.DmiUselessMethodCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DmiUselessMethodCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5655,7 +5655,7 @@
 
 ### ast-style-do-inside-do-privileged  —  `DO_INSIDE_DO_PRIVILEGED`
 
-- **规则类**: `org.plumb.style.style.DoInsideDoPrivilegedCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DoInsideDoPrivilegedCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5669,7 +5669,7 @@
 
 ### ast-style-dont-import-javalang  —  `DONT_IMPORT_JAVALANG`
 
-- **规则类**: `org.plumb.style.style.DontImportJavaLangCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DontImportJavaLangCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5683,7 +5683,7 @@
 
 ### ast-style-dontimportsun  —  `DONTIMPORTSUN`
 
-- **规则类**: `org.plumb.style.style.DontImportSunCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DontImportSunCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5697,7 +5697,7 @@
 
 ### ast-style-double-checked-locking  —  `DOUBLE_CHECKED_LOCKING`
 
-- **规则类**: `org.plumb.style.style.DoubleCheckedLockingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DoubleCheckedLockingCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5752,7 +5752,7 @@
 
 ### ast-style-duplicate-imports  —  `DUPLICATE_IMPORTS`
 
-- **规则类**: `org.plumb.style.style.DuplicateImportsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.DuplicateImportsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5766,7 +5766,7 @@
 
 ### ast-style-ec-incompatible  —  `EC_INCOMPATIBLE`
 
-- **规则类**: `org.plumb.style.style.EcIncompatibleTypesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EcIncompatibleTypesCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5781,7 +5781,7 @@
 
 ### ast-style-ec-no-read  —  `EC_NO_READ`
 
-- **规则类**: `org.plumb.style.style.EcNoReadIfEqualToWriteCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EcNoReadIfEqualToWriteCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5796,7 +5796,7 @@
 
 ### ast-style-ec-null-vararg  —  `EC_NULL_VARARG`
 
-- **规则类**: `org.plumb.style.style.EcNullArgToVarargCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EcNullArgToVarargCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5811,7 +5811,7 @@
 
 ### ast-style-ec-unrelated-iface  —  `EC_UNRELATED_IFACE`
 
-- **规则类**: `org.plumb.style.style.EcUnrelatedInterfacesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EcUnrelatedInterfacesCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5825,7 +5825,7 @@
 
 ### ast-style-ec-unrelated  —  `EC_UNRELATED`
 
-- **规则类**: `org.plumb.style.style.EcUnrelatedTypesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EcUnrelatedTypesCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5839,7 +5839,7 @@
 
 ### ast-style-empty-block  —  `EMPTY_BLOCK`
 
-- **规则类**: `org.plumb.style.style.EmptyBlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyBlockCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5867,7 +5867,7 @@
 
 ### ast-style-empty-constructor  —  `EMPTY_CONSTRUCTOR`
 
-- **规则类**: `org.plumb.style.style.EmptyConstructorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyConstructorCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5881,7 +5881,7 @@
 
 ### ast-style-empty-control-statement  —  `STYLE_EMPTY_CONTROL_STATEMENT`
 
-- **规则类**: `org.plumb.style.style.EmptyControlStatementCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyControlStatementCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5896,7 +5896,7 @@
 
 ### ast-style-empty-finally-block  —  `EMPTY_FINALLY_BLOCK`
 
-- **规则类**: `org.plumb.style.style.EmptyFinallyBlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyFinallyBlockCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5910,7 +5910,7 @@
 
 ### ast-style-empty-if-stmt  —  `EMPTY_IF_STMT`
 
-- **规则类**: `org.plumb.style.style.EmptyIfStmtCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyIfStmtCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -5924,7 +5924,7 @@
 
 ### ast-style-emptylineseparatorcheck-cs  —  `EMPTYLINESEPARATORCHECK_CS`
 
-- **规则类**: `org.plumb.style.style.EmptyLineSeparatorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyLineSeparatorCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5938,7 +5938,7 @@
 
 ### ast-style-empty-method-in-abstract  —  `EMPTY_METHOD_IN_ABSTRACT`
 
-- **规则类**: `org.plumb.style.style.EmptyMethodInAbstractCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyMethodInAbstractCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5952,7 +5952,7 @@
 
 ### ast-style-empty-statement-block  —  `EMPTY_STATEMENT_BLOCK`
 
-- **规则类**: `org.plumb.style.style.EmptyStatementBlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyStatementBlockCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -5967,7 +5967,7 @@
 
 ### ast-style-empty-statement  —  `EMPTY_STATEMENT`
 
-- **规则类**: `org.plumb.style.style.EmptyStatementCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyStatementCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5981,7 +5981,7 @@
 
 ### ast-style-empty-statement-2  —  `EMPTY_STATEMENT_2`
 
-- **规则类**: `org.plumb.style.style.EmptyStatementUsageCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyStatementUsageCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -5995,7 +5995,7 @@
 
 ### ast-style-emptystaticinitializer  —  `EMPTYSTATICINITIALIZER`
 
-- **规则类**: `org.plumb.style.style.EmptyStaticInitializerCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyStaticInitializerCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6009,7 +6009,7 @@
 
 ### ast-style-empty-switch  —  `EMPTY_SWITCH`
 
-- **规则类**: `org.plumb.style.style.EmptySwitchStatementsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptySwitchStatementsCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6023,7 +6023,7 @@
 
 ### ast-style-empty-sync-block  —  `EMPTY_SYNC_BLOCK`
 
-- **规则类**: `org.plumb.style.style.EmptySyncBlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptySyncBlockCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -6050,7 +6050,7 @@
 
 ### ast-style-empty-try-block  —  `EMPTY_TRY_BLOCK`
 
-- **规则类**: `org.plumb.style.style.EmptyTryBlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyTryBlockCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6064,7 +6064,7 @@
 
 ### ast-style-empty-while  —  `EMPTY_WHILE`
 
-- **规则类**: `org.plumb.style.style.EmptyWhileStmtCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyWhileStmtCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6078,7 +6078,7 @@
 
 ### ast-style-empty-zip-entry  —  `EMPTY_ZIP_ENTRY`
 
-- **规则类**: `org.plumb.style.style.EmptyZipEntryCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EmptyZipEntryCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6092,7 +6092,7 @@
 
 ### ast-style-enumabstractmethod  —  `ENUMABSTRACTMETHOD`
 
-- **规则类**: `org.plumb.style.style.EnumAbstractMethodCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EnumAbstractMethodCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -6106,7 +6106,7 @@
 
 ### ast-style-enumidiom-sb  —  `ENUMIDIOM_SB`
 
-- **规则类**: `org.plumb.style.style.EnumIdiomCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EnumIdiomCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6120,7 +6120,7 @@
 
 ### ast-style-env-var-info-exposure  —  `ENV_VAR_INFO_EXPOSURE`
 
-- **规则类**: `org.plumb.style.style.EnvVarInfoExposureCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EnvVarInfoExposureCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -6139,7 +6139,7 @@
 
 ### ast-style-equal-comparison  —  `EQUAL_COMPARISON`
 
-- **规则类**: `org.plumb.style.style.EqualComparisonCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EqualComparisonCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -6154,7 +6154,7 @@
 
 ### ast-style-equals-arg-type  —  `EQUALS_ARG_TYPE`
 
-- **规则类**: `org.plumb.style.style.EqualsArgumentTypeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EqualsArgumentTypeCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6169,7 +6169,7 @@
 
 ### ast-style-equals-hashcode  —  `EQUALS_HASHCODE`
 
-- **规则类**: `org.plumb.style.style.EqualsHashCodeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EqualsHashCodeCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6184,7 +6184,7 @@
 
 ### ast-style-equals-no-object  —  `EQUALS_NO_OBJECT`
 
-- **规则类**: `org.plumb.style.style.EqualsNoObjectCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EqualsNoObjectCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -6199,7 +6199,7 @@
 
 ### ast-style-esync-empty  —  `ESYNC_EMPTY`
 
-- **规则类**: `org.plumb.style.style.EsyncEmptySyncCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.EsyncEmptySyncCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6213,7 +6213,7 @@
 
 ### ast-style-explicit-finalize  —  `EXPLICIT_FINALIZE_2`
 
-- **规则类**: `org.plumb.style.style.ExplicitFinalizeCallCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ExplicitFinalizeCallCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6228,7 +6228,7 @@
 
 ### ast-style-explicitinitialization  —  `EXPLICITINITIALIZATION`
 
-- **规则类**: `org.plumb.style.style.ExplicitInitializationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ExplicitInitializationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6242,7 +6242,7 @@
 
 ### ast-style-expose-internal-representation  —  `EXPOSE_INTERNAL_REPRESENTATION`
 
-- **规则类**: `org.plumb.style.style.ExposeInternalRepresentationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ExposeInternalRepresentationCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -6257,7 +6257,7 @@
 
 ### ast-style-expose-mutable-rep2  —  `EXPOSE_MUTABLE_REP2`
 
-- **规则类**: `org.plumb.style.style.ExposeMutableRepStorageCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ExposeMutableRepStorageCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6272,7 +6272,7 @@
 
 ### ast-style-extends-object  —  `EXTENDS_OBJECT`
 
-- **规则类**: `org.plumb.style.style.ExtendsObjectCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ExtendsObjectCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6286,7 +6286,7 @@
 
 ### ast-style-fallthrough  —  `FALLTHROUGH`
 
-- **规则类**: `org.plumb.style.style.FallThroughCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.FallThroughCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6300,7 +6300,7 @@
 
 ### ast-style-fe-floating-point  —  `FE_FLOATING_POINT`
 
-- **规则类**: `org.plumb.style.style.FeFloatingPointCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.FeFloatingPointCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6315,7 +6315,7 @@
 
 ### ast-style-fieldselfassignment  —  `FIELDSELFASSIGNMENT`
 
-- **规则类**: `org.plumb.style.style.FieldSelfAssignmentCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.FieldSelfAssignmentCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -6329,7 +6329,7 @@
 
 ### ast-style-filetabcharacter  —  `FILETABCHARACTER`
 
-- **规则类**: `org.plumb.style.style.FileTabCharacterCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.FileTabCharacterCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6343,7 +6343,7 @@
 
 ### ast-style-final-class  —  `FINAL_CLASS`
 
-- **规则类**: `org.plumb.style.style.FinalClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.FinalClassCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6357,7 +6357,7 @@
 
 ### ast-style-final-parameters  —  `FINAL_PARAMETERS`
 
-- **规则类**: `org.plumb.style.style.FinalParametersCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.FinalParametersCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6371,7 +6371,7 @@
 
 ### ast-style-fi-useless-block  —  `FI_USELESS_BLOCK`
 
-- **规则类**: `org.plumb.style.style.FiUselessBlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.FiUselessBlockCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6385,7 +6385,7 @@
 
 ### ast-style-for-foreach  —  `FOR_FOREACH`
 
-- **规则类**: `org.plumb.style.style.ForLoopCanBeForeachCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ForLoopCanBeForeachCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6399,7 +6399,7 @@
 
 ### ast-style-for-loop-false-condition  —  `FOR_LOOP_FALSE_CONDITION`
 
-- **规则类**: `org.plumb.style.style.ForLoopFalseConditionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ForLoopFalseConditionCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -6413,7 +6413,7 @@
 
 ### ast-style-for-var-count  —  `FOR_VAR_COUNT`
 
-- **规则类**: `org.plumb.style.style.ForLoopVariableCountCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ForLoopVariableCountCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6427,7 +6427,7 @@
 
 ### ast-style-form-get-password  —  `FORM_GET_PASSWORD`
 
-- **规则类**: `org.plumb.style.style.FormGetPasswordCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.FormGetPasswordCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -6442,7 +6442,7 @@
 
 ### ast-style-he-hashcode-signature  —  `HE_HASHCODE_SIGNATURE`
 
-- **规则类**: `org.plumb.style.style.HeSignatureDeclaresHashcodeOfObjectCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.HeSignatureDeclaresHashcodeOfObjectCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -6457,7 +6457,7 @@
 
 ### ast-style-hiddenfield  —  `HIDDENFIELD`
 
-- **规则类**: `org.plumb.style.style.HiddenFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.HiddenFieldCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6471,7 +6471,7 @@
 
 ### ast-style-hide-utility-class-ctor  —  `HIDE_UTILITY_CLASS_CTOR`
 
-- **规则类**: `org.plumb.style.style.HideUtilityClassConstructorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.HideUtilityClassConstructorCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6485,7 +6485,7 @@
 
 ### ast-style-icast-int-mult-long  —  `ICAST_INT_MULT_LONG`
 
-- **规则类**: `org.plumb.style.style.IcastIntegerMultiplyCastToLongCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IcastIntegerMultiplyCastToLongCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6500,7 +6500,7 @@
 
 ### ast-style-ic-superclass-generic  —  `IC_SUPERCLASS_GENERIC`
 
-- **规则类**: `org.plumb.style.style.IcSuperclassGenericCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IcSuperclassGenericCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6514,7 +6514,7 @@
 
 ### ast-style-idempotentoperations  —  `IDEMPOTENTOPERATIONS`
 
-- **规则类**: `org.plumb.style.style.IdempotentOperationsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IdempotentOperationsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6528,7 +6528,7 @@
 
 ### ast-style-if-else-stmt  —  `IF_ELSE_STMT`
 
-- **规则类**: `org.plumb.style.style.IfElseStmtCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IfElseStmtCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6542,7 +6542,7 @@
 
 ### ast-style-iil-deref-readline  —  `IIL_DEREF_READLINE`
 
-- **规则类**: `org.plumb.style.style.IilDereOfReadlineCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IilDereOfReadlineCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6557,7 +6557,7 @@
 
 ### ast-style-il-container-sequencing  —  `IL_CONTAINER_SEQUENCING`
 
-- **规则类**: `org.plumb.style.style.IlContainerSequencingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IlContainerSequencingCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6572,7 +6572,7 @@
 
 ### ast-style-im-average  —  `IM_AVERAGE`
 
-- **规则类**: `org.plumb.style.style.ImAverageComputationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ImAverageComputationCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6587,7 +6587,7 @@
 
 ### ast-style-im-bad-check-odd  —  `IM_BAD_CHECK_ODD`
 
-- **规则类**: `org.plumb.style.style.ImBadCheckForOddCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ImBadCheckForOddCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6602,7 +6602,7 @@
 
 ### ast-style-immutablefield  —  `IMMUTABLEFIELD`
 
-- **规则类**: `org.plumb.style.style.ImmutableFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ImmutableFieldCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6616,7 +6616,7 @@
 
 ### ast-style-import-control  —  `IMPORT_CONTROL`
 
-- **规则类**: `org.plumb.style.style.ImportControlCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ImportControlCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6641,7 +6641,7 @@
 
 ### ast-style-import-same-package  —  `IMPORT_SAME_PACKAGE`
 
-- **规则类**: `org.plumb.style.style.ImportFromSamePackageCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ImportFromSamePackageCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6655,7 +6655,7 @@
 
 ### ast-style-incompatiblemask  —  `INCOMPATIBLEMASK`
 
-- **规则类**: `org.plumb.style.style.IncompatibleMaskCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IncompatibleMaskCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -6669,7 +6669,7 @@
 
 ### ast-style-incomplete-class-declaration  —  `INCOMPLETE_CLASS_DECLARATION`
 
-- **规则类**: `org.plumb.style.style.IncompleteClassDeclarationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IncompleteClassDeclarationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6683,7 +6683,7 @@
 
 ### ast-style-incomplete-cleanup  —  `INCOMPLETE_CLEANUP`
 
-- **规则类**: `org.plumb.style.style.IncompleteCleanupCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IncompleteCleanupCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: RESOURCE
@@ -6698,7 +6698,7 @@
 
 ### dfa-style-incorrect-block-delimitation  —  `INCORRECT_BLOCK_DELIMITATION`
 
-- **规则类**: `org.plumb.style.style.IncorrectBlockDelimitationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IncorrectBlockDelimitationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -6718,7 +6718,7 @@
 
 ### ast-style-indentation  —  `INDENTATION`
 
-- **规则类**: `org.plumb.style.style.IndentationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IndentationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6732,7 +6732,7 @@
 
 ### ast-style-infinite-loop  —  `INFINITE_LOOP`
 
-- **规则类**: `org.plumb.style.style.InfiniteLoopCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.InfiniteLoopCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6759,7 +6759,7 @@
 
 ### ast-style-info-exposure-in-comment  —  `INFO_EXPOSURE_IN_COMMENT`
 
-- **规则类**: `org.plumb.style.style.InfoExposureInCommentCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.InfoExposureInCommentCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -6774,7 +6774,7 @@
 
 ### ast-style-info-exposure-querystring  —  `INFO_EXPOSURE_QUERYSTRING`
 
-- **规则类**: `org.plumb.style.style.InfoExposureQueryStringCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.InfoExposureQueryStringCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -6794,7 +6794,7 @@
 
 ### ast-style-inner-assignment  —  `INNER_ASSIGNMENT`
 
-- **规则类**: `org.plumb.style.style.InnerAssignmentCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.InnerAssignmentCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6808,7 +6808,7 @@
 
 ### ast-style-insecure-temp-file-perms-DEDUPED  —  `INSECURE_TEMP_FILE_PERMS_DEDUPED`
 
-- **规则类**: `org.plumb.style.style.InsecureTempFilePermsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.InsecureTempFilePermsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: SECURITY
@@ -6824,7 +6824,7 @@
 
 ### ast-style-instantiationtogetclass  —  `INSTANTIATIONTOGETCLASS`
 
-- **规则类**: `org.plumb.style.style.InstantiationToGetClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.InstantiationToGetClassCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6838,7 +6838,7 @@
 
 ### ast-style-insufficient-session-expiration  —  `INSUFFICIENT_SESSION_EXPIRATION`
 
-- **规则类**: `org.plumb.style.style.InsufficientSessionExpirationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.InsufficientSessionExpirationCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -6856,7 +6856,7 @@
 
 ### ast-style-int-division-cast-to-double  —  `INT_DIVISION_CAST_TO_DOUBLE`
 
-- **规则类**: `org.plumb.style.style.IntDivisionCastToDoubleCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IntDivisionCastToDoubleCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6870,7 +6870,7 @@
 
 ### ast-style-io-resource-both  —  `IO_RESOURCE_BOTH`
 
-- **规则类**: `org.plumb.style.style.IoResourceBothCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IoResourceBothCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6885,7 +6885,7 @@
 
 ### ast-style-iterator-idiomatic  —  `ITERATOR_IDIOMATIC`
 
-- **规则类**: `org.plumb.style.style.IteratorIdiomaticCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.IteratorIdiomaticCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6910,7 +6910,7 @@
 
 ### ast-style-javadoc-method  —  `JAVADOC_METHOD`
 
-- **规则类**: `org.plumb.style.style.JavadocMethodCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.JavadocMethodCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6925,7 +6925,7 @@
 
 ### ast-style-javadocparagraph  —  `JAVADOCPARAGRAPH`
 
-- **规则类**: `org.plumb.style.style.JavadocParagraphCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.JavadocParagraphCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6941,7 +6941,7 @@
 
 ### ast-style-javadoctype  —  `JAVADOCTYPE`
 
-- **规则类**: `org.plumb.style.style.JavadocTypeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.JavadocTypeCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6955,7 +6955,7 @@
 
 ### ast-style-junit-message  —  `JUNIT_MESSAGE`
 
-- **规则类**: `org.plumb.style.style.JUnitAssertionsShouldIncludeMessageCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.JUnitAssertionsShouldIncludeMessageCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6969,7 +6969,7 @@
 
 ### ast-style-junit-no-assert  —  `JUNIT_NO_ASSERT`
 
-- **规则类**: `org.plumb.style.style.JUnitTestsShouldIncludeAssertCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.JUnitTestsShouldIncludeAssertCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -6983,7 +6983,7 @@
 
 ### ast-style-lambda-body-length  —  `LAMBDA_BODY_LENGTH`
 
-- **规则类**: `org.plumb.style.style.LambdaBodyLengthCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LambdaBodyLengthCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -6997,7 +6997,7 @@
 
 ### ast-style-lambda-param-shadowing  —  `LAMBDA_PARAM_SHADOWING`
 
-- **规则类**: `org.plumb.style.style.LambdaParameterShadowingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LambdaParameterShadowingCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7011,7 +7011,7 @@
 
 ### ast-style-left-curly  —  `LEFT_CURLY`
 
-- **规则类**: `org.plumb.style.style.LeftCurlyCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LeftCurlyCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7026,7 +7026,7 @@
 
 ### ast-style-line-length  —  `LINE_LENGTH`
 
-- **规则类**: `org.plumb.style.style.LineLengthCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LineLengthCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7055,7 +7055,7 @@
 
 ### ast-style-literal-boolean-condition  —  `LITERAL_BOOLEAN_CONDITION`
 
-- **规则类**: `org.plumb.style.style.LiteralBooleanConditionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LiteralBooleanConditionCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7070,7 +7070,7 @@
 
 ### ast-style-literals-first  —  `LITERALS_FIRST`
 
-- **规则类**: `org.plumb.style.style.LiteralsFirstInComparisonsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LiteralsFirstInComparisonsCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7085,7 +7085,7 @@
 
 ### ast-style-locale-dependent-case-conversion  —  `LOCALE_DEPENDENT_CASE_CONVERSION`
 
-- **规则类**: `org.plumb.style.style.LocaleDependentCaseConversionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LocaleDependentCaseConversionCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: I18N
@@ -7099,7 +7099,7 @@
 
 ### ast-style-locale-root  —  `LOCALE_ROOT`
 
-- **规则类**: `org.plumb.style.style.LocaleRootCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LocaleRootCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7114,7 +7114,7 @@
 
 ### ast-style-loggers-declaration  —  `LOGGERS_DECLARATION`
 
-- **规则类**: `org.plumb.style.style.LoggersDeclarationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LoggersDeclarationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7128,7 +7128,7 @@
 
 ### ast-style-logger-final  —  `LOGGER_FINAL`
 
-- **规则类**: `org.plumb.style.style.LoggerShouldBeFinalCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LoggerShouldBeFinalCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -7142,7 +7142,7 @@
 
 ### ast-style-log-info-leak  —  `LOG_INFO_LEAK`
 
-- **规则类**: `org.plumb.style.style.LogInfoLeakCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LogInfoLeakCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -7157,7 +7157,7 @@
 
 ### ast-style-loop-multi-breaks  —  `LOOP_MULTI_BREAKS`
 
-- **规则类**: `org.plumb.style.style.LoopsWithMultipleBreaksCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.LoopsWithMultipleBreaksCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7171,7 +7171,7 @@
 
 ### ast-style-magic-number  —  `MAGIC_NUMBER`
 
-- **规则类**: `org.plumb.style.style.MagicNumberCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MagicNumberCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7197,7 +7197,7 @@
 
 ### ast-style-malformedsync  —  `MALFORMEDSYNC`
 
-- **规则类**: `org.plumb.style.style.MalformedSyncCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MalformedSyncCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7211,7 +7211,7 @@
 
 ### ast-style-math-op-literal  —  `MATH_OP_LITERAL`
 
-- **规则类**: `org.plumb.style.style.MathematicalOperationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MathematicalOperationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7225,7 +7225,7 @@
 
 ### ast-style-mc-returns-void  —  `MC_RETURNS_VOID`
 
-- **规则类**: `org.plumb.style.style.MCReturnsVoidCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MCReturnsVoidCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -7250,7 +7250,7 @@
 
 ### ast-style-method-arg-could-be-final  —  `METHOD_ARG_COULD_BE_FINAL`
 
-- **规则类**: `org.plumb.style.style.MethodArgumentCouldBeFinalCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MethodArgumentCouldBeFinalCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7264,7 +7264,7 @@
 
 ### ast-style-ctor-method  —  `CTOR_METHOD`
 
-- **规则类**: `org.plumb.style.style.MethodCallsFromConstructorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MethodCallsFromConstructorCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -7279,7 +7279,7 @@
 
 ### ast-style-method-too-complex  —  `METHOD_TOO_COMPLEX`
 
-- **规则类**: `org.plumb.style.style.MethodTooComplexCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MethodTooComplexCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7293,7 +7293,7 @@
 
 ### ast-style-method-too-long  —  `METHOD_TOO_LONG`
 
-- **规则类**: `org.plumb.style.style.MethodTooLongCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MethodTooLongCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7307,7 +7307,7 @@
 
 ### ast-style-mf-class-masks-field  —  `MF_CLASS_MASKS_FIELD`
 
-- **规则类**: `org.plumb.style.style.MfClassMasksFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MfClassMasksFieldCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7321,7 +7321,7 @@
 
 ### ast-style-mf-method-masks-field  —  `MF_METHOD_MASKS_FIELD`
 
-- **规则类**: `org.plumb.style.style.MfMethodMasksFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MfMethodMasksFieldCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7335,7 +7335,7 @@
 
 ### ast-style-missing-break  —  `MISSING_BREAK`
 
-- **规则类**: `org.plumb.style.style.MissingBreakCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingBreakCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: CORRECTNESS
@@ -7350,7 +7350,7 @@
 
 ### ast-style-missing-crypto-step  —  `MISSING_CRYPTO_STEP`
 
-- **规则类**: `org.plumb.style.style.MissingCryptoStepCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingCryptoStepCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -7372,7 +7372,7 @@
 
 ### dfa-style-missing-default-case  —  `MISSING_DEFAULT_CASE`
 
-- **规则类**: `org.plumb.style.style.MissingDefaultCaseCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingDefaultCaseCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -7390,7 +7390,7 @@
 
 ### ast-style-missing-deprecated  —  `MISSING_DEPRECATED`
 
-- **规则类**: `org.plumb.style.style.MissingDeprecatedCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingDeprecatedCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7416,7 +7416,7 @@
 
 ### ast-style-missingjavadocmethod  —  `MISSINGJAVADOCMETHOD`
 
-- **规则类**: `org.plumb.style.style.MissingJavadocMethodCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingJavadocMethodCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7430,7 +7430,7 @@
 
 ### ast-style-missingjavadocpackage  —  `MISSINGJAVADOCPACKAGE`
 
-- **规则类**: `org.plumb.style.style.MissingJavadocPackageCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingJavadocPackageCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7444,7 +7444,7 @@
 
 ### ast-style-missingjavadoctype  —  `MISSINGJAVADOCTYPE`
 
-- **规则类**: `org.plumb.style.style.MissingJavadocTypeCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingJavadocTypeCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7458,7 +7458,7 @@
 
 ### ast-style-missing-password-masking  —  `MISSING_PASSWORD_MASKING`
 
-- **规则类**: `org.plumb.style.style.MissingPasswordMaskingCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingPasswordMaskingCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -7473,7 +7473,7 @@
 
 ### ast-style-missing-serial-version-uid  —  `MISSING_SERIAL_VERSION_UID`
 
-- **规则类**: `org.plumb.style.style.MissingSerialVersionUIDCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingSerialVersionUIDCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7488,7 +7488,7 @@
 
 ### ast-style-missing-static-in-non-instantiable  —  `MISSING_STATIC_IN_NON_INSTANTIABLE`
 
-- **规则类**: `org.plumb.style.style.MissingStaticMethodInNonInstantiableClassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingStaticMethodInNonInstantiableClassCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -7502,7 +7502,7 @@
 
 ### ast-style-missing-switch-default  —  `MISSING_SWITCH_DEFAULT`
 
-- **规则类**: `org.plumb.style.style.MissingSwitchDefaultCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MissingSwitchDefaultCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7516,7 +7516,7 @@
 
 ### ast-style-modifier-order  —  `MODIFIER_ORDER`
 
-- **规则类**: `org.plumb.style.style.ModifierOrderCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ModifierOrderCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7530,7 +7530,7 @@
 
 ### ast-style-more-than-one-logger  —  `MORE_THAN_ONE_LOGGER`
 
-- **规则类**: `org.plumb.style.style.MoreThanOneLoggerCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MoreThanOneLoggerCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -7544,7 +7544,7 @@
 
 ### ast-style-multiple-binds-same-port  —  `MULTIPLE_BINDS_SAME_PORT`
 
-- **规则类**: `org.plumb.style.style.MultipleBindsSamePortCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MultipleBindsSamePortCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -7559,7 +7559,7 @@
 
 ### ast-style-multiple-var-decls  —  `MULTIPLE_VAR_DECLS`
 
-- **规则类**: `org.plumb.style.style.MultipleVariableDeclarationsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MultipleVariableDeclarationsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7573,7 +7573,7 @@
 
 ### ast-style-mutable-enum-field  —  `MUTABLE_ENUM_FIELD`
 
-- **规则类**: `org.plumb.style.style.MutableEnumFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MutableEnumFieldCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -7587,7 +7587,7 @@
 
 ### ast-style-mutable-static-should-be-final  —  `MUTABLE_STATIC_SHOULD_BE_FINAL`
 
-- **规则类**: `org.plumb.style.style.MutableStaticShouldBeFinalCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.MutableStaticShouldBeFinalCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: MALICIOUS_CODE
@@ -7602,7 +7602,7 @@
 
 ### ast-style-nested-block  —  `NESTED_BLOCK`
 
-- **规则类**: `org.plumb.style.style.NestedBlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NestedBlockCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7616,7 +7616,7 @@
 
 ### ast-style-nested-for-depth  —  `NESTED_FOR_DEPTH`
 
-- **规则类**: `org.plumb.style.style.NestedForDepthCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NestedForDepthCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7630,7 +7630,7 @@
 
 ### ast-style-nested-if-depth  —  `NESTED_IF_DEPTH`
 
-- **规则类**: `org.plumb.style.style.NestedIfDepthCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NestedIfDepthCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7644,7 +7644,7 @@
 
 ### ast-style-nested-switch  —  `NESTED_SWITCH`
 
-- **规则类**: `org.plumb.style.style.NestedSwitchCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NestedSwitchCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7658,7 +7658,7 @@
 
 ### ast-style-newline-at-eof  —  `NEWLINE_AT_EOF`
 
-- **规则类**: `org.plumb.style.style.NewlineAtEndOfFileCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NewlineAtEndOfFileCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7681,7 +7681,7 @@
 
 ### ast-style-nm-confusing  —  `NM_CONFUSING`
 
-- **规则类**: `org.plumb.style.style.NmConfusingInspectionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NmConfusingInspectionCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -7695,7 +7695,7 @@
 
 ### ast-style-nm-same-name-super  —  `NM_SAME_NAME_SUPER`
 
-- **规则类**: `org.plumb.style.style.NmSameSimpleNameAsSuperCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NmSameSimpleNameAsSuperCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -7709,7 +7709,7 @@
 
 ### ast-style-nocodeinfile  —  `NOCODEINFILE`
 
-- **规则类**: `org.plumb.style.style.NoCodeInFileCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NoCodeInFileCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7723,7 +7723,7 @@
 
 ### ast-style-no-effect-statement  —  `NO_EFFECT_STATEMENT`
 
-- **规则类**: `org.plumb.style.style.NoEffectStatementCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NoEffectStatementCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -7738,7 +7738,7 @@
 
 ### ast-style-noenumtrailingcomma  —  `NOENUMTRAILINGCOMMA`
 
-- **规则类**: `org.plumb.style.style.NoEnumTrailingCommaCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NoEnumTrailingCommaCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7752,7 +7752,7 @@
 
 ### ast-style-no-log-statement  —  `NO_LOG_STATEMENT`
 
-- **规则类**: `org.plumb.style.style.NoLogStatementCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NoLogStatementCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: PERFORMANCE
@@ -7766,7 +7766,7 @@
 
 ### ast-style-no-long-literal  —  `NO_LONG_LITERAL`
 
-- **规则类**: `org.plumb.style.style.NoLongLiteralCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NoLongLiteralCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7780,7 +7780,7 @@
 
 ### ast-style-non-case-label  —  `NON_CASE_LABEL`
 
-- **规则类**: `org.plumb.style.style.NonCaseLabelInSwitchStatementCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NonCaseLabelInSwitchStatementCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7794,7 +7794,7 @@
 
 ### ast-style-non-serializable-class  —  `NON_SERIALIZABLE_CLASS`
 
-- **规则类**: `org.plumb.style.style.NonSerializableClassInSerializableContextCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NonSerializableClassInSerializableContextCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7822,7 +7822,7 @@
 
 ### ast-style-se-bad-field  —  `SE_BAD_FIELD`
 
-- **规则类**: `org.plumb.style.style.NonSerializableFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NonSerializableFieldCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7837,7 +7837,7 @@
 
 ### ast-style-non-serializable-in-session  —  `NON_SERIALIZABLE_IN_SESSION`
 
-- **规则类**: `org.plumb.style.style.NonSerializableInSessionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NonSerializableInSessionCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7866,7 +7866,7 @@
 
 ### ast-style-non-static-initializer  —  `NON_STATIC_INITIALIZER`
 
-- **规则类**: `org.plumb.style.style.NonStaticInitializerCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NonStaticInitializerCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7880,7 +7880,7 @@
 
 ### ast-style-no-package  —  `NO_PACKAGE`
 
-- **规则类**: `org.plumb.style.style.NoPackageCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NoPackageCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7894,7 +7894,7 @@
 
 ### ast-style-notify  —  `NOTIFY`
 
-- **规则类**: `org.plumb.style.style.NotifyCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NotifyCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7908,7 +7908,7 @@
 
 ### ast-style-np-sync-unshared  —  `NP_SYNC_UNSHARED`
 
-- **规则类**: `org.plumb.style.style.NpSyncOnUnsharedVarCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NpSyncOnUnsharedVarCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7923,7 +7923,7 @@
 
 ### ast-style-null-assignment  —  `NULL_ASSIGNMENT`
 
-- **规则类**: `org.plumb.style.style.NullAssignmentCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NullAssignmentCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -7937,7 +7937,7 @@
 
 ### ast-style-null-deref-from-return  —  `NULL_DEREF_FROM_RETURN`
 
-- **规则类**: `org.plumb.style.style.NullDerefFromReturnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NullDerefFromReturnCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -7952,7 +7952,7 @@
 
 ### dfa-style-numeric-conversion  —  `NUMERIC_CONVERSION`
 
-- **规则类**: `org.plumb.style.style.NumericConversionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.NumericConversionCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -7969,7 +7969,7 @@
 
 ### ast-style-cwe580-clone-without-super  —  `CWE580_CLONE_WITHOUT_SUPER`
 
-- **规则类**: `org.plumb.style.style.ObjectModelCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ObjectModelCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -7986,7 +7986,7 @@
 
 ### ast-style-objectsequality  —  `OBJECTSEQUALITY`
 
-- **规则类**: `org.plumb.style.style.ObjectsEqualityCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ObjectsEqualityCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8000,7 +8000,7 @@
 
 ### dfa-style-off-by-one-loop  —  `OFF_BY_ONE_LOOP`
 
-- **规则类**: `org.plumb.style.style.OffByOneLoopCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OffByOneLoopCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -8018,7 +8018,7 @@
 
 ### ast-style-one-statement-per-line  —  `ONE_STATEMENT_PER_LINE`
 
-- **规则类**: `org.plumb.style.style.OneStatementPerLineCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OneStatementPerLineCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8035,7 +8035,7 @@
 
 ### ast-style-only-one-return  —  `ONLY_ONE_RETURN`
 
-- **规则类**: `org.plumb.style.style.OnlyOneReturnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OnlyOneReturnCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8049,7 +8049,7 @@
 
 ### ast-style-only-one-return-strict  —  `ONLY_ONE_RETURN_STRICT`
 
-- **规则类**: `org.plumb.style.style.OnlyOneReturnPerMethodCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OnlyOneReturnPerMethodCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8063,7 +8063,7 @@
 
 ### ast-style-operatorwrap  —  `OPERATORWRAP`
 
-- **规则类**: `org.plumb.style.style.OperatorWrapCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OperatorWrapCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8077,7 +8077,7 @@
 
 ### ast-style-optional-get  —  `OPTIONAL_GET`
 
-- **规则类**: `org.plumb.style.style.OptionalGetCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OptionalGetCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -8092,7 +8092,7 @@
 
 ### ast-style-optionalreturn  —  `OPTIONALRETURN`
 
-- **规则类**: `org.plumb.style.style.OptionalReturnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OptionalReturnCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8106,7 +8106,7 @@
 
 ### ast-style-outertypenumber  —  `OUTERTYPENUMBER`
 
-- **规则类**: `org.plumb.style.style.OuterTypeNumberCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OuterTypeNumberCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8120,7 +8120,7 @@
 
 ### ast-style-overload-methods-order  —  `OVERLOAD_METHODS_ORDER`
 
-- **规则类**: `org.plumb.style.style.OverloadMethodsDeclarationOrderCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OverloadMethodsDeclarationOrderCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8134,7 +8134,7 @@
 
 ### ast-style-overly-broad-catch  —  `OVERLY_BROAD_CATCH`
 
-- **规则类**: `org.plumb.style.style.OverlyBroadCatchCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OverlyBroadCatchCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -8149,7 +8149,7 @@
 
 ### ast-style-overridingmethodmustinvokesuper-sb  —  `OVERRIDINGMETHODMUSTINVOKESUPER_SB`
 
-- **规则类**: `org.plumb.style.style.OverridingMethodMustInvokeSuperCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.OverridingMethodMustInvokeSuperCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8163,7 +8163,7 @@
 
 ### ast-style-package-annotation  —  `PACKAGE_ANNOTATION`
 
-- **规则类**: `org.plumb.style.style.PackageAnnotationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PackageAnnotationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8177,7 +8177,7 @@
 
 ### ast-style-package-declaration  —  `PACKAGE_DECLARATION`
 
-- **规则类**: `org.plumb.style.style.PackageDeclarationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PackageDeclarationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8191,7 +8191,7 @@
 
 ### ast-style-package-info  —  `PACKAGE_INFO`
 
-- **规则类**: `org.plumb.style.style.PackageInfoCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PackageInfoCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8205,7 +8205,7 @@
 
 ### ast-style-param-hides-field  —  `PARAM_HIDES_FIELD`
 
-- **规则类**: `org.plumb.style.style.ParameterHidesFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ParameterHidesFieldCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -8220,7 +8220,7 @@
 
 ### ast-style-parenpad  —  `PARENPAD`
 
-- **规则类**: `org.plumb.style.style.ParenPadCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ParenPadCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8234,7 +8234,7 @@
 
 ### ast-style-poor-code-quality  —  `POOR_CODE_QUALITY`
 
-- **规则类**: `org.plumb.style.style.PoorCodeQualityCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PoorCodeQualityCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -8249,7 +8249,7 @@
 
 ### ast-style-predictable-salt  —  `PREDICTABLE_SALT`
 
-- **规则类**: `org.plumb.style.style.PredictableSaltCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PredictableSaltCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -8264,7 +8264,7 @@
 
 ### ast-style-premature-declaration  —  `PREMATURE_DECLARATION`
 
-- **规则类**: `org.plumb.style.style.PrematureDeclarationCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PrematureDeclarationCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8278,7 +8278,7 @@
 
 ### ast-style-preserve-stack  —  `PRESERVE_STACK`
 
-- **规则类**: `org.plumb.style.style.PreserveStackTraceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PreserveStackTraceCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -8293,7 +8293,7 @@
 
 ### ast-style-printf-fail  —  `PRINTF_FAIL`
 
-- **规则类**: `org.plumb.style.style.PrintfFailCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PrintfFailCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8307,7 +8307,7 @@
 
 ### ast-style-printf-format  —  `PRINTF_FORMAT`
 
-- **规则类**: `org.plumb.style.style.PrintfFormatCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PrintfFormatCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8321,7 +8321,7 @@
 
 ### ast-style-print-stack-trace  —  `PRINT_STACK_TRACE`
 
-- **规则类**: `org.plumb.style.style.PrintStackTraceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PrintStackTraceCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -8336,7 +8336,7 @@
 
 ### ast-style-proper-logger  —  `PROPER_LOGGER`
 
-- **规则类**: `org.plumb.style.style.ProperLoggerCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ProperLoggerCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: NAMING
@@ -8350,7 +8350,7 @@
 
 ### ast-style-publicfieldaccessedinsynchronizedcontext-sb  —  `PUBLICFIELDACCESSEDINSYNCHRONIZEDCONTEXT_SB`
 
-- **规则类**: `org.plumb.style.style.PublicFieldAccessedInSynchronizedContextCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PublicFieldAccessedInSynchronizedContextCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8364,7 +8364,7 @@
 
 ### ast-style-publicmethodspublicfield-sb  —  `PUBLICMETHODSPUBLICFIELD_SB`
 
-- **规则类**: `org.plumb.style.style.PublicMethodsPublicFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PublicMethodsPublicFieldCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8378,7 +8378,7 @@
 
 ### ast-style-publicprotectedfieldinenum  —  `PUBLICPROTECTEDFIELDINENUM`
 
-- **规则类**: `org.plumb.style.style.PublicProtectedFieldInEnumCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PublicProtectedFieldInEnumCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -8392,7 +8392,7 @@
 
 ### ast-style-default-package-2  —  `DEFAULT_PACKAGE_2`
 
-- **规则类**: `org.plumb.style.style.PublicStaticFieldAccessedInSubclassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PublicStaticFieldAccessedInSubclassCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -8406,7 +8406,7 @@
 
 ### ast-style-public-static-mutable-field  —  `PUBLIC_STATIC_MUTABLE_FIELD`
 
-- **规则类**: `org.plumb.style.style.PublicStaticMutableFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PublicStaticMutableFieldCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -8421,7 +8421,7 @@
 
 ### ast-style-pz-reuse-entry  —  `PZ_REUSE_ENTRY`
 
-- **规则类**: `org.plumb.style.style.PzReuseEntryCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.PzReuseEntryCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -8436,7 +8436,7 @@
 
 ### ast-style-qba-questionable-boolean  —  `QBA_QUESTIONABLE_BOOLEAN`
 
-- **规则类**: `org.plumb.style.style.QbaQuestionableBooleanCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.QbaQuestionableBooleanCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -8451,7 +8451,7 @@
 
 ### ast-style-questionablebooleanassignment  —  `QUESTIONABLEBOOLEANASSIGNMENT`
 
-- **规则类**: `org.plumb.style.style.QuestionableBooleanAssignmentCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.QuestionableBooleanAssignmentCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8465,7 +8465,7 @@
 
 ### ast-style-random-iv-cbc  —  `RANDOM_IV_CBC`
 
-- **规则类**: `org.plumb.style.style.RandomIvCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RandomIvCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -8480,7 +8480,7 @@
 
 ### bu-0507-random-used-once  —  `RANDOM_USED_ONCE`
 
-- **规则类**: `org.plumb.style.style.RandomUsedOnceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RandomUsedOnceCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: PERFORMANCE
@@ -8494,7 +8494,7 @@
 
 ### ast-style-reachable-assertion  —  `REACHABLE_ASSERTION`
 
-- **规则类**: `org.plumb.style.style.ReachableAssertionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ReachableAssertionCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -8508,7 +8508,7 @@
 
 ### ast-style-redirect-without-exit  —  `REDIRECT_WITHOUT_EXIT`
 
-- **规则类**: `org.plumb.style.style.RedirectWithoutExitCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RedirectWithoutExitCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -8523,7 +8523,7 @@
 
 ### ast-style-reduce-visibility  —  `REDUCE_VISIBILITY`
 
-- **规则类**: `org.plumb.style.style.ReduceVisibilityCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ReduceVisibilityCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8537,7 +8537,7 @@
 
 ### ast-style-redundant-init  —  `REDUNDANT_INIT`
 
-- **规则类**: `org.plumb.style.style.RedundantFieldInitializerCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RedundantFieldInitializerCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8551,7 +8551,7 @@
 
 ### ast-style-redundant-import  —  `REDUNDANT_IMPORT`
 
-- **规则类**: `org.plumb.style.style.RedundantImportCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RedundantImportCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8566,7 +8566,7 @@
 
 ### ast-style-redundant-method  —  `REDUNDANT_METHOD`
 
-- **规则类**: `org.plumb.style.style.RedundantMethodCallCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RedundantMethodCallCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8580,7 +8580,7 @@
 
 ### ast-style-regex-group  —  `REGEX_GROUP`
 
-- **规则类**: `org.plumb.style.style.RegexGroupCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RegexGroupCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8594,7 +8594,7 @@
 
 ### ast-style-relational-symmetry  —  `RELATIONAL_SYMMETRY`
 
-- **规则类**: `org.plumb.style.style.RelationalOperatorSymmetryCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RelationalOperatorSymmetryCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8608,7 +8608,7 @@
 
 ### ast-style-requirethis  —  `REQUIRETHIS`
 
-- **规则类**: `org.plumb.style.style.RequireThisCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RequireThisCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8622,7 +8622,7 @@
 
 ### ast-style-ignored-result  —  `IGNORED_RESULT`
 
-- **规则类**: `org.plumb.style.style.ResultOfMethodCallIgnoredCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ResultOfMethodCallIgnoredCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -8637,7 +8637,7 @@
 
 ### ast-style-return-bool  —  `RETURN_BOOL`
 
-- **规则类**: `org.plumb.style.style.ReturnBooleanLiteralCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ReturnBooleanLiteralCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8651,7 +8651,7 @@
 
 ### ast-style-return-from-finally  —  `RETURN_FROM_FINALLY`
 
-- **规则类**: `org.plumb.style.style.ReturnFromFinallyBlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ReturnFromFinallyBlockCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -8666,7 +8666,7 @@
 
 ### ast-style-return-in-finally  —  `RETURN_IN_FINALLY`
 
-- **规则类**: `org.plumb.style.style.ReturnInFinallyBlockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ReturnInFinallyBlockCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BUG
@@ -8681,7 +8681,7 @@
 
 ### ast-style-rightcurly  —  `RIGHTCURLY`
 
-- **规则类**: `org.plumb.style.style.RightCurlyCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RightCurlyCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8696,7 +8696,7 @@
 
 ### ast-style-rv-remove-repeat-calls  —  `RV_REMOVE_REPEAT_CALLS`
 
-- **规则类**: `org.plumb.style.style.RvRemoveRepeatCallsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RvRemoveRepeatCallsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8710,7 +8710,7 @@
 
 ### ast-style-rv-return-ignored  —  `RV_RETURN_IGNORED`
 
-- **规则类**: `org.plumb.style.style.RvReturnValueIgnoredCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.RvReturnValueIgnoredCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -8725,7 +8725,7 @@
 
 ### ast-style-seeded-random  —  `SEEDED_RANDOM`
 
-- **规则类**: `org.plumb.style.style.SeededRandomCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SeededRandomCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -8740,7 +8740,7 @@
 
 ### ast-style-self-assignment  —  `SELF_ASSIGNMENT`
 
-- **规则类**: `org.plumb.style.style.SelfAssignmentCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SelfAssignmentCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -8755,7 +8755,7 @@
 
 ### ast-style-separatorwrap  —  `SEPARATORWRAP`
 
-- **规则类**: `org.plumb.style.style.SeparatorWrapCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SeparatorWrapCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8769,7 +8769,7 @@
 
 ### ast-style-serializable-subclass  —  `SERIALIZABLE_SUBCLASS`
 
-- **规则类**: `org.plumb.style.style.SerializableSubclassCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SerializableSubclassCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -8783,7 +8783,7 @@
 
 ### ast-style-serializablesuperconstructor  —  `SERIALIZABLESUPERCONSTRUCTOR`
 
-- **规则类**: `org.plumb.style.style.SerializableSuperConstructorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SerializableSuperConstructorCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8797,7 +8797,7 @@
 
 ### ast-style-bit-signed-check  —  `BIT_SIGNED_CHECK`
 
-- **规则类**: `org.plumb.style.style.SignedBitCheckCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SignedBitCheckCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -8812,7 +8812,7 @@
 
 ### ast-style-signofaddition  —  `SIGNOFADDITION`
 
-- **规则类**: `org.plumb.style.style.SignOfAdditionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SignOfAdditionCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8826,7 +8826,7 @@
 
 ### ast-style-si-instance-before-final  —  `SI_INSTANCE_BEFORE_FINAL`
 
-- **规则类**: `org.plumb.style.style.SiInstanceBeforeFinalCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SiInstanceBeforeFinalCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -8841,7 +8841,7 @@
 
 ### ast-style-simplifiedateformat-locale  —  `SIMPLIFIEDATEFORMAT_LOCALE`
 
-- **规则类**: `org.plumb.style.style.SimpleDateFormatNeedsLocaleCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SimpleDateFormatNeedsLocaleCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -8856,7 +8856,7 @@
 
 ### ast-style-simpledateformatwithoutlocale  —  `SIMPLEDATEFORMATWITHOUTLOCALE`
 
-- **规则类**: `org.plumb.style.style.SimpleDateFormatWithoutLocaleCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SimpleDateFormatWithoutLocaleCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -8870,7 +8870,7 @@
 
 ### ast-style-simplify-bool-expr  —  `SIMPLIFY_BOOL_EXPR`
 
-- **规则类**: `org.plumb.style.style.SimplifyBooleanExpressionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SimplifyBooleanExpressionCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8884,7 +8884,7 @@
 
 ### ast-style-simplify-bool-return  —  `SIMPLIFY_BOOL_RETURN`
 
-- **规则类**: `org.plumb.style.style.SimplifyBooleanReturnsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SimplifyBooleanReturnsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8898,7 +8898,7 @@
 
 ### ast-style-singlespaceseparator  —  `SINGLESPACESEPARATOR`
 
-- **规则类**: `org.plumb.style.style.SingleSpaceSeparatorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SingleSpaceSeparatorCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8912,7 +8912,7 @@
 
 ### ast-style-singleton-returning-new  —  `SINGLETON_RETURNING_NEW`
 
-- **规则类**: `org.plumb.style.style.SingletonClassReturningNewInstanceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SingletonClassReturningNewInstanceCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BAD_PRACTICE
@@ -8926,7 +8926,7 @@
 
 ### ast-style-singular-field  —  `SINGULAR_FIELD`
 
-- **规则类**: `org.plumb.style.style.SingularFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SingularFieldCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8940,7 +8940,7 @@
 
 ### ast-style-sleepwithoutinterrupt  —  `SLEEPWITHOUTINTERRUPT`
 
-- **规则类**: `org.plumb.style.style.SleepWithoutInterruptCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SleepWithoutInterruptCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8954,7 +8954,7 @@
 
 ### ast-style-standard-functional  —  `STANDARD_FUNCTIONAL`
 
-- **规则类**: `org.plumb.style.style.StandardFunctionalInterfaceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.StandardFunctionalInterfaceCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8968,7 +8968,7 @@
 
 ### ast-style-startwheregreaterthanend  —  `STARTWHEREGREATERTHANEND`
 
-- **规则类**: `org.plumb.style.style.StartWhereGreaterThanEndCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.StartWhereGreaterThanEndCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -8982,7 +8982,7 @@
 
 ### ast-style-staticmethodneednotbesynchronized-sb  —  `STATICMETHODNEEDNOTBESYNCHRONIZED_SB`
 
-- **规则类**: `org.plumb.style.style.StaticMethodNeedNotBeSynchronizedCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.StaticMethodNeedNotBeSynchronizedCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -8996,7 +8996,7 @@
 
 ### ast-style-st-write-static-from-instance  —  `ST_WRITE_STATIC_FROM_INSTANCE`
 
-- **规则类**: `org.plumb.style.style.StaticWriteFromInstanceCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.StaticWriteFromInstanceCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -9011,7 +9011,7 @@
 
 ### ast-style-string-eq-operator  —  `STRING_EQ_OPERATOR`
 
-- **规则类**: `org.plumb.style.style.StringEqOperatorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.StringEqOperatorCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -9026,7 +9026,7 @@
 
 ### ast-style-super-clone  —  `SUPER_CLONE`
 
-- **规则类**: `org.plumb.style.style.SuperCloneCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SuperCloneCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -9043,7 +9043,7 @@
 
 ### bu-0505-superfluous-instanceof  —  `SUPERFLUOUS_INSTANCEOF`
 
-- **规则类**: `org.plumb.style.style.SuperfluousInstanceofCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SuperfluousInstanceofCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9058,7 +9058,7 @@
 
 ### ast-style-suppress-warnings-NOT-IMPLEMENTED  —  `SUPPRESS_WARNINGS_NOT_IMPLEMENTED`
 
-- **规则类**: `org.plumb.style.style.SuppressWarningsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SuppressWarningsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9076,7 +9076,7 @@
 
 ### ast-style-suspicious-comment  —  `SUSPICIOUS_COMMENT`
 
-- **规则类**: `org.plumb.style.style.SuspiciousCommentCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SuspiciousCommentCheck`
 - **分类**: `style`
 - **严重度**: INFO
 - **类型**: BAD_PRACTICE
@@ -9091,7 +9091,7 @@
 
 ### ast-style-suspiciousintegerdivision  —  `SUSPICIOUSINTEGERDIVISION`
 
-- **规则类**: `org.plumb.style.style.SuspiciousIntegerDivisionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SuspiciousIntegerDivisionCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9105,7 +9105,7 @@
 
 ### ast-style-switch-default-last  —  `SWITCH_DEFAULT_LAST`
 
-- **规则类**: `org.plumb.style.style.SwitchDefaultLastCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SwitchDefaultLastCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9119,7 +9119,7 @@
 
 ### ast-style-switch-density  —  `SWITCH_DENSITY`
 
-- **规则类**: `org.plumb.style.style.SwitchDensityCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SwitchDensityCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9134,7 +9134,7 @@
 
 ### ast-style-switch-no-default  —  `SWITCH_NO_DEFAULT`
 
-- **规则类**: `org.plumb.style.style.SwitchWithoutDefaultCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SwitchWithoutDefaultCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -9148,7 +9148,7 @@
 
 ### ast-style-switch-few-cases  —  `SWITCH_FEW_CASES`
 
-- **规则类**: `org.plumb.style.style.SwitchWithTooFewCasesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SwitchWithTooFewCasesCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9162,7 +9162,7 @@
 
 ### ast-style-swl-sleep-lock  —  `SWL_SLEEP_LOCK`
 
-- **规则类**: `org.plumb.style.style.SwlSleepWithLockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SwlSleepWithLockCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -9177,7 +9177,7 @@
 
 ### ast-style-synchronized-lock  —  `SYNCHRONIZED_LOCK`
 
-- **规则类**: `org.plumb.style.style.SynchronizedLockCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SynchronizedLockCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -9192,7 +9192,7 @@
 
 ### ast-style-system-exit-usage  —  `SYSTEM_EXIT_USAGE`
 
-- **规则类**: `org.plumb.style.style.SystemExitUsageCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SystemExitUsageCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -9207,7 +9207,7 @@
 
 ### ast-style-system-out-println  —  `STYLE_SYSTEM_OUT`
 
-- **规则类**: `org.plumb.style.style.SystemOutCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SystemOutCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9221,7 +9221,7 @@
 
 ### ast-style-system-out-println  —  `SYSTEM_OUT_PRINTLN`
 
-- **规则类**: `org.plumb.style.style.SystemOutPrintlnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SystemOutPrintlnCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9248,7 +9248,7 @@
 
 ### ast-style-system-println  —  `SYSTEM_PRINTLN`
 
-- **规则类**: `org.plumb.style.style.SystemPrintlnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.SystemPrintlnCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -9262,7 +9262,7 @@
 
 ### ast-style-tab-character  —  `TAB_CHARACTER`
 
-- **规则类**: `org.plumb.style.style.TabCharacterCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.TabCharacterCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9276,7 +9276,7 @@
 
 ### ast-style-test-no-assertion  —  `TEST_NO_ASSERTION`
 
-- **规则类**: `org.plumb.style.style.TestWithoutAssertionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.TestWithoutAssertionCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: CORRECTNESS
@@ -9290,7 +9290,7 @@
 
 ### ast-style-thread-in-servlet  —  `THREAD_IN_SERVLET`
 
-- **规则类**: `org.plumb.style.style.ThreadInServletCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.ThreadInServletCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: BAD_PRACTICE
@@ -9305,7 +9305,7 @@
 
 ### ast-style-todo-comment  —  `TODO_COMMENT`
 
-- **规则类**: `org.plumb.style.style.TodoCommentCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.TodoCommentCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9319,7 +9319,7 @@
 
 ### ast-style-too-many-fields  —  `TOO_MANY_FIELDS`
 
-- **规则类**: `org.plumb.style.style.TooManyFieldsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.TooManyFieldsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9333,7 +9333,7 @@
 
 ### ast-style-too-many-locals  —  `TOO_MANY_LOCALS`
 
-- **规则类**: `org.plumb.style.style.TooManyLocalsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.TooManyLocalsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9347,7 +9347,7 @@
 
 ### ast-style-too-many-methods  —  `TOO_MANY_METHODS`
 
-- **规则类**: `org.plumb.style.style.TooManyMethodsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.TooManyMethodsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9361,7 +9361,7 @@
 
 ### ast-style-too-many-parameters  —  `TOO_MANY_PARAMETERS`
 
-- **规则类**: `org.plumb.style.style.TooManyParametersCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.TooManyParametersCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9375,7 +9375,7 @@
 
 ### ast-style-uc-useless-object  —  `UC_USELESS_OBJECT`
 
-- **规则类**: `org.plumb.style.style.UcUselessObjectCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UcUselessObjectCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9389,7 +9389,7 @@
 
 ### ast-style-cwe600-uncaught-exception  —  `CWE600_UNCAUGHT_EXCEPTION`
 
-- **规则类**: `org.plumb.style.style.UncaughtExceptionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UncaughtExceptionCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -9405,7 +9405,7 @@
 
 ### ast-style-unchecked-loop-condition  —  `UNCHECKED_LOOP_CONDITION`
 
-- **规则类**: `org.plumb.style.style.UncheckedLoopConditionCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UncheckedLoopConditionCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: BUG
@@ -9420,7 +9420,7 @@
 
 ### ast-style-uncleared-sensitive-info  —  `UNCLEARED_SENSITIVE_INFO`
 
-- **规则类**: `org.plumb.style.style.UnclearedSensitiveInfoCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnclearedSensitiveInfoCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: SECURITY
@@ -9435,7 +9435,7 @@
 
 ### ast-style-unconfirmed-cast  —  `UNCONFIRMED_CAST`
 
-- **规则类**: `org.plumb.style.style.UnconfirmedCastCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnconfirmedCastCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -9450,7 +9450,7 @@
 
 ### ast-style-unnecessaryenumcase-sb  —  `UNNECESSARYENUMCASE_SB`
 
-- **规则类**: `org.plumb.style.style.UnnecessaryEnumCaseCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnnecessaryEnumCaseCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9464,7 +9464,7 @@
 
 ### ast-style-unnecessary-local-before-return  —  `UNNECESSARY_LOCAL_BEFORE_RETURN`
 
-- **规则类**: `org.plumb.style.style.UnnecessaryLocalBeforeReturnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnnecessaryLocalBeforeReturnCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9478,7 +9478,7 @@
 
 ### ast-style-unnecessary-parens  —  `UNNECESSARY_PARENS`
 
-- **规则类**: `org.plumb.style.style.UnnecessaryParenthesesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnnecessaryParenthesesCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9492,7 +9492,7 @@
 
 ### ast-style-paren-method  —  `PAREN_METHOD`
 
-- **规则类**: `org.plumb.style.style.UnnecessaryParenthesesMethodCallsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnnecessaryParenthesesMethodCallsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9506,7 +9506,7 @@
 
 ### ast-style-unnecessary-return  —  `UNNECESSARY_RETURN`
 
-- **规则类**: `org.plumb.style.style.UnnecessaryReturnCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnnecessaryReturnCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9521,7 +9521,7 @@
 
 ### ast-style-unprotected-cred-transport  —  `UNPROTECTED_CRED_TRANSPORT`
 
-- **规则类**: `org.plumb.style.style.UnprotectedCredTransportCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnprotectedCredTransportCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -9543,7 +9543,7 @@
 
 ### ast-style-unsalted-one-way-hash  —  `UNSALTED_ONE_WAY_HASH`
 
-- **规则类**: `org.plumb.style.style.UnsaltedOneWayHashCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnsaltedOneWayHashCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -9576,7 +9576,7 @@
 
 ### ast-style-unused-assignment  —  `UNUSED_ASSIGNMENT`
 
-- **规则类**: `org.plumb.style.style.UnusedAssignmentCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnusedAssignmentCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BUG
@@ -9591,7 +9591,7 @@
 
 ### ast-style-unused-formal-parameter  —  `UNUSED_FORMAL_PARAMETER`
 
-- **规则类**: `org.plumb.style.style.UnusedFormalParameterCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnusedFormalParameterCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9606,7 +9606,7 @@
 
 ### ast-style-unused-import  —  `UNUSED_IMPORT`
 
-- **规则类**: `org.plumb.style.style.UnusedImportCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnusedImportCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9620,7 +9620,7 @@
 
 ### ast-style-unused-imports  —  `UNUSED_IMPORTS`
 
-- **规则类**: `org.plumb.style.style.UnusedImportsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnusedImportsCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9635,7 +9635,7 @@
 
 ### ast-style-unused-label  —  `UNUSED_LABEL`
 
-- **规则类**: `org.plumb.style.style.UnusedLabelCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnusedLabelCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9649,7 +9649,7 @@
 
 ### ast-style-unused-private-field  —  `UNUSED_PRIVATE_FIELD`
 
-- **规则类**: `org.plumb.style.style.UnusedPrivateFieldCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UnusedPrivateFieldCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9670,7 +9670,7 @@
 
 ### ast-style-uppercase-suffix  —  `UPPERCASE_SUFFIX`
 
-- **规则类**: `org.plumb.style.style.UppercaseSuffixCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UppercaseSuffixCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9684,7 +9684,7 @@
 
 ### ast-style-upperell  —  `UPPERELL`
 
-- **规则类**: `org.plumb.style.style.UpperEllCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UpperEllCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9698,7 +9698,7 @@
 
 ### ast-style-use-assertnull  —  `USE_ASSERTNULL`
 
-- **规则类**: `org.plumb.style.style.UseAssertNullInsteadOfAssertTrueCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UseAssertNullInsteadOfAssertTrueCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9712,7 +9712,7 @@
 
 ### ast-style-use-assertsame  —  `USE_ASSERTSAME`
 
-- **规则类**: `org.plumb.style.style.UseAssertSameInsteadOfAssertTrueCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UseAssertSameInsteadOfAssertTrueCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9726,7 +9726,7 @@
 
 ### ast-style-use-concurrenthashmap  —  `USE_CONCURRENTHASHMAP`
 
-- **规则类**: `org.plumb.style.style.UseConcurrentHashMapCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UseConcurrentHashMapCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -9741,7 +9741,7 @@
 
 ### ast-style-use-diamond  —  `USE_DIAMOND`
 
-- **规则类**: `org.plumb.style.style.UseDiamondOperatorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UseDiamondOperatorCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9756,7 +9756,7 @@
 
 ### ast-style-use-enumeration-instead-of-iterator  —  `USE_ENUMERATION_INSTEAD_OF_ITERATOR`
 
-- **规则类**: `org.plumb.style.style.UseEnumerationInsteadOfIteratorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UseEnumerationInsteadOfIteratorCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9770,7 +9770,7 @@
 
 ### ast-style-useless-object  —  `USELESS_OBJECT`
 
-- **规则类**: `org.plumb.style.style.UselessObjectCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UselessObjectCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: PERFORMANCE
@@ -9784,7 +9784,7 @@
 
 ### ast-style-uselessoperationonimmutable  —  `USELESSOPERATIONONIMMUTABLE`
 
-- **规则类**: `org.plumb.style.style.UselessOperationOnImmutableCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UselessOperationOnImmutableCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9798,7 +9798,7 @@
 
 ### ast-style-use-object-for-clearer-api  —  `USE_OBJECT_FOR_CLEARER_API`
 
-- **规则类**: `org.plumb.style.style.UseObjectForClearerAPI`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UseObjectForClearerAPI`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9812,7 +9812,7 @@
 
 ### ast-style-use-try-with-resources  —  `USE_TRY_WITH_RESOURCES`
 
-- **规则类**: `org.plumb.style.style.UseTryWithResourcesCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UseTryWithResourcesCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9827,7 +9827,7 @@
 
 ### ast-style-use-varargs  —  `USE_VARARGS`
 
-- **规则类**: `org.plumb.style.style.UseVarargsCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UseVarargsCheck`
 - **分类**: `style`
 - **严重度**: MEDIUM
 - **类型**: BAD_PRACTICE
@@ -9841,7 +9841,7 @@
 
 ### ast-style-uwf-field-not-init  —  `UWF_FIELD_NOT_INIT`
 
-- **规则类**: `org.plumb.style.style.UwfFieldNotInitializedCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.UwfFieldNotInitializedCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9855,7 +9855,7 @@
 
 ### ast-style-visibility-modifier  —  `VISIBILITY_MODIFIER`
 
-- **规则类**: `org.plumb.style.style.VisibilityModifierCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.VisibilityModifierCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9869,7 +9869,7 @@
 
 ### ast-style-wait-notify-in-loop  —  `WAIT_NOTIFY_IN_LOOP`
 
-- **规则类**: `org.plumb.style.style.WaitNotifyCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.WaitNotifyCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: MULTITHREADING
@@ -9893,7 +9893,7 @@
 
 ### ast-style-weak-crypto  —  `WEAK_CRYPTO`
 
-- **规则类**: `org.plumb.style.style.WeakCryptoCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.WeakCryptoCheck`
 - **分类**: `style`
 - **严重度**: HIGH
 - **类型**: SECURITY
@@ -9908,7 +9908,7 @@
 
 ### ast-style-while-literal-boolean  —  `WHILE_LITERAL_BOOLEAN`
 
-- **规则类**: `org.plumb.style.style.WhileLoopWithLiteralBooleanCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.WhileLoopWithLiteralBooleanCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9922,7 +9922,7 @@
 
 ### ast-style-whitespaceafter  —  `WHITESPACEAFTER`
 
-- **规则类**: `org.plumb.style.style.WhitespaceAfterCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.WhitespaceAfterCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9936,7 +9936,7 @@
 
 ### ast-style-whitespacearound  —  `WHITESPACEAROUND`
 
-- **规则类**: `org.plumb.style.style.WhitespaceAroundCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.WhitespaceAroundCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: STYLE
@@ -9950,7 +9950,7 @@
 
 ### ast-style-wmi-wrong-map-iter  —  `WMI_WRONG_MAP_ITER`
 
-- **规则类**: `org.plumb.style.style.WmiWrongMapIteratorCheck`
+- **规则类**: `io.github.maijunsec.plumb.style.style.WmiWrongMapIteratorCheck`
 - **分类**: `style`
 - **严重度**: LOW
 - **类型**: PERFORMANCE
@@ -9966,9 +9966,9 @@
 
 新增一条规则的步骤（无需改 plumb-style 的 package 布局）：
 
-1. 在合适的子包下新建 `*Check.java`（如 `src/main/java/org/plumb/style/naming/MyNewCheck.java`）。package 声明要与目录一致：`package org.plumb.style.naming;`。
+1. 在合适的子包下新建 `*Check.java`（如 `src/main/java/io/github/maijunsec/plumb/style/naming/MyNewCheck.java`）。package 声明要与目录一致：`package io.github.maijunsec.plumb.style.naming;`。
 2. `implements AstChecker`，实现 `name()`、`init(StyleContext)`，以及你关心的那个 `visit(...)` 方法。
 3. 在 `visit(...)` 内部用 `ctx.report(line, col, rule, msg, severity, dataflowHead)` 上报。
-4. 在 `src/test/java/org/plumb/style/` 下加一个对应的 `MyNewCheckTest.java`（或加进 `AllCheckersSmokeTest`），用最小源码片段验证 fire / no-fire。
+4. 在 `src/test/java/io/github/maijunsec/plumb/style/` 下加一个对应的 `MyNewCheckTest.java`（或加进 `AllCheckersSmokeTest`），用最小源码片段验证 fire / no-fire。
 5. 跑 `python scripts/gen_rules_doc.py` 重新生成本文档。
 

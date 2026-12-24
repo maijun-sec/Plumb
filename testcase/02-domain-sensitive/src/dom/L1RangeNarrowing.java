@@ -4,7 +4,7 @@ package dom;
  * LAYER 1 - numeric range narrowing inside a single method.
  *
  * <p>Plumb models numeric facts as a {@code Range} abstraction (see
- * {@code plumb-dfa/src/main/java/org/plumb/dfa/checkers/boundary/Range.java}) and checks it against
+ * {@code plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/boundary/Range.java}) and checks it against
  * array indices, allocation sizes, and divisors. The question this file answers is: does a range
  * narrowed by a guard actually suppress the downstream boundary finding?
  *

@@ -219,7 +219,7 @@ public final class TacBasicBlock implements Serializable {
 
 ## 6. 序列化（IrSerializer）
 
-所有 IR 类实现 `java.io.Serializable` + `serialVersionUID = 1L`。`org.plumb.tac.io.IrSerializer` 提供 `writeProgram / readProgram / writeMerged / readMerged / writeObject / readObject`，后端是 `ObjectOutputStream` + `BufferedOutputStream`，可选 `.gz` 后缀触发 GZIP 包装。
+所有 IR 类实现 `java.io.Serializable` + `serialVersionUID = 1L`。`io.github.maijunsec.plumb.tac.io.IrSerializer` 提供 `writeProgram / readProgram / writeMerged / readMerged / writeObject / readObject`，后端是 `ObjectOutputStream` + `BufferedOutputStream`，可选 `.gz` 后缀触发 GZIP 包装。
 
 文件格式：
 
@@ -251,7 +251,7 @@ public final class TacBasicBlock implements Serializable {
                                           DfaEngine（plumb-dfa）
 ```
 
-`TacTranslator` 的实现位于 `plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java`。它递归访问 CompilationUnit 的每个节点，把 statement 翻译成线性的 `TacInstruction` 流。CFG 由 `TacCfgBuilder` 离线构建（`plumb-tac/.../TacCfgBuilder.java`）。
+`TacTranslator` 的实现位于 `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java`。它递归访问 CompilationUnit 的每个节点，把 statement 翻译成线性的 `TacInstruction` 流。CFG 由 `TacCfgBuilder` 离线构建（`plumb-tac/.../TacCfgBuilder.java`）。
 
 字节码路径（`.jar` / `.class`）通过 `BytecodeAnalyzer`（plumb-tac 内部），把 SootUp 的 Jimple 进一步降为 TAC，结构与源代码路径相同。
 

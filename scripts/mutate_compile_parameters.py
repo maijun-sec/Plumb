@@ -21,14 +21,14 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 REPO = pathlib.Path(__file__).resolve().parent.parent
 CAPTURE_OPTION = (
     REPO
-    / "plumb-build/plumb-build-capture/src/main/java/org/plumb/build/capture/CompilerOption.java"
+    / "plumb-build/plumb-build-capture/src/main/java/io/github/maijunsec/plumb/build/capture/CompilerOption.java"
 )
 CAPTURE_OPTIONS = (
     REPO
-    / "plumb-build/plumb-build-capture/src/main/java/org/plumb/build/capture/JavacOptions.java"
+    / "plumb-build/plumb-build-capture/src/main/java/io/github/maijunsec/plumb/build/capture/JavacOptions.java"
 )
 MAVEN_POM = (
-    REPO / "plumb-build/plumb-build-maven/src/main/java/org/plumb/build/maven/MavenPom.java"
+    REPO / "plumb-build/plumb-build-maven/src/main/java/io/github/maijunsec/plumb/build/maven/MavenPom.java"
 )
 GATE = REPO / "scripts" / "check_compile_parameters.py"
 

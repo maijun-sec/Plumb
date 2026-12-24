@@ -8,7 +8,7 @@ R-Round: R787d (continuation of R787a/R787b/R787c cardinal principle lock-in).
 
 ### 1. Wrote plumb-style `EmptySyncBlockCheck` (AstChecker)
 
-`plumb-style/src/main/java/org/plumb/style/style/EmptySyncBlockCheck.java`
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/EmptySyncBlockCheck.java`
 (new file, ~150 lines):
 
 - `implements AstChecker` and overrides
@@ -172,9 +172,9 @@ classified by CWE tag, just not by method role.
 
 ## Files (R787d)
 
-- new: `plumb-style/src/main/java/org/plumb/style/style/EmptySyncBlockCheck.java` (~150 lines)
-- new: `plumb-style/src/test/java/org/plumb/style/style/R787dEmptySyncBlockCheckTest.java` (8 tests, all pass)
-- modified: `plumb-style/src/main/java/org/plumb/style/StyleContext.java` (added `report` overload with `sinkFunction`; added `findEnclosingMethod` fallback)
+- new: `plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/EmptySyncBlockCheck.java` (~150 lines)
+- new: `plumb-style/src/test/java/io/github/maijunsec/plumb/style/style/R787dEmptySyncBlockCheckTest.java` (8 tests, all pass)
+- modified: `plumb-style/src/main/java/io/github/maijunsec/plumb/style/StyleContext.java` (added `report` overload with `sinkFunction`; added `findEnclosingMethod` fallback)
 - modified: `plumb-dfa/src/main/java/.../ClassThreadChecker.java` (cwe585 → deprecation stub; outer aggregator drops cwe585; file-level javadoc updated)
 - new: `D:\tmp\plumb_test\configs_v2_r760\CWE585.yaml`
 - new: `D:\Users\maijun\AppData\Local\Temp\r787d_scan.ps1` (single-CWE launcher)

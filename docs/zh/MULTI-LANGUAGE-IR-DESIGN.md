@@ -16,7 +16,7 @@
 
 | 结论 | 证据 |
 |---|---|
-| IR 层**完全语言无关** | `plumb-tac/src/main/java/org/plumb/tac/ir/` 全包 grep 无任何 `javax`/`javaparser`/语言特定引用；`TacType` 只表达 JVM 类型系统（`CLASS`/`ARRAY`/primitives），Kotlin/Scala 的泛型/Union 类型同样能降级进去 |
+| IR 层**完全语言无关** | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/` 全包 grep 无任何 `javax`/`javaparser`/语言特定引用；`TacType` 只表达 JVM 类型系统（`CLASS`/`ARRAY`/primitives），Kotlin/Scala 的泛型/Union 类型同样能降级进去 |
 | 已有**两个前端** | `plumb-tac/translate/`（JavaParser AST → TAC）+ `plumb-tac/bytecode/jimple/`（SootUp Jimple → TAC）。多语言前端是**同一模式的第三次实例**，不是新架构 |
 | 规则层**零语言耦合** | `checkers.yaml` 用 `sink_family` / `source_kind` / `taint_domain` 声明规则；`TaintRule` 只有字符串 + domain 枚举。Kotlin/Scala 规则**不需要新语法**，复用现有 YAML |
 | 分析引擎**无需改动** | `DfaChecker` 生命周期只消费 `TacInstruction` / `TacFunction`；Z3 求解器、Points-to、Summary 机制全部与语言无关 |
@@ -135,7 +135,7 @@ v1 文档提出"字节码为默认通道 + 源码为增强通道"的混合路线
 
 **这是本轮核查发现的一个真实问题，与多语言无关，但影响"以最新版本为目标"这个要求。**
 
-**现状**（`plumb-parser/src/main/java/org/plumb/parser/JavaSourceParser.java`）：
+**现状**（`plumb-parser/src/main/java/io/github/maijunsec/plumb/parser/JavaSourceParser.java`）：
 
 ```java
 public JavaSourceParser() {
@@ -274,7 +274,7 @@ BLEEDING_EDGE -> ok=true, problems=0
 
 **J1（language level 链路）已打通。**
 
-新增 `plumb-parser/src/main/java/org/plumb/parser/JavaLanguageLevel.java`：
+新增 `plumb-parser/src/main/java/io/github/maijunsec/plumb/parser/JavaLanguageLevel.java`：
 
 ```java
 public static ParserConfiguration.LanguageLevel resolve(String level);
@@ -286,7 +286,7 @@ public static ParserConfiguration.LanguageLevel resolve(String level);
 
 **J2（Java 14+ 翻译）已实现。**
 
-新增 `plumb-tac/src/main/java/org/plumb/tac/translate/JavaModernFeatures.java`：
+新增 `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/JavaModernFeatures.java`：
 
 | Java 语法 | 降解为 |
 |---|---|
@@ -475,7 +475,7 @@ Scala 侧 Coverity 明显走**框架绑定**路线（Play / http4s / Dropwizard�
 #### 扩展 1：`SourceLanguage` 枚举（新文件）
 
 ```java
-package org.plumb.tac.ir;
+package io.github.maijunsec.plumb.tac.ir;
 
 /**
  * The source language. It decides whether a checker sees the language's
@@ -505,7 +505,7 @@ public enum SourceLanguage {
 #### 扩展 2：`IrPrecision` 枚举（新文件）
 
 ```java
-package org.plumb.tac.ir;
+package io.github.maijunsec.plumb.tac.ir;
 
 /**
  * The IR precision level. A checker can use it to decide whether to trust
@@ -810,7 +810,7 @@ null-deref checker 直接从变量上读类型，而不是从 key 上读。
 所有前端实现同一个接口。这是**唯一的**多语言扩展点。
 
 ```java
-package org.plumb.tac.frontend;
+package io.github.maijunsec.plumb.tac.frontend;
 
 /**
  * The language frontend contract: source code -> TAC.
@@ -843,7 +843,7 @@ public interface TacFrontend {
 **新增的编译上下文契约**（源码路径的核心难点）：
 
 ```java
-package org.plumb.tac.frontend;
+package io.github.maijunsec.plumb.tac.frontend;
 
 /**
  * The compile context: the shared state of one analysis session.
@@ -1257,7 +1257,7 @@ Kotlin 协程（`suspend fun`）是**源码路径的独占收益**。
 **关键设计**：**用一个共享的符号解析层**，而不是让每个前端各自解析。
 
 ```java
-package org.plumb.tac.frontend;
+package io.github.maijunsec.plumb.tac.frontend;
 
 /**
  * The cross-language symbol resolver: it abstracts the "call site -> the callee"
@@ -2211,7 +2211,7 @@ ClassCastException: org.jetbrains.kotlin.idea.KotlinFileType cannot be cast to
   和 `kotlin.script.*`（脚本 API，即所有编译出来的规则脚本的基类所在）。
 - **资源**：同样 child-first，服务 `META-INF/extensions/**` 和
   `org/jetbrains/kotlin/**`、`kotlin/script/**`。
-- **共享**：`kotlin.*` 标准库（必须唯一）、`org.plumb.*`（DSL API）、
+- **共享**：`kotlin.*` 标准库（必须唯一）、`io.github.maijunsec.plumb.*`（DSL API）、
   `com.github.javaparser.*`（规则要检查的 AST）。
 
 **为什么"资源"这一半同样重要**——这是最隐蔽的一环：
@@ -2300,10 +2300,10 @@ session 启动失败——而前端把失败当成 *problem* 上报，扫描继�
 线程 dump 直接指到了位置：
 
 ```
-at org.plumb.dfa.resolve.StaticFieldResolver.indexOne(StaticFieldResolver.java:141)
-at org.plumb.dfa.resolve.StaticFieldResolver.index(StaticFieldResolver.java:88)
-at org.plumb.dfa.engine.DfaEngine.withFunctionSourcePaths(DfaEngine.java:255)
-at org.plumb.main.IrAnalysisRunner.analyze(IrAnalysisRunner.java:263)
+at io.github.maijunsec.plumb.dfa.resolve.StaticFieldResolver.indexOne(StaticFieldResolver.java:141)
+at io.github.maijunsec.plumb.dfa.resolve.StaticFieldResolver.index(StaticFieldResolver.java:88)
+at io.github.maijunsec.plumb.dfa.engine.DfaEngine.withFunctionSourcePaths(DfaEngine.java:255)
+at io.github.maijunsec.plumb.main.IrAnalysisRunner.analyze(IrAnalysisRunner.java:263)
 ```
 
 `StaticFieldResolver` 的职责是解析**跨文件**的 `public static final` 常量
@@ -2488,9 +2488,9 @@ discriminator 确实带污点，但被赋值的变量只可能拿到常量 `"saf
 
 两个常驻回归，都已进 surefire allow list：
 
-- `plumb-main/src/test/java/org/plumb/main/TacTaintSurvivalTest`——**26 个测试**。21 个正例构造、
+- `plumb-main/src/test/java/io/github/maijunsec/plumb/main/TacTaintSurvivalTest`——**26 个测试**。21 个正例构造、
   静态字段、record accessor，以及 3 个负例/完整性断言。
-- `plumb-tac/src/test/java/org/plumb/tac/translate/StaticCallScopeTest`——**6 个测试**。静态 class scope
+- `plumb-tac/src/test/java/io/github/maijunsec/plumb/tac/translate/StaticCallScopeTest`——**6 个测试**。静态 class scope
   不得产生幻影 `FIELDLOAD`，callee signature 必须是 FQN，静态 callee 的参数布局必须是
   `args[0]` = 类型常量、`args[1..]` = 真实实参。
 
@@ -3078,7 +3078,7 @@ plumb-tac/
 plumb-frontend/                # [new] the non-Java frontends (Kotlin + Scala, isolated from plumb-tac)
 ├── pom.xml                    #   isolates the kotlin / scala3 compiler dependencies
 ├── docs/KOTLIN-ANALYSIS-API-NOTES.md
-└── src/main/java/org/plumb/tac/frontend/
+└── src/main/java/io/github/maijunsec/plumb/tac/frontend/
     ├── kotlin/                 #   Analysis API Standalone
     │   ├── KotlinTacFrontend.java
     │   ├── KotlinTacTranslator.java    #   owner.method/arity
@@ -3121,7 +3121,7 @@ plumb-main/
 └── IrAnalysisRunner.java      # [new] the source-code-free consumer entry point
 
 plumb-dsl-kotlin/              # [changed] the classloader boundary of the script engine (§12.5)
-└── src/main/kotlin/org/plumb/dsl/kotlin/
+└── src/main/kotlin/io/github/maijunsec/plumb/dsl/kotlin/
     ├── ScriptEngineClassLoader.kt   # the child loader: both the classes and the resources are child-first
     └── ScriptEngineHolder.kt        # switches the context classloader at both the compile time and the evaluation time
 ```

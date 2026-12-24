@@ -50,14 +50,14 @@ PYTHON = sys.executable
 
 # A source file that is not generated, so a mutation on it cannot be
 # undone by regenerating it.
-SAMPLE = REPO / "plumb-style/src/main/java/org/plumb/style/error/EmptyCatchBlockCheck.java"
+SAMPLE = REPO / "plumb-style/src/main/java/io/github/maijunsec/plumb/style/error/EmptyCatchBlockCheck.java"
 # A Kotlin source, for the same reason. The Kotlin DSL module shipped
 # with no header at all and the gate was green, because the gate only
 # looked for `.java` -- so the Kotlin path needs its own mutants, or
 # "the gate covers Kotlin" is an untested claim.
-KOTLIN_SAMPLE = REPO / "plumb-dsl-kotlin/src/main/kotlin/org/plumb/dsl/kotlin/StringOps.kt"
-GENERATED = REPO / "plumb-style/src/main/java/org/plumb/style/CheckerCategories.java"
-GENERATED2 = REPO / "plumb-rules/src/main/java/org/plumb/rules/framework/FrameworkInputAnnotations.java"
+KOTLIN_SAMPLE = REPO / "plumb-dsl-kotlin/src/main/kotlin/io/github/maijunsec/plumb/dsl/kotlin/StringOps.kt"
+GENERATED = REPO / "plumb-style/src/main/java/io/github/maijunsec/plumb/style/CheckerCategories.java"
+GENERATED2 = REPO / "plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/framework/FrameworkInputAnnotations.java"
 LICENSE = REPO / "LICENSE"
 HEADER_MODULE = REPO / "scripts" / "license_header.py"
 GENERATOR = REPO / "scripts" / "gen_categories.py"
@@ -195,8 +195,8 @@ MUTANTS = [
     # --- the header is present but in the wrong place -----------------
     ("header-moved-below-package",
      SAMPLE,
-     "package org.plumb.style.error;",
-     "package org.plumb.style.error;\n\n/*\n * Copyright (c) 2026 maijun\n */"),
+     "package io.github.maijunsec.plumb.style.error;",
+     "package io.github.maijunsec.plumb.style.error;\n\n/*\n * Copyright (c) 2026 maijun\n */"),
 
     # --- the header is present twice ----------------------------------
     #
@@ -206,8 +206,8 @@ MUTANTS = [
     # "is there a header here?" never sees the problem.
     ("header-duplicated",
      SAMPLE,
-     "package org.plumb.style.error;",
-     "package org.plumb.style.error;\n\n/*\n * Copyright (c) 2026 maijun\n */"),
+     "package io.github.maijunsec.plumb.style.error;",
+     "package io.github.maijunsec.plumb.style.error;\n\n/*\n * Copyright (c) 2026 maijun\n */"),
 
     # --- the applier would ADD a second header ------------------------
     #

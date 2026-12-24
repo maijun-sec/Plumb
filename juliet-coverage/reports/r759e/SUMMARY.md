@@ -33,7 +33,7 @@ despite their rule ids (`plumb.dfa.deadlock-ab-ba`, `plumb.dfa.cwe835-infinite-l
 present in `r720_full_strategy.yaml` whitelist. Five issues compounded:
 
 1. **`DeadlockChecker` was never registered.** The checker file existed at
-   `plumb-dfa/src/main/java/org/plumb/dfa/checkers/DeadlockChecker.java`, but
+   `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/DeadlockChecker.java`, but
    `ScanRunner.buildDfaCheckers()` had no `new DeadlockChecker(...)` call. YAML whitelist
    pointed at a checker that was instantiated never. (Lesson 1055 — silent registration gap
    in nested checkers.)
@@ -88,9 +88,9 @@ present in `r720_full_strategy.yaml` whitelist. Five issues compounded:
 
 | File | Lines | Summary |
 |------|------:|---------|
-| `plumb-dfa/src/main/java/org/plumb/dfa/checkers/DeadlockChecker.java` | full | Rewrite dedup by merged-key `(enclosingClass, signature)`, `resolveFilePath` uses `ctx.sourcePathForEnclosingClass`, same-enclosing-class pair filter, static `reported` set, correct `Finding.violation(...)` arg-order + `.withFilePath(filePath)` |
-| `plumb-dfa/src/main/java/org/plumb/dfa/checkers/ClassThreadChecker.java` | ~80 | Extend `InfiniteLoopChecker` regex to 3-shape alternation, add `stripComments()`, switch `finish()` to `SourceReader.readAllFiles(ctx)`, static `reported` set |
-| `plumb-main/src/main/java/org/plumb/main/ScanRunner.java` | ~10 | Register `DeadlockChecker` + `ClassThreadChecker` in `buildDfaCheckers()`; remove duplicate `runUnifiedCheckers(...)` call |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/DeadlockChecker.java` | full | Rewrite dedup by merged-key `(enclosingClass, signature)`, `resolveFilePath` uses `ctx.sourcePathForEnclosingClass`, same-enclosing-class pair filter, static `reported` set, correct `Finding.violation(...)` arg-order + `.withFilePath(filePath)` |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/ClassThreadChecker.java` | ~80 | Extend `InfiniteLoopChecker` regex to 3-shape alternation, add `stripComments()`, switch `finish()` to `SourceReader.readAllFiles(ctx)`, static `reported` set |
+| `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java` | ~10 | Register `DeadlockChecker` + `ClassThreadChecker` in `buildDfaCheckers()`; remove duplicate `runUnifiedCheckers(...)` call |
 
 **Test outputs:**
 - `D:\tmp\plumb_test\r759e_test\CWE833.ndjson` (83690 bytes — 2 unique deadlock-ab-ba hits)

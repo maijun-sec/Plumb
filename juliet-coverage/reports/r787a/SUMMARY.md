@@ -27,19 +27,19 @@ all deleted in this R-Round.
 ### 1. Removed plumb-dfa's redundant AST-in-DFA package
 
 Deleted 5 files (zero behaviour change, all under
-`plumb-dfa/src/main/java/org/plumb/dfa/checker/`):
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checker/`):
 - `AstChecker.java` — collided by name with `plumb-style.AstChecker`
 - `ast/AstContext.java`
 - `ast/AstRunner.java`
 - `ast/AstReport.java`
-- `src/test/java/org/plumb/dfa/checker/ast/AstRunnerTest.java`
+- `src/test/java/io/github/maijunsec/plumb/dfa/checker/ast/AstRunnerTest.java`
 
 The empty `checker/ast/` directory remains on disk because
 `mavis-trash` was unavailable; mvn ignores empty directories.
 
 ### 2. Replaced ThreadRunChecker with a deprecated stub
 
-In `plumb-dfa/src/main/java/org/plumb/dfa/checkers/ClassThreadChecker.java`:
+In `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/ClassThreadChecker.java`:
 - The `ThreadRunChecker` package-private class was rewritten as a
   deprecation stub. Its private constructor throws
   `UnsupportedOperationException` with a message pointing at the new
@@ -52,7 +52,7 @@ In `plumb-dfa/src/main/java/org/plumb/dfa/checkers/ClassThreadChecker.java`:
 
 ### 3. Strengthened plumb-style's CallToThreadRunCheck
 
-`plumb-style/src/main/java/org/plumb/style/style/CallToThreadRunCheck.java`:
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/CallToThreadRunCheck.java`:
 - Original heuristic was name-based (variable name contains
   `"Thread"` / `"task"` / `"worker"` / `"Runnable"`). R787a adds a
   primary path that uses `StyleContext.resolvedTypeOf(scope)` and
@@ -112,8 +112,8 @@ AST migration is behaviour-preserving.
   `checker/ast/` sub-package under `plumb-dfa`; reuse `plumb-style`'s
   pre-existing `AstChecker` / `StyleContext` / `AstDispatcher`
   infrastructure. Don't duplicate the AST marker interface; the
-  cross-module name collision (`org.plumb.style.AstChecker` vs
-  `org.plumb.dfa.checker.AstChecker`) is itself the warning that the
+  cross-module name collision (`io.github.maijunsec.plumb.style.AstChecker` vs
+  `io.github.maijunsec.plumb.dfa.checker.AstChecker`) is itself the warning that the
   design is wrong.
 
 - **Lesson 1152 (R787a)**: name collision = design error. When two
@@ -150,8 +150,8 @@ AST migration is behaviour-preserving.
 ## Files (R787a)
 
 - deleted: 5 files under `plumb-dfa/checker/`
-- modified: `plumb-dfa/src/main/java/org/plumb/dfa/checkers/ClassThreadChecker.java` (cwe572 → stub; outer aggregator loses cwe572; comment block documents the migration)
-- modified: `plumb-style/src/main/java/org/plumb/style/style/CallToThreadRunCheck.java` (resolvedTypeOf path + RuleDef.ruleId change)
+- modified: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/ClassThreadChecker.java` (cwe572 → stub; outer aggregator loses cwe572; comment block documents the migration)
+- modified: `plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/CallToThreadRunCheck.java` (resolvedTypeOf path + RuleDef.ruleId change)
 - new: `D:\tmp\plumb_test\configs_v2_r760\CWE572.yaml`
 - new: `D:\Users\maijun\AppData\Local\Temp\r787a_scan_5cwe.ps1`
 - new: `D:\Users\maijun\AppData\Local\Temp\r787a_scan_all.ps1` (broken; see Lesson 1155)

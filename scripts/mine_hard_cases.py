@@ -117,18 +117,18 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.plumb.dfa.config.ConfigLoader;
-import org.plumb.dfa.config.EngineConfig;
-import org.plumb.dfa.engine.DfaChecker;
-import org.plumb.dfa.engine.DfaEngine;
-import org.plumb.dfa.engine.FindingReporter;
-import org.plumb.parser.JavaSourceParser;
-import org.plumb.parser.ParsedSource;
-import org.plumb.reporter.Finding;
-import org.plumb.tac.ir.MergedProgram;
-import org.plumb.tac.ir.TacFunction;
-import org.plumb.tac.ir.TacProgram;
-import org.plumb.tac.translate.TacTranslator;
+import io.github.maijunsec.plumb.dfa.config.ConfigLoader;
+import io.github.maijunsec.plumb.dfa.config.EngineConfig;
+import io.github.maijunsec.plumb.dfa.engine.DfaChecker;
+import io.github.maijunsec.plumb.dfa.engine.DfaEngine;
+import io.github.maijunsec.plumb.dfa.engine.FindingReporter;
+import io.github.maijunsec.plumb.parser.JavaSourceParser;
+import io.github.maijunsec.plumb.parser.ParsedSource;
+import io.github.maijunsec.plumb.reporter.Finding;
+import io.github.maijunsec.plumb.tac.ir.MergedProgram;
+import io.github.maijunsec.plumb.tac.ir.TacFunction;
+import io.github.maijunsec.plumb.tac.ir.TacProgram;
+import io.github.maijunsec.plumb.tac.translate.TacTranslator;
 
 /**
  * Analyse one testcase GROUP at a time and dump every finding.
@@ -191,7 +191,7 @@ public final class MineProbe {
     DfaEngine engine = new DfaEngine(base, checkers, "cha", null);
     engine.withFunctionSourcePaths(srcPaths);
     FindingReporter reporter = engine.run(merged.asProgram());
-    org.plumb.dfa.engine.AnalysisBudget.BudgetReport budget = engine.budgetReport();
+    io.github.maijunsec.plumb.dfa.engine.AnalysisBudget.BudgetReport budget = engine.budgetReport();
     if (budget != null && !budget.complete()) {
       // The analysis was truncated, so this group cannot be judged.
       sb.append(gi).append('\t').append("!BUDGET").append('\t').append(0).append('\t')
@@ -228,12 +228,12 @@ public final class MineProbe {
 
   private static List<String> checkerClassNames() throws Exception {
     java.net.URL loc =
-        org.plumb.dfa.checkers.taint.SqlInjectionChecker.class
+        io.github.maijunsec.plumb.dfa.checkers.taint.SqlInjectionChecker.class
             .getProtectionDomain()
             .getCodeSource()
             .getLocation();
     java.io.File dir =
-        new java.io.File(Paths.get(loc.toURI()).toFile(), "org/plumb/dfa/checkers/taint");
+        new java.io.File(Paths.get(loc.toURI()).toFile(), "io/github/maijunsec/plumb/dfa/checkers/taint");
     java.io.File[] files = dir.listFiles();
     if (files == null) {
       throw new IllegalStateException("cannot list the taint checkers in " + dir);
@@ -245,7 +245,7 @@ public final class MineProbe {
       if (!n.endsWith(".class") || n.indexOf('$') >= 0) {
         continue;
       }
-      names.add("org.plumb.dfa.checkers.taint." + n.substring(0, n.length() - 6));
+      names.add("io.github.maijunsec.plumb.dfa.checkers.taint." + n.substring(0, n.length() - 6));
     }
     return names;
   }
@@ -773,8 +773,8 @@ def main() -> int:
             # A shared snapshot can be half-rebuilt (the classes are deleted
             # and recompiled); measuring that would measure a broken build.
             required = [
-                frozen / "org" / "plumb" / "dfa" / "checkers" / "taint" / "SqlInjectionChecker.class",
-                frozen / "org" / "plumb" / "dfa" / "engine" / "DfaEngine.class",
+                frozen / "io" / "github" / "maijunsec" / "plumb" / "dfa" / "checkers" / "taint" / "SqlInjectionChecker.class",
+                frozen / "io" / "github" / "maijunsec" / "plumb" / "dfa" / "engine" / "DfaEngine.class",
                 frozen / "sink-families.yaml",
             ]
             missing = [str(p) for p in required if not p.is_file()]

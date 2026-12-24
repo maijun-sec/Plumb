@@ -50,11 +50,11 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import capability_baseline as cb  # noqa: E402
 
-STYLE_ROOT = REPO / "plumb-style" / "src" / "main" / "java" / "org" / "plumb" / "style"
-DFA_ROOT = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
+STYLE_ROOT = REPO / "plumb-style" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "style"
+DFA_ROOT = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
 CATEGORIES = STYLE_ROOT / "CheckerCategories.java"
 Taint_REGISTRY = DFA_ROOT / "taint" / "TaintRuleRegistry.java"
-SCAN_RUNNER = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ScanRunner.java"
+SCAN_RUNNER = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanRunner.java"
 
 
 def style_checker_classes():
@@ -262,14 +262,14 @@ def wired_checker_classes():
     shipped, and never fired once, because nothing built it. Counting the
     family names in the class would have said it was watched.
 
-    The instantiation is spelled `new org.plumb.dfa.checkers...Checker()` in a
+    The instantiation is spelled `new io.github.maijunsec.plumb.dfa.checkers...Checker()` in a
     main source file, so that is what is counted here.
     """
     out = set()
     for path in REPO.glob("plumb-*/src/main/java/**/*.java"):
         text = path.read_text(encoding="utf-8", errors="replace")
         code = "\n".join(cb._code_lines(text))
-        for m in re.finditer(r"new\s+(org\.plumb\.dfa\.checkers\.[A-Za-z0-9_.]+)\s*\(", code):
+        for m in re.finditer(r"new\s+(io\.github\.maijunsec\.plumb\.dfa\.checkers\.[A-Za-z0-9_.]+)\s*\(", code):
             out.add(m.group(1))
     return out
 
@@ -408,7 +408,7 @@ def serializable_ir_classes():
     TacOperand is a sealed interface that extends it, and its nested
     TacVar / Const carry the fields.
     """
-    ir = REPO / "plumb-tac" / "src" / "main" / "java" / "org" / "plumb" / "tac" / "ir"
+    ir = REPO / "plumb-tac" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "tac" / "ir"
     n = 0
     for p in ir.glob("*.java"):
         t = p.read_text(encoding="utf-8", errors="replace")

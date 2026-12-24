@@ -34,7 +34,7 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 
-MAIN_ROOT = Path("plumb-style/src/main/java/org/plumb/style")
+MAIN_ROOT = Path("plumb-style/src/main/java/io/github/maijunsec/plumb/style")
 DOC_DIR = Path("docs")
 RULE_ID_RE = re.compile(
     r'new RuleId\(\s*"([^"]+)",\s*"([^"]+)"\)',
@@ -234,9 +234,9 @@ def load_registry_rules() -> dict[str, tuple[str, str, str, str, list[str]]]:
             RuleDef.Severity.LOW,
             RuleDef.Type.STYLE,
             List.of(),
-            "org.plumb.style.SystemOutCheck"));
+            "io.github.maijunsec.plumb.style.SystemOutCheck"));
     """
-    registry = Path("plumb-rules/src/main/java/org/plumb/rules/RuleRegistry.java")
+    registry = Path("plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/RuleRegistry.java")
     if not registry.exists():
         return {}
     text = registry.read_text(encoding="utf-8", errors="ignore")
@@ -376,7 +376,7 @@ def collect() -> list[dict]:
         category = parent.parts[0] if parent.parts else "(root)"
         if category not in CATEGORY_BY_DIR:
             continue
-        pkg = "org.plumb.style." + category + "." + simple
+        pkg = "io.github.maijunsec.plumb.style." + category + "." + simple
         try:
             text = p.read_text(encoding="utf-8", errors="ignore")
         except OSError:
@@ -389,7 +389,7 @@ def collect() -> list[dict]:
             # rule up by id from RuleRegistry at report time. Read the
             # canonical metadata from there.
             reg = registry_rules.get(pkg) or registry_rules.get(
-                "org.plumb.style." + simple
+                "io.github.maijunsec.plumb.style." + simple
             )
             if reg is not None:
                 rule = reg
@@ -583,12 +583,12 @@ def render(rows: list[dict]) -> str:
     out.append("新增一条规则的步骤（无需改 plumb-style 的 package 布局）：")
     out.append("")
     out.append("1. 在合适的子包下新建 `*Check.java`（如 "
-                "`src/main/java/org/plumb/style/naming/MyNewCheck.java`）。"
-                "package 声明要与目录一致：`package org.plumb.style.naming;`。")
+                "`src/main/java/io/github/maijunsec/plumb/style/naming/MyNewCheck.java`）。"
+                "package 声明要与目录一致：`package io.github.maijunsec.plumb.style.naming;`。")
     out.append("2. `implements AstChecker`，实现 `name()`、`init(StyleContext)`，以及"
                 "你关心的那个 `visit(...)` 方法。")
     out.append("3. 在 `visit(...)` 内部用 `ctx.report(line, col, rule, msg, severity, dataflowHead)` 上报。")
-    out.append("4. 在 `src/test/java/org/plumb/style/` 下加一个对应的 `MyNewCheckTest.java`"
+    out.append("4. 在 `src/test/java/io/github/maijunsec/plumb/style/` 下加一个对应的 `MyNewCheckTest.java`"
                 "（或加进 `AllCheckersSmokeTest`），用最小源码片段验证 fire / no-fire。")
     out.append("5. 跑 `python scripts/gen_rules_doc.py` 重新生成本文档。")
     out.append("")

@@ -5,7 +5,7 @@
                               http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>org.plumb</groupId>
+        <groupId>io.github.maijunsec.plumb</groupId>
         <artifactId>plumb</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
@@ -27,22 +27,22 @@
     </description>
     <dependencies>
         <dependency>
-            <groupId>org.plumb</groupId>
+            <groupId>io.github.maijunsec.plumb</groupId>
             <artifactId>plumb-tac</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.plumb</groupId>
+            <groupId>io.github.maijunsec.plumb</groupId>
             <artifactId>plumb-rules</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.plumb</groupId>
+            <groupId>io.github.maijunsec.plumb</groupId>
             <artifactId>plumb-reporter</artifactId>
         </dependency>
         <!-- R774: AST-based CWE-835 value-bounded loop detection
              needs JavaParser CompilationUnit for WhileStmt / ForStmt
              / DoStmt traversal. -->
         <dependency>
-            <groupId>org.plumb</groupId>
+            <groupId>io.github.maijunsec.plumb</groupId>
             <artifactId>plumb-parser</artifactId>
         </dependency>
         <dependency>
@@ -80,7 +80,7 @@
           on the DFA. This is the consumer's test, so it lives with the consumer.
         -->
         <dependency>
-            <groupId>org.plumb</groupId>
+            <groupId>io.github.maijunsec.plumb</groupId>
             <artifactId>plumb-frontend</artifactId>
             <scope>test</scope>
         </dependency>
@@ -120,53 +120,53 @@
                              forgot to add", so the list is checked by
                              scripts/check_test_coverage.py: every non-disabled test file
                              must be named here. -->
-                        <include>org/plumb/dfa/engine/FindingReporterAliasTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/FindingReporterAliasTest.java</include>
                         <!-- A function that runs out of memory is given up as a WHOLE:
                              the other checkers do not walk it again, no summary is
                              published for it, and the scan continues with the rest. -->
-                        <include>org/plumb/dfa/engine/OutOfMemoryAbandonsTheFunctionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/OutOfMemoryAbandonsTheFunctionTest.java</include>
                         <!-- The parallel worklist shares ONE analysis context between its
                              workers, so the state that is about ONE function (its graph, its
                              clock) has to be per worker. The test states the contract and
                              then says that the parallel analysis reaches the same conclusion
                              about the join rule, the alias record and the guards as the
                              sequential one. -->
-                        <include>org/plumb/dfa/engine/ParallelContextIsolationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/ParallelContextIsolationTest.java</include>
                         <!-- The value-level rules: the defect is the primitive the program
                              chose, not a flow. The test pins both directions: the weak
                              shape has to be reported and the strong shape has to stay
                              quiet, because a rule that reports every digest is a rule
                              nobody can turn on. -->
-                        <include>org/plumb/dfa/checkers/value/ValueLevelCryptoTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/value/ValueLevelCryptoTest.java</include>
                         <!-- The CWE-614 rule: a cookie that reaches the client without
                              the Secure flag. The test pins both directions in every
                              language, because the safe direction is the one that
                              decides whether the rule can be turned on at all: a
                              rule that reports every cookie is a rule nobody wants. -->
-                        <include>org/plumb/dfa/checkers/value/InsecureCookieTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/value/InsecureCookieTest.java</include>
                         <!-- The context depth is a budget of call edges: depth 0 keeps every
                              finding inside one function, and depth 1 reaches a source one
                              call edge away while depth 2 reaches one two edges away. The
                              setting used to behave the same for every value above zero. -->
-                        <include>org/plumb/dfa/taint/ContextDepthBudgetTest.java</include>
-                        <include>org/plumb/dfa/engine/MergedProgramKeyUniquenessTest.java</include>
-                        <include>org/plumb/dfa/engine/R803V2TraceChannelTest.java</include>
-                        <include>org/plumb/dfa/engine/R803V2TraceIntegrationTest.java</include>
-                        <include>org/plumb/dfa/engine/R253BuildOutputFilterTest.java</include>
-                        <include>org/plumb/dfa/engine/R804FollowupFidelityGateTest.java</include>
-                        <include>org/plumb/dfa/checkers/taint/R500JavaTaintCheckersTest.java</include>
-                        <include>org/plumb/dfa/checkers/taint/R580P1TaintCheckersTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ContextDepthBudgetTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/MergedProgramKeyUniquenessTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/R803V2TraceChannelTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/R803V2TraceIntegrationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/R253BuildOutputFilterTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/R804FollowupFidelityGateTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/R500JavaTaintCheckersTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/R580P1TaintCheckersTest.java</include>
                         <!-- R1201: the three false positives the corpus
                              grew (the tainted STREAM, the tainted
                              FORMAT ARGUMENT, the tainted String
                              RETURN), plus the disjunction's false
                              edge. Each one is paired with the shape
                              that must still be reported. -->
-                        <include>org/plumb/dfa/checkers/taint/PrecisionRegressionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/PrecisionRegressionTest.java</include>
                         <!-- The parallel worklist must find exactly what
                              the sequential one finds. Without this the
                              per-thread fact bag is an untested claim. -->
-                        <include>org/plumb/dfa/engine/ParallelAnalysisConsistencyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/ParallelAnalysisConsistencyTest.java</include>
                         <!-- A range seed belongs to the function that recorded it.
                              The map that holds the seeds was cleared at every call
                              but not at the function boundary, and it is keyed by
@@ -174,7 +174,7 @@
                              next one's variable of the same name and the findings
                              depended on the order the functions were analysed
                              in. -->
-                        <include>org/plumb/dfa/summary/CallerSeedScopeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/CallerSeedScopeTest.java</include>
                         <!-- The two solver bridges have to read the same predicate
                              the same way. The Z3 bridge read a bracketed comparison
                              as an arithmetic expression, so every term after the
@@ -185,97 +185,97 @@
                              operands. The local bridge folded an unbound variable
                              into a number, so it refuted a predicate that some value
                              satisfies. -->
-                        <include>org/plumb/dfa/solver/SolverBridgeGrammarTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/solver/SolverBridgeGrammarTest.java</include>
                         <!-- The cache of function summaries has to have room for the
                              program it holds. It refuses a summary when it is full
                              rather than evicting one, so a capacity the program
                              can outgrow makes the findings depend on the order the
                              parallel workers finished in. -->
-                        <include>org/plumb/dfa/engine/SummaryCacheCapacityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/SummaryCacheCapacityTest.java</include>
                         <!-- The module boundary: what is read, what is reported, and
                              what the report says about what it did not look at. -->
-                        <include>org/plumb/dfa/engine/ModuleScopeTest.java</include>
-                        <include>org/plumb/dfa/config/ConfigLoaderTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/ModuleScopeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/ConfigLoaderTest.java</include>
                         <!-- The project's own sanitizers: a project declares its own trust
                              boundaries, and a declared sanitizer has to win over the callee's
                              summary; otherwise the summary puts the taint straight back. -->
-                        <include>org/plumb/dfa/config/SanitizerConfigTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SanitizerConfigTest.java</include>
                         <!-- The language filter is a LOAD-TIME filter: the families,
                              patterns and checkers of the languages that were not
                              selected must never be registered. -->
-                        <include>org/plumb/dfa/config/LanguageFilterTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/LanguageFilterTest.java</include>
                         <!-- The rules are loaded PER LANGUAGE: the shipped catalogue itself
                              must load only the checkers and the sink families of the
                              languages that were selected. -->
-                        <include>org/plumb/dfa/config/LanguageScopedRuleLoadingTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/LanguageScopedRuleLoadingTest.java</include>
                         <!-- The script languages' passthrough rules: the shapes their
                              front ends emit must be the shapes the rules name, or the
                              rules never fire on the code they were written for. -->
-                        <include>org/plumb/dfa/config/ScriptLanguagePassthroughTest.java</include>
-                        <include>org/plumb/dfa/taint/InputSourcePatternsTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/ScriptLanguagePassthroughTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/InputSourcePatternsTest.java</include>
                         <!-- Data that arrives from outside the program: the row read
                              through a handle the front end could not name, the body of
                              a fetched response, a message off a queue, the body of a
                              request. Each one is a CALL, and the catalogue can only
                              name a call the way the front end spells it. -->
-                        <include>org/plumb/dfa/taint/UntrustedDataSourceTest.java</include>
-                        <include>org/plumb/dfa/taint/NumericParserDomainTest.java</include>
-                        <include>org/plumb/dfa/taint/TemplateEscapingTest.java</include>
-                        <include>org/plumb/dfa/taint/TaintDomainTest.java</include>
-                        <include>org/plumb/dfa/taint/GuardTrackerTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/UntrustedDataSourceTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/NumericParserDomainTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/TemplateEscapingTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/TaintDomainTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/GuardTrackerTest.java</include>
                         <!-- The parameter origin across a program that declares the same method
                              name twice: the call site can only name the class by its simple
                              name, and a call that names no class names the caller's own. -->
-                        <include>org/plumb/dfa/taint/ParamOriginSurvivesASameNamedMethodTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ParamOriginSurvivesASameNamedMethodTest.java</include>
                         <!-- The parameter cleanliness follows the call site: a parameter every
                              call site fills with a provably clean value is not a source, and
                              the proof survives a two-hop chain of same-named methods. -->
-                        <include>org/plumb/dfa/taint/ParamCleanlinessFollowsTheCallSiteTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ParamCleanlinessFollowsTheCallSiteTest.java</include>
                         <!-- The container CONTENT follows the call site: a container whose
                              every stored value is provably clean carries nothing the
                              attacker controls, and a container handed to another call
                              stops being provably clean. -->
-                        <include>org/plumb/dfa/taint/ContainerContentFollowsTheCallSiteTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ContainerContentFollowsTheCallSiteTest.java</include>
                         <!-- An assignment that overwrites a tainted value with a clean
                              one kills the taint for the block it sits in. An
                              overwrite in one arm of a branch does not silence the
                              other arm. -->
-                        <include>org/plumb/dfa/taint/AssignmentKillsTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/AssignmentKillsTaintTest.java</include>
                         <!-- The join of two branches: a value that EVERY arm
                              overwrote is clean where the arms meet, and one
                              arm that did not is enough to keep the taint. -->
-                        <include>org/plumb/dfa/taint/BranchJoinTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/BranchJoinTaintTest.java</include>
                         <!-- A field that another method overwrites with a
                              literal: the caller that reads it sees the
                              literal, not the class-level answer. -->
-                        <include>org/plumb/dfa/taint/CrossMethodFieldCleanWriteTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/CrossMethodFieldCleanWriteTest.java</include>
                         <!-- Two writes to one field, in two functions: the field holds
                              the value of the LAST write, so the order between the
                              two decides the answer. The Scala case is the shape
                              that needed the order read from the reader's own
                              calls. -->
-                        <include>org/plumb/dfa/taint/CrossMethodFieldWriteOrderTest.java</include>
-                        <include>org/plumb/dfa/taint/ScalaCaptureCellWriteOrderTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/CrossMethodFieldWriteOrderTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ScalaCaptureCellWriteOrderTest.java</include>
                         <!-- A path condition is about a VALUE, not about a
                              variable name: the guard on a copy constrains the
                              original, and the guard on the value constrains the
                              temporary the sink receives. -->
-                        <include>org/plumb/dfa/taint/ValueAliasGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ValueAliasGuardTest.java</include>
                         <!-- A tainted count that the program has already bounded
                              is not an uncontrolled resource: the validation has
                              to be in force AT the loop, and a validation in a
                              sibling branch does not reach it. -->
-                        <include>org/plumb/dfa/taint/ResourceExhaustionGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ResourceExhaustionGuardTest.java</include>
                         <!-- The Go sink catalogue: the Go front end's symbols must
                              be the ones the catalogue names, and the Go
                              accumulators must carry the taint both ways. -->
-                        <include>org/plumb/dfa/taint/GoSinkCatalogTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/GoSinkCatalogTest.java</include>
                         <!-- A Go slice expression is a VIEW of the collection, so
                              the taint in the collection has to cross it. Without
                              the rule the slice result is a variable nothing
                              wrote, and a sink that reads the slice is never
                              reported. -->
-                        <include>org/plumb/dfa/taint/GoSliceViewTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/GoSliceViewTaintTest.java</include>
 
                         <!-- A Scala pattern binds a value that came out of the box
                              it matched. The compiler rewrites a tuple pattern
@@ -283,7 +283,7 @@
                              them are library calls the engine cannot see
                              inside, so without a rule for them the bound value
                              is clean and the sink never sees the taint. -->
-                        <include>org/plumb/dfa/taint/ScalaOptionPatternTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ScalaOptionPatternTaintTest.java</include>
 
                         <!-- The TypeScript and JavaScript rule layer. The script
                              catalogue names the MODULE a function came from, so a
@@ -294,7 +294,7 @@
                              class to name. Without it the taint stops at the
                              first string operation and the finding never
                              appears. -->
-                        <include>org/plumb/dfa/taint/TsSinkCatalogTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/TsSinkCatalogTest.java</include>
 
                         <!-- The script languages' CONSTRUCTORS. The
                              catalogue matches a callee signature, and a
@@ -306,7 +306,7 @@
                              is not code, which is the half of the
                              contract that keeps the rule from
                              reporting it. -->
-                        <include>org/plumb/dfa/taint/ScriptConstructorSinkTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ScriptConstructorSinkTest.java</include>
 
                         <!-- The Python rule layer. The catalogue names the
                              MODULE a function was imported from, so a rule
@@ -315,7 +315,7 @@
                              objects. And the semantics table names the
                              OPERATION, because a string receiver is a
                              primitive and has no class to name. -->
-                        <include>org/plumb/dfa/taint/PySinkCatalogTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PySinkCatalogTest.java</include>
 
                         <!-- The allowlist guard in Python. The pattern decides
                              what the guard proves: an anchored alternation
@@ -327,7 +327,7 @@
                              caller still chooses it and the engine can prove
                              nothing about a statement. -->
 
-                        <include>org/plumb/dfa/taint/PyRegexGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PyRegexGuardTest.java</include>
 
                         <!-- The Python path and XML sinks. The keys were
                              measured against the Python side car: the
@@ -339,7 +339,7 @@
                              names lxml alone, because the standard
                              library's parsers refuse an entity instead
                              of expanding it. -->
-                        <include>org/plumb/dfa/taint/PySinkPathXmlTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PySinkPathXmlTest.java</include>
 
                         <!-- The Python APIs that render a value into the page. The
                              XSS family had ONE Python entry, Django's
@@ -352,7 +352,7 @@
                              response is data rather than markup, so it is
                              NOT one of them, and there is a witness for that
                              too. -->
-                        <include>org/plumb/dfa/taint/PythonXssSinkTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PythonXssSinkTest.java</include>
 
                         <!-- The page a Python response is WRITTEN to, rather
                              than carried by its constructor. The front end
@@ -363,7 +363,7 @@
                              none of them was reported. The owner is in the
                              program, in the assignment that built the
                              response. -->
-                        <include>org/plumb/dfa/taint/PythonResponseWriteSinkTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PythonResponseWriteSinkTest.java</include>
 
                         <!-- The Python SQL-injection rule. The catalogue
                              was empty of both halves of the flow: the
@@ -376,7 +376,7 @@
                              module path the import named. The
                              signatures in the test are the ones the
                              side car produced. -->
-                        <include>org/plumb/dfa/taint/PySqlSinkCatalogTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PySqlSinkCatalogTest.java</include>
 
                         <!-- Where the tainted value SITS in the statement
                              text. A value inside a quoted literal can
@@ -389,14 +389,14 @@
                              decides. The test runs the source through
                              the front end, because the shape of the
                              concatenation is decided there. -->
-                        <include>org/plumb/dfa/taint/PyQuotedLiteralContextTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PyQuotedLiteralContextTest.java</include>
 
                         <!-- The value that crosses into a TRUSTED store. A
                              write is not a call, so the shape of a store
                              (whether it is a keyed write, and what the
                              container's path is) is decided by the front
                              end, and the test runs the source through it. -->
-                        <include>org/plumb/dfa/taint/PyTrustBoundarySinkTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PyTrustBoundarySinkTest.java</include>
 
                         <!-- The value that crosses into a TRUSTED store, in
                              the script languages. A session is written
@@ -405,7 +405,7 @@
                              expression tested against it, so the shape
                              of the write and of the guard are both
                              decided by the front end. -->
-                        <include>org/plumb/dfa/taint/JsTrustBoundarySinkTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/JsTrustBoundarySinkTest.java</include>
 
                         <!-- The ArkTS rule layer. ArkTS is a third
                              script language with its own front end, and
@@ -417,8 +417,8 @@
                              The write to the standard output stays out,
                              because neither language can name the class
                              of process.stdout. -->
-                        <include>org/plumb/dfa/taint/ArkTsSinkCatalogTest.java</include>
-                        <include>org/plumb/dfa/taint/BytecodeConstructorSinkTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ArkTsSinkCatalogTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/BytecodeConstructorSinkTest.java</include>
 
                         <!-- The PHP rule layer. PHP qualifies a global
                              function with a leading backslash, so the
@@ -428,7 +428,7 @@
                              substring, and a rule that claimed `systemctl`
                              would claim a project that defines its own
                              `system_info`. -->
-                        <include>org/plumb/dfa/taint/PhpSinkCatalogTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpSinkCatalogTest.java</include>
 
                         <!-- The sources that are NOT calls. A PHP
                              superglobal is read out of a container, so
@@ -440,7 +440,7 @@
                              else. The negative control matters most
                              here: an ordinary local read out of the
                              same shape must report nothing. -->
-                        <include>org/plumb/dfa/taint/PhpSourceVariableTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpSourceVariableTest.java</include>
 
                         <!-- The sources that are an ENTRY of a container.
                              The script languages read their process
@@ -451,7 +451,7 @@
                              matter here: an ordinary entry of the same
                              container, and the same program in another
                              language, must both report nothing. -->
-                        <include>org/plumb/dfa/taint/ScriptSourceEntryTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ScriptSourceEntryTest.java</include>
 
                         <!-- The SEAM between the script front ends and the
                              catalogue. The catalogue names the module a
@@ -464,7 +464,7 @@
                              warning: a scan that reports the program clean.
                              So this one goes source -> front end -> TAC ->
                              engine -> catalogue -> FINDING. -->
-                        <include>org/plumb/dfa/taint/ScriptModuleSinkEndToEndTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ScriptModuleSinkEndToEndTest.java</include>
 
                         <!-- The argument-to-return shape: a library method that
                              carries an ARGUMENT's taint into its result is a
@@ -473,54 +473,54 @@
                              engine. The negative control matters most here:
                              a rule for Path.resolve must NOT also match
                              Path.resolveSibling. -->
-                        <include>org/plumb/dfa/taint/ArgumentPassthroughTest.java</include>
-                        <include>org/plumb/dfa/taint/R804FollowupFieldTaintTrackerTest.java</include>
-                        <include>org/plumb/dfa/taint/R807ConstSourcePassTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ArgumentPassthroughTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R804FollowupFieldTaintTrackerTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R807ConstSourcePassTest.java</include>
                         <!-- The conservative caller-arg to dest rule asks the
                              CALLEE whether its result may depend on the
                              argument. A copy under an alias key must not
                              answer that question for it. -->
-                        <include>org/plumb/dfa/taint/ConservativePassthroughTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ConservativePassthroughTest.java</include>
                         <!-- A lambda body is code, and a project of many files
                              must analyse all of them: the lambda's name is a
                              per-FILE counter, so without a declaring class
                              every file's first lambda wants one merged key
                              and the merge drops all but one of the bodies. -->
-                        <include>org/plumb/dfa/taint/LambdaBodyIsAnalysedTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/LambdaBodyIsAnalysedTest.java</include>
                         <!-- A truthiness guard (`if (!x)`) establishes that the
                              value EXISTS on the false edge. The engine's guard
                              machine only knew comparisons, so the presence a
                              truthiness guard establishes was never read. -->
-                        <include>org/plumb/dfa/taint/TruthinessGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/TruthinessGuardTest.java</include>
                         <!-- R-810: StaticFieldResolver short-name
                              lookup fidelity gate. -->
-                        <include>org/plumb/dfa/resolve/R253SourcePathResolverTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/resolve/R253SourcePathResolverTest.java</include>
                         <!-- R-812: PatternTrace shared helper
                              fidelity gate (lock v2 trace shape
                              for batch-1 checkers). -->
-                        <include>org/plumb/dfa/trace/PatternTraceTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/trace/PatternTraceTest.java</include>
                         <!-- R-812 follow-up: per-checker v2 trace
                              verification (lock the 11 KEEP-DFA
                              checkers' v2 trace shape). -->
-                        <include>org/plumb/dfa/engine/R812FollowupV2TraceVerificationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/R812FollowupV2TraceVerificationTest.java</include>
                         <!-- R1094: interprocedural taint boundary shapes
                              (inline / forwarded / two-hop / alias). -->
-                        <include>org/plumb/dfa/taint/R1094InterprocBoundaryTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1094InterprocBoundaryTest.java</include>
                         <!-- R1099: a cross-file sink finding must name the
                              CALLER's parameter, not the sink method's own
                              parameter. Guards the taint-origin attribution. -->
-                        <include>org/plumb/dfa/taint/R1099CallerOriginAttributionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1099CallerOriginAttributionTest.java</include>
                         <!-- R1099: receiver-tainted sink sentinel
                              (arg_index -2) unlocks the zero-arg
                              CWE-502 deserialization sinks. -->
-                        <include>org/plumb/dfa/taint/R1099ReceiverSinkTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1099ReceiverSinkTest.java</include>
                         <!-- R1099: virtual dispatch must respect
                              parameter types, not just name+arity. -->
-                        <include>org/plumb/dfa/cg/R1099DispatchParamTypeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/cg/R1099DispatchParamTypeTest.java</include>
                         <!-- The callee key is a shared convention: one
                              canonical form for every frontend, so a
                              cross-language call can find its callee. -->
-                        <include>org/plumb/dfa/cg/CalleeKeyNormalizerTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/cg/CalleeKeyNormalizerTest.java</include>
                         <!-- The key a function is filed under is a SHARED
                              convention too, and the global store and the
                              merged program have to agree on it: the store
@@ -530,100 +530,100 @@
                              records no enclosing class, and a store that
                              dropped those functions left the call graph
                              with no edges at all. -->
-                        <include>org/plumb/dfa/cg/GlobalStoreMergedKeyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/cg/GlobalStoreMergedKeyTest.java</include>
                         <!-- A PHP callee has to be filed under the merged key: the
                              builder used to read PHP's "Ns\Class::member" as an
                              already-merged key, so the callee node kept a bare
                              signature, the engine's lookup missed it, and the
                              callee was analysed after its caller. -->
-                        <include>org/plumb/dfa/cg/PhpCalleeMergedKeyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/cg/PhpCalleeMergedKeyTest.java</include>
                         <!-- A call the front end could not model is still a call when the
                              project declares the callee: the global graph is the one
                              place that knows the whole project. -->
-                        <include>org/plumb/dfa/cg/PhpBlackBoxCallEdgeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/cg/PhpBlackBoxCallEdgeTest.java</include>
                         <!-- R1099: Math.min / Math.max must narrow the
                              range domain like the equivalent guard. -->
-                        <include>org/plumb/dfa/checkers/boundary/R1099MathClampRangeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/R1099MathClampRangeTest.java</include>
                         <!-- The range lattice held plain integer literals only. A
                              floating-point constant and a bound written as folded
                              constant arithmetic both fell out of it, so a divisor
                              or a bound the compiler already knew looked unknown. -->
-                        <include>org/plumb/dfa/checkers/boundary/ConstantFactBoundaryTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ConstantFactBoundaryTest.java</include>
                         <!-- A guard on an absolute value is a statement about the value it was
                              taken of: Math.abs(data) > 0.000001 proves data is not zero, but the
                              guard was recorded on the call's result, so the rule never saw it. -->
-                        <include>org/plumb/dfa/checkers/boundary/AbsGuardDivZeroTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/AbsGuardDivZeroTest.java</include>
                         <!-- A guard is in force on the path that reached it: a guard proved on one
                              branch does not protect a sink on a sibling branch, and a guard about a
                              value stops applying once the variable is assigned a new one. -->
-                        <include>org/plumb/dfa/checkers/boundary/GuardPositionScopeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/GuardPositionScopeTest.java</include>
                         <!-- A guard belongs to the arm the branch tested: the sibling arm does not
                              have it, so the divide by zero it performs is a certain defect and has
                              to be reported. The branch family reads the engine's position-indexed
                              guard snapshot for that, because the engine walks the blocks in reverse
                              post-order and a tracker fed in walk order still holds the true arm's
                              guard while the false arm is analysed. -->
-                        <include>org/plumb/dfa/checkers/boundary/DivZeroBranchGuardScopeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/DivZeroBranchGuardScopeTest.java</include>
                         <!-- The same scope, on the index of an array: the bounds that prove the index
                              is inside the array belong to the arm the branch tested, so the access
                              in the sibling arm is an access that can leave the array. -->
-                        <include>org/plumb/dfa/checkers/taint/ArrayIndexBranchGuardScopeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/ArrayIndexBranchGuardScopeTest.java</include>
                         <!-- The same scope, on the bounds rule: the guard that proves the index is
                              inside the array belongs to the arm the branch tested, so the access in
                              the arm the branch falls through to can leave the array and is reported. -->
-                        <include>org/plumb/dfa/checkers/boundary/PathScopedArrayBoundsTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/PathScopedArrayBoundsTest.java</include>
                         <!-- The arm of a constant branch that cannot run decides nothing: the value
                              it assigns is not the value the program has, and a sink inside it is
                              not a sink that can fire. -->
-                        <include>org/plumb/dfa/checkers/boundary/ConstantBranchReachabilityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ConstantBranchReachabilityTest.java</include>
                         <!-- A comparison against a value the program already knows decides itself:
                              the comparison cannot widen the value, and the arm it excludes cannot
                              run. -->
-                        <include>org/plumb/dfa/checkers/boundary/ExactValueBranchTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ExactValueBranchTest.java</include>
                         <!-- A comparison of two constants decides the branch, and arms that write the
                              same value leave the value known: the value is what the program holds,
                              whichever way the branch went. -->
-                        <include>org/plumb/dfa/checkers/boundary/ConstantComparisonBranchTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ConstantComparisonBranchTest.java</include>
                         <!-- A parameter every call site fills with the same constant is not an
                              unknown: the whole-program pre-pass establishes it before any
                              function is analysed. -->
-                        <include>org/plumb/dfa/checkers/boundary/CrossMethodConstantArgumentTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/CrossMethodConstantArgumentTest.java</include>
                         <!-- A byte arithmetic is judged against the byte's range, the way the
                              underflow rule has always judged it: the value being known must not
                              make the finding disappear. -->
-                        <include>org/plumb/dfa/checkers/boundary/NarrowArithmeticRangeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/NarrowArithmeticRangeTest.java</include>
                         <!-- A bound on an absolute value is a bound on the value it was taken
                              of: the comparison is against the result of the call, and the
                              arithmetic downstream uses the value under the root. -->
-                        <include>org/plumb/dfa/checkers/boundary/AbsBoundNarrowingTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/AbsBoundNarrowingTest.java</include>
                         <!-- The CWE-789 rule's sink family names the constructor calls that take a
                              size, so an ARRAY allocation (which the TAC states as a NEWARRAY
                              instruction, not a call) was invisible to it. The test pins both
                              directions: the unbounded size must be reported, and the bounded one
                              must stay quiet. -->
-                        <include>org/plumb/dfa/checkers/taint/MemAllocArraySiteTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/MemAllocArraySiteTest.java</include>
                         <!-- R1100: sink arg index comes from
                              sink-families.yaml; the legacy
                              sinkArgumentIndex overrides are unreachable. -->
-                        <include>org/plumb/dfa/taint/R1100SinkArgIndexPrecedenceTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1100SinkArgIndexPrecedenceTest.java</include>
                         <!-- A sink whose tainted value can sit at ANY argument: the
                              catalogue names every argument, and the position is
                              resolved against the call's own argument list. The
                              format functions are the shape: the tainted value
                              can be the second of three. -->
-                        <include>org/plumb/dfa/taint/R1111AllUserArgsSinkIndexTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1111AllUserArgsSinkIndexTest.java</include>
                         <!-- A sink that writes EVERY value it is given names every
                              argument: the logging and printing functions of Go,
                              TypeScript and Python. The F family of Go's fmt takes
                              the writer as its first argument, and the writer is
                              not written to. -->
-                        <include>org/plumb/dfa/taint/R1113EveryArgumentSinkCatalogueTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1113EveryArgumentSinkCatalogueTest.java</include>
                         <!-- A taint LABEL names where the taint came from, but it was
                              built by joining the labels of the parts a value was made
                              of, and a join copies both sides, so the label doubled
                              at every level. One finding carried 17.8 MB of label and
                              the report for one file was 425 MB. -->
-                        <include>org/plumb/dfa/taint/R1114TaintLabelBoundTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1114TaintLabelBoundTest.java</include>
                         <!-- The catalogue names the ARGUMENT POSITION that
                              carries the tainted value. A position no call of
                              that API can supply is a silent failure: the
@@ -631,40 +631,40 @@
                              Four entries were in that state (setString,
                              InitialContext#lookup, DataSource#getConnection,
                              and the JDK Logger levels that do not exist). -->
-                        <include>org/plumb/dfa/taint/SinkPositionReachabilityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/SinkPositionReachabilityTest.java</include>
                         <!-- R1101: the early-return divide-by-zero
                              guard idiom (`if (d == 0) return 0;`)
                              establishes a false-edge fact that the
                              guard tracker had no way to record. -->
-                        <include>org/plumb/dfa/checkers/boundary/R1101DivZeroGuardMatrixTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/R1101DivZeroGuardMatrixTest.java</include>
                         <!-- R1103: log.sinks (CWE-117) had no consumer at
                              all; LogInjectionChecker adds one. The test
                              also records why it cannot fire yet: a logger
                              held in a static field loses its type in the
                              callee signature. -->
-                        <include>org/plumb/dfa/taint/R1103LogInjectionDiagnosisTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1103LogInjectionDiagnosisTest.java</include>
                         <!-- R1106: shared points-to infrastructure
                              (allocation identity, field/array
                              sensitivity, cross-method returns). -->
-                        <include>org/plumb/dfa/points/R1106PointsToSolverTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/points/R1106PointsToSolverTest.java</include>
                         <!-- The points-to store is written by the analysis
                              workers, so it has to survive concurrent writes:
                              a plain HashMap loses an entry when two workers
                              insert at the same time, and a lost entry is a
                              fact the rules will believe. -->
-                        <include>org/plumb/dfa/points/ConcurrentPointsToWriteTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/points/ConcurrentPointsToWriteTest.java</include>
                         <!-- The copy-equivalence structure is read by every
                              worker, so a query that writes to it is a
                              concurrent write. It answers a question with a
                              read, and the structure is read-only once it has
                              been built. -->
-                        <include>org/plumb/dfa/points/CopyEquivalenceReadOnlyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/points/CopyEquivalenceReadOnlyTest.java</include>
                         <!-- R1107: CALL_SITE context sensitivity must
                              actually separate two invocations of the
                              same method, with the context-insensitive
                              policy asserted to answer the opposite way
                              as a negative control. -->
-                        <include>org/plumb/dfa/points/R1107ContextSensitivityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/points/R1107ContextSensitivityTest.java</include>
                         <!-- A recursive call must reach ONE context, not one per
                              level of the recursion. The context of a callee is a
                              function of the CALL SITE; when it also inherited the
@@ -672,84 +672,84 @@
                              context, every allocation in it was a new abstract
                              object, and the fact space grew without limit, so a
                              37-line TypeScript function never finished. -->
-                        <include>org/plumb/dfa/points/RecursiveCallContextBoundTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/points/RecursiveCallContextBoundTest.java</include>
                         <!-- A call that hands its argument back (`Object.freeze(o)`
                              returns `o`) must make the destination point at that
                              argument's object. Without it the object a program
                              wrote into and the object it read out of are two
                              different locations, and the taint stops between
                              the write and the read. -->
-                        <include>org/plumb/dfa/points/ReturnsItsArgumentTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/points/ReturnsItsArgumentTest.java</include>
                         <!-- R1108: null-ness guards (`if (v != null)`
                              and the early-return `if (v == null)
                              return;` shape) must register, in the
                              two different structures that carry them. -->
-                        <include>org/plumb/dfa/taint/R1108NullGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1108NullGuardTest.java</include>
                         <!-- R1108: a null guard must transfer to
                              an alias of the guarded name, and must
                              NOT transfer to an unrelated same-type
                              local or to an unknown receiver. -->
-                        <include>org/plumb/dfa/checkers/taint/R1108AliasNullGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/R1108AliasNullGuardTest.java</include>
                         <!-- R1109: cross-function taint must attach to
                              the argument actually passed; an off-by-one
                              in the receiver-offset fallback produces a
                              false positive on the clean argument. -->
-                        <include>org/plumb/dfa/taint/R1109AliasTaintAcrossCallTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1109AliasTaintAcrossCallTest.java</include>
                         <!-- R1110: the dataflow null-dereference rule
                              must be reachable at all (a rule matching no
                              configured sink family compiles and reports
                              zero, which looks like "working"), and must
                              transfer guards across aliases without
                              over-suppressing. -->
-                        <include>org/plumb/dfa/taint/R1110NullDerefFromReturnDfaTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1110NullDerefFromReturnDfaTest.java</include>
                         <!-- R1112: Map / List are reached through CALLs,
                              so without a dedicated store/load rule the
                              retrieved reference has no points-to set at
                              all. Keyed by the access site's literal so a
                              guard on one key cannot silence another. -->
-                        <include>org/plumb/dfa/points/R1112ContainerCellsTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/points/R1112ContainerCellsTest.java</include>
                         <!-- R1113: the rule must fire on a LOCAL container
                              (the shape every real fixture uses). A rule
                              that only works on a merged directory scan is
                              green in unit tests and silent in the CLI. -->
-                        <include>org/plumb/dfa/taint/R1113LocalContainerDetectionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R1113LocalContainerDetectionTest.java</include>
                         <!-- R1113: guard transfer across a may-relation
                              needs COVERAGE, not overlap. "some alias is
                              guarded" is a false-negative generator; these
                              pin both directions so a stricter rule that
                              stops suppressing sound cases also fails. -->
-                        <include>org/plumb/dfa/checkers/taint/R1113AliasGuardCoverageTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/R1113AliasGuardCoverageTest.java</include>
                         <!-- R1114: the heap's NULL direction. The fact
                              domain held objects only, so `x.f = null`
                              recorded nothing. Three states must stay
                              distinct: definitely-null reports, guarded
                              is silent, unknown is silent. -->
-                        <include>org/plumb/dfa/checkers/taint/R1114NullFactDomainTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/R1114NullFactDomainTest.java</include>
                         <!-- R1115: the equality allowlist, which is the
                              ONLY correct fix for identifier injection
                              (bind variables cannot bind identifiers).
                              A bare comparison must NOT suppress: its
                              fall-through still carries user input. -->
-                        <include>org/plumb/dfa/checkers/taint/R1115AllowlistSanitizerTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/R1115AllowlistSanitizerTest.java</include>
                         <!-- R1119: a MISSING null fact means
                              UNKNOWN, never "not null". The pre-R1119
                              MOVE handler cleared nullability whenever the
                              source was absent from the map, so an
                              unrecorded read laundered a may-null fact into
                              a proven-safe one. -->
-                        <include>org/plumb/dfa/checkers/taint/R1119FlowInsensitiveNullFactTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/R1119FlowInsensitiveNullFactTest.java</include>
                         <!-- R1120: polarity is necessary but NOT
                              sufficient. A negated equality inside a
                              disjunction does not prove the substitution
                              runs, so it must not clear SQL taint. -->
-                        <include>org/plumb/dfa/checkers/taint/R1120DisjunctiveGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/R1120DisjunctiveGuardTest.java</include>
                         <!-- R1122: four stale-fact suppressions found by the
                              third independent audit: a loop-exit guard leak, a
                              stale copy-equivalence alias transfer, a may-set
                              read as proof of freshness, and two sources of
                              truth read inside one method. Each has a control
                              that must stay silent. -->
-                        <include>org/plumb/dfa/checkers/taint/R1122StaleFactSuppressionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/R1122StaleFactSuppressionTest.java</include>
 
                         <!-- R1200: an array's length is a bound, but not a
                              NUMERIC one. `data < array.length` says nothing
@@ -757,7 +757,7 @@
                              numeric guard query; conflating the two made
                              every array-length comparison look like an
                              overflow guard and cost 555 true positives. -->
-                        <include>org/plumb/dfa/checkers/boundary/R1200ArrayBoundsLowerBoundTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/R1200ArrayBoundsLowerBoundTest.java</include>
                         <!-- A guard written as a NEGATION proves the same
                              bound as the guard written the other way round:
                              `!(data < 0)` says `data >= 0`. The front end
@@ -768,27 +768,27 @@
                              nothing, and a name that holds the negated
                              value may hold something else on another
                              path. -->
-                        <include>org/plumb/dfa/checkers/boundary/NegatedGuardArrayBoundsTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/NegatedGuardArrayBoundsTest.java</include>
                         <!-- The array's LENGTH is the other half of the
                              bound: an index of 4 into a four-element
                              array is out of bounds even though 4 is
                              not negative. The length is kept at the
                              allocation and compared with the index. -->
-                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsUpperBoundTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ArrayBoundsUpperBoundTest.java</include>
                         <!-- The length of an array that arrives from another
                              function: the callee knows the index it uses and
                              the caller knows the length of the array it passes,
                              and the question needs both. The test pins the two
                              directions of the answer and the shapes that stay
                              silent. -->
-                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsCrossFunctionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ArrayBoundsCrossFunctionTest.java</include>
                         <!-- The length travels with the array through a field: the
                              write puts it in the field and the read takes it out
                              again. The test pins the two directions and the three
                              ways the answer must stay silent: an index inside
                              the array, two objects with two lengths, and a
                              receiver that was reassigned. -->
-                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsFieldLengthTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ArrayBoundsFieldLengthTest.java</include>
                         <!-- A place is a PATH, not a receiver and a field: the
                              front end reads outer.inner into a different
                              temporary each time, so a place keyed by the
@@ -797,7 +797,7 @@
                              the three ways the answer must stay silent: an
                              index inside the array, two objects with two
                              lengths, and a receiver that was replaced. -->
-                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsNestedFieldLengthTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ArrayBoundsNestedFieldLengthTest.java</include>
                         <!-- The LENGTH of an array is a value the program
                              can use: `int n = data.length;` and then `b[n]`.
                              The test pins that the value is known, that an
@@ -805,14 +805,14 @@
                              array and is silent, and that the length of an
                              array this function did not allocate says
                              nothing. -->
-                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsLengthValueTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ArrayBoundsLengthValueTest.java</include>
                         <!-- The program has already decided and the rule asked
                              anyway: a compound condition that cannot hold
                              leaves its arm unreported, and an index that was
                              overwritten before the access is not reported
                              either. The test also pins the three shapes that
                              must stay reported. -->
-                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsDecidedConditionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ArrayBoundsDecidedConditionTest.java</include>
                         <!-- A comparison with a constant bounds the
                              variable from ONE side, and the other
                              side of the interval it implies is the
@@ -823,7 +823,7 @@
                              pins the loop counter, the control that
                              must stay reported, and the counter that
                              really does count below zero. -->
-                        <include>org/plumb/dfa/checkers/boundary/ArrayBoundsLoopGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ArrayBoundsLoopGuardTest.java</include>
                         <!-- CWE-129: a loop that counts to the LENGTH of an
                              array. The length is a number the program
                              compares with, and it has to reach the
@@ -834,7 +834,7 @@
                              variable, the constant bound that already
                              worked, and the length that is not known
                              here. -->
-                        <include>org/plumb/dfa/checkers/boundary/LoopBoundFromLengthTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/LoopBoundFromLengthTest.java</include>
                         <!-- CWE-129: the counter of a loop is bounded by the
                              loop's OWN condition. The counter is raised
                              AFTER the access that uses it and the engine
@@ -850,7 +850,7 @@
                              silence is the point), the one that counts
                              down, the bound that is below the length, and
                              the index that comes from outside. -->
-                        <include>org/plumb/dfa/checkers/boundary/LoopCounterBoundTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/LoopCounterBoundTest.java</include>
                         <!-- CWE-129: a key that names an ENTRY is not a POSITION. The points-to
                              solver already draws that line, and this rule draws it too: in
                              Python a string key is either a mapping's key or a TypeError,
@@ -858,7 +858,7 @@
                              the dictionary write, the dictionary read, the list written
                              with a string, the list written with an INTEGER, the key whose
                              kind is unknown, and the Java array. -->
-                        <include>org/plumb/dfa/checkers/taint/DictKeyIsNotAnIndexTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/DictKeyIsNotAnIndexTest.java</include>
                         <!-- CWE-129: a MAPPING is not a SEQUENCE, so its key is not a
                              POSITION. The key's own kind is not enough: an INTEGER
                              key names an entry of a dictionary just as well as a
@@ -870,7 +870,7 @@
                              makes, the one read instead of written, the list
                              written with an integer, the container whose kind is
                              unknown, the text, and the Java array. -->
-                        <include>org/plumb/dfa/checkers/taint/MappingIsNotASequenceTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/MappingIsNotASequenceTest.java</include>
                         <!-- CWE-476: a call that MAKES an object cannot hand back an absent
                              one. The rule doubts every value that arrives from a call, and a
                              call to a BUILT-IN TYPE breaks that premise: dict() makes a
@@ -879,7 +879,7 @@
                              dictionary the constructor makes, the list it makes, the object used
                              as a receiver, the call the analysis knows nothing about, the call of
                              a name the module declares itself, and the Java method. -->
-                        <include>org/plumb/dfa/checkers/taint/ConstructedObjectIsNotNullTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/ConstructedObjectIsNotNullTest.java</include>
                         <!-- CWE-476: the receiver of a black-box call is dereferenced by that
                              call. The rule doubts every value that arrives from a call, and a
                              member call on such a value dereferences it, whatever the callee
@@ -889,7 +889,7 @@
                              argument of a free call, the guarded member call, the receiver the
                              program wrote, the receiver the program made, and the Java
                              receiver that was reported already. -->
-                        <include>org/plumb/dfa/checkers/taint/BlackBoxReceiverNullDerefTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/BlackBoxReceiverNullDerefTest.java</include>
                         <!-- CWE-476: a Python value type cannot be absent. The rule doubts the
                              result of a call because the callee is unknown, but a call of one of
                              Python's own built-ins that returns a str or an int hands back a value
@@ -897,7 +897,7 @@
                              the text, the number, the count and the list a built-in returns, and
                              the controls: the absent value itself, a declared return type, a
                              built-in the program takes the name of, and a Java string. -->
-                        <include>org/plumb/dfa/checkers/taint/PythonValueTypeIsNotNullTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/PythonValueTypeIsNotNullTest.java</include>
                         <!-- CWE-476: a method of a Python value type returns a value. The rule
                              doubts the result of a call because the callee is unknown, but no
                              method of str, bytes, int, bool or float returns None: those types
@@ -906,7 +906,7 @@
                              method of the program's own class, a class named after a value
                              type, a method of a list, a declared return type and a Java
                              string. -->
-                        <include>org/plumb/dfa/checkers/taint/PythonMethodOfAValueTypeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/PythonMethodOfAValueTypeTest.java</include>
                         <!-- CWE-94: a built-in the PROGRAM owns is not the built-in
                              the catalogue names. The front end named a call after the
                              built-in it shadowed, so the sink catalogue claimed the
@@ -914,14 +914,14 @@
                              the program's own input(). The test pins the program's own
                              eval and input, and the controls: the built-in eval and the
                              built-in input. -->
-                        <include>org/plumb/dfa/checkers/taint/PythonShadowedBuiltinSinkTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/PythonShadowedBuiltinSinkTest.java</include>
                         <!-- CWE-476: a call of a name the PROGRAM binds is a call of the
                              program's own value, and the program may return None from it. The
                              front end names such a call after the program's own value, so the
                              catalogue cannot name it and the program is asked instead. The test
                              pins the doubt, and the controls: a name the program binds nowhere,
                              and the built-in nobody took for its own. -->
-                        <include>org/plumb/dfa/checkers/taint/PythonShadowedBuiltinDoubtTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/PythonShadowedBuiltinDoubtTest.java</include>
                         <!-- CWE-94: a black box carries the taint that sits inside a
                              container. The taint of a container lives in its ELEMENTS, and
                              a black box used to ask whether the argument ITSELF was
@@ -929,7 +929,7 @@
                              black box, and the controls: a container of clean values, the
                              resolved call that already asked the right question, and the
                              element read out of a container without any call. -->
-                        <include>org/plumb/dfa/checkers/taint/PythonContainerTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/PythonContainerTaintTest.java</include>
                         <!-- CWE-129: a set has no subscript at all. The rule asks the
                              CONTAINER's kind, and a set is neither a mapping nor a
                              sequence: it has no __getitem__, so a subscript on it is a
@@ -937,12 +937,12 @@
                              the set the constructor makes, the set literal, the frozen set and
                              the set that is read, and the controls: the list, the tuple, the
                              text and the dictionary. -->
-                        <include>org/plumb/dfa/checkers/taint/SetHasNoSubscriptTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/SetHasNoSubscriptTest.java</include>
                         <!-- R1200: the taint heuristic must recognise a
                              lower-bound guard that is one arm of a
                              conjunction, and must require BOTH bounds
                              before it calls an index safe. -->
-                        <include>org/plumb/dfa/checkers/taint/R1200ArrayIndexLowerBoundGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/R1200ArrayIndexLowerBoundGuardTest.java</include>
 
                         <!-- CWE-191: the integer-underflow heuristic is
                              deprecated but still registered by the scan
@@ -954,7 +954,7 @@
                              overflow checker's case, not this one's), the
                              guard suppression, and the CWE tag of the
                              decrement findings this checker solely owns. -->
-                        <include>org/plumb/dfa/checkers/taint/IntUnderflowCwe191GuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/IntUnderflowCwe191GuardTest.java</include>
 
                         <!-- CWE-190: the multiplication branch of the overflow heuristic. The
                              checker had ADD and SUB branches and NO MUL branch, so a guard on
@@ -962,7 +962,7 @@
                              has to be judged by its VALUE, not by its presence: 
                              `data < Integer.MAX_VALUE` does not stop `data * 2` from
                              overflowing, `data < (Integer.MAX_VALUE / 2)` does. -->
-                        <include>org/plumb/dfa/checkers/taint/IntOverflowCwe190GuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/IntOverflowCwe190GuardTest.java</include>
 
                         <!-- CWE-197: a narrowing cast of a tainted value. The
                              checker asked the tainted-variable table for the
@@ -972,7 +972,7 @@
                              matters as much: a range check BEFORE the cast is
                              the fix the CWE asks for, and the rule has to
                              stay quiet on it. -->
-                        <include>org/plumb/dfa/checkers/taint/NumericTruncationCwe197Test.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/NumericTruncationCwe197Test.java</include>
 
                         <!-- A call site that NAMES its callee's class is wired to
                              that class. The global store keeps one function per
@@ -985,7 +985,7 @@
                              sink. The control without a sibling matters, because
                              the shape and the defect look the same when only one
                              class declares the method. -->
-                        <include>org/plumb/dfa/cg/CrossClassSameNameCallTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/cg/CrossClassSameNameCallTest.java</include>
 
                         <!-- A concatenation is not an arithmetic hazard. The
                              arithmetic rules could only see a string LITERAL next
@@ -996,7 +996,7 @@
                              still reported, so the test pins the difference
                              between the two operations and not the absence of a
                              report. -->
-                        <include>org/plumb/dfa/checkers/taint/StringConcatIsNotArithmeticTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/StringConcatIsNotArithmeticTest.java</include>
 
                         <!-- The side-effect invalidation log is read by a
                              STRING key ("this:foo"), and the spelling
@@ -1005,7 +1005,7 @@
                              the silence is a false negative no other
                              gate notices. The class had no test at all:
                              the archived ones could not be compiled. -->
-                        <include>org/plumb/dfa/summary/SideEffectConsumerTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/SideEffectConsumerTest.java</include>
 
                         <!-- Who owns the "this value came from an untrusted
                              place" label? The base class marks an
@@ -1021,7 +1021,7 @@
                              A per-checker test cannot catch that; only
                              comparing the checkers against each other
                              can. -->
-                        <include>org/plumb/dfa/checkers/taint/SourceMarkingLabelConsistencyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/SourceMarkingLabelConsistencyTest.java</include>
 
                         <!-- The DOMAIN gate. Every taint rule declares the kind of
                              value it consumes, and the engine had a domain
@@ -1036,7 +1036,7 @@
                              separate TYPE gate cannot fire on them: a finding
                              that disappears there was removed by the domain
                              gate alone. -->
-                        <include>org/plumb/dfa/checkers/taint/TaintDomainGateTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/TaintDomainGateTest.java</include>
 
                         <!-- Sink matching has to tolerate the SIMPLE-NAME callee
                              form. The TAC writes a fully qualified receiver type
@@ -1047,7 +1047,7 @@
                              anchored to a fully qualified name, so without this
                              every framework sink (Spring JdbcTemplate, MyBatis,
                              Jackson, Guava) was unreachable without any error. -->
-                        <include>org/plumb/dfa/config/SinkPatternNameFormTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkPatternNameFormTest.java</include>
 
                         <!-- A call with the same method name and arity as
                              the enclosing method is NOT self-recursion when
@@ -1058,7 +1058,7 @@
                              uncontrolled recursion. Receiver identity is
                              the discriminator. Each defect case has a
                              control that must stay silent. -->
-                        <include>org/plumb/dfa/checkers/taint/RecursionReceiverIdentityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/RecursionReceiverIdentityTest.java</include>
 
                         <!-- A parameter bound by a FRAMEWORK entry point
                              (@RequestParam, @PathVariable, @QueryParam, ...)
@@ -1068,8 +1068,8 @@
                              binds the value BY ANNOTATION, so without this
                              model a request-bound value is
                              indistinguishable from an internal one. -->
-                        <include>org/plumb/dfa/taint/FrameworkEntryPointSourceTest.java</include>
-        <include>org/plumb/dfa/taint/FrameworkAnnotationAgreementTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/FrameworkEntryPointSourceTest.java</include>
+        <include>io/github/maijunsec/plumb/dfa/taint/FrameworkAnnotationAgreementTest.java</include>
 
                         <!-- The classes below were written and passed in isolation,
                              but the allow list above did not name them, so the
@@ -1083,21 +1083,21 @@
                              reads an external corpus that is not in version
                              control, so it costs minutes locally and skips in
                              CI. It is an evaluation run, not a unit test. -->
-                        <include>org/plumb/dfa/cg/FunctionSignatureTest.java</include>
-                        <include>org/plumb/dfa/checkers/taint/DeserializationFilterTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/cg/FunctionSignatureTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/DeserializationFilterTest.java</include>
                         <!-- A JEP-290 filter is recognised per BODY. A lambda's name is a
                              per-FILE counter, so a tracker that asks by name hears one
                              file's answer for every file's filter, and a permissive
                              filter is taken for the shipped mitigation: a MISSED
                              CWE-502 finding, silently. -->
-                        <include>org/plumb/dfa/checkers/taint/DeserializationFilterAcrossFilesTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/DeserializationFilterAcrossFilesTest.java</include>
                         <!-- A taint source belongs to the file that read it. The coarse
                              access-path root names the receiver's VARIABLE, and a bare
                              name is not a location in a program: every file has a
                              `slot` parameter, so the write one file makes is read
                              back by another and the finding names the wrong SOURCE. -->
-                        <include>org/plumb/dfa/checkers/taint/CrossFileTaintSourceIsolationTest.java</include>
-                        <include>org/plumb/dfa/checkers/taint/ResourceLeakAliasTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/CrossFileTaintSourceIsolationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/ResourceLeakAliasTest.java</include>
                         <!-- A checker must survive a type it could not work out.
                              The class name accessor THROWS for a type that is not
                              a class, and a dynamic front end leaves a variable's
@@ -1105,60 +1105,60 @@
                              throw cost the whole checker for the whole function:
                              every finding it would have made in that function
                              was lost. -->
-                        <include>org/plumb/dfa/checkers/taint/ResourceLeakUnknownTypeTest.java</include>
-                        <include>org/plumb/dfa/config/MigratedModelFamilyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/ResourceLeakUnknownTypeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/MigratedModelFamilyTest.java</include>
                         <!-- A family that is folded into the family that owns its
                              defect class must not take its content with it: the
                              call would match nothing again, under a name that no
                              longer exists to look for. This test says the name is
                              gone and the API is still watched. -->
-                        <include>org/plumb/dfa/config/FoldedFamilyCoverageTest.java</include>
-                        <include>org/plumb/dfa/config/R7SinkFamilyLookupTest.java</include>
-                        <include>org/plumb/dfa/fact/FactTraitSemanticsTest.java</include>
-                        <include>org/plumb/dfa/resolve/R253ProjectCompilationContextTest.java</include>
-                        <include>org/plumb/dfa/solver/R218LocalSolverBridgeTest.java</include>
-                        <include>org/plumb/dfa/solver/R218bZ3BridgeTest.java</include>
-                        <include>org/plumb/dfa/solver/R235Z3BridgeAutoWireTest.java</include>
-                        <include>org/plumb/dfa/solver/R240CachedZ3BridgeTest.java</include>
-                        <include>org/plumb/dfa/solver/R242PathConditionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/FoldedFamilyCoverageTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/R7SinkFamilyLookupTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/fact/FactTraitSemanticsTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/resolve/R253ProjectCompilationContextTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/solver/R218LocalSolverBridgeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/solver/R218bZ3BridgeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/solver/R235Z3BridgeAutoWireTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/solver/R240CachedZ3BridgeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/solver/R242PathConditionTest.java</include>
                         <!-- The native Z3 library's loader unpacks about 18 MB into
                              a temporary directory and cannot delete it, so every
                              process that touches Z3 leaves one behind. The
                              cleanup has to be witnessed on the directories
                              themselves, because the solver's answers look the
                              same whether the directories are there or not. -->
-                        <include>org/plumb/dfa/solver/Z3NativeLibraryCleanerTest.java</include>
-                        <include>org/plumb/dfa/summary/FunctionSummaryTest.java</include>
-                        <include>org/plumb/dfa/summary/R32FunctionSummaryEnhancementTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/solver/Z3NativeLibraryCleanerTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/FunctionSummaryTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/R32FunctionSummaryEnhancementTest.java</include>
                         <!-- The two ends of a summary lookup have to spell the class the
                              same way: the engine keys a function by the class that DECLARES
                              it, and the call site looks it up by the receiver's class. Two
                              same-named methods of two classes have to be two keys. -->
-                        <include>org/plumb/dfa/summary/CalleeKeyResolutionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/CalleeKeyResolutionTest.java</include>
                         <!-- The unused-private-field rule asks a question about the WHOLE
                              program ("is this field ever read?"), so it has to be answered
                              once, after every function has been visited. Answered per
                              function, the answer depends on the schedule. -->
-                        <include>org/plumb/dfa/checkers/taint/UnusedFieldDeterminismTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/UnusedFieldDeterminismTest.java</include>
                         <!-- Two classes that declare a field of the SAME name are two fields:
                              the rule's key has to name the class the field belongs to, or the
                              two fields share one key and only one of them is reported. -->
-                        <include>org/plumb/dfa/checkers/taint/UnusedFieldClassScopeTest.java</include>
-                        <include>org/plumb/dfa/taint/FrameworkFieldBindingSourceTest.java</include>
-                        <include>org/plumb/dfa/translate/R259JavaIntLiteralTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/UnusedFieldClassScopeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/FrameworkFieldBindingSourceTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/translate/R259JavaIntLiteralTest.java</include>
 
                         <!-- The DFA consumes a Kotlin function's TAC. The
                              frontend's own tests prove it produces the right
                              TAC; this one proves the engine reads it, and that
                              the nullability the Kotlin frontend uniquely
                              contributes reaches the checker that consumes it. -->
-                        <include>org/plumb/dfa/integration/KotlinDfaIntegrationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/integration/KotlinDfaIntegrationTest.java</include>
                         <!-- The Scala frontend's counterpart. The frontend's own
                              tests prove it produces the right TAC; this one proves
                              the engine reads it, and that the language and
                              precision markers the Scala frontend sets reach the
                              checkers that consume them. -->
-                        <include>org/plumb/dfa/integration/ScalaDfaIntegrationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/integration/ScalaDfaIntegrationTest.java</include>
                         <!-- The C# frontend's counterpart. The frontend's own
                              tests prove it produces the right TAC; this one proves
                              the engine reads it, and that a C# PROPERTY
@@ -1171,7 +1171,7 @@
                              SKIPS rather than passing silently, so a green
                              build on a machine with no .NET never claims to
                              have exercised the C# path. -->
-                        <include>org/plumb/dfa/integration/CSharpDfaIntegrationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/integration/CSharpDfaIntegrationTest.java</include>
 
                         <!-- The C# call graph ACROSS compilation units.
 
@@ -1185,7 +1185,7 @@
 
                              It needs the .NET toolchain, and SKIPS without
                              it. -->
-                        <include>org/plumb/dfa/integration/CSharpCrossFileCallGraphTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/integration/CSharpCrossFileCallGraphTest.java</include>
 
                         <!-- The sink catalogue's own soundness gate for C#.
 
@@ -1204,7 +1204,7 @@
                              wildcard (a literal dot, so the rule is dead),
                              and the C# patterns are reachable in C# and in
                              no other language. -->
-                        <include>org/plumb/dfa/config/SinkCatalogueCsharpTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkCatalogueCsharpTest.java</include>
 
                         <!-- The LIVENESS of the C# catalogue: a rule that
                              matches nothing counts as coverage and reports
@@ -1218,7 +1218,7 @@
                              dead, every recorded signature matches the rule
                              it is filed under, and every claimed argument
                              position exists on the call. -->
-                        <include>org/plumb/dfa/config/CSharpCatalogueLivenessTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/CSharpCatalogueLivenessTest.java</include>
 
                         <!-- A RELEASE that a loop defers to the end of the
                              function: the Go front end has to mark the
@@ -1227,8 +1227,8 @@
                              by hand so it measures the RULE; the end-to-end
                              one measures the CHAIN, from real Go source to
                              the finding. -->
-                        <include>org/plumb/dfa/checkers/controlflow/DeferredReleaseInLoopCheckerTest.java</include>
-                        <include>org/plumb/dfa/checkers/controlflow/GoDeferredReleaseEndToEndTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/DeferredReleaseInLoopCheckerTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/GoDeferredReleaseEndToEndTest.java</include>
 
                         <!-- Go's sync.Mutex: the two lock checks that never
                              saw it. The identity test pins the property that
@@ -1236,9 +1236,9 @@
                              field agree), and the pairing test pins the
                              recognition in both languages, so the widening
                              cannot quietly change Java's behaviour. -->
-                        <include>org/plumb/dfa/engine/LockIdentityTest.java</include>
-                        <include>org/plumb/dfa/checkers/controlflow/GoLockPairingTest.java</include>
-                        <include>org/plumb/dfa/checkers/controlflow/GoLockPairingEndToEndTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/LockIdentityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/GoLockPairingTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/GoLockPairingEndToEndTest.java</include>
 
                         <!-- A rule says the language it is for. The two
                              passthrough tables name one language's library
@@ -1249,7 +1249,7 @@
                              language. The test pins the mechanism, the data
                              and the chain, so the scope cannot go missing
                              again. -->
-                        <include>org/plumb/dfa/config/LanguageScopedPassthroughTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/LanguageScopedPassthroughTest.java</include>
 
                         <!-- The multi-language IR contract and the language gate.
                              These pin the rules the Kotlin and Scala frontends
@@ -1258,64 +1258,64 @@
                              restricted to a language, and that the engine's
                              language gate skips a checker in BOTH the analysis
                              loop and the summary loop. -->
-                        <include>org/plumb/dfa/checkers/taint/GapRuleCheckersTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/GapRuleCheckersTest.java</include>
                         <!-- The CWE-89 / CWE-566 split: SQL injection and database access
                              are DIFFERENT defect classes, and a bound parameter is not a
                              SQL injection. -->
-                        <include>org/plumb/dfa/checkers/taint/DatabaseAccessSplitTest.java</include>
-                        <include>org/plumb/dfa/config/SinkFamilyLanguageTest.java</include>
-                        <include>org/plumb/dfa/config/SinkMatchPrecisionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/DatabaseAccessSplitTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkFamilyLanguageTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkMatchPrecisionTest.java</include>
                         <!-- A sink family with a pattern set but NO watcher is
                              dead configuration: the pattern matches a call and
                              the match leads nowhere. Twenty-nine families were
                              in that state; twelve of them came from the
                              rule-pack migration. -->
-                        <include>org/plumb/dfa/config/SinkFamilyReachabilityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkFamilyReachabilityTest.java</include>
                         <!-- A pattern that names the arity drops the other
                              shapes of the same callee: the TypeScript side car
                              reports RegExp.<init>/1 and /2, the PHP side car
                              reports \PDO.<init>/1 and /3. -->
-                        <include>org/plumb/dfa/config/SinkFamilyArityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkFamilyArityTest.java</include>
                         <!-- A catalogue position that no call can supply makes
                              the rule structurally unreachable: the family is in
                              the catalogue, the capability report counts it, and
                              the finding never appears. The positions in that
                              state are listed in the test, each with what it
                              should be instead. -->
-                        <include>org/plumb/dfa/config/CataloguePositionReachabilityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/CataloguePositionReachabilityTest.java</include>
                         <!-- The repaired positions, and one of them firing: a
                              generator the request seeded is a finding, and the
                              catalogue has to name the receiver for that to be
                              true. -->
-                        <include>org/plumb/dfa/checkers/taint/CataloguePositionRepairTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/CataloguePositionRepairTest.java</include>
                         <!-- A pattern that names one method and no other: the
                              matcher finds a prefix, so an entry for "Exec"
                              also claimed "ExecContext", whose text is its
                              second argument. -->
-                        <include>org/plumb/dfa/config/SinkPatternWordBoundaryTest.java</include>
-                        <include>org/plumb/dfa/config/KotlinRegexReceiverPositionTest.java</include>
-                        <include>org/plumb/dfa/config/KotlinFileReadReceiverPositionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkPatternWordBoundaryTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/KotlinRegexReceiverPositionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/KotlinFileReadReceiverPositionTest.java</include>
                         <!-- A sink pattern can name SEVERAL argument positions as
                              carrying the taint; the old one-index model dropped
                              one of them silently. -->
-                        <include>org/plumb/dfa/config/MultiArgIndexTest.java</include>
-                        <include>org/plumb/dfa/config/LanguageFamilyConsolidationTest.java</include>
-                        <include>org/plumb/dfa/config/LanguageRuleSetTest.java</include>
-                        <include>org/plumb/dfa/engine/DfaLanguageGateTest.java</include>
-                        <include>org/plumb/dfa/engine/AnalysisBudgetTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/MultiArgIndexTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/LanguageFamilyConsolidationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/LanguageRuleSetTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/DfaLanguageGateTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/AnalysisBudgetTest.java</include>
                         <!-- The worklist cap has to bound ONE function's worklist. A cap that is
                              counted across the whole run refuses nearly every fact a large scan
                              is offered, and the loss is invisible in the report. -->
-                        <include>org/plumb/dfa/engine/WorklistCapScopeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/WorklistCapScopeTest.java</include>
                         <!-- A call to a method of the caller's own class has to find THAT
                              method's summary. The IR names such a call by the method alone,
                              and a key without a class in it addresses nothing, so those calls
                              find nothing at all. -->
-                        <include>org/plumb/dfa/engine/UnqualifiedCallFoldingTest.java</include>
-                        <include>org/plumb/dfa/engine/FunctionOrderCacheIdentityTest.java</include>
-                        <include>org/plumb/dfa/solver/TimeBoundedSolverBridgeTest.java</include>
-                        <include>org/plumb/dfa/semantics/LanguageSemanticsTest.java</include>
-                        <include>org/plumb/dfa/config/FactKindInterningTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/UnqualifiedCallFoldingTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/FunctionOrderCacheIdentityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/solver/TimeBoundedSolverBridgeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/semantics/LanguageSemanticsTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/FactKindInterningTest.java</include>
 
                         <!-- The front/back split: source in, IR out, IR in, findings
                              out. This proves the IR is a real contract: everything
@@ -1324,14 +1324,14 @@
                              pins that the problems (the recorded gaps) survive the
                              round-trip, so a consumer can see the analysis was
                              incomplete. -->
-                        <include>org/plumb/dfa/integration/IrRoundTripAnalysisTest.java</include>
-                        <include>org/plumb/dfa/integration/R10RealCodebaseBaseline.java</include>
-                        <include>org/plumb/dfa/fact/FactBagTest.java</include>
-                        <include>org/plumb/dfa/taint/FieldOpClassifierTest.java</include>
-                        <include>org/plumb/dfa/taint/R593GuardBaseTest.java</include>
-                        <include>org/plumb/dfa/integration/R562Cwe833Sweep.java</include>
-                        <include>org/plumb/dfa/integration/R563Cwe832Sweep.java</include>
-                        <include>org/plumb/dfa/integration/R548Cwe325Sweep.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/integration/IrRoundTripAnalysisTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/integration/R10RealCodebaseBaseline.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/fact/FactBagTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/FieldOpClassifierTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/R593GuardBaseTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/integration/R562Cwe833Sweep.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/integration/R563Cwe832Sweep.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/integration/R548Cwe325Sweep.java</include>
                         <!-- The cross-function path condition, measured. The engine had the
                              whole mechanism and it never fired, because the callee's
                              predicates and the caller's guards were about different
@@ -1339,7 +1339,7 @@
                              cross-function fact that CAN contradict them (the callee's
                              PRECONDITION), and pins that the solver is asked about the
                              caller's own variable. -->
-                        <include>org/plumb/dfa/solver/SolverPredicateFeedingTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/solver/SolverPredicateFeedingTest.java</include>
                         <!-- The solver's answer to the question a path condition
                              actually asks. The condition handed over was the
                              contradictory PAIR of the source's guards (which the
@@ -1352,17 +1352,17 @@
                              guards can see (so only the solver can), pins that a
                              solver answering "satisfiable" lets the finding through,
                              and pins that the two bridges agree. -->
-                        <include>org/plumb/dfa/solver/SolverPathSatisfiabilityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/solver/SolverPathSatisfiabilityTest.java</include>
                         <!-- The hard-case set: small programs the engine is supposed to judge a
                              particular way, one checker and one rule per case, with a floor on
                              the score so the work is measurable and a fix cannot be paid for
                              with a regression. -->
-                        <include>org/plumb/dfa/hardcase/HardCaseSuiteTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/hardcase/HardCaseSuiteTest.java</include>
                         <!-- The source-reading boundary: registering source paths
                              is metadata only, and the resolver root is capped.
                              Without this the consumer path silently walks a whole
                              filesystem tree. -->
-                        <include>org/plumb/dfa/engine/StaticFieldResolverBoundaryTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/StaticFieldResolverBoundaryTest.java</include>
                         <!-- The path-condition verification and the
                              path_sensitivity switch that governs it. The
                              mechanism was inert: the hook had no override, so
@@ -1371,14 +1371,14 @@
                              cases matter as much as the positive one: a
                              filter that suppressed everything would look like
                              a clean scan. -->
-                        <include>org/plumb/dfa/engine/PathConditionVerificationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/PathConditionVerificationTest.java</include>
                         <!-- The two engine settings that used to be read by
                              nobody: context_depth and summary_cache_size.
                              Both were declared in the configuration and
                              consulted by no analysis code, so setting them
                              and measuring the result measured the
                              default. -->
-                        <include>org/plumb/dfa/engine/EngineSettingHonestyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/EngineSettingHonestyTest.java</include>
                         <!-- The summary cache counted its hits and misses
                              from the day it was written, and the cache's own
                              javadoc said the post-run log read them. No call
@@ -1386,21 +1386,21 @@
                              invisible. A counter nobody reads is a claim
                              nobody can check, so the run log now carries the
                              hit rate. -->
-                        <include>org/plumb/dfa/engine/SummaryCacheReportingTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/SummaryCacheReportingTest.java</include>
                         <!-- The guards in force at a sink are the ones
                              its PATH establishes, not every guard the
                              function contains. Two contradictory guards in
                              different branches do not make the sink
                              unreachable, and treating them as if they did
                              suppressed a finding that was real. -->
-                        <include>org/plumb/dfa/taint/PathScopedGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PathScopedGuardTest.java</include>
                         <!-- The points-to solver's answer must reach the
                              taint lattice, not just sit in the solver.
                              The PointsToPropagate operation was a
                              declared record with no producer and no
                              consumer, so a caller's destination never
                              inherited the callee's object identity. -->
-                        <include>org/plumb/dfa/summary/PointsToPropagationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/PointsToPropagationTest.java</include>
                         <!-- The other points-to tests call the solver
                              by hand, which proves the pieces work.
                              This one proves they are WIRED: that the
@@ -1410,20 +1410,20 @@
                              callers. A working part that is never
                              connected to anything looks exactly like
                              a working part. -->
-                        <include>org/plumb/dfa/summary/PointsToSummaryWiringTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/PointsToSummaryWiringTest.java</include>
                         <!-- The access-path store was a complete, well-designed class with
                              ZERO consumers, and the access-path vocabulary was never
                              constructed by anything. The builder resolves a receiver
                              to the OBJECTS it may hold, so the path's root is an
                              allocation identity rather than a variable name. -->
-                        <include>org/plumb/dfa/taint/AccessPathTaintStoreTest.java</include>
-                        <include>org/plumb/dfa/taint/AccessPathBuilderTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/AccessPathTaintStoreTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/AccessPathBuilderTest.java</include>
                         <!-- A location inside an object is named by the path that REACHES it:
                              the base object's own path, then the fields. The intermediate
                              value's identity is not needed for that, and when the engine
                              cannot name the receiver the base path is what keeps the write and
                              the read on ONE location. -->
-                        <include>org/plumb/dfa/taint/AccessPathBasePathTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/AccessPathBasePathTest.java</include>
                         <!-- The keyed namespace: a script language's property is
                              a KEY, not a field, so two objects of one class
                              hold two entries of one map. The engine has to
@@ -1431,24 +1431,24 @@
                              field by the receiver's NAME cannot. This test
                              is the acceptance for that, and it has to be in
                              the allow list or the build never runs it. -->
-                        <include>org/plumb/dfa/taint/KeyedNamespaceTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/KeyedNamespaceTaintTest.java</include>
                         <!-- The coarse tracker keys a field by the receiver's NAME, so
                              two objects reached through the same name share one slot.
                              This test records that behaviour explicitly, so that
                              replacing the tracker has a place to say what changed. -->
-                        <include>org/plumb/dfa/taint/FieldTaintTrackerNameKeyingTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/FieldTaintTrackerNameKeyingTest.java</include>
                         <!-- Two objects of one class are two locations for the engine's
                              field taint. The negative case is the one that matters:
                              disconnecting the location-sensitive read makes the
                              SAME-object case lose its finding, which is what proves
                              the path is doing the work. -->
-                        <include>org/plumb/dfa/taint/AccessPathLocalObjectsTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/AccessPathLocalObjectsTest.java</include>
                         <!-- The engine treats every method PARAMETER as a tainted
                              source. That is a different question from field
                              sensitivity, and this file records which rule produced
                              a helper's finding so the two are not confused. -->
-                        <include>org/plumb/dfa/taint/AccessPathParameterIsASourceTest.java</include>
-                        <include>org/plumb/dfa/taint/AccessPathFieldSensitivityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/AccessPathParameterIsASourceTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/AccessPathFieldSensitivityTest.java</include>
                         <!-- A container carries its elements' taint in its own
                              state: the mutator direction writes it in, the read
                              direction hands it back out. The catalogue used to
@@ -1456,24 +1456,24 @@
                              fragment, which never occurs for a type directly
                              under a root package, so the whole container
                              family was unmatched. -->
-                        <include>org/plumb/dfa/taint/ContainerAccumulatorTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ContainerAccumulatorTest.java</include>
                         <!-- The string builder's propagation switch exists in
                              the configuration, so it has to be wired: a setting
                              nobody reads is worse than no setting. -->
-                        <include>org/plumb/dfa/taint/StringBuilderSwitchTest.java</include>
-                        <include>org/plumb/dfa/taint/StringBuilderLanguageTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/StringBuilderSwitchTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/StringBuilderLanguageTest.java</include>
                         <!-- A summary is only true relative to the call site it
                              was reached through. The helper called once with
                              attacker input and once with a constant must not
                              taint both call results. -->
-                        <include>org/plumb/dfa/summary/G8CallStringSummaryTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/G8CallStringSummaryTest.java</include>
                         <!-- The catalogue declares taint source families; the
                              engine has to believe it. A declared source the
                              engine does not recognise is a false negative:
                              the value is read from an untrusted place, the
                              engine calls it clean, and every sink
                              downstream of it is blind. -->
-                        <include>org/plumb/dfa/taint/SourceFamilyMatcherTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/SourceFamilyMatcherTest.java</include>
                         <!-- Flask's request GETTERS. The catalogue named only the
                              container (request.args and friends), so the taint
                              reached a subscript read but not the getter a Flask
@@ -1482,19 +1482,19 @@
                              OWASP Benchmark for Python. The control matters as
                              much: a pattern loose enough to catch the getter
                              would catch every dict.get in every Python file. -->
-                        <include>org/plumb/dfa/taint/PythonWebSourceFamilyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PythonWebSourceFamilyTest.java</include>
                         <!-- Python's XPath and LDAP entry points. Neither family
                              had a python3 entry, so a tainted expression or
                              filter reached no sink at all: 51 missed XPath
                              cases and 16 missed LDAP ones, measured against
                              the OWASP Benchmark for Python. -->
-                        <include>org/plumb/dfa/config/PythonScriptSinkFamilyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/PythonScriptSinkFamilyTest.java</include>
                         <!-- JavaScript and TypeScript reach their own sinks. Seven
                              families had no script entry at all, so a tainted value
                              that reached a JavaScript sink reached no sink: seven
                              categories at zero coverage and a recall of 17.7%,
                              measured against BenchProctor's script suites. -->
-                        <include>org/plumb/dfa/taint/JavaScriptSinkFamilyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/JavaScriptSinkFamilyTest.java</include>
                         <!-- A script language's own URL is not Java's URL. The
                              prefix-optional variant of a catalogue pattern
                              exists for a callee whose receiver type a symbol
@@ -1506,7 +1506,7 @@
                              the isolation and the Java control, and it names
                              the sink that replaces the false claim: Node's
                              net module, whose host is the second argument. -->
-                        <include>org/plumb/dfa/taint/ScriptRelaxedSinkIsolationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ScriptRelaxedSinkIsolationTest.java</include>
                         <!-- A Java server that reaches a URL the caller chose is
                              an SSRF, unless the program checked the URL's HOST
                              against an allow-list first. The chain a real
@@ -1523,7 +1523,7 @@
                              open redirect is the same risk in another shape,
                              so the allow-list says where the browser may go
                              too. -->
-                        <include>org/plumb/dfa/taint/JavaHostAllowlistDestinationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/JavaHostAllowlistDestinationTest.java</include>
                         <!-- The same proof in the script languages, where the URL
                              becomes an OBJECT and the host is read out of it:
                              `urlparse(data)` in Python, `new URL(data)` in the
@@ -1536,7 +1536,7 @@
                              directly. The test pins the guarded program and its
                              two controls in both languages: an unguarded twin,
                              and a guard on something that is not the host. -->
-                        <include>org/plumb/dfa/taint/ScriptHostAllowlistDestinationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ScriptHostAllowlistDestinationTest.java</include>
                         <!-- PHP's own URL parser hands the COMPONENT back directly, so
                              there is no parsed object to read an attribute out of, and
                              every PHP library call arrives as a call the front end could
@@ -1544,27 +1544,27 @@
                              path too. The test pins the guarded program, its unguarded
                              twin, the corpus's own `or` chain, and the control that
                              checks the scheme instead of the host. -->
-                        <include>org/plumb/dfa/taint/PhpHostAllowlistDestinationTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpHostAllowlistDestinationTest.java</include>
                         <!-- A SET the program built out of constants is an allowlist the
                              program wrote down, and the membership test that asks the set
                              about a value is a check that rejects and exits. The test pins
                              the guarded program in both script languages and three
                              controls: an unguarded twin, a check that carries on, and a
                              set whose elements the program computed. -->
-                        <include>org/plumb/dfa/taint/ScriptSetMembershipTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ScriptSetMembershipTest.java</include>
                         <!-- PHP asks a collection about a value with a FUNCTION rather than
                              with an operator, so the membership test is a call the engine
                              has to read on its own. The test pins the guarded program and
                              three controls: an unguarded twin, a check about another value,
                              and a collection whose elements the program computed. -->
-                        <include>org/plumb/dfa/taint/PhpInArrayMembershipTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpInArrayMembershipTest.java</include>
                         <!-- A program may REPLACE the value a guard tested instead of
                              rejecting it, and then neither edge of the branch leaves the
                              function, so there is no rejecting edge to read. The test pins
                              the guarded program and two controls: the same program with a
                              condition that says nothing, and one that falls back to the
                              caller's own value. -->
-                        <include>org/plumb/dfa/taint/JavaConditionalFallbackGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/JavaConditionalFallbackGuardTest.java</include>
                         <!-- The LDAP family asks whether the attack can still be WRITTEN
                              DOWN, and a character class only closes it when the engine
                              knows the characters the LDAP syntax needs. The Python client
@@ -1572,7 +1572,7 @@
                              method alone. The test pins the guarded program and two
                              controls: an unguarded twin, and a class that admits the
                              wildcard. -->
-                        <include>org/plumb/dfa/taint/PythonLdapBreakoutContextTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PythonLdapBreakoutContextTest.java</include>
                         <!-- A script language has ONE numeric type, so the type name in the
                              IR is the absence of a claim rather than a claim that the
                              value is a float. The integer-overflow family used to read
@@ -1580,26 +1580,26 @@
                              JavaScript and TypeScript. The test pins the unbounded
                              program, the bounded twin, and a Java double, where the
                              type IS a claim. -->
-                        <include>org/plumb/dfa/taint/ScriptNumericTypeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ScriptNumericTypeTest.java</include>
                         <!-- Guzzle builds the request first and sends it second, so the
                              URL is an argument of a CONSTRUCTOR and not of the call
                              that reaches the network. The test pins the caller's URL
                              in the request, the program's own URL, and the same value
                              reaching the network by another sink. -->
-                        <include>org/plumb/dfa/taint/PhpGuzzleSsrfTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpGuzzleSsrfTest.java</include>
                         <!-- A numeric constant may arrive on the wire as a JSON number or
                              as its text. The reader understood only one of them, so the
                              value of every numeric constant was lost, and with it the
                              index an array element is stored at. The test pins that the
                              index survives, in both script languages. -->
-                        <include>org/plumb/dfa/taint/NumericConstantFidelityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/NumericConstantFidelityTest.java</include>
                         <!-- The LDAP family asks whether the attack can still be WRITTEN
                              DOWN, not whether the value was validated. So a character
                              bound only removes the finding when the engine knows the
                              characters the LDAP syntax needs. The test pins the guarded
                              program and its two controls: an unguarded twin, and an
                              allowlist that admits the wildcard. -->
-                        <include>org/plumb/dfa/taint/LdapBreakoutContextTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/LdapBreakoutContextTest.java</include>
                         <!-- An Optional is a BOX around a value, and the box carries the
                              value's taint. The engine does not assume that a call it
                              does not know passes its argument's taint on, so the box came
@@ -1609,7 +1609,7 @@
                              value, the accessor that unboxes it, and the two controls:
                              a box around a constant carries nothing, and a box that is
                              only asked about is not a sink. -->
-                        <include>org/plumb/dfa/taint/JavaOptionalWrapperTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/JavaOptionalWrapperTaintTest.java</include>
                         <!-- PHP reaches its own sinks. The catalogue named the
                              framework's request getters as sources, but the
                              engine only consulted a source family for a CALL,
@@ -1621,7 +1621,7 @@
                              test pins the catalogue keys and the end-to-end
                              flow, and it pins that a catalogue source does
                              not leak into another language. -->
-                        <include>org/plumb/dfa/taint/PhpSinkFamilyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpSinkFamilyTest.java</include>
                         <!-- A PHP program that dereferences a value which came
                              back empty. The null-dereference rule learned that
                              a value may be null from a CALL, and the PHP side
@@ -1634,7 +1634,7 @@
                              is built from, the same program with and without
                              the null guard, and the control that keeps the
                              rule from flagging a fluent chain. -->
-                        <include>org/plumb/dfa/taint/PhpNullDerefTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpNullDerefTest.java</include>
                         <!-- A value that was cast to a number. The kind of a
                              tainted value used to be read off the destination
                              variable's type, so an untyped destination said
@@ -1645,7 +1645,7 @@
                              both sides of the pair: the value reaches the
                              session when it is written as it was read, and it
                              does not when it was cast to a number first. -->
-                        <include>org/plumb/dfa/taint/PhpNumericCastTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpNumericCastTest.java</include>
                         <!-- The null-coalescing operator: the default it
                              writes on one branch used to erase the
                              client's value for good, so the value never
@@ -1653,7 +1653,7 @@
                              test pins the case and the two controls:
                              the value read straight, and the value
                              overwritten on every path. -->
-                        <include>org/plumb/dfa/taint/PhpCoalesceTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpCoalesceTaintTest.java</include>
                         <!-- The allowlist guard: a regular-expression check that
                              rejects a value and leaves. The bound it establishes
                              is about the CHARACTERS the value may contain, so the
@@ -1661,17 +1661,17 @@
                              guard at all, a guard that carries on, and an
                              allowlist that admits the character the attack
                              needs. -->
-                        <include>org/plumb/dfa/taint/PhpRegexGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpRegexGuardTest.java</include>
                         <!-- A call the front end could not model still has a callee,
                              and the callee's summary says what it does: the helper is
                              in another file, so the call arrives as UNINTERPRETED
                              and only the summary can carry the taint across it. -->
-                        <include>org/plumb/dfa/taint/PhpCrossFileSummaryTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpCrossFileSummaryTaintTest.java</include>
                         <!-- A tainted value has to cross a PHP method boundary: the
                              summary a caller reads is published when the callee is
                              analysed, and a PHP callee used to be swept in after
                              its caller. -->
-                        <include>org/plumb/dfa/taint/PhpCrossMethodTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpCrossMethodTaintTest.java</include>
                         <!-- The script languages' own sinks, through the real
                              front ends: the owner of document.write is a
                              CLASS, the owner of socket.recv's value is the
@@ -1681,7 +1681,7 @@
                              catalogue and the front end; the symptom of such a
                              disagreement is no crash and no warning, only a
                              scan that reports the program clean. -->
-                        <include>org/plumb/dfa/taint/ScriptSinkFamilyEndToEndTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ScriptSinkFamilyEndToEndTest.java</include>
                         <!-- The type a value has, carried in the data flow, and
                              the sink that asks about it. The taint domain is a
                              string domain, so a tainted NUMBER reaching a sink
@@ -1692,7 +1692,7 @@
                              a number stops reaching the sink, a string and an
                              unknown type keep reaching it, and a family that
                              declares no type is untouched. -->
-                        <include>org/plumb/dfa/taint/SinkTypeGateTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/SinkTypeGateTest.java</include>
                         <!-- The type a CALL produces, and where the analysis
                              learns it. The front end writes the type of a
                              call it can see (a built-in, a function of the
@@ -1703,7 +1703,7 @@
                              reaching the sink, a string and an unknown type
                              keep reaching it, and two callees that disagree
                              about what they return are not evidence. -->
-                        <include>org/plumb/dfa/taint/CallReturnTypeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/CallReturnTypeTest.java</include>
                         <!-- A call that produces SEVERAL values: Go's `v, err := f()`.
                              The TAC's CALL has one destination, so the results after
                              the first had nowhere to go, and a variable nothing
@@ -1716,7 +1716,7 @@
                              tainted (a binding that tainted every result would
                              pass the first case and be a false positive on every
                              Go program whose error result is the clean one). -->
-                        <include>org/plumb/dfa/taint/MultiResultTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/MultiResultTaintTest.java</include>
                         <!-- The SAME shape, but on the EXCEPTIONAL exit. Go's `return 0, err`
                              exits exceptionally AND hands back two values: the caller writes
                              `v, err := f()` and binds both. The THROW used to name no
@@ -1728,7 +1728,7 @@
                              the value result is tainted (a binding that tainted every
                              result would pass the first case and be a false positive on
                              every Go program whose error is a constant). -->
-                        <include>org/plumb/dfa/taint/GoErrorExitTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/GoErrorExitTaintTest.java</include>
                         <!-- A BY-REFERENCE argument (C#'s `out` / `ref`) is written by the
                              callee and read by the caller, so the value that crosses the
                              call boundary travels through the FORMAL rather than through a
@@ -1740,21 +1740,21 @@
                              from the callee's OWN source, which is the case with no
                              argument to blame it on), and a clean value written into the
                              same parameter leaves the caller's variable clean. -->
-                        <include>org/plumb/dfa/taint/ByRefWriteBackTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ByRefWriteBackTaintTest.java</include>
                         <!-- The summary's write-back facts: the taint a function writes INTO a
                              formal parameter, and the formal it flows through. The copy
                              points are where a summary loses a fact, and a copy without the
                              write-back keeps the taint at every call site, which is a false
                              positive rather than a missed one. -->
-                        <include>org/plumb/dfa/summary/ParamWriteFactTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/ParamWriteFactTest.java</include>
                         <!-- The iteration protocol has a different NAME in every language
                              that has one, and the engine recognises each of them. The
                              list has to name these classes: a test that is not on the
                              allow list never runs, and a test that never runs is
                              indistinguishable from a test that does not exist. -->
-                        <include>org/plumb/dfa/taint/PythonIteratorTaintTest.java</include>
-                        <include>org/plumb/dfa/taint/TypeScriptIteratorTaintTest.java</include>
-                        <include>org/plumb/dfa/taint/CsharpEnumeratorTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PythonIteratorTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/TypeScriptIteratorTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/CsharpEnumeratorTaintTest.java</include>
                         <!-- A PHP method is written owner::member, and the
                              engine has to read the method's name out of
                              such a key. The taint engine and the semantics
@@ -1763,30 +1763,30 @@
                              differently: this class pins the engine's side,
                              and the semantics table's side is pinned in
                              LanguageSemanticsTest. -->
-                        <include>org/plumb/dfa/taint/PhpMethodNameTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PhpMethodNameTest.java</include>
                         <!-- A collection is filled by a CALL, not by an array
                              store, so the taint of what was put into it has to
                              reach the loop that reads it back out. The rule is
                              the engine's, so the Java control in this class
                              keeps it from being a C#-only rule. -->
-                        <include>org/plumb/dfa/taint/CsharpCollectionTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/CsharpCollectionTaintTest.java</include>
                         <!-- How much of the analysed code the engine actually
                              modelled. The report carries the ratio, so the
                              counting rules have to be pinned: a call to a
                              function the scan analysed has a model, a call the
                              language table names has a model, a call nobody
                              knows has none, and the buckets add up. -->
-                        <include>org/plumb/dfa/engine/ModelCoverageTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/ModelCoverageTest.java</include>
                         <!-- The SSRF defect class: the catalogue names the sinks of
                              every language, the checker watches the family, and the
                              patterns that named other defect classes moved to the
                              families that describe them. -->
-                        <include>org/plumb/dfa/checkers/taint/SsrfCheckerTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/SsrfCheckerTest.java</include>
                         <!-- The families that got a checker must be able to
                              fire: the registration says the rule is
                              installed, and only a finding says the rule
                              works. -->
-                        <include>org/plumb/dfa/checkers/taint/FamilyWatcherTriggerTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/FamilyWatcherTriggerTest.java</include>
                         <!-- The implicit intent family names two kinds of
                              entry point, and each kind answers a different
                              question: the payload's own entry points fire
@@ -1795,7 +1795,7 @@
                              the taint. A reader who cannot tell them apart
                              concludes the launch sites are dead, and that
                              loses the finding. -->
-                        <include>org/plumb/dfa/checkers/taint/AndroidImplicitIntentFamilyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/AndroidImplicitIntentFamilyTest.java</include>
                         <!-- The class-level (cross-function) field key has to
                              name the CLASS, not the spelling of it: two
                              classes with the same simple name in different
@@ -1804,44 +1804,44 @@
                              the other. The control is in the same test
                              method: the reader of the class that wrote the
                              field does see the taint. -->
-                        <include>org/plumb/dfa/taint/ClassFieldIdentityTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ClassFieldIdentityTest.java</include>
                         <!-- The summary lookup has to ask under the CLASS that
                              declares the method, not under the bare method
                              name: two classes that each declare a method of
                              the same name are two different methods, and a
                              call that names no class names the caller's own
                              class. -->
-                        <include>org/plumb/dfa/summary/CalleeSummaryKeysTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/CalleeSummaryKeysTest.java</include>
                         <!-- The documents quote the size of the catalogue, and
                              the number has to be the one the ENGINE holds: the
                              engine drops a bucket whose language it does not
                              know, a bucket outside the family's languages, and
                              the earlier of two buckets for the same language. -->
-                        <include>org/plumb/dfa/config/SinkFamilyHoldingsTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkFamilyHoldingsTest.java</include>
                         <!-- The value-level guards that are not regular expressions: the set
                              allowlist and the schema validation. Both say "this value is one
                              of the program's own words" or "this value matched a pattern",
                              and both have to pin the direction in which the proof does NOT
                              hold: a guard that rejects nothing, and a catch handler that
                              continues to the sink. -->
-                        <include>org/plumb/dfa/taint/ValidationGuardSetAllowlistTest.java</include>
-                        <include>org/plumb/dfa/taint/ValidationGuardSchemaTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ValidationGuardSetAllowlistTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ValidationGuardSchemaTest.java</include>
                         <!-- A bound a guard established has to survive a string rendering:
                              the guard tests the TEXT of the value, and the sink receives
                              the same text. A bound lost at the rendering is a bound that
                              stops counting halfway through the program. -->
-                        <include>org/plumb/dfa/taint/StringRenderingBoundTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/StringRenderingBoundTest.java</include>
                         <!-- A bound that excludes the shell's characters closes a command
                              injection, but only for a value that is a PIECE of the command
                              line. A value that IS the whole command line names the command,
                              and no bound on its characters says anything about that. -->
-                        <include>org/plumb/dfa/taint/ShellBreakoutBoundTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ShellBreakoutBoundTest.java</include>
                         <!-- An XML parser that is told not to expand entities cannot be made
                              to read a file: the entity the document declares stays text.
                              The options are the program's own words about what the parser
                              resolves, and the value that turns the switch off is the safe
                              one. -->
-                        <include>org/plumb/dfa/taint/XmlParserOptionsTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/XmlParserOptionsTest.java</include>
                         <!-- A bound that one comparison established has to survive a COPY
                              of the value it was established on. The copy takes the
                              ENVELOPE of every narrowing the source has seen, so two
@@ -1852,14 +1852,14 @@
                              accumulation, Java's LAND) and the direction in which the
                              fix must NOT suppress: a copy the guard does not bound, and
                              a copy that may also hold a value from another path. -->
-                        <include>org/plumb/dfa/taint/ChainedComparisonGuardTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/ChainedComparisonGuardTest.java</include>
                         <!-- A value that was PARSED into a number is still the value that
                              was parsed. The taint of an environment value has to cross
                              the numeric parser, and it has to cross it as a NUMBER,
                              because the rule that asks the question is the numeric one.
                              The test pins both directions: the division has to be
                              reported, and a parsed constant must not report anything. -->
-                        <include>org/plumb/dfa/taint/PythonNumericParseTaintTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/PythonNumericParseTaintTest.java</include>
                         <!-- The arity separator of a callee signature is the LAST slash.
                              The script front ends name a module by the file's path under
                              the scan root, so a file in a subdirectory has a module name
@@ -1867,7 +1867,7 @@
                              every call site of every file in a subdirectory resolved to
                              nothing. The test pins the rule for a name that holds a
                              slash, for one that does not, and for a JVM internal owner. -->
-                        <include>org/plumb/dfa/engine/CalleeAritySeparatorTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/engine/CalleeAritySeparatorTest.java</include>
 
                         <!-- The same rule, in the four contracts of the taint layer
                              that read a callee signature: the throwable-message
@@ -1875,39 +1875,39 @@
                              catalogue and the numeric-parser catalogue. Each of them
                              reads the signature in its own file, and a name that holds
                              a slash has to be read the same way in all of them. -->
-                        <include>org/plumb/dfa/taint/CalleeSignatureSlashTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/CalleeSignatureSlashTest.java</include>
 
                         <!-- The key a call site looks a callee's summary up under.
                              A parser that cuts the signature at the first slash does
                              not build a wrong key, it builds none: the text after
                              that slash is not a number, so the summary is never found
                              and the callee's return shape never reaches the caller. -->
-                        <include>org/plumb/dfa/summary/SummaryKeySlashTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/SummaryKeySlashTest.java</include>
 
                         <!-- The call graph connects a caller to a callee by comparing
                              a key, and the key it compares is the bare name and the
                              arity. The same rule, on the resolution that decides
                              whether the edge is built at all. -->
-                        <include>org/plumb/dfa/cg/CalleeResolutionSlashTest.java</include>
-                        <include>org/plumb/dfa/checkers/taint/UncontrolledRecursionSlashTest.java</include>
-                        <include>org/plumb/dfa/semantics/LanguageSemanticsSlashTest.java</include>
-                        <include>org/plumb/dfa/config/SinkFamilyModuleReceiverTest.java</include>
-                        <include>org/plumb/dfa/config/SinkFamilyReceiverTypeTest.java</include>
-                        <include>org/plumb/dfa/points/PointsToSolverCalleeKeySlashTest.java</include>
-                        <include>org/plumb/dfa/checkers/controlflow/DeferredReleaseInLoopSlashTest.java</include>
-                        <include>org/plumb/dfa/checkers/controlflow/OwnerSeparatorMethodNameTest.java</include>
-                        <include>org/plumb/dfa/taint/OwnerSeparatorFamilyTest.java</include>
-                        <include>org/plumb/dfa/semantics/LanguageSemanticsOwnerSeparatorTest.java</include>
-                        <include>org/plumb/dfa/checkers/controlflow/OrmDfaCheckerMethodNameTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/cg/CalleeResolutionSlashTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/UncontrolledRecursionSlashTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/semantics/LanguageSemanticsSlashTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkFamilyModuleReceiverTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkFamilyReceiverTypeTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/points/PointsToSolverCalleeKeySlashTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/DeferredReleaseInLoopSlashTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/OwnerSeparatorMethodNameTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/OwnerSeparatorFamilyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/semantics/LanguageSemanticsOwnerSeparatorTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/OrmDfaCheckerMethodNameTest.java</include>
                         <!-- The ORM rules read a PHP call, and PHP writes a method
                              as owner::member, so the rules need the reader that
                              knows every front end's separator. -->
-                        <include>org/plumb/dfa/checkers/controlflow/OrmDfaCheckerPhpTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/OrmDfaCheckerPhpTest.java</include>
                         <!-- The ORM rules speak about the ORM of the language they
                              are looking at, so the vocabulary of each language
                              and the cross-language reads both need witnesses. -->
-                        <include>org/plumb/dfa/checkers/OrmVocabularyTest.java</include>
-                        <include>org/plumb/dfa/checkers/controlflow/OrmDfaCheckerCrossLanguageTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/OrmVocabularyTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/OrmDfaCheckerCrossLanguageTest.java</include>
                         <!-- The null-dereference rule rests on the premise that a
                              value which came from a call may be absent, because
                              the callee is unknown. The ONE call whose result is
@@ -1917,15 +1917,15 @@
                              exception (an iterator factory is not a doubt, an
                              ordinary call still is) and the second pins the
                              names themselves, one case per language. -->
-                        <include>org/plumb/dfa/checkers/taint/IteratorFactoryNullDerefTest.java</include>
-                        <include>org/plumb/dfa/taint/IteratorFactoryRecognitionTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/checkers/taint/IteratorFactoryNullDerefTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/taint/IteratorFactoryRecognitionTest.java</include>
                         <!-- A call names the receiver's STATIC type, but the body that
                              runs is the one the object's class declares. The test pins
                              the dispatch set: a subclass's summary answers a call on a
                              subclass instance, the base class's summary does not, an
                              unknown runtime type lets every subclass answer it, and a
                              call with no receiver dispatches on nothing. -->
-                        <include>org/plumb/dfa/summary/CalleeSummaryKeysVirtualLookupTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/CalleeSummaryKeysVirtualLookupTest.java</include>
                         <!-- The hierarchy is a GRAPH, not one parent per class. A class
                              that extends a class AND implements an interface has two
                              supertypes, and the upward walk has to ask under both. The
@@ -1933,7 +1933,7 @@
                              set is given, a caller without one keeps the old chain, the
                              interface's summary is the one that answers the call, and the
                              walk follows the interface's own supertypes. -->
-                        <include>org/plumb/dfa/summary/CalleeSummaryKeysGraphWalkTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/summary/CalleeSummaryKeysGraphWalkTest.java</include>
                         <!-- The catalogue has to reach the calls a TypeScript program
                              actually makes. A receiver the compiler could not type
                              carries no owner, so the key is the method alone, and the
@@ -1941,7 +1941,7 @@
                              the TypeScript entries against the keys the front end
                              produces, and pins that they are not blamed for a Java
                              call. -->
-                        <include>org/plumb/dfa/config/SinkCatalogueTypeScriptTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkCatalogueTypeScriptTest.java</include>
                         <!-- The catalogue's LANGUAGE COVERAGE must not be JVM-shaped:
                              twenty families used to be reachable from a JVM program
                              and from nothing else, including the ones whose defect
@@ -1951,7 +1951,7 @@
                              unless it is PHP-specific by nature, and that every
                              shape a non-JVM language added is claimed in that
                              language. -->
-                        <include>org/plumb/dfa/config/SinkCatalogueLanguageCoverageTest.java</include>
+                        <include>io/github/maijunsec/plumb/dfa/config/SinkCatalogueLanguageCoverageTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

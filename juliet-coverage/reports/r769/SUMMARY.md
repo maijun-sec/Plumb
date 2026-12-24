@@ -19,7 +19,7 @@ R769 was scoped as the **architecture investigation + 1 surgical fix** round: fi
 
 ### R769a — `guards: Map<TacVar, String>` → `Map<TacVar, List<String>>` (nested guard stack)
 
-**File**: `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java`
+**File**: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java`
 
 - Changed `private final Map<TacOperand.TacVar, String> guards` to `Map<TacOperand.TacVar, java.util.List<String>>`
 - `emitGuard` now **appends** to the list (via `computeIfAbsent(...).add(desc)`) instead of overwriting via `put`
@@ -37,7 +37,7 @@ the second `emitGuard` call overwrote the first, so only `data < 63` reached the
 
 ### R769b — `emitGuard` operator symbol (LT/GT/LE/GE → `<`/`>`/`<=`/`>=`)
 
-**File**: `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java`
+**File**: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java`
 
 - `emitGuard` now converts `BinaryOperator` enum values to Z3 DSL symbols:
   - `LT` → `<`
@@ -50,7 +50,7 @@ the second `emitGuard` call overwrote the first, so only `data < 63` reached the
 
 ### R769c — (REVERTED) `Range::join` → `Range::meet` for narrowing
 
-**File**: `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java`
+**File**: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java`
 
 This **was attempted** but **reverted before shipping** because:
 
@@ -64,7 +64,7 @@ This **was attempted** but **reverted before shipping** because:
 
 ### R769d — (REVERTED) `overflowNestedGuardedComparisonsSuppress` unit test
 
-**File**: `plumb-dfa/src/test/java/org/plumb/dfa/boundary/BoundaryConstraintCheckerTest.java`
+**File**: `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintCheckerTest.java`
 
 A new unit test was added to model the Juliet CWE-190 goodB2GSink pattern:
 ```java
@@ -218,7 +218,7 @@ The deprecation chain is **3 of 4 complete**. R769's 3-blocker analysis shows th
 ## Files
 
 ### Modified
-- `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java`:
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java`:
   - `guards` field type changed: `Map<TacVar, String>` → `Map<TacVar, List<String>>` (R769a)
   - `emitGuard` appends to list and emits operator as Z3 DSL symbol (R769a + R769b)
   - `isReachable` iterates guard list and conjoins every entry (R769a)

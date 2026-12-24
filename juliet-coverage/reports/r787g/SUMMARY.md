@@ -10,7 +10,7 @@ R-Round: R787g — **5 cwe source-reading batch (CWE-329/759/523/600/398)** move
 
 ### 1. Five new plumb-style `AstChecker` files
 
-`plumb-style/src/main/java/org/plumb/style/style/`:
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/`:
 
 | Old dfa-side (now stub) | New plumb-style (AST) | Detection strategy |
 |---|---|---|
@@ -26,7 +26,7 @@ finding isn't cwe-mismatch-skipped (Lesson 1154).
 
 ### 2. Five dfa-side stubs (Lesson 1148 pattern)
 
-`plumb-dfa/src/main/java/org/plumb/dfa/checkers/`:
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/`:
 
 - `RandomIvChecker` → `@Deprecated` private-ctor that throws
 - `UnsaltedOneWayHashChecker` → same
@@ -36,9 +36,9 @@ finding isn't cwe-mismatch-skipped (Lesson 1154).
 
 ### 3. ScanRunner wiring (Lesson 1148 + R787a template)
 
-`plumb-main/src/main/java/org/plumb/main/ScanRunner.java`:
+`plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java`:
 
-- Removed 5 `checkers.add(new org.plumb.dfa.checkers.*Checker())` lines.
+- Removed 5 `checkers.add(new io.github.maijunsec.plumb.dfa.checkers.*Checker())` lines.
 - The plumb-side auto-registration via
   `StyleCheckRegistry.builtins().all()` already includes the 5 new
   AstCheckers (no further wiring needed).

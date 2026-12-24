@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 FILES = [
     'EnumAbstractMethodCheck', 'EnumIdiomCheck',
     'ExplicitInitializationCheck', 'FallThroughCheck',

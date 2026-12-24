@@ -36,8 +36,8 @@ if hasattr(sys.stderr, "reconfigure"):
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
-TRACKER = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa" / "taint" / "DeserializationFilterTracker.java"
-CHECKER = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa" / "taint" / "TaintedCheckerBase.java"
+TRACKER = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa" / "taint" / "DeserializationFilterTracker.java"
+CHECKER = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa" / "taint" / "TaintedCheckerBase.java"
 
 # Each mutant: (name, file, old text, new text)
 MUTANTS = [

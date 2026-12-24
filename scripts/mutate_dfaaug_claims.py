@@ -42,11 +42,17 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 GATE = REPO / "scripts" / "check_dfaaug_claims.py"
 DOC = REPO / "docs" / "tech" / "DFA-AUGMENTATION-DESIGN.md"
 ZH_DOC = REPO / "docs" / "zh" / "tech" / "DFA-AUGMENTATION-DESIGN.md"
-SCAN_RUNNER = (REPO / "plumb-main" / "src" / "main" / "java" / "org" /
+SCAN_RUNNER = (REPO / "plumb-main" / "src" / "main" / "java" / "io" /
+               "github" /
+               "maijunsec" /
                "plumb" / "main" / "ScanRunner.java")
-SCAN_CONFIG = (REPO / "plumb-main" / "src" / "main" / "java" / "org" /
+SCAN_CONFIG = (REPO / "plumb-main" / "src" / "main" / "java" / "io" /
+               "github" /
+               "maijunsec" /
                "plumb" / "main" / "ScanConfig.java")
-DFA_ENGINE = (REPO / "plumb-dfa" / "src" / "main" / "java" / "org" /
+DFA_ENGINE = (REPO / "plumb-dfa" / "src" / "main" / "java" / "io" /
+              "github" /
+              "maijunsec" /
               "plumb" / "dfa" / "engine" / "DfaEngine.java")
 PYTHON = sys.executable
 
@@ -109,8 +115,8 @@ MUTANTS = [
     ("unconditional-registration",
      SCAN_RUNNER,
      "    if (config.runSingletonRace)\n"
-     "      checkers.add(new org.plumb.dfa.checkers.controlflow.SingletonRaceDfaChecker());",
-     "    checkers.add(new org.plumb.dfa.checkers.controlflow.SingletonRaceDfaChecker());"),
+     "      checkers.add(new io.github.maijunsec.plumb.dfa.checkers.controlflow.SingletonRaceDfaChecker());",
+     "    checkers.add(new io.github.maijunsec.plumb.dfa.checkers.controlflow.SingletonRaceDfaChecker());"),
     ("switch-defaults-to-true",
      SCAN_CONFIG,
      "public boolean runSingletonRace = false;",
@@ -165,7 +171,7 @@ MUTANTS = [
     # survive this mutant.
     ("live-variant-not-produced",
      DFA_ENGINE,
-     "b.recordReturnOp(new org.plumb.dfa.summary.Operation.PointsToPropagate(labels));",
+     "b.recordReturnOp(new io.github.maijunsec.plumb.dfa.summary.Operation.PointsToPropagate(labels));",
      "b.recordReturnOp(null);"),
     # A document that stops naming the live variant has lost the claim.
     ("live-variant-claim-dropped",

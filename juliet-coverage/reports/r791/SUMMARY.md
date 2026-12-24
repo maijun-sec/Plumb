@@ -164,7 +164,7 @@ or prec.
 
 - 19 AST checker DEFAULT_RULE literals
 - 9 test files' expected-value strings (40 replacements)
-- `plumb-main/src/main/java/org/plumb/main/ScanRunner.java` — 12 lines
+- `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java` — 12 lines
   added in `isRuleIdAllowed()` for the canonical-key ending-in-bare
   loop
 

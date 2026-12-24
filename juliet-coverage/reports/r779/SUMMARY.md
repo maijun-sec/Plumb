@@ -21,9 +21,9 @@ use.
 
 | File | Change |
 |------|--------|
-| `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/IntOverflowChecker.java` | 2 emit sites: UNARYOP + BINOP. Switched from 9-arg `Finding.dfa` to 11-arg with `Collections.singletonList(FlowStep)` carrying role="violation" + the taint label. |
-| `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/IntUnderflowChecker.java` | 2 emit sites: UNARYOP + BINOP. Same pattern. |
-| `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/ArrayIndexChecker.java` | 2 emit sites: NEWARRAY + ARRAYLOAD/ARRAYSTORE. Same pattern. |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/IntOverflowChecker.java` | 2 emit sites: UNARYOP + BINOP. Switched from 9-arg `Finding.dfa` to 11-arg with `Collections.singletonList(FlowStep)` carrying role="violation" + the taint label. |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/IntUnderflowChecker.java` | 2 emit sites: UNARYOP + BINOP. Same pattern. |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/ArrayIndexChecker.java` | 2 emit sites: NEWARRAY + ARRAYLOAD/ARRAYSTORE. Same pattern. |
 
 Each emit follows the `BoundaryConstraintChecker` pattern:
 a single `FlowStep("violation", "", ins.line, ins.column, fn.signature(), expr)`
@@ -184,9 +184,9 @@ missed the migration.
 
 ## Files (R779)
 
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/IntOverflowChecker.java` (2 emit sites, +1 import, +FlowStep list arg)
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/IntUnderflowChecker.java` (same)
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/ArrayIndexChecker.java` (same)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/IntOverflowChecker.java` (2 emit sites, +1 import, +FlowStep list arg)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/IntUnderflowChecker.java` (same)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/ArrayIndexChecker.java` (same)
 - `juliet-coverage/reports/r779/SUMMARY.md` (this file)
 - `D:\tmp\plumb_test\scan\r779\CWE{129,190,191,369,835}.ndjson` (5 files, 158 366 findings, 100 % flow-step coverage)
 - `D:\tmp\plumb_test\eval\r779\global_per_cwe.csv` (precision identical to R777/R778)

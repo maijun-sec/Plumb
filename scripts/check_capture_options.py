@@ -43,7 +43,7 @@ BASELINE = (
 )
 SOURCE = (
     REPO
-    / "plumb-build/plumb-build-capture/src/main/java/org/plumb/build/capture/CompilerOption.java"
+    / "plumb-build/plumb-build-capture/src/main/java/io/github/maijunsec/plumb/build/capture/CompilerOption.java"
 )
 
 doc = []

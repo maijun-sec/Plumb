@@ -343,6 +343,6 @@ end of the argument list: both make the tests red.
 | The grammar | CPython 3's own `ast` module, through the interpreter that runs the sidecar |
 | The builtins | The running interpreter's own `builtins` module, read rather than copied |
 | The wire format | [`plumb-frontend/python-sidecar/PROTOCOL.md`](../../plumb-frontend/python-sidecar/PROTOCOL.md) |
-| The Java frontend | [`PythonTacFrontend.java`](../../plumb-frontend/src/main/java/org/plumb/tac/frontend/python/PythonTacFrontend.java) |
+| The Java frontend | [`PythonTacFrontend.java`](../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/python/PythonTacFrontend.java) |
 | The translator | [`plumb-frontend/python-sidecar/src/plumb_translator.py`](../../plumb-frontend/python-sidecar/src/plumb_translator.py) |
 | The smoke test | [`plumb-frontend/python-sidecar/smoketest.py`](../../plumb-frontend/python-sidecar/smoketest.py) |

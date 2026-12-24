@@ -3,7 +3,7 @@
 import os
 import re
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 
 def read_text(path):
     try:

@@ -57,7 +57,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DOC = REPO / "docs" / "tech" / "DATA-FLOW.md"
-DFA = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
+DFA = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
 
 # How far a citation may sit from the declaration and still be usable.
 #

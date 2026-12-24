@@ -42,14 +42,14 @@ BASELINE = REPO / "scripts" / "capability-baseline.json"
 SINK_FAMILIES = REPO / "plumb-dfa" / "src" / "main" / "resources" / "sink-families.yaml"
 FACT_KINDS = REPO / "plumb-dfa" / "src" / "main" / "resources" / "fact-kinds.yaml"
 RECEIVER_PASSTHROUGH = REPO / "plumb-dfa" / "src" / "main" / "resources" / "receiver-passthrough.yaml"
-CHECKER_CATEGORIES = REPO / "plumb-style" / "src" / "main" / "java" / "org" / "plumb" / "style" / "CheckerCategories.java"
-INPUT_SOURCE_PATTERNS = (REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
+CHECKER_CATEGORIES = REPO / "plumb-style" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "style" / "CheckerCategories.java"
+INPUT_SOURCE_PATTERNS = (REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
                           / "taint" / "InputSourcePatterns.java")
 
 # The checkers that actually run. A checker class that exists but is not registered detects
 # nothing, so the LIVE registration is what matters -- the class list alone would overstate.
-AST_CHECKER_DIR = REPO / "plumb-style" / "src" / "main" / "java" / "org" / "plumb" / "style"
-DFA_CHECKER_DIR = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa" / "checkers"
+AST_CHECKER_DIR = REPO / "plumb-style" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "style"
+DFA_CHECKER_DIR = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa" / "checkers"
 
 
 def yaml_families(path):
@@ -300,7 +300,7 @@ def live_checkers():
 
     <p>A checker class that exists but is never registered detects nothing, so counting the
     files would overstate the capability. The live registration is a
-    {@code checkers.add(new org.plumb.dfa.checkers...SomeChecker())} call in the runner, and
+    {@code checkers.add(new io.github.maijunsec.plumb.dfa.checkers...SomeChecker())} call in the runner, and
     the AST side registers by class through the rule registry.
 
     <p>Both the registered instances and the checker CLASSES that exist are recorded: the first
@@ -314,11 +314,11 @@ def live_checkers():
     "capability" it was protecting was a comment.
     """
     registered = set()
-    runner = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ScanRunner.java"
+    runner = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanRunner.java"
     if runner.is_file():
         text = runner.read_text(encoding="utf-8", errors="replace")
         for line in _code_lines(text):
-            for m in re.finditer(r"add\(new\s+(?:org\.plumb\.[\w.]+\.)?(\w+)\(\)\)", line):
+            for m in re.finditer(r"add\(new\s+(?:io\.github\.maijunsec\.plumb\.[\w.]+\.)?(\w+)\(\)\)", line):
                 registered.add(m.group(1))
 
     classes = set()
@@ -408,7 +408,7 @@ def builtin_fact_kinds():
     pattern matched nothing and the 15 built-in kinds were silently absent from the baseline. A
     built-in kind could have been deleted without the gate noticing.
     """
-    builtins = (REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa" / "fact"
+    builtins = (REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa" / "fact"
                 / "BuiltinFactKinds.java")
     if not builtins.is_file():
         return []

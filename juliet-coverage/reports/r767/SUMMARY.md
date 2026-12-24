@@ -20,7 +20,7 @@ R767 picks this up. The CWE-129 boundary rule's precision (0.636) is the highest
 
 ### R767a — Mark `ArrayIndexChecker` `@Deprecated` (mirror of R765a)
 
-**File**: `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/ArrayIndexChecker.java`
+**File**: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/ArrayIndexChecker.java`
 
 - Added `@Deprecated` annotation + Javadoc explaining supersession by `ArrayBoundsConstraintChecker` (`plumb.boundary.array-out-of-bounds`)
 - Javadoc includes the **R765 empirical comparison**: boundary 0.636 vs numeric 0.294 precision
@@ -126,7 +126,7 @@ R765 cross-cutting principle (6 steps) holds. New addition from R767:
 ## Files
 
 ### Modified
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/taint/ArrayIndexChecker.java` (+32 lines javadoc + `@Deprecated` annotation; net +32 lines, no behavior change)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/taint/ArrayIndexChecker.java` (+32 lines javadoc + `@Deprecated` annotation; net +32 lines, no behavior change)
 - `D:\tmp\plumb_test\configs_v2_r760\CWE129.yaml` (added empirical A/B header comment + commented `checks:` block; behavior unchanged)
 
 ### Logs

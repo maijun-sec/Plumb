@@ -47,7 +47,7 @@ a call site that reaches analysis behaviour, not a field that is stored and read
 | 3 | `plumb-dfa/src/main/resources/tuning.yaml:16` | summary cache size | **0** | **inert** |
 | 4 | `plumb-dfa/src/main/resources/tuning.yaml:17` | reverse-walk depth | **0** | **inert** — the class it names does not exist |
 | 5 | `plumb-dfa/src/main/resources/checkers.yaml` (per checker) | per-checker context depth | **0** | **inert** |
-| 6 | `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java:4123` | path condition for a sink | declaration + 2 call sites, **0 overrides** | **never fed** |
+| 6 | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java:4123` | path condition for a sink | declaration + 2 call sites, **0 overrides** | **never fed** |
 
 Row 6 is the sharpest one. The hook is complete and correct: `composePathCondition`
 (`TaintedCheckerBase.java:607`) merges the local predicate with callee-supplied fragments, the
@@ -66,13 +66,13 @@ Both of these were dead structures at the time this section was written, and bot
 shape they had is the point: **a declared capability with no producer reads exactly like a working
 one.**
 
-- `plumb-dfa/src/main/java/org/plumb/dfa/taint/AccessPathTaintStore.java` — a path-keyed taint
-  store for `TacAccessPath` (`plumb-tac/src/main/java/org/plumb/tac/ir/TacAccessPath.java`).
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/AccessPathTaintStore.java` — a path-keyed taint
+  store for `TacAccessPath` (`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacAccessPath.java`).
   It had **zero consumers outside its own file**, and the chain was broken at **both** ends: a
   whole-tree count of `TacAccessPath` outside its own definition found only this store and the
   IR's own test — **no engine code constructed a path at all**. So it was not a store waiting for
   a reader; it was a store and a vocabulary waiting for a **producer**. §2.4 adds both.
-- `plumb-dfa/src/main/java/org/plumb/dfa/summary/Operation.java:383` —
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/Operation.java:383` —
   `PointsToPropagate(allocSites)`. **Zero producers, zero consumers.** The points-to solver
   computes heap objects, and the heap model never reaches the taint lattice. §2.3 connects it.
 
@@ -81,12 +81,12 @@ one.**
 Stated plainly, so nothing downstream has to guess:
 
 - The analysis is **flow-sensitive** — instructions are visited in BB-RPO order, forward inside a
-  block (`plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:94`).
+  block (`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java:94`).
 - The analysis is **not path-sensitive** — there is no CFG join and no lattice meet. One forward
   pass per function (`DfaEngine.java:1739-1744`), a flat fact map, no re-iteration.
 - The analysis is **call-string context-sensitive at the call site, and context-free inside the
   callee** — the callee's own facts are computed once and keyed by plain signature
-  (`plumb-dfa/src/main/java/org/plumb/dfa/summary/FunctionSummaryCache.java:77`); the caller's side
+  (`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/FunctionSummaryCache.java:77`); the caller's side
   projects those facts through the call site's parameter binding, keyed by
   `SummaryKey(signature, callString)` (`FunctionSummaryCache.java:90`). The call string is the
   caller's signature and the instruction's index inside the caller, so two call sites of one callee
@@ -323,7 +323,7 @@ is worse than no wiring test, because it certifies the disconnection.
 
 ### Tier 3 — the expressiveness ceiling
 
-The IR has 22 opcodes (`plumb-tac/src/main/java/org/plumb/tac/ir/TacInstruction.java:44`). It has
+The IR has 22 opcodes (`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacInstruction.java:44`). It has
 no loop, no switch, no lambda, no concurrency and no dynamic-dispatch opcode. That is not a defect
 in itself — the frontend degrades those constructs into branches and calls, which is the intended
 design. It matters because **the three precision tiers of Tier 2 are all bounded by it**:
@@ -389,9 +389,9 @@ opposite. Measured over a side car's real wire protocol:
 
 **The first kind is sound, and it is worth being explicit about why.** An unknown callee is
 assumed to pass its input through (`LanguageSemantics.preservesTaint` returns `true` for an
-unknown callee, `plumb-dfa/src/main/java/org/plumb/dfa/semantics/LanguageSemantics.java:290-310`),
+unknown callee, `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/semantics/LanguageSemantics.java:290-310`),
 because assuming it does not drops taint at every API boundary, and a dropped taint is a
-missed vulnerability (`plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java:1256-1287`).
+missed vulnerability (`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java:1256-1287`).
 
 **The second kind is not sound, and the reason is stronger than "the value is unknown".** The
 body of the function is **absent from the IR**: there is no function to analyse, so a sink
@@ -442,7 +442,7 @@ column of that table -- the sink is invisible, and an invisible sink is not a fi
 be wrong about.
 
 **The IR has no way to say "a function value".** `TacOperand` is sealed and permits only a
-variable and a constant (`plumb-tac/src/main/java/org/plumb/tac/ir/TacOperand.java:34-35`), so a
+variable and a constant (`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacOperand.java:34-35`), so a
 function value can exist only as a variable that holds a name, and the name is all that is kept.
 
 **The fix has two working recipes in this repository already.**
@@ -450,11 +450,11 @@ function value can exist only as a variable that holds a name, and the name is a
 | Language | Recipe | Where |
 |---|---|---|
 | Go | the closure's body becomes a function of its own, the **captured variables become its leading parameters**, and the call site passes them | `plumb-frontend/go-sidecar/translator.go:396-407`, `:466-471`, `:852-862`, `:2811-2824` |
-| Java (source front end) | the lambda's body becomes the synthetic function `lambda$N`, and the variable is bound to the lambda's signature, so the engine follows `f.apply(...)` into the body | `plumb-tac/src/main/java/org/plumb/tac/translate/ExpressionTranslator.java:1623`, `.../StatementTranslator.java:321`, `.../TacTranslator.java:218-229` |
+| Java (source front end) | the lambda's body becomes the synthetic function `lambda$N`, and the variable is bound to the lambda's signature, so the engine follows `f.apply(...)` into the body | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/ExpressionTranslator.java:1623`, `.../StatementTranslator.java:321`, `.../TacTranslator.java:218-229` |
 
 **The leading-parameter form is not only about passing arguments at the call site: it makes the
 captured value a parameter of the closure, and a parameter is a source** (every parameter is
-marked as a source, `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java:985`).
+marked as a source, `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java:985`).
 The closure body is therefore analysed with the captured value already tainted -- structurally
 unable to lose the finding -- and where the call site is visible the same shape gives the
 precise path.
@@ -595,7 +595,7 @@ program cannot lie: the compiler rejects the program.
 
 | ID | Work | Rationale |
 |---|---|---|
-| **G11** | Per-language `TaintBehaviour.PRODUCES_TAINT` and `BLACK_BOX` | Both enum constants exist and **no table populates them**. The registry now covers Java, Kotlin, Scala and C# (`plumb-dfa/src/main/java/org/plumb/dfa/semantics/LanguageSemanticsRegistry.java:79-82`); only Groovy and `UNKNOWN` get the empty table. |
+| **G11** | Per-language `TaintBehaviour.PRODUCES_TAINT` and `BLACK_BOX` | Both enum constants exist and **no table populates them**. The registry now covers Java, Kotlin, Scala and C# (`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/semantics/LanguageSemanticsRegistry.java:79-82`); only Groovy and `UNKNOWN` get the empty table. |
 | **G12** | A `ReverseTaintWalker` | Named in configuration, does not exist. G4 removes the name; if the technique is wanted later, it comes back as a real class. |
 
 ### 2.5 G11 is inert at BOTH ends, and populating the tables alone would change nothing
@@ -642,7 +642,7 @@ fewer findings, or is it the engine?** The answer was measured, not assumed.
 
 ### 3.1 What the language channel already does
 
-- The IR layer is language-agnostic: `plumb-tac/src/main/java/org/plumb/tac/ir/` contains no
+- The IR layer is language-agnostic: `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/` contains no
   reference to a language-specific API.
 - The rule layer is language-agnostic: `TaintRule` carries an optional `languages` set, and the
   same family serves all three languages unless a `by_language` block narrows it.
@@ -653,10 +653,10 @@ fewer findings, or is it the engine?** The answer was measured, not assumed.
 
 | Gap | Where it shows | Consequence |
 |---|---|---|
-| Scala closure captured mutable state is not written back to the caller | `plumb-frontend/src/main/java/org/plumb/tac/frontend/scala/ScalaTacTranslator.java` | A closure's write to a captured `var` is lost; the caller reads a stale value. Silent, so it produces a wrong "clean" conclusion rather than a warning. |
+| Scala closure captured mutable state is not written back to the caller | `plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/scala/ScalaTacTranslator.java` | A closure's write to a captured `var` is lost; the caller reads a stale value. Silent, so it produces a wrong "clean" conclusion rather than a warning. |
 | Scala `for` comprehensions lower into an anonymous function | same file | The accumulator's value at the call site does not reflect the loop body's effect. |
-| Kotlin `is`-pattern branches | `plumb-frontend/src/main/java/org/plumb/tac/frontend/kotlin/KotlinTacTranslator.java` | Now **reported** as a lowering gap rather than silently skipped — it was made explicit, not made correct. |
-| Java switch guards, enum constant body overrides | `plumb-tac/src/main/java/org/plumb/tac/translate/` | Still silent. |
+| Kotlin `is`-pattern branches | `plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/kotlin/KotlinTacTranslator.java` | Now **reported** as a lowering gap rather than silently skipped — it was made explicit, not made correct. |
+| Java switch guards, enum constant body overrides | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` | Still silent. |
 
 The contract for all of these is `docs/tech/TAC-COVERAGE.md`: **a gap is either lowered correctly,
 or reported as a `FunctionProblem`, or it is a defect.** A silent gap that produces a wrong

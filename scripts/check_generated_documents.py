@@ -36,10 +36,10 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 # scripts/gen_tool_comparison.py and scripts/capability_baseline.py read.
 GENERATOR_INPUTS = re.compile(
     r"^(plumb-dfa/src/main/resources/[^/]+\.yaml"
-    r"|plumb-dfa/src/main/java/org/plumb/dfa/taint/(TaintRuleRegistry|InputSourcePatterns)\.java"
-    r"|plumb-dfa/src/main/java/org/plumb/dfa/checkers/[^/]+\.java"
-    r"|plumb-rules/src/main/java/org/plumb/rules/RuleRegistry\.java"
-    r"|plumb-style/src/main/java/org/plumb/style/.*\.java"
+    r"|plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/(TaintRuleRegistry|InputSourcePatterns)\.java"
+    r"|plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/[^/]+\.java"
+    r"|plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/RuleRegistry\.java"
+    r"|plumb-style/src/main/java/io/github/maijunsec/plumb/style/.*\.java"
     r"|scripts/capability_baseline\.py)$"
 )
 

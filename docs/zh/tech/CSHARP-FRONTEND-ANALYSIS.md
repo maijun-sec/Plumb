@@ -274,15 +274,15 @@ Kotlin 和 Scala 便宜，**是因为它们共享 Java 库**：它们标准库�
    `.lookupAll` 调用 `f.matches(calleeSignature)`，而
    `SinkFamily.matches(String, SourceLanguage)` 在签名不匹配该 family 的任何
    模式时返回 false（[MEASURED]：
-   `plumb-dfa/src/main/java/org/plumb/dfa/config/SinkFamily.java:661`、
+   `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/SinkFamily.java:661`、
    `SinkFamilyRegistry.java:88`）。
 2. **引擎只对 `CALL` 指令咨询目录。** `DfaEngine` 的指令遍历专门区分
    `ins.kind == TacInstruction.Kind.CALL` 以应用摘要与副作用消费者，污点检查器
    拿到指令后按它的 `calleeSig` 匹配（[MEASURED]：
-   `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:2003`）。
+   `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java:2003`）。
 3. **`FIELDSTORE` 携带的是字段名，不是被调用者签名。** `TacInstruction` 给
    `FIELDSTORE` 一个 `fieldName` 和一个 `dest`，没有 `calleeSig`（[MEASURED]：
-   `plumb-tac/src/main/java/org/plumb/tac/ir/TacInstruction.java:173`）。
+   `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacInstruction.java:173`）。
 
 所以，一个把
 
@@ -352,7 +352,7 @@ CALL  System.Data.SqlClient.SqlCommand::set_CommandText/1
 #### (1) `SourceLanguage` 增加 `CSHARP`——而且必须追加
 
 `SourceLanguage` 当前是 `JAVA, KOTLIN, SCALA, GROOVY, UNKNOWN`（[MEASURED]：
-`plumb-tac/src/main/java/org/plumb/tac/ir/SourceLanguage.java:45`）。
+`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/SourceLanguage.java:45`）。
 
 **`CSHARP` 必须加在枚举末尾、`UNKNOWN` 之前……而 `UNKNOWN` 必须留在最后。**
 理由是磁盘缓存：这个枚举是**按名字**序列化的，所以重命名或重排会让每个已缓存
@@ -1171,7 +1171,7 @@ C# 的实现现在也一样：条件的真边指向**循环体**，只有 `conti
 | `catch (IOException)` | `ctorType = System.IO.IOException` 的 `CATCH_HANDLER`。 |
 
 实现在 `plumb-frontend/csharp-sidecar/`（.NET 侧）与
-`plumb-frontend/src/main/java/org/plumb/tac/frontend/csharp/`（Java 侧）。
+`plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/csharp/`（Java 侧）。
 协议见 `plumb-frontend/csharp-sidecar/PROTOCOL.md`。
 
 **这次测量改了计划里的一件事。** 计划里的假设——以及第一版实现——把被赋的值
@@ -1405,28 +1405,28 @@ C# 前端必须遵守同样的纪律：如果 sidecar 起不来，扫描要报�
 
 | 事实 | 位置 |
 | --- | --- |
-| `SourceLanguage` 为 `JAVA, KOTLIN, SCALA, GROOVY, UNKNOWN`，按名字序列化 | `plumb-tac/src/main/java/org/plumb/tac/ir/SourceLanguage.java:45` |
+| `SourceLanguage` 为 `JAVA, KOTLIN, SCALA, GROOVY, UNKNOWN`，按名字序列化 | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/SourceLanguage.java:45` |
 | `hasNonNullTypeSystem()` 仅 Kotlin | `SourceLanguage.java:81` |
 | `supportsFullDataflow()` 为 Java/Kotlin/Scala | `SourceLanguage.java:86` |
-| IR 契约测试钉住枚举顺序 | `plumb-tac/src/test/java/org/plumb/tac/ir/MultiLanguageIrContractTest.java:99` |
-| `TacType` 有 `nullable` 标志；每个既有工厂都可空 | `plumb-tac/src/main/java/org/plumb/tac/ir/TacType.java:113` |
-| `TacType.Kind` 有 14 种，没有 `DECIMAL` | `plumb-tac/src/main/java/org/plumb/tac/ir/TacType.java:40` |
+| IR 契约测试钉住枚举顺序 | `plumb-tac/src/test/java/io/github/maijunsec/plumb/tac/ir/MultiLanguageIrContractTest.java:99` |
+| `TacType` 有 `nullable` 标志；每个既有工厂都可空 | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacType.java:113` |
+| `TacType.Kind` 有 14 种，没有 `DECIMAL` | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacType.java:40` |
 | `TacType` 没有值/引用之分 | `TacType.java:197-209` |
-| `TacVar` 身份是 `name` + `isTemp`，类型被排除 | `plumb-tac/src/main/java/org/plumb/tac/ir/TacOperand.java:95` |
-| `Const.Kind` 没有 `DECIMAL` | `plumb-tac/src/main/java/org/plumb/tac/ir/TacOperand.java:109` |
-| `TacInstruction.Kind` 含 `NULL_CHECK`、`HAVOC`、`UNINTERPRETED`、`CATCH_HANDLER` | `plumb-tac/src/main/java/org/plumb/tac/ir/TacInstruction.java:44-153` |
-| `FIELDSTORE` 携带 `fieldName`，不是 `calleeSig` | `plumb-tac/src/main/java/org/plumb/tac/ir/TacInstruction.java:173` |
-| 规范被调用者键是 `owner.method/arity`；`$` 后缀规则已存在 | `plumb-tac/src/main/java/org/plumb/tac/ir/CalleeKeyNormalizer.java:45` |
-| sink 目录按被调用者签名匹配 | `plumb-dfa/src/main/java/org/plumb/dfa/config/SinkFamily.java:661` |
-| 注册表按被调用者签名查找 family | `plumb-dfa/src/main/java/org/plumb/dfa/config/SinkFamilyRegistry.java:88` |
+| `TacVar` 身份是 `name` + `isTemp`，类型被排除 | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacOperand.java:95` |
+| `Const.Kind` 没有 `DECIMAL` | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacOperand.java:109` |
+| `TacInstruction.Kind` 含 `NULL_CHECK`、`HAVOC`、`UNINTERPRETED`、`CATCH_HANDLER` | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacInstruction.java:44-153` |
+| `FIELDSTORE` 携带 `fieldName`，不是 `calleeSig` | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacInstruction.java:173` |
+| 规范被调用者键是 `owner.method/arity`；`$` 后缀规则已存在 | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/CalleeKeyNormalizer.java:45` |
+| sink 目录按被调用者签名匹配 | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/SinkFamily.java:661` |
+| 注册表按被调用者签名查找 family | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/SinkFamilyRegistry.java:88` |
 | `by_language` 携带带 `arg_index` 的逐语言模式 | `plumb-dfa/src/main/resources/sink-families.yaml:59-85` |
-| `LanguageFilter` 收窄逐语言表 | `plumb-dfa/src/main/java/org/plumb/dfa/config/LanguageFilter.java:190` |
-| 未知语言是错误，不是静默跳过 | `plumb-dfa/src/main/java/org/plumb/dfa/config/LanguageFilter.java:100` |
-| 引擎的指令遍历专门区分 `CALL` | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:2003` |
-| 跨函数边来自 `CALL` 指令 | `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java:1216` |
-| `TacFrontend` 是唯一扩展点；不允许语言专用 opcode | `plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java` |
-| 结构化问题通道已存在 | `plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java`（`StructuredParseResult`） |
-| Scala 前端通过编译器插件 phase 在进程内运行 | `plumb-frontend/src/main/java/org/plumb/tac/frontend/scala/ScalaTacFrontend.java` |
+| `LanguageFilter` 收窄逐语言表 | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/LanguageFilter.java:190` |
+| 未知语言是错误，不是静默跳过 | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/LanguageFilter.java:100` |
+| 引擎的指令遍历专门区分 `CALL` | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java:2003` |
+| 跨函数边来自 `CALL` 指令 | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java:1216` |
+| `TacFrontend` 是唯一扩展点；不允许语言专用 opcode | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/frontend/TacFrontend.java` |
+| 结构化问题通道已存在 | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/frontend/TacFrontend.java`（`StructuredParseResult`） |
+| Scala 前端通过编译器插件 phase 在进程内运行 | `plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/scala/ScalaTacFrontend.java` |
 
 **[EXTERNAL]** —— 厂商文档与公开文章：
 

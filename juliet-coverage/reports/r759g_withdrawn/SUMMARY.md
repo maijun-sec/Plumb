@@ -78,8 +78,8 @@ forward.
 
 ## 6. Files (kept from R759-F, withdrawn R759-G/H)
 
-- `plumb-style/src/main/java/org/plumb/style/ObjectHijackCheck.java` ✓
-- `plumb-style/src/main/java/org/plumb/style/UncaughtExceptionCheck.java` ✓
+- `plumb-style/src/main/java/io/github/maijunsec/plumb/style/ObjectHijackCheck.java` ✓
+- `plumb-style/src/main/java/io/github/maijunsec/plumb/style/UncaughtExceptionCheck.java` ✓
 - `plumb-rules/src/main/resources/rules/ast/object-hijack.json` ✓
 - `plumb-rules/src/main/resources/rules/ast/uncaught-exception.json` ✓
 - `juliet-coverage/configs/CWE{190,191,248,491,499,500,580,581,585,674}.yaml` ✓

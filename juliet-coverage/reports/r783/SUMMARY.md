@@ -44,7 +44,7 @@ document only.
 ## Target layout (after R792)
 
 ```
-plumb-dfa/src/main/java/org/plumb/dfa/
+plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/
 ├── engine/                          (unchanged)
 ├── config/                          (unchanged)
 ├── fact/                            (unchanged)
@@ -135,7 +135,7 @@ has 647 files. The right move is:
 
 1. Add a thin `AstChecker` adapter in
    `checker/ast/AstChecker.java` that takes a
-   `org.plumb.style.StyleCheck` and exposes it as a
+   `io.github.maijunsec.plumb.style.StyleCheck` and exposes it as a
    `DfaChecker`. (R787)
 2. Have DfaEngine treat it like any other checker. (R787)
 3. **Don't** migrate the 647 plumb-style checks in this

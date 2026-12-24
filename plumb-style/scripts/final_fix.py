@@ -2,7 +2,7 @@
 """Final fix: rename loop var to avoid shadowing visit parameter."""
 import os, re
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 
 VISIT_RE = re.compile(r'public\s+void\s+visit\(([^,]+?),\s*(\w+)\s*\)')
 # Look for "for (<Type> var :" anywhere in the file

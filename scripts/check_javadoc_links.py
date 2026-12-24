@@ -10,7 +10,7 @@ reads first.
 How a target is resolved
 ------------------------
 
-  * A target that starts with {@code org.plumb.} must be a type THIS project declares. A link
+  * A target that starts with {@code io.github.maijunsec.plumb.} must be a type THIS project declares. A link
     that names one of the project's own packages but a class that does not exist is exactly the
     defect this gate exists for.
   * A BARE target must resolve to something -- a type this project declares, a JDK class, or a
@@ -359,13 +359,13 @@ def main():
                 target = lm.group(1)
                 rel = path.relative_to(REPO).as_posix()
 
-                if target.startswith("org.plumb."):
+                if target.startswith("io.github.maijunsec.plumb."):
                     if target in fqcn:
                         continue
-                    # A link to a PACKAGE is legitimate javadoc ("see {@link org.plumb.ai.tools}").
+                    # A link to a PACKAGE is legitimate javadoc ("see {@link io.github.maijunsec.plumb.ai.tools}").
                     if target in packages:
                         continue
-                    # A member reference: org.plumb.x.Y#method or org.plumb.x.Y.method.
+                    # A member reference: io.github.maijunsec.plumb.x.Y#method or io.github.maijunsec.plumb.x.Y.method.
                     cls = target.split("#")[0]
                     if cls in fqcn or cls.split(".")[-1] in simple:
                         continue

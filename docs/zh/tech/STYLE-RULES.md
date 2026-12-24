@@ -57,7 +57,7 @@ public interface AstChecker {
     // There is also visit(CompilationUnit, StyleContext) as a catch-all.
 
     default void finish(StyleContext ctx) {}                 // finalisation
-    default org.plumb.rules.RuleDef rule() { ... }           // rule metadata
+    default io.github.maijunsec.plumb.rules.RuleDef rule() { ... }           // rule metadata
     default String getAiPrompt(Finding finding) { ... }      // AI review prompt
 }
 ```
@@ -111,14 +111,14 @@ public final class AstCheckerRegistry {
 }
 ```
 
-`builtins()` 调用 `discoverAvailable()`：扫描 `org/plumb/style/` 下的所有 class（classpath 目录或 jar），找到 `AstChecker` 的可实例化实现（排除接口、抽象类、内部类 `$`）。
+`builtins()` 调用 `discoverAvailable()`：扫描 `io/github/maijunsec/plumb/style/` 下的所有 class（classpath 目录或 jar），找到 `AstChecker` 的可实例化实现（排除接口、抽象类、内部类 `$`）。
 
 **优势**：新增 checker = 写一个 `*Check.java` + `implements AstChecker`，无需改任何注册表。
 
 ## 6. 规则分类
 
 9 个子目录对应 9 大类（决定 `byCategory` 过滤的语义）。下表的「数量」是
-`plumb-style/src/main/java/org/plumb/style/<目录>/*Check.java` 的实测文件数，
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/<目录>/*Check.java` 的实测文件数，
 「注册数」是 `CheckerCategories.CHECKER_CATEGORIES` 里登记的条目数：
 
 | 目录 | 主题 | 文件数 | 注册数 | 典型规则 |
@@ -136,7 +136,7 @@ public final class AstCheckerRegistry {
 
 补充说明：
 
-- `plumb-style/src/main/java/org/plumb/style/` **根目录**下还有 2 个类
+- `plumb-style/src/main/java/io/github/maijunsec/plumb/style/` **根目录**下还有 2 个类
   （`AstChecker` 接口和 `ObjectHijackCheck`）不属于任何子目录分类，
   `byCategory(...)` 过滤时不会被选中。
 - `annotations/` 与 `config/` 目录不含 checker，是给 DFA 引擎用的注解 IR 工具。
@@ -160,7 +160,7 @@ public final class AstCheckerRegistry {
 
 ### 7.1 简单模式匹配（per-node 覆写）
 
-真实例子：`plumb-style/src/main/java/org/plumb/style/error/EmptyCatchBlockCheck.java`
+真实例子：`plumb-style/src/main/java/io/github/maijunsec/plumb/style/error/EmptyCatchBlockCheck.java`
 
 ```java
 public final class EmptyCatchBlockCheck implements AstChecker {
@@ -172,7 +172,7 @@ public final class EmptyCatchBlockCheck implements AstChecker {
           RuleDef.Severity.LOW,
           RuleDef.Type.STYLE,
           List.of(),
-          "org.plumb.style.EmptyCatchBlockCheck",
+          "io.github.maijunsec.plumb.style.EmptyCatchBlockCheck",
           true,
           List.of("ast-error-catch-block-strict", "empty-catch-block"));   // alias
 
@@ -213,7 +213,7 @@ void report(int line, int col, RuleDef rule, String message,
 ### 7.2 命名类（per-node 覆写）
 
 命名类 checker 也是独立的 `final class`，**没有公共基类**。真实例子：
-`plumb-style/src/main/java/org/plumb/style/naming/AbstractNamingCheck.java`
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/naming/AbstractNamingCheck.java`
 
 ```java
 public final class AbstractNamingCheck implements AstChecker {
@@ -225,7 +225,7 @@ public final class AbstractNamingCheck implements AstChecker {
           RuleDef.Severity.LOW,
           RuleDef.Type.STYLE,
           List.of(),
-          "org.plumb.style.AbstractNamingCheck",
+          "io.github.maijunsec.plumb.style.AbstractNamingCheck",
           true,
           List.of("ast-naming-abstract-naming", "abstract-naming"));
 
@@ -281,7 +281,7 @@ public final class CyclomaticComplexityCheck implements AstChecker {
 有些规则天然需要看多种节点。这类 checker 覆写**多个** per-node 重载，
 而不是回到 `visit(CompilationUnit)` + 全树 `findAll`。
 
-真实例子：`plumb-style/src/main/java/org/plumb/style/style/UnusedImportCheck.java`
+真实例子：`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/UnusedImportCheck.java`
 —— 它要判断 import 是否被用到，所以覆写了所有"名字引用"类的节点：
 
 ```java

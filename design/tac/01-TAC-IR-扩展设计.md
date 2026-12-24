@@ -23,7 +23,7 @@
 
 ### 0.1 不得新增语言专用 opcode（仓库明文禁止）
 
-`plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java:50-57`：
+`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/frontend/TacFrontend.java:50-57`：
 
 > It must not add language-specific TAC opcodes. The TAC is a multi-language contract; a frontend
 > that needs a new shape (a branch chain, a call, a move) must express it with the existing
@@ -100,7 +100,7 @@
 ### 0.5 每个新增字段必须有生产消费方（否则等于没加）
 
 审计 P0-4 的实测结论：`IrPrecision` 在生产代码里的**读取点只有一个**——
-`plumb-dfa/src/main/java/org/plumb/dfa/engine/ModelCoverageComputer.java:133`（`fn.irPrecision() == IrPrecision.SOURCE_FULL`）；
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/ModelCoverageComputer.java:133`（`fn.irPrecision() == IrPrecision.SOURCE_FULL`）；
 `ScannedOrigin.java:81` 只是把它打印出来。
 其余 120 处 `IrPrecision` 命中全是 import / javadoc / 定义。
 
@@ -109,7 +109,7 @@
 
 ### 0.6 既有 IR 类型必须复用，不要重造
 
-设计前先把 `plumb-tac/src/main/java/org/plumb/tac/ir/` 里**已经存在的类型**列一遍——
+设计前先把 `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/` 里**已经存在的类型**列一遍——
 本设计已经踩过一次坑：`TacAccessPath`（398 行）早就在那里，而最初的 12 份文档里**一次都没提到它**。
 
 | 既有类型 | 位置 | 它已经能表达什么 | 本设计对它的处置 |
@@ -134,7 +134,7 @@
 IR-AA 的 `path` 保持**字符串槽位描述**即可，两者在 09 的引擎消费层汇合。
 
 ⇒ **新增规则**：任何提案在写「数据形状」之前，先确认
-`plumb-tac/src/main/java/org/plumb/tac/ir/` 下**没有已经能表达它的类型**；
+`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/` 下**没有已经能表达它的类型**；
 有 ⇒ 复用或**加字段**，不新建平行概念。
 
 ---
@@ -695,7 +695,7 @@ public enum TacVisibility {
 
 #### 动机
 
-审计 P0-3：**`tryRegions` 被硬编码成 `List.of()`**（`plumb-frontend/src/main/java/org/plumb/tac/frontend/sidecar/SidecarTacMapper.java:150`）
+审计 P0-3：**`tryRegions` 被硬编码成 `List.of()`**（`plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/sidecar/SidecarTacMapper.java:150`）
 ⇒ 6 个 sidecar 语言**零异常流边**：PHP 的 catch 体不可达、Python 的 except handler 不可达、C# 的 catch 体在正常路径上。
 
 **IR 侧其实已经有能力**：`TacFunction.TryRegion`（`TacFunction.java:749-835`）带 try/catch/finally 的索引区间 + 标签，

@@ -29,8 +29,8 @@ from pathlib import Path
 from collections import defaultdict
 
 PLUMB_ROOT = Path(r"D:\work\workspace\idea\engine\Plumb")
-RULE_REG_JAVA = PLUMB_ROOT / "plumb-rules/src/main/java/org/plumb/rules/RuleRegistry.java"
-AST_ROOT = PLUMB_ROOT / "plumb-style/src/main/java/org/plumb/style"
+RULE_REG_JAVA = PLUMB_ROOT / "plumb-rules/src/main/java/io/github/maijunsec/plumb/rules/RuleRegistry.java"
+AST_ROOT = PLUMB_ROOT / "plumb-style/src/main/java/io/github/maijunsec/plumb/style"
 DFA_ROOT = PLUMB_ROOT / "plumb-dfa/src/main/java/org/.../dfa/checkers"  # (not used yet)
 MIGRATION_CSV = PLUMB_ROOT / "juliet-coverage/data/rule_id_migration.csv"
 OUT_ROOT = PLUMB_ROOT / "plumb-rules/src/main/resources/rules"
@@ -144,7 +144,7 @@ for src in rule_defs + ast_rules:
         kind = "boundary"
     elif "taint" in cls.lower():
         kind = "taint"
-    elif "style" in cls.lower() or cls.startswith("org.plumb.style"):
+    elif "style" in cls.lower() or cls.startswith("io.github.maijunsec.plumb.style"):
         kind = "ast"
     else:
         kind = "ast"

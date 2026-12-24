@@ -45,10 +45,10 @@ ZH_DOC = REPO / "docs" / "zh" / "rules" / "RULE-TOOL-COMPARISON.md"
 sys.path.insert(0, str(REPO / "scripts"))
 import capability_baseline as cb  # noqa: E402
 
-STYLE_ROOT = REPO / "plumb-style" / "src" / "main" / "java" / "org" / "plumb" / "style"
-DFA_ROOT = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
+STYLE_ROOT = REPO / "plumb-style" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "style"
+DFA_ROOT = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
 CWE_MAPPINGS = REPO / "plumb-dfa" / "src" / "main" / "resources" / "cwe-mappings.yaml"
-RULE_REGISTRY = REPO / "plumb-rules" / "src" / "main" / "java" / "org" / "plumb" / "rules" / "RuleRegistry.java"
+RULE_REGISTRY = REPO / "plumb-rules" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "rules" / "RuleRegistry.java"
 
 
 def _product_cwes():
@@ -106,14 +106,14 @@ def measure():
 
     # The AI tools that are actually REGISTERED. A tool class that exists but is not registered
     # is not something the agent can call, so the registration is what counts.
-    runner = (REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main"
+    runner = (REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main"
               / "ScanRunner.java")
     registered_tools = 0
     if runner.is_file():
         rt = runner.read_text(encoding="utf-8", errors="replace")
         body = rt[rt.find("buildToolRegistry()"):]
-        registered_tools = len(re.findall(r"\.register\(new org\.plumb\.ai\.tools\.\w+\(\)\)", body))
-    ai_tool_classes = len(list((REPO / "plumb-ai" / "src" / "main" / "java" / "org" / "plumb" / "ai"
+        registered_tools = len(re.findall(r"\.register\(new io\.github\.maijunsec\.plumb\.ai\.tools\.\w+\(\)\)", body))
+    ai_tool_classes = len(list((REPO / "plumb-ai" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "ai"
                                 / "tools").glob("*Tool.java")))
 
     return {

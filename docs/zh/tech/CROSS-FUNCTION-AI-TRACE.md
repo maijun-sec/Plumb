@@ -192,7 +192,7 @@ taint 全家桶的总开关。
 覆盖同样的 CWE-362 / CWE-366 且精度更好。需要启用时把对应 YAML flag 打开
 （`runServletAtomicity` / `runSingletonRace`）。
 
-**新增一条 DFA 规则的做法**：在 `plumb-dfa/src/main/java/org/plumb/dfa/checkers/<family>/`
+**新增一条 DFA 规则的做法**：在 `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/<family>/`
 下写一个 `<Name>Checker.java`，继承 `TaintedCheckerBase`（taint 类）或直接
 `implements DfaChecker`（pattern 类），然后在 `ScanRunner.buildDfaCheckers()`
 里加一行 `checkers.add(new ...)` 并挂上对应的 YAML flag。
@@ -227,10 +227,10 @@ ai:
 
 ### 13.2 模块结构
 
-`plumb-ai/src/main/java/org/plumb/ai/` 下共 29 个类，分三个包：
+`plumb-ai/src/main/java/io/github/maijunsec/plumb/ai/` 下共 29 个类，分三个包：
 
 ```
-org.plumb.ai.agent/     —— LLM 连接与 Re-Act 循环
+io.github.maijunsec.plumb.ai.agent/     —— LLM 连接与 Re-Act 循环
   LlmConnection            连接参数（provider / baseUrl / apiKey / model / maxTokens / ...）
   LlmProvider              provider 接口（便于测试替换）
   OpenAiCompatibleLlmProvider  裸 java.net.http.HttpClient 实现
@@ -240,7 +240,7 @@ org.plumb.ai.agent/     —— LLM 连接与 Re-Act 循环
   ToolCall / ToolDefinition / ToolResult
   ToolRegistry             工具注册表
 
-org.plumb.ai.tools/     —— 13 个工具类 + 上下文
+io.github.maijunsec.plumb.ai.tools/     —— 13 个工具类 + 上下文
   Tool                     工具接口
   ToolContext              工具可访问的上下文
   ToolRegistry             工具注册与调用
@@ -251,7 +251,7 @@ org.plumb.ai.tools/     —— 13 个工具类 + 上下文
   HasSanitizerOnPathTool
   V2TraceSummarizer        trace 摘要
 
-org.plumb.ai.prompts/    —— AgentPrompts（系统提示）
+io.github.maijunsec.plumb.ai.prompts/    —— AgentPrompts（系统提示）
 ```
 
 ### 13.3 在 ScanRunner 里的位置
@@ -348,10 +348,10 @@ public AgentResult run(AgentTask task, ToolContext ctx) { ... }
 ### 14.3 在 ScanRunner 里的调用链
 
 ```java
-org.plumb.ai.tools.ToolRegistry tools = buildToolRegistry();                       // :242
-org.plumb.ai.agent.ReActAgent agent = new org.plumb.ai.agent.ReActAgent(provider, tools);  // :243
+io.github.maijunsec.plumb.ai.tools.ToolRegistry tools = buildToolRegistry();                       // :242
+io.github.maijunsec.plumb.ai.agent.ReActAgent agent = new io.github.maijunsec.plumb.ai.agent.ReActAgent(provider, tools);  // :243
 ...
-org.plumb.ai.tools.ToolContext ctx = new org.plumb.ai.tools.ToolContext(...);      // :399
+io.github.maijunsec.plumb.ai.tools.ToolContext ctx = new io.github.maijunsec.plumb.ai.tools.ToolContext(...);      // :399
 ```
 
 每个 finding 走一次 `agent.run(task, ctx)`，结果里的判定写回 `ai_verdict` / `ai_reason`。
@@ -359,11 +359,11 @@ org.plumb.ai.tools.ToolContext ctx = new org.plumb.ai.tools.ToolContext(...);   
 ### 14.4 静态分析是 core，AI 的**运行**是可选的
 
 `plumb-ai` 是 `plumb-main` 的**编译期依赖**——`ConfigLoader`、`ScanConfig`、
-`ScanRunner` 都直接用 `org.plumb.ai.agent.*` 的类型，剥掉这个模块就编不过。
+`ScanRunner` 都直接用 `io.github.maijunsec.plumb.ai.agent.*` 的类型，剥掉这个模块就编不过。
 
 可选的是**运行时行为**：不开 `--ai-dedup` 时静态分析照常跑完，
 LLM 不可用也只是把 verdict 标成 UNKNOWN。`plumb-main` 通过
-`org.plumb.ai.agent.LlmConnection`（一个纯数据 record）与 `plumb-ai` 交互。
+`io.github.maijunsec.plumb.ai.agent.LlmConnection`（一个纯数据 record）与 `plumb-ai` 交互。
 配置见 [`../../usage/ENVIRONMENT.md`](../../usage/ENVIRONMENT.md)。
 
 ### 14.5 AI 只做 FP 判定

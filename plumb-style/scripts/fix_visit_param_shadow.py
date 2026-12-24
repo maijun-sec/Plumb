@@ -7,7 +7,7 @@ If the patch introduced a parameter name that matches the loop variable
 import os
 import re
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 
 VISIT_RE = re.compile(r'public\s+void\s+visit\([^,]+?,\s*(\w+)\s*\)')
 LOOP_RE_TEMPLATE = r'for\s*\([^,]*?\b{type}\s+{var}\b\s*:'

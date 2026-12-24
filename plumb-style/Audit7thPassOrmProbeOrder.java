@@ -1,10 +1,10 @@
 import java.nio.file.Path;
-import org.plumb.parser.JavaSourceParser;
-import org.plumb.parser.ParsedSource;
-import org.plumb.rules.RuleRegistry;
-import org.plumb.style.AstChecker;
-import org.plumb.style.AstDispatcher;
-import org.plumb.style.StyleContext;
+import io.github.maijunsec.plumb.parser.JavaSourceParser;
+import io.github.maijunsec.plumb.parser.ParsedSource;
+import io.github.maijunsec.plumb.rules.RuleRegistry;
+import io.github.maijunsec.plumb.style.AstChecker;
+import io.github.maijunsec.plumb.style.AstDispatcher;
+import io.github.maijunsec.plumb.style.StyleContext;
 import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.CompilationUnit;

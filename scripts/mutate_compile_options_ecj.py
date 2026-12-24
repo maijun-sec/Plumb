@@ -21,7 +21,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = (
     REPO
-    / "plumb-build/plumb-build-capture/src/main/java/org/plumb/build/capture/CompilerOption.java"
+    / "plumb-build/plumb-build-capture/src/main/java/io/github/maijunsec/plumb/build/capture/CompilerOption.java"
 )
 GATE = REPO / "scripts" / "check_compile_options_ecj.py"
 

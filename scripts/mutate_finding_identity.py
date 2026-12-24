@@ -56,8 +56,8 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 GATE = REPO / "scripts" / "check_finding_identity.py"
 PYTHON = sys.executable
 
-SCAN_RUNNER = REPO / "plumb-main/src/main/java/org/plumb/main/ScanRunner.java"
-TRANSLATOR = REPO / "plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java"
+SCAN_RUNNER = REPO / "plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java"
+TRANSLATOR = REPO / "plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java"
 
 # The exact text each mutant replaces. A mutant that cannot be applied
 # (because the text has moved) is reported as NOT-APPLIED rather than

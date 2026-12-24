@@ -38,7 +38,7 @@ The key insight: at **query time**, the active guards (e.g. `data > 0` and `data
 
 ### R772a — `withGuardsMetRanges` + `intervalRefutesSinkPredicateWith`
 
-**File**: `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java`
+**File**: `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java`
 
 Three changes:
 
@@ -160,14 +160,14 @@ The CWE-190 boundary gap to numeric 0.472 is closing (0.098 → 0.087 after R772
 ## Files
 
 ### Modified
-- `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java`:
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java`:
   - `intervalRefutesSinkPredicate` refactored to a wrapper that builds `withGuardsMetRanges()` and calls `intervalRefutesSinkPredicateWith`
   - `withGuardsMetRanges()`: ~30 lines new code, builds a temporary `Map<TacVar, Range>` that meets every active guard's derived range into the live `ranges`
   - `intervalRefutesSinkPredicateWith(pred, effectiveRanges)`: ~50 lines, recursive Tier 0 refutation against the effective map
   - `atomicRefutesWith(p, effective)`: ~60 lines, the atomic-var case against the effective map
   - **Net new code: ~140 lines**, but `this.ranges` is **never mutated**
 
-- `plumb-dfa/src/test/java/org/plumb/dfa/boundary/BoundaryConstraintCheckerTest.java`:
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintCheckerTest.java`:
   - Re-introduced `overflowNestedGuardedComparisonsSuppress` (R769d's reverted test) — now passes
   - Updated R769d doc comment to point at R772a as the resolution
 

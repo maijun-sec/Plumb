@@ -299,6 +299,6 @@ Java 侧对着一个说同样协议的替身 sidecar 做测试，所以分帧、
 | 文法 | CPython 3 自己的 `ast` 模块，经由运行 sidecar 的那个解释器 |
 | 内置函数 | 运行中解释器自己的 `builtins` 模块，是读来的而不是抄来的 |
 | 线格式 | [`plumb-frontend/python-sidecar/PROTOCOL.md`](../../../plumb-frontend/python-sidecar/PROTOCOL.md) |
-| Java 前端 | [`PythonTacFrontend.java`](../../../plumb-frontend/src/main/java/org/plumb/tac/frontend/python/PythonTacFrontend.java) |
+| Java 前端 | [`PythonTacFrontend.java`](../../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/python/PythonTacFrontend.java) |
 | 翻译器 | [`plumb-frontend/python-sidecar/src/plumb_translator.py`](../../../plumb-frontend/python-sidecar/src/plumb_translator.py) |
 | 烟雾测试 | [`plumb-frontend/python-sidecar/smoketest.py`](../../../plumb-frontend/python-sidecar/smoketest.py) |

@@ -92,7 +92,7 @@ Every rule has exactly one JSON file at
   "type": "MULTITHREADING",
   "cwe": ["CWE-833"],
   "checker": {
-    "class": "org.plumb.dfa.checkers.DeadlockChecker",
+    "class": "io.github.maijunsec.plumb.dfa.checkers.DeadlockChecker",
     "kind": "dfa"
   },
   "ai": {

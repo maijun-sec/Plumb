@@ -243,8 +243,8 @@ Future audit scripts:
 
 ## Files (R782)
 
-- `plumb-dfa/src/main/java/org/plumb/dfa/boundary/BoundaryConstraintChecker.java` (Tier-2 helper + isReachable hook + Tier-2 inline doc; ~80 net lines)
-- `plumb-dfa/src/test/java/org/plumb/dfa/boundary/BoundaryConstraintCheckerTest.java` (6 new tests + cmpNe + mod helpers)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintChecker.java` (Tier-2 helper + isReachable hook + Tier-2 inline doc; ~80 net lines)
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/boundary/BoundaryConstraintCheckerTest.java` (6 new tests + cmpNe + mod helpers)
 - `juliet-coverage/reports/r782/SUMMARY.md` (this file)
 - `D:\tmp\plumb_test\scan\r782\CWE{129,190,191,369,835}.ndjson` (5 files, 40,278 findings, 0 unknown-file, 100% flow-step)
 - `D:\tmp\plumb_test\eval\r782\global_per_cwe.csv` (CWE369 precision 0.282 → 0.360)

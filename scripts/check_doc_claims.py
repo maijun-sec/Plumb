@@ -65,13 +65,13 @@ if hasattr(sys.stderr, "reconfigure"):
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
-MAIN = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main"
+MAIN = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main"
 CONFIG_LOADER = (MAIN / "ConfigLoader.java").read_text(encoding="utf-8")
 SAST_MAIN = (MAIN / "SastMain.java").read_text(encoding="utf-8")
 SCAN_RUNNER = (MAIN / "ScanRunner.java").read_text(encoding="utf-8")
-DFA_ROOT = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
+DFA_ROOT = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
 TAINT_REGISTRY = DFA_ROOT / "taint" / "TaintRuleRegistry.java"
-AI_TOOLS = REPO / "plumb-ai" / "src" / "main" / "java" / "org" / "plumb" / "ai" / "tools"
+AI_TOOLS = REPO / "plumb-ai" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "ai" / "tools"
 
 # A heading number may be followed by a space, a period, a colon, or EOL.
 HEAD_RE = r"^#{2,4}[ \t]+([0-9]+(?:\.[0-9]+)*)(?:[.\s:：]|$)"
@@ -311,7 +311,7 @@ def taint_rule_count():
 
 
 def registered_tool_names():
-    return set(re.findall(r"\.register\(new org\.plumb\.ai\.tools\.(\w+)\(\)\)", SCAN_RUNNER))
+    return set(re.findall(r"\.register\(new io\.github\.maijunsec\.plumb\.ai\.tools\.(\w+)\(\)\)", SCAN_RUNNER))
 
 
 def concrete_tool_classes():
@@ -428,7 +428,7 @@ def module_poms():
                 gid = d.findtext(f"{POM_NS}groupId") or ""
                 aid = d.findtext(f"{POM_NS}artifactId") or ""
                 optional = (d.findtext(f"{POM_NS}optional") or "false").strip().lower()
-                if gid == "org.plumb" and aid.startswith("plumb-") and aid != name:
+                if gid == "io.github.maijunsec.plumb" and aid.startswith("plumb-") and aid != name:
                     deps.add(aid)
                     if optional == "true":
                         deps.discard(aid)
@@ -675,7 +675,7 @@ def check_data_flow_counts(doc, failures):
     These are the numbers a reader uses to reason about the engine's
     surface, so they are re-derived from the sources rather than trusted.
     """
-    dfa = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
+    dfa = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
 
     # built-in fact kinds: Map.entry(NAME, new FactKind(NAME, ...))
     builtin_file = dfa / "fact" / "BuiltinFactKinds.java"
@@ -720,7 +720,7 @@ def check_data_flow_counts(doc, failures):
                             % (doc.rel, int(m.group(1)), n_sub))
 
     # the framework binding annotations
-    cat = (REPO / "plumb-rules" / "src" / "main" / "java" / "org" / "plumb" / "rules"
+    cat = (REPO / "plumb-rules" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "rules"
            / "framework" / "FrameworkInputAnnotations.java")
     if cat.is_file():
         body = cat.read_text(encoding="utf-8", errors="replace")
@@ -737,7 +737,7 @@ def check_data_flow_counts(doc, failures):
 
     # a line reference must CONTAIN the symbol it names
     for m in re.finditer(
-            r"(plumb-[a-z\-]+/src/main/java/org/plumb/[A-Za-z0-9_/]*\.java):(\d+)-(\d+)",
+            r"(plumb-[a-z\-]+/src/main/java/io/github/maijunsec/plumb/[A-Za-z0-9_/]*\.java):(\d+)-(\d+)",
             doc.text):
         rel, lo, hi = m.group(1), int(m.group(2)), int(m.group(3))
         path = REPO / rel

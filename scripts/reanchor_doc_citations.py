@@ -78,7 +78,7 @@ DOCS = [
     "docs/zh/tech/DATA-FLOW.md",
 ]
 
-DFA = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
+DFA = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
 
 # The citation shape: `:261`, `:136-144`, optionally inside backticks or
 # parentheses. The number is what the reader follows.

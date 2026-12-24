@@ -2,7 +2,7 @@
 """Find files with broken visit(<Type>, <shortVar>) and revert to visit(CompilationUnit)."""
 import os, re
 
-DIR = 'src/main/java/org/plumb/style/style'
+DIR = 'src/main/java/io/github/maijunsec/plumb/style/style'
 # Pattern: visit(<type>, <shortVar>) where shortVar is a single short word (likely a loop var)
 VISIT_RE = re.compile(r'public\s+void\s+visit\(([^,]+?),\s*(\w{1,3})\)\s*\{')
 LOOP_RE = re.compile(r'for\s*\(([^)]*?)\s+(\w+)\s*:\s*n\.findAll\(')

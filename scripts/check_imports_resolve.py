@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that every `org.plumb` import in a tracked file names a package that exists.
+"""Check that every `io.github.maijunsec.plumb` import in a tracked file names a package that exists.
 
 A tracked file that imports a package the repository does not have is a
 compile error that nothing in the build reports until someone tries to
@@ -40,9 +40,9 @@ SOURCE_ROOTS = (
     "src/test/kotlin/",
 )
 
-# `import org.plumb.a.b.C;` and `import static org.plumb.a.b.C.member;`
+# `import io.github.maijunsec.plumb.a.b.C;` and `import static io.github.maijunsec.plumb.a.b.C.member;`
 IMPORT_RE = re.compile(
-    r"^\s*import\s+(static\s+)?(org\.plumb\.[A-Za-z0-9_.]+)\s*;", re.M
+    r"^\s*import\s+(static\s+)?(io\.github\.maijunsec\.plumb\.[A-Za-z0-9_.]+)\s*;", re.M
 )
 
 
@@ -94,7 +94,7 @@ def packages_and_types(paths):
 
 
 def imports_of(paths, ref):
-    """Every distinct `org.plumb` import the tracked sources declare."""
+    """Every distinct `io.github.maijunsec.plumb` import the tracked sources declare."""
     if not any(p.endswith((".java", ".kt")) for p in paths):
         return set()
     # The pathspec is a glob, not a file list: naming two thousand files
@@ -103,7 +103,7 @@ def imports_of(paths, ref):
         "grep",
         "-h",
         "-E",
-        r"^\s*import\s+(static\s+)?org\.plumb\.",
+        r"^\s*import\s+(static\s+)?io\.github\.maijunsec\.plumb\.",
         ref,
         "--",
         "*.java",
@@ -128,13 +128,13 @@ def resolves(imported, packages, types):
     """Whether the import names something the tree has.
 
     An import names a package and a type in it. The type may be nested
-    (`org.plumb.tac.ir.TacOperand.TacVar`), and the import may be a
-    wildcard (`org.plumb.ai.tools.*`), which names a package and
+    (`io.github.maijunsec.plumb.tac.ir.TacOperand.TacVar`), and the import may be a
+    wildcard (`io.github.maijunsec.plumb.ai.tools.*`), which names a package and
     nothing else.
 
     The package has to be one the tree declares, and the type has to be
     one that package declares. Accepting a shorter package prefix would
-    be wrong: `org.plumb.dfa.summary.nosuch.Missing` starts with a
+    be wrong: `io.github.maijunsec.plumb.dfa.summary.nosuch.Missing` starts with a
     package the tree HAS, and is still an import of a package the tree
     does not have.
     """
@@ -165,8 +165,8 @@ def main():
     unresolved = sorted(i for i in imports if not resolves(i, packages, types))
 
     print(f"tracked sources at {args.ref}   : {sum(1 for p in paths if p.endswith(('.java', '.kt')))}")
-    print(f"org.plumb packages at {args.ref} : {len(packages)}")
-    print(f"distinct org.plumb imports     : {len(imports)}")
+    print(f"io.github.maijunsec.plumb packages at {args.ref} : {len(packages)}")
+    print(f"distinct io.github.maijunsec.plumb imports     : {len(imports)}")
     print(f"imports with no package here    : {len(unresolved)}")
     if unresolved:
         for imported in unresolved:
@@ -175,7 +175,7 @@ def main():
         print("A tracked file imports a package the tree does not have.")
         print("The module will not compile, and nothing says which file.")
         return 1
-    print(f"OK: every org.plumb import at {args.ref} resolves inside it")
+    print(f"OK: every io.github.maijunsec.plumb import at {args.ref} resolves inside it")
     return 0
 
 

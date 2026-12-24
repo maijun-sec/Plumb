@@ -76,7 +76,7 @@ Go 取的是同一个形状，只是换了一处替换：sidecar 是一个链接
 | --- | --- | --- |
 | sidecar | 运行该语言自家前端的原生进程 | 有：它是 Go 程序，不是 .NET 程序 |
 | 线格式 | 长度前缀 JSON，形状映射 TAC | 无 |
-| IR | `org.plumb.tac.ir.*`，由前端产出，由 `IrSerializer` 序列化 | 无 |
+| IR | `io.github.maijunsec.plumb.tac.ir.*`，由前端产出，由 `IrSerializer` 序列化 | 无 |
 | 引擎 | CFG 构建器、DFA 引擎、sink 目录 | 目录会多出 Go 的 family；引擎不变 |
 | 磁盘缓存 | 同一份 `.tac` 契约，同一个版本握手 | 无 |
 

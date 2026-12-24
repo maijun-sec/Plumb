@@ -3,7 +3,7 @@
 [English](../README.md) | [中文](../zh/tech/DATA-FLOW.md)
 
 This document describes the actual implementation of `plumb-dfa`. Everything here was checked against the source code; every class name mentioned in the text can be found under
-`plumb-dfa/src/main/java/org/plumb/dfa/`, and references use the format `file:line`.
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/`, and references use the format `file:line`.
 
 The engine is neither IFDS nor a tabulation solver; it is a per-checker forward dataflow engine,
 paired with an independent points-to solver and a Z3 false-positive filter that is only enabled in specific checks.
@@ -90,7 +90,7 @@ The `Fact` in `fact/Fact.java` is the quadruple `(FactKind, operand, value, defi
 `FactKind.Trait` is **not a mechanism the engine executes, but a declaration of intent**. No production code reads a trait:
 `FactKind.has(Trait)` exists, but only tests call it; the engine never does. The actual propagation of a fact is implemented
 by **the checker that owns it** — taint propagation happens directly in `taint/TaintedCheckerBase.propagateMOVE(...)`,
-independently of traits. `plumb-dfa/src/test/java/org/plumb/dfa/fact/FactTraitSemanticsTest.java`
+independently of traits. `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/fact/FactTraitSemanticsTest.java`
 pins this fact down: it asserts that no `.has(...Trait...)` call exists in the production code.
 
 > Why this is worth spelling out: `PROPAGATED_BY_DECL` reads like a switch — with it, the engine should copy the fact from
@@ -118,8 +118,8 @@ pins this fact down: it asserts that no `.has(...Trait...)` call exists in the p
 | `plumb.call.return-value-folded` | `RETURN_VALUE_FOLDED` | `:226` | BY_DECL |
 | `plumb.call.side-effect-recorded` | `SIDE_EFFECT_RECORDED` | `:238` | BY_DECL |
 
-**These are two different catalogues, not one**: `org.plumb.dfa.config.ConfigLoader.parseFactKinds`
-(`plumb-dfa/src/main/java/org/plumb/dfa/config/ConfigLoader.java:948-986`) first puts these 15 built-in kinds into the registry, then overwrites or
+**These are two different catalogues, not one**: `io.github.maijunsec.plumb.dfa.config.ConfigLoader.parseFactKinds`
+(`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/config/ConfigLoader.java:948-986`) first puts these 15 built-in kinds into the registry, then overwrites or
 appends them with the **12** entries of `fact-kinds.yaml` — the YAML entries use a different naming scheme
 (`UntrustedSource`, `MayBeNull`, `Freed`, etc.). The two naming spaces differ but they **land in the same registry**,
 so the effective number of fact kinds is 27. `capability_baseline` measures the two catalogues separately
@@ -148,7 +148,7 @@ repository, the other two being `BoundaryConstraintChecker` and the base class i
 - State: `taintedVars: Map<TacVar, String>` (`:290`) and `taintPaths` (`:931`)
 - Propagation: `propagateMOVE` (`:3378`) and friends, dispatched by instruction kind
 - Sink decision: looks up `SinkFamilyRegistry` by `sinkFamilyKey` (`config/SinkFamilyRegistry.java:22`, in the
-  `org.plumb.dfa.config` package), **not** an IFDS framework
+  `io.github.maijunsec.plumb.dfa.config` package), **not** an IFDS framework
 - Cross-function: `FunctionSummary` + `Operation.TaintPropagate`
 
 **Where the source / sink / sanitizer tables live**: there is no `TaintCatalog`. There are in fact two registries:
@@ -214,7 +214,7 @@ public void search(@RequestParam("customer") String customer) {
 So the source is a **parameter annotation**, and the IR already records those
 (`TacFunction.paramAnnotations()`).
 
-There is only one annotation catalogue: `org.plumb.rules.framework.FrameworkInputAnnotations` in `plumb-rules`,
+There is only one annotation catalogue: `io.github.maijunsec.plumb.rules.framework.FrameworkInputAnnotations` in `plumb-rules`,
 with **30** binding annotations covering 5 frameworks:
 
 | Framework | Annotations |
@@ -2496,8 +2496,8 @@ There are two different measures of "how many rules", and the early documentatio
 `ServletAtomicityDfa`. So a run loads 42 checkers, and the number 16 that the early documentation
 gave is the number of entries the file had when it was written.
 
-⚠️ Many of the `org.plumb.dfa.checker.*` / `org.plumb.dfa.taint.*` class names registered in `RuleRegistry.java`
-**do not exist** under `plumb-dfa` (for example `:1010` points at `org.plumb.dfa.taint.TaintAnalysis`);
+⚠️ Many of the `io.github.maijunsec.plumb.dfa.checker.*` / `io.github.maijunsec.plumb.dfa.taint.*` class names registered in `RuleRegistry.java`
+**do not exist** under `plumb-dfa` (for example `:1010` points at `io.github.maijunsec.plumb.dfa.taint.TaintAnalysis`);
 that registry is clearly stale and **must not** be used to infer the total number of rules.
 
 ---

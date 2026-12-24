@@ -220,7 +220,7 @@ if exist "%JRE%\bin\java.exe" (
 )
 if not defined PLUMB_JAVA_OPTS set PLUMB_JAVA_OPTS=-Xmx4g -XX:+UseG1GC
 if /I "%PLUMB_DEBUG%"=="true" set PLUMB_JAVA_OPTS=%PLUMB_JAVA_OPTS% -Droot.level=DEBUG
-"%JAVA%" %PLUMB_JAVA_OPTS% -Dplumb.home="%DIR%" -Dlogback.configurationFile="%DIR%\conf\logback.xml" -cp "%DIR%\lib\*" org.plumb.main.SastMain %*
+"%JAVA%" %PLUMB_JAVA_OPTS% -Dplumb.home="%DIR%" -Dlogback.configurationFile="%DIR%\conf\logback.xml" -cp "%DIR%\lib\*" io.github.maijunsec.plumb.main.SastMain %*
 endlocal
 '@
 [System.IO.File]::WriteAllText((Join-Path $Dist 'bin\plumb.bat'), $PlumbBat, [System.Text.Encoding]::ASCII)
@@ -236,7 +236,7 @@ else JAVA="$(command -v java || true)"
 fi
 [ -z "$JAVA" ] && { echo "ERROR: no java found"; exit 1; }
 JVM_OPTS="${PLUMB_JAVA_OPTS:--Xmx4g -XX:+UseG1GC}"
-exec "$JAVA" $JVM_OPTS -Dplumb.home="$DIR" -Dlogback.configurationFile="$DIR/conf/logback.xml" -cp "$DIR/lib/*" org.plumb.main.SastMain "$@"
+exec "$JAVA" $JVM_OPTS -Dplumb.home="$DIR" -Dlogback.configurationFile="$DIR/conf/logback.xml" -cp "$DIR/lib/*" io.github.maijunsec.plumb.main.SastMain "$@"
 '@
 [System.IO.File]::WriteAllText((Join-Path $Dist 'bin\plumb'), $PlumbSh, [System.Text.Encoding]::UTF8)
 

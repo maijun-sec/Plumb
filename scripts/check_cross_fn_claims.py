@@ -125,7 +125,7 @@ for y in (REPO / "plumb-dfa" / "src" / "main" / "resources").glob("*.yaml"):
     for m in re.finditer(r"^\s{2}([A-Za-z][A-Za-z0-9_]*):",
                          y.read_text(encoding="utf-8"), re.M):
         fact_names_early.add(m.group(1))
-_builtin = (REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa"
+_builtin = (REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa"
             / "fact" / "BuiltinFactKinds.java")
 if _builtin.is_file():
     for m in re.finditer(r"Map\.entry\(\s*\"?([A-Za-z0-9_]+)\"?",
@@ -258,7 +258,7 @@ for y in FACT_FILES:
     for m in re.finditer(r"^\s{2}([A-Za-z][A-Za-z0-9_]*):", y.read_text(encoding="utf-8"),
                          re.M):
         fact_names.add(m.group(1))
-builtin = REPO / "plumb-dfa" / "src" / "main" / "java" / "org" / "plumb" / "dfa" / "fact" / "BuiltinFactKinds.java"
+builtin = REPO / "plumb-dfa" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "dfa" / "fact" / "BuiltinFactKinds.java"
 if builtin.is_file():
     for m in re.finditer(r"Map\.entry\(\s*\"?([A-Za-z0-9_]+)\"?",
                          builtin.read_text(encoding="utf-8")):

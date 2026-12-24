@@ -13,17 +13,17 @@ This document explains the two-phase cross-function analysis design of the `plum
 | **Phase 2 (top-down precise analysis)** | **fully context-sensitive** (each call site is independent) + **path-sensitive (Z3 verification)** | The caller folds the summary into its own fact bag / path conditions / points-to map; all results are concrete values from the caller's point of view |
 
 > Companion source code:
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/Operation.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/FunctionSummary.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/SummaryKey.java` — the (signature, call string) identity
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/CallSiteBinding.java` — the caller's parameter binding
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/MethodSummary.java` + `MethodSummaryBuilder.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/summary/SummaryApplier.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintDomain.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/points/PointsToSolver.java` ——
-> - `plumb-dfa/src/main/java/org/plumb/dfa/solver/PathCondition.java` + `GuardStore.java` + `Z3Bridge.java` + `LocalSolverBridge.java`
-> - `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java` — engine scheduling
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/Operation.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/FunctionSummary.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/SummaryKey.java` — the (signature, call string) identity
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/CallSiteBinding.java` — the caller's parameter binding
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/MethodSummary.java` + `MethodSummaryBuilder.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/SummaryApplier.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintDomain.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/points/PointsToSolver.java` ——
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/solver/PathCondition.java` + `GuardStore.java` + `Z3Bridge.java` + `LocalSolverBridge.java`
+> - `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java` — engine scheduling
 
 ## 1. Design motivation
 

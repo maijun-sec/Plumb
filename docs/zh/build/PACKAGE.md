@@ -47,7 +47,7 @@ plumb-<ver>/
 │   └── plumb-main-<ver>-all.jar     单文件 uber-jar（≈ 237 MB）
 └── conf/
     ├── default-config.yaml     baseline YAML（详 §6）
-    └── logback.xml             默认日志（root = ERROR，`org.plumb` = DEBUG）
+    └── logback.xml             默认日志（root = ERROR，`io.github.maijunsec.plumb` = DEBUG）
 ```
 
 > **注意**：瘦发布包**不打包** `testcase/` 树（测试 fixture），避免 jar 与 fixtures 重复占空间。baseline `conf/default-config.yaml` 是足够拉起一个真实扫描所需的最小配置；用户用 `-i <path>` 把自己的源码喂进来即可。
@@ -56,11 +56,11 @@ plumb-<ver>/
 
 | 路径 | 大小（典型） | 说明 |
 | --- | ---: | --- |
-| `bin/sast-scan` | ~300 B | POSIX shell 启动器。`exec java -cp $DIR/lib/* -Dlogback.configurationFile=$DIR/conf/logback.xml org.plumb.main.SastMain "$@"` |
+| `bin/sast-scan` | ~300 B | POSIX shell 启动器。`exec java -cp $DIR/lib/* -Dlogback.configurationFile=$DIR/conf/logback.xml io.github.maijunsec.plumb.main.SastMain "$@"` |
 | `bin/sast-scan.bat` | ~250 B | Windows cmd 启动器。逻辑同 POSIX 版，靠 `%~dp0` 解路径 |
 | `lib/plumb-main-<ver>-all.jar` | ~237 MB | shade 后 uber-jar：plumb-* 全模块、JavaParser、SootUp、Z3 turnkey、Logback、Kotlin 脚本引擎 |
 | `conf/default-config.yaml` | ~9 KB | 全字段 baseline：inputs/output/outputDir/cacheMode/cgStrategy/checks/ai（详 §6） |
-| `conf/logback.xml` | ~200 B | 默认 root = `ERROR`，`org.plumb` / `org.plumb.ai` = `DEBUG`；可用 `-Dlogback.configurationFile=...` 覆盖 |
+| `conf/logback.xml` | ~200 B | 默认 root = `ERROR`，`io.github.maijunsec.plumb` / `io.github.maijunsec.plumb.ai` = `DEBUG`；可用 `-Dlogback.configurationFile=...` 覆盖 |
 | `README.txt` | ~200 B | 启动命令 + 默认 conf 段说明 |
 
 ## 3. 解压即用包（jlink + 启动器）
@@ -136,7 +136,7 @@ exec "$JAVA" $JVM_OPTS \
   -Dplumb.home="$DIR" \
   -Dlogback.configurationFile="$DIR/conf/logback.xml" \
   -cp "$DIR/lib/*" \
-  org.plumb.main.SastMain "$@"
+  io.github.maijunsec.plumb.main.SastMain "$@"
 ```
 
 `-Dplumb.home` 让应用知道安装根，方便 `conf/`、`logback.xml` 的相对路径解析。
@@ -210,7 +210,7 @@ dist/plumb-0.1.0-SNAPSHOT-slim/
 
 想彻底剥掉 plumb-ai classes：`plumb-ai` 是 `plumb-main` 的**硬依赖**
 （`plumb-main/pom.xml` 直接依赖它，`ScanConfig` 直接 new
-`org.plumb.ai.agent.LlmConnection`），所以**不能**只从 `lib/` 删文件 ——
+`io.github.maijunsec.plumb.ai.agent.LlmConnection`），所以**不能**只从 `lib/` 删文件 ——
 必须用 `mvn -pl plumb-main package -DskipTests=true` 重新打一个不 shade
 `plumb-ai` 的 uber-jar。代码里**没有** reflection guard；类找不到会直接
 `NoClassDefFoundError`。

@@ -1,11 +1,11 @@
 import java.nio.file.Path;
-import org.plumb.parser.JavaSourceParser;
-import org.plumb.parser.ParsedSource;
-import org.plumb.reporter.Finding;
-import org.plumb.rules.RuleRegistry;
-import org.plumb.style.AstDispatcher;
-import org.plumb.style.StyleContext;
-import org.plumb.style.quality.OrmLostUpdateCheck;
+import io.github.maijunsec.plumb.parser.JavaSourceParser;
+import io.github.maijunsec.plumb.parser.ParsedSource;
+import io.github.maijunsec.plumb.reporter.Finding;
+import io.github.maijunsec.plumb.rules.RuleRegistry;
+import io.github.maijunsec.plumb.style.AstDispatcher;
+import io.github.maijunsec.plumb.style.StyleContext;
+import io.github.maijunsec.plumb.style.quality.OrmLostUpdateCheck;
 import java.util.List;
 
 public class Audit7thPassOrmProbe {

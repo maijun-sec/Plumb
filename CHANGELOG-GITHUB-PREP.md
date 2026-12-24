@@ -14,13 +14,13 @@ This release is the cleanup pass that prepares the Plumb codebase for its first 
 
 **Before** (R207-R673 history):
 - `plumb-dfa-unified` directory
-- Java packages: `org.plumb.dfa.unified.*`
+- Java packages: `io.github.maijunsec.plumb.dfa.unified.*`
 - Maven artifactId: `plumb-dfa-unified`
 - 406 .java files in the module
 
 **After** (this release):
 - `plumb-dfa` directory
-- Java packages: `org.plumb.dfa.*` (the redundant `.unified` segment dropped)
+- Java packages: `io.github.maijunsec.plumb.dfa.*` (the redundant `.unified` segment dropped)
 - Maven artifactId: `plumb-dfa`
 - All 12 sub-package directories moved to match the new package names (`cg/`, `checkers/`, `config/`, `engine/`, `fact/`, etc.)
 - 12 test sub-package directories also moved
@@ -201,4 +201,4 @@ The `R*` integration sweep tests (R10, R22, R23, R24, R30, R35, R500, R520, R557
 2. **Recursively delete `_trash/`** to reclaim 13 GB before committing to GitHub.
 3. **Optionally** delete `target/` directories in each module (run `mvn clean`) before committing. They're already in `.gitignore`.
 4. **Verify the README** is still accurate (it was written before the Cwe-prefix removal).
-5. **Consider also** renaming `org.plumb.style.style.*` packages — they have a `style.style` redundancy (the user hasn't asked yet, but the pattern is the same as `plumb-dfa-unified`).
+5. **Consider also** renaming `io.github.maijunsec.plumb.style.style.*` packages — they have a `style.style` redundancy (the user hasn't asked yet, but the pattern is the same as `plumb-dfa-unified`).

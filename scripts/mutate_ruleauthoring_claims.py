@@ -127,8 +127,8 @@ MUTANTS = [
     # --- a named file that does not exist -----------------------------
     ("phantom-file",
      DOC,
-     "`plumb-style/src/main/java/org/plumb/style/style/BadShiftCheck.java`",
-     "`plumb-style/src/main/java/org/plumb/style/style/BadShiftTypoCheck.java`"),
+     "`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/BadShiftCheck.java`",
+     "`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/BadShiftTypoCheck.java`"),
 
     # --- the CWE mapping key format ----------------------------------
     ("wrong-cwe-key-format",

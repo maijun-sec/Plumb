@@ -20,7 +20,7 @@ file-path resolution.
 
 ### Bug 1: `Finding.violation(...)` hardcodes `"unknown"` (same Lesson 1138 as R777)
 
-`org.plumb.reporter.Finding.violation(...)` (the 9-arg factory) wrote
+`io.github.maijunsec.plumb.reporter.Finding.violation(...)` (the 9-arg factory) wrote
 `Path.of("unknown")` for the file field. Pre-R777, the same factory
 in `Finding.dfa(...)` did the same; R777 changed `dfa` to preserve
 empty. R778a applies the same fix to `violation`.
@@ -99,17 +99,17 @@ filePath — that case is unchanged.
 
 | File | Change |
 |------|--------|
-| `plumb-reporter/src/main/java/org/plumb/reporter/Finding.java` | `Finding.violation(...)` factory: `Path.of("unknown")` → `Path.of("")` (R778a 9-arg legacy factory). |
-| `plumb-dfa/src/main/java/org/plumb/dfa/engine/AnalysisContext.java` | `currentFunction` field type: `TacFunction` → `ThreadLocal<TacFunction>`. `setCurrentFunction(...)` writes to `currentFunction.set(fn)`. `currentFunction()` returns `currentFunction.get()`. |
-| `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java` | `summariseOneFunction(ctx, fn)`: re-set `ctx.setCurrentFunction(fn)` BEFORE iterating checkers (covers summary-time emits). |
-| `plumb-dfa/src/main/java/org/plumb/dfa/engine/FindingReporter.java` | `report(...)`: add last-resort fallback to `ctx.program().sourcePath()` when `enclosingClass` lookup fails. |
+| `plumb-reporter/src/main/java/io/github/maijunsec/plumb/reporter/Finding.java` | `Finding.violation(...)` factory: `Path.of("unknown")` → `Path.of("")` (R778a 9-arg legacy factory). |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/AnalysisContext.java` | `currentFunction` field type: `TacFunction` → `ThreadLocal<TacFunction>`. `setCurrentFunction(...)` writes to `currentFunction.set(fn)`. `currentFunction()` returns `currentFunction.get()`. |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java` | `summariseOneFunction(ctx, fn)`: re-set `ctx.setCurrentFunction(fn)` BEFORE iterating checkers (covers summary-time emits). |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/FindingReporter.java` | `report(...)`: add last-resort fallback to `ctx.program().sourcePath()` when `enclosingClass` lookup fails. |
 
 ### Companion fixes (compile-only, no behavior change)
 
 | File | Change |
 |------|--------|
-| `plumb-ai/src/main/java/org/plumb/ai/tools/GetDataflowTraceWithFactsTool.java` | `List<String> steps = f.dataflowSteps()` → `List<FlowStep> steps = f.dataflowSteps()`. R776 fallout: plumb-ai was using the legacy string step API; R776 changed the canonical type to `List<FlowStep>`. |
-| `plumb-ai/src/test/java/org/plumb/ai/tools/CrossFunctionToolsTest.java` | Same: use `FlowStep.of(role, expr)` instead of `List.of("source | ... | ...")`. |
+| `plumb-ai/src/main/java/io/github/maijunsec/plumb/ai/tools/GetDataflowTraceWithFactsTool.java` | `List<String> steps = f.dataflowSteps()` → `List<FlowStep> steps = f.dataflowSteps()`. R776 fallout: plumb-ai was using the legacy string step API; R776 changed the canonical type to `List<FlowStep>`. |
+| `plumb-ai/src/test/java/io/github/maijunsec/plumb/ai/tools/CrossFunctionToolsTest.java` | Same: use `FlowStep.of(role, expr)` instead of `List.of("source | ... | ...")`. |
 
 ---
 
@@ -273,12 +273,12 @@ hot path inside `analyseOneFunction`'s per-instruction loop).
 
 ## Files (R778)
 
-- `plumb-reporter/src/main/java/org/plumb/reporter/Finding.java` (1 line in violation factory: `Path.of("unknown")` → `Path.of("")`)
-- `plumb-dfa/src/main/java/org/plumb/dfa/engine/AnalysisContext.java` (1 line: field type `TacFunction` → `ThreadLocal<TacFunction>`; 2 lines: `setCurrentFunction` and `currentFunction` use `.set()` / `.get()`)
-- `plumb-dfa/src/main/java/org/plumb/dfa/engine/DfaEngine.java` (1 line added: `ctx.setCurrentFunction(fn)` in `summariseOneFunction`)
-- `plumb-dfa/src/main/java/org/plumb/dfa/engine/FindingReporter.java` (1 block added: `ctx.program().sourcePath()` last-resort fallback)
-- `plumb-ai/src/main/java/org/plumb/ai/tools/GetDataflowTraceWithFactsTool.java` (R776 fallout: `List<String>` → `List<FlowStep>`)
-- `plumb-ai/src/test/java/org/plumb/ai/tools/CrossFunctionToolsTest.java` (same R776 fallout fix)
+- `plumb-reporter/src/main/java/io/github/maijunsec/plumb/reporter/Finding.java` (1 line in violation factory: `Path.of("unknown")` → `Path.of("")`)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/AnalysisContext.java` (1 line: field type `TacFunction` → `ThreadLocal<TacFunction>`; 2 lines: `setCurrentFunction` and `currentFunction` use `.set()` / `.get()`)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/DfaEngine.java` (1 line added: `ctx.setCurrentFunction(fn)` in `summariseOneFunction`)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/FindingReporter.java` (1 block added: `ctx.program().sourcePath()` last-resort fallback)
+- `plumb-ai/src/main/java/io/github/maijunsec/plumb/ai/tools/GetDataflowTraceWithFactsTool.java` (R776 fallout: `List<String>` → `List<FlowStep>`)
+- `plumb-ai/src/test/java/io/github/maijunsec/plumb/ai/tools/CrossFunctionToolsTest.java` (same R776 fallout fix)
 - `juliet-coverage/reports/r778/SUMMARY.md` (this file)
 - `D:\tmp\plumb_test\scan\r778\CWE{129,190,191,369,835}.ndjson` (5 NDJSON files, 159663 findings, 0 unknown-file)
 - `D:\tmp\plumb_test\eval\r778\global_*.csv` (eval output, identical prec to R777)
@@ -309,9 +309,9 @@ The pattern:
 - **Lesson 1140 (audit every factory that produces the same shape)** — R778
 - **Lesson 1141 (synchronized block doesn't fix races outside the lock)** — R778
 
-Future factory audits: `grep -n "Path.of" plumb-reporter/src/main/java/org/plumb/reporter/Finding.java`
+Future factory audits: `grep -n "Path.of" plumb-reporter/src/main/java/io/github/maijunsec/plumb/reporter/Finding.java`
 to find any remaining `Path.of("...")` literal in a factory.
-Future emit-phase audits: `grep -n "ctx.reporter().report" plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java`
+Future emit-phase audits: `grep -n "ctx.reporter().report" plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java`
 to find emit sites and verify they run during the analyse phase
 (or that the engine state machine publishes `currentFunction`
 during the relevant phase).

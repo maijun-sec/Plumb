@@ -4,11 +4,11 @@
 >
 > **基线**：仓库 `D:\work\workspace\idea\engine\Plumb`，HEAD = `2c15f0e`；JavaParser = `javaparser-core-3.26.4`。IR 能力见 `01-TAC-IR-扩展设计.md`（IR-A..IR-H）；覆盖矩阵与全局判定见 `02-覆盖矩阵与不可支持项.md`（IR-I..IR-Q，判定标准见其 §0）。本文只写 **Java 前端**的降级方案，Java 侧对 IR 的需求集中在 §8。
 >
-> **文法上限 = Java 21（U-JE6）**：本文「全部语言特性」的口径是 **Java 8..21**，**不是 Java 25** —— 解析器的文法上限由 `plumb-parser/src/main/java/org/plumb/parser/JavaLanguageLevel.java` 钉死：`:44-46`（javadoc：「Java 22..25 map to `JAVA_21`」）、`:126`（`latest`/`current`/`bleeding-edge` → `JAVA_21`）、`:156-163`（`"22"`/`"23"`/`"24"`/`"25"` → `JAVA_21`）。原因记在同文件 `:48-52`：JavaParser 3.26.4 的 `BLEEDING_EDGE` 与 `JAVA_21` **是同一个枚举常量** ⇒ 映射到 `BLEEDING_EDGE` 只会**承诺一个并不存在的文法**（`:54-60` 的 javadoc 把这叫「a silent lie」）。
+> **文法上限 = Java 21（U-JE6）**：本文「全部语言特性」的口径是 **Java 8..21**，**不是 Java 25** —— 解析器的文法上限由 `plumb-parser/src/main/java/io/github/maijunsec/plumb/parser/JavaLanguageLevel.java` 钉死：`:44-46`（javadoc：「Java 22..25 map to `JAVA_21`」）、`:126`（`latest`/`current`/`bleeding-edge` → `JAVA_21`）、`:156-163`（`"22"`/`"23"`/`"24"`/`"25"` → `JAVA_21`）。原因记在同文件 `:48-52`：JavaParser 3.26.4 的 `BLEEDING_EDGE` 与 `JAVA_21` **是同一个枚举常量** ⇒ 映射到 `BLEEDING_EDGE` 只会**承诺一个并不存在的文法**（`:54-60` 的 javadoc 把这叫「a silent lie」）。
 > ⇒ **口径校正**：审计「Java 22–25 的文件整体被丢弃」偏宽 —— 只有**真正用到 Java 22+ 语法**的文件才会在**解析阶段**失败并报 `PARSE_PROBLEM`；标了 `Java 22` 但语法仍在 21 以内的文件**照常解析**（`:62-66` 的 javadoc 说明「不静默降级」的理由）。
-> ⇒ `plumb-tac/src/main/java/org/plumb/tac/translate/JavaModernFeatures.java:42` 的 javadoc 仍写「Java 8 through Java 25」，与解析器的实际上限**不一致**（属**文档与实现不一致**，不是 TAC 表达力缺口）⇒ §11 K11 的缓解项。真正的 Java 22+ 支持 = **JavaParser 依赖升级**（不是前端工作量）⇒ §11 Q6。
+> ⇒ `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/JavaModernFeatures.java:42` 的 javadoc 仍写「Java 8 through Java 25」，与解析器的实际上限**不一致**（属**文档与实现不一致**，不是 TAC 表达力缺口）⇒ §11 K11 的缓解项。真正的 Java 22+ 支持 = **JavaParser 依赖升级**（不是前端工作量）⇒ §11 Q6。
 >
-> **硬约束**：不新增语言专用 opcode（`plumb-tac/src/main/java/org/plumb/tac/frontend/TacFrontend.java:53-57`）；新字段只能追加在末尾（`plumb-tac/src/main/java/org/plumb/tac/ir/TacType.java:26-29`、`TacInstruction.java:32-35`、`TacFunction.java:29-32`）；新信息只能压制误报、不能证明安全（`plumb-tac/src/main/java/org/plumb/tac/ir/IrPrecision.java:42-56`）。
+> **硬约束**：不新增语言专用 opcode（`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/frontend/TacFrontend.java:53-57`）；新字段只能追加在末尾（`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacType.java:26-29`、`TacInstruction.java:32-35`、`TacFunction.java:29-32`）；新信息只能压制误报、不能证明安全（`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/IrPrecision.java:42-56`）。
 
 ---
 
@@ -19,7 +19,7 @@
 | G1 每个声明/表达式/控制流构念都有**确定的 TAC 形态**（可断言、可回归） | §3/§4/§5 |
 | G2 修掉**建错控制流**（错答案）：`&&`/`\|\|` 不短路、`finally` 被跳过、`switch` 多标签只测第一个、`default` 位置错、switch 表达式每个 arm 都执行 | §5 |
 | G3 修掉**静默丢失**：成员 dispatch 无兜底、`writeLhs`/`translateLhsRead` 兜底缺失、`translateLabeled` 丢标签名、一元 `+` 未映射、静态字段初始化无 `FIELDSTORE` | §3/§4 |
-| G4 精度**由 drop 推导**（现在 `setIrPrecision` 在 `plumb-tac` 内**从未被调用**，只有 Kotlin/Scala 前端调用：`plumb-frontend/src/main/java/org/plumb/tac/frontend/kotlin/KotlinTacTranslator.java:236`、`.../scala/ScalaTacTranslator.java:358`） | §7 |
+| G4 精度**由 drop 推导**（现在 `setIrPrecision` 在 `plumb-tac` 内**从未被调用**，只有 Kotlin/Scala 前端调用：`plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/kotlin/KotlinTacTranslator.java:236`、`.../scala/ScalaTacTranslator.java:358`） | §7 |
 | G5 把 Java 的路径条件交给 Z3（靠 IR-C 的 `TacGuard`） | §5/§8 |
 
 | 非目标 | 理由 |
@@ -36,11 +36,11 @@
 
 **P1 每个构念必须有完整 TAC 表达。** 判定沿用 `02` §0（可表达/可判定/不撒谎/可追责）。**前三条是硬要求**，不得以 `UNKNOWN`/`HAVOC` 充数；唯一允许的保守建模是 §12 的六类。
 
-**P2 匹配到了就必须降级出来，声明面永远有兜底分支。** 成员分派链（`plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java:652-760`）**无最终 `else`**：覆盖 `MethodDeclaration`/`ConstructorDeclaration`/`CompactConstructorDeclaration`/`InitializerDeclaration`/`ClassOrInterfaceDeclaration`/`EnumDeclaration`/`AnnotationDeclaration`/`RecordDeclaration`，**其余成员种类被静默丢弃**。改法：链尾 `else` → `unsupportedMember(...)`，**必须**记一条 drop **且**在 `TacTypeDecl.members` 留一条 `TacMemberRef`。
+**P2 匹配到了就必须降级出来，声明面永远有兜底分支。** 成员分派链（`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java:652-760`）**无最终 `else`**：覆盖 `MethodDeclaration`/`ConstructorDeclaration`/`CompactConstructorDeclaration`/`InitializerDeclaration`/`ClassOrInterfaceDeclaration`/`EnumDeclaration`/`AnnotationDeclaration`/`RecordDeclaration`，**其余成员种类被静默丢弃**。改法：链尾 `else` → `unsupportedMember(...)`，**必须**记一条 drop **且**在 `TacTypeDecl.members` 留一条 `TacMemberRef`。
 
 **P3 控制流必须按语言语义建模。** 短路、finally、fall-through、`default` 位置、带标签跳转，五项逐一建模（§5）。判定标准：「CFG 上可达的路径集合 == 源码语义下的路径集合」。
 
-**P4 精度由 drop 推导，不由前端自报。** 统一规则（`01` §IR-B）：有 `SEMANTICS` 级 drop ⇒ `SOURCE_DEGRADED`；有 `STRUCTURE` 级 ⇒ `SOURCE_LOWERED`；只有 `VALUE` 级 ⇒ 仍 `SOURCE_FULL`。Java 前端**不再调用** `TacBuilder.setIrPrecision`（`plumb-tac/src/main/java/org/plumb/tac/translate/TacBuilder.java:186-188`），统一由 `TacFunction.derivePrecision(drops)` 计算。
+**P4 精度由 drop 推导，不由前端自报。** 统一规则（`01` §IR-B）：有 `SEMANTICS` 级 drop ⇒ `SOURCE_DEGRADED`；有 `STRUCTURE` 级 ⇒ `SOURCE_LOWERED`；只有 `VALUE` 级 ⇒ 仍 `SOURCE_FULL`。Java 前端**不再调用** `TacBuilder.setIrPrecision`（`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacBuilder.java:186-188`），统一由 `TacFunction.derivePrecision(drops)` 计算。
 
 **例外边界**：必须是「语义事实不在源码里」，不是「前端没写」（前端没写 = 工作量 → §9）；必须落在 `02` §3.1–§3.4 的四类根因内；**不得用 drop 掩盖表达力缺口**。
 
@@ -76,11 +76,11 @@
 | 其它成员种类 | dispatch 链无兜底（`:652-760`） | 兜底：记 `TacDrop` + `TacTypeDecl.members` 留一条 `TacMemberRef` | 新增枚举常量 | — | IR-E |
 | **`throws` 子句**（受检异常声明） | **全仓零命中**：搜 `getThrownExceptions` / `thrownExceptions` / `throwsTypes` **零结果** ⇒ `throws` 子句**从未被读取**，方法声明里「可能抛什么」**完全消失** | 运行期无行为（不影响指令流）⇒ 零指令；但**声明必须留下**：`TacFunction.throwsTypes` = 受检异常 FQN 列表 ⇒ catch 匹配可判断「这个 catch 是否可能捕获受检异常」 | — | 方法级 | **IR-AL**（§8-18） |
 | 局部变量声明上的注解 | `TacVar` 只有 `name`/`type`/`isTemp` 三个字段（`TacOperand.java:40-42`）⇒ **无注解槽位** ⇒ `@NonNull String s = …;` 的注解**静默消失** | 运行期多无效果 ⇒ 零指令；注解进 `TacVar.annotations` ⇒ 空值分析可据此收紧 `nullable`（配合 `IrPrecision` 的方向性规则：**只能压制误报，不能证明安全**） | — | 局部 | **IR-AL**（§8-18） |
-| **字段修饰符（`static`/`final`/`volatile`/`transient`）与 `final` 局部量** | `plumb-tac/src/main/java/org/plumb/tac/translate/` 全包 grep `isFinal`/`isVolatile`/`isTransient` **零命中**（本轮实测）⇒ 修饰符**完全不被读取**；`TacOperand.TacVar` 只有 `name`/`type`/`isTemp`（`TacOperand.java:40-42`）⇒ `final` 局部量也无处可放（U-JS5） | **零指令**（修饰符不改变指令流）⇒ 不产生 drop，**事实落三处**：① `final` + 常量初值 ⇒ 参与**编译期常量折叠**：初值在**声明处**求值成 `Const` 并登记进**按 FQN 索引的常量表**（**前端内部**表，扩展既有 `staticFieldsByClass`，`TacTranslator.java:187-201`）⇒ 读取点直接发 `Const`、不发 `FIELDLOAD` —— 这是 §4「`static final` 常量折叠在声明处被绕过」行的**前提**（没有 `final` 就判不出「编译期常量」）；② `final`/`volatile`/`transient` ⇒ 进 `TacMemberRef.modifiers`（**IR-E 的补充细化**，不占新编号）；③ `final` 局部量 ⇒ 进 `TacVar.isFinal`（**IR-AL 的补充细化**，不占新编号）。`static` 已有承载（IR-E 的 `ownerType` + `TacMemberRef.isStatic`） | — | 类级/字段级/局部 | **IR-E**（细化）+ **IR-AL**（细化）+ IR-D |
-| **方法修饰符（`strictfp`/`native`/`abstract`/`synchronized`/`default`）** | 全包 grep `isStrictfp`/`isNative`/`isAbstract`/`isSynchronized`/`isDefault` 在 `plumb-tac/src/main/java/org/plumb/tac/` 下**零命中**（本轮实测；唯一的 `isAbstract()` 命中在 `BytecodeAnalyzer.java:256`，那是字节码分析器、**不是** Java TAC 前端）⇒ 方法修饰符**完全不被读取**（审计 `05-java-statement.md:99`：「method: `strictfp` \| DROPPED-SILENT \| 无 IR 通道」） | **零指令**（修饰符不改变指令流）⇒ 不产生 drop；事实落 `TacMemberRef.modifiers`（**IR-E 的补充细化**，与字段修饰符共用同一个通用列表，**不占新编号**）：`strictfp`（x86-64 上可忽略 ⇒ 记录但不影响语义）；`native`（**方法体由外部实现** ⇒ 该方法**不产出 `TacFunction`**，调用点按**外部函数**处理，记 `drop(SEMANTICS, "native.method")`）；`abstract`（**方法体不存在** ⇒ 零指令，声明进 `TacTypeDecl.members`，`abstract` 记进 `modifiers`）；`synchronized`（**运行期有锁** ⇒ 方法体等价于 `synchronized(this){…}` ⇒ 锁语义按 §5.8 `synchronized` 的形状表达）；`default`（接口默认方法 ⇒ 与普通方法同路径，见「接口 default/static 方法」行） | `METHOD` | 方法级 | **IR-E**（细化 `TacMemberRef.modifiers`） |
+| **字段修饰符（`static`/`final`/`volatile`/`transient`）与 `final` 局部量** | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` 全包 grep `isFinal`/`isVolatile`/`isTransient` **零命中**（本轮实测）⇒ 修饰符**完全不被读取**；`TacOperand.TacVar` 只有 `name`/`type`/`isTemp`（`TacOperand.java:40-42`）⇒ `final` 局部量也无处可放（U-JS5） | **零指令**（修饰符不改变指令流）⇒ 不产生 drop，**事实落三处**：① `final` + 常量初值 ⇒ 参与**编译期常量折叠**：初值在**声明处**求值成 `Const` 并登记进**按 FQN 索引的常量表**（**前端内部**表，扩展既有 `staticFieldsByClass`，`TacTranslator.java:187-201`）⇒ 读取点直接发 `Const`、不发 `FIELDLOAD` —— 这是 §4「`static final` 常量折叠在声明处被绕过」行的**前提**（没有 `final` 就判不出「编译期常量」）；② `final`/`volatile`/`transient` ⇒ 进 `TacMemberRef.modifiers`（**IR-E 的补充细化**，不占新编号）；③ `final` 局部量 ⇒ 进 `TacVar.isFinal`（**IR-AL 的补充细化**，不占新编号）。`static` 已有承载（IR-E 的 `ownerType` + `TacMemberRef.isStatic`） | — | 类级/字段级/局部 | **IR-E**（细化）+ **IR-AL**（细化）+ IR-D |
+| **方法修饰符（`strictfp`/`native`/`abstract`/`synchronized`/`default`）** | 全包 grep `isStrictfp`/`isNative`/`isAbstract`/`isSynchronized`/`isDefault` 在 `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/` 下**零命中**（本轮实测；唯一的 `isAbstract()` 命中在 `BytecodeAnalyzer.java:256`，那是字节码分析器、**不是** Java TAC 前端）⇒ 方法修饰符**完全不被读取**（审计 `05-java-statement.md:99`：「method: `strictfp` \| DROPPED-SILENT \| 无 IR 通道」） | **零指令**（修饰符不改变指令流）⇒ 不产生 drop；事实落 `TacMemberRef.modifiers`（**IR-E 的补充细化**，与字段修饰符共用同一个通用列表，**不占新编号**）：`strictfp`（x86-64 上可忽略 ⇒ 记录但不影响语义）；`native`（**方法体由外部实现** ⇒ 该方法**不产出 `TacFunction`**，调用点按**外部函数**处理，记 `drop(SEMANTICS, "native.method")`）；`abstract`（**方法体不存在** ⇒ 零指令，声明进 `TacTypeDecl.members`，`abstract` 记进 `modifiers`）；`synchronized`（**运行期有锁** ⇒ 方法体等价于 `synchronized(this){…}` ⇒ 锁语义按 §5.8 `synchronized` 的形状表达）；`default`（接口默认方法 ⇒ 与普通方法同路径，见「接口 default/static 方法」行） | `METHOD` | 方法级 | **IR-E**（细化 `TacMemberRef.modifiers`） |
 
 **`TacTypeDecl` 的 Java 来源**：`fqn` ← `qualifiedClassName`（`TacTranslator.java:327-335`，已有私有方法未外露）；`superType` ← `cid.getExtendedTypes()`（`:422-427`）、`interfaces` ← `cid.getImplementedTypes()`（`:440-445`）—— 二者现只存**短名**，改存 **FQN**；`annotations` ← `extractAnnotationNames`（`:347`，已有）；`fields`/`fieldAnnotations` ← `fd.getVariables()`（`:476-483` 现只登记注解）；`members` ← dispatch 链（`:652-760`，现无）；`isEnum`/`isRecord`/`isInterface`/`isAbstract` ← AST 节点类型 + 修饰符（现无）。
-`classToParent`（`plumb-tac/src/main/java/org/plumb/tac/ir/TacProgram.java:128`）今天只存短名且**无人读取**（其 javadoc 自述 "Currently unread by the analysis"，`TacProgram.java:122-126`）⇒ 改存 FQN，以 `TacTypeDecl.superType` 为权威。
+`classToParent`（`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacProgram.java:128`）今天只存短名且**无人读取**（其 javadoc 自述 "Currently unread by the analysis"，`TacProgram.java:122-126`）⇒ 改存 FQN，以 `TacTypeDecl.superType` 为权威。
 
 ---
 
@@ -119,7 +119,7 @@
 | 数组访问 | `:1397-1409`：`ARRAYLOAD`，类型恒 `UNKNOWN` | `ARRAYLOAD`；类型取**组件类型** | 组件类型 | 现有 IR 即可 |
 | `new T(...)` | `:1208-1255`：`NEW`+`ctorType`+`calleeSig` ✓；但 `calleeSig` 的类型名取 `oce.getType().asString()`（`:1232`，**带类型实参**的源码形如 `ArrayList<String>`），再送 `TypeMapper.resolveWellKnownFqnStatic(textual)`（`:1242`）—— 该方法按**整串**匹配已知表（`TypeMapper.java:240-242`；`:386` 的 `default -> simpleName`）⇒ `ArrayList<String>` 落 `default` ⇒ `calleeSig` = `ArrayList<String>.<init>/0`，**不是** `FQN.<init>/N` 形式（U-JE4） | `calleeSig` 用**剥掉类型实参后的 FQN**（`ArrayList.<init>/0`）：类型名先取**擦除后的** `ClassOrInterfaceType.getNameAsString()`（菱形 `new ArrayList<>()` 同理）再送 `resolveWellKnownFqnStatic`；`ctorType` 仍保留带实参的文本形（供 §6 的类型维度用）；`calleeSig` 的元数 = **被调方声明的形参数**（IR-P） | `T` | IR-P |
 | 数组创建/初始化器 | `:1257-1309`、`:1325-1339`：`NEWARRAY`+`ARRAYSTORE` ✓ | 保留 | `T[]` | 现有 IR 即可 |
-| `arr.length` | 落到 `translateFieldAccess :1411-1443` ⇒ `FIELDLOAD arr.length`；引擎**确实**按 `fieldName=="length"` 识别（`plumb-dfa/src/main/java/org/plumb/dfa/taint/GuardTracker.java:369`、`plumb-dfa/src/main/java/org/plumb/dfa/checkers/controlflow/OffByOneChecker.java:132`） | 保留（形状已对） | `INT` | 现有 IR 即可 |
+| `arr.length` | 落到 `translateFieldAccess :1411-1443` ⇒ `FIELDLOAD arr.length`；引擎**确实**按 `fieldName=="length"` 识别（`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/GuardTracker.java:369`、`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/controlflow/OffByOneChecker.java:132`） | 保留（形状已对） | `INT` | 现有 IR 即可 |
 | **表达式上的注解** | Java **无**表达式级注解；只有类型注解（type-use） | Java 表达式面无此构念；类型注解目前**无 IR 通道** | — | IR-AN（§8-17，低优先级） |
 | **裸数组初始化器 `{1,2,3}`** | `:234-243`：注释明说「The component type is not directly available on the AST node」⇒ **硬编码 `TacType.UNKNOWN`**（`:242`）⇒ 字面量初始化的 `char[]`/`byte[]` 无法被识别（`:1266-1267` 的 javadoc 正是拿这个当「可预测 key」检查的前提） | 组件类型从**声明上下文**取（`StatementTranslator` 在变量声明处把声明类型传给 `translateArrayInitializer`，**不经 `UNKNOWN`**）；`NEWARRAY` + n 条 `ARRAYSTORE` | `ARRAY<组件类型>` | IR-E |
 | **多维数组创建** | `:1291-1307`：多层只发**嵌套 `NEWARRAY`**，**从不 `ARRAYSTORE`** ⇒ 行从未存进外层数组；且 `outer = b.newTemp(TacType.arrayOf(component))`（`:1304`）⇒ 类型是 `int[]` 而非 `int[][]` ⇒ 形状分析看到的是空的 2 元素数组 | 逐层 `NEWARRAY` **并把行数组存进外层**（`ARRAYSTORE outer[i] = row`）；类型逐层 `arrayOf` ⇒ `ARRAY<ARRAY<T>>` | `ARRAY<ARRAY<T>>` | IR-E + IR-D |
@@ -193,7 +193,7 @@ C_SW_END:
 
 Java 21 的 guard 表达式是 arm 的**附加条件**：标签命中**且**守卫成立才进 arm；**守卫不成立要落到下一个 case**（不是直接落 `default`）。
 
-- **现状**：`plumb-tac/src/main/java/org/plumb/tac/translate/` 全包 grep `getGuard` **零命中**（本轮实测）⇒ JavaParser 的 `SwitchEntry.getGuard()` **从不被读取**。语句侧 `StatementTranslator.java:843-917` 的 `translateSwitch` 与表达式侧 `JavaModernFeatures.java:268-302` 的 `armCondition` 都只处理**标签**（常量 / 模式 / `null`）⇒ 带 `when` 的 arm **只按类型命中**，守卫表达式本身**从不被翻译**（它的污点与副作用都不进 TAC）。
+- **现状**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` 全包 grep `getGuard` **零命中**（本轮实测）⇒ JavaParser 的 `SwitchEntry.getGuard()` **从不被读取**。语句侧 `StatementTranslator.java:843-917` 的 `translateSwitch` 与表达式侧 `JavaModernFeatures.java:268-302` 的 `armCondition` 都只处理**标签**（常量 / 模式 / `null`）⇒ 带 `when` 的 arm **只按类型命中**，守卫表达式本身**从不被翻译**（它的污点与副作用都不进 TAC）。
 - **目标形态**：在 §5.3 的选择链上，**模式/常量测试之后追加一条守卫测试**：
 
 ```text
@@ -219,7 +219,7 @@ C_ENTRY_0:  <arm 体>
 | `return`/`throw` 在 try 体里**直接结束，跳过 finally** | `translateReturn :509-519` / `translateThrow :521-528` 就地发 `RETURN`/`THROW` |
 | catch 体结束后**无 `JUMP L_FINALLY`** | `:797` 之后直接进下一个 catch 或 finally |
 
-**CFG 构建器的契约本来就要求前端发这些 JUMP**：`plumb-tac/src/main/java/org/plumb/tac/ir/TacCfgBuilder.java:56-60` 明写 ——
+**CFG 构建器的契约本来就要求前端发这些 JUMP**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacCfgBuilder.java:56-60` 明写 ——
 > "The normal successors (try-completion fall-through into finally, catch-completion fall-through into finally) are the translator's responsibility -- the translator emits explicit `JUMP` instructions to `L_FINALLY` labels. This builder only wires the *non-normal* paths."
 
 ⇒ **契约已写好、前端没实现**：纯工程缺口，不是 IR 缺口。
@@ -387,10 +387,10 @@ L_ASSERT_OK:
 
 | 现状事实 | 证据 |
 |---|---|
-| Java 前端自报 `SOURCE_FULL` | `plumb-tac/src/main/java/org/plumb/tac/frontend/java/JavaTacFrontend.java:126-131` `defaultPrecision()`；其 javadoc（`:60-65`）断言「Java 构念全都无损降级」——**该断言今天不成立** |
+| Java 前端自报 `SOURCE_FULL` | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/frontend/java/JavaTacFrontend.java:126-131` `defaultPrecision()`；其 javadoc（`:60-65`）断言「Java 构念全都无损降级」——**该断言今天不成立** |
 | `parse()` 只收**解析**问题，翻译器的问题被丢掉 | `JavaTacFrontend.java:134-157`：只遍历 `parsed.problems()`；`translator.translate()` 产生的 `programProblems()` **没有**被收集 |
 | `parseStructured()` 收了问题，但精度只认 `SOURCE_LOWERED` | `JavaTacFrontend.java:182-196`：只检查 `fn.irPrecision() == SOURCE_LOWERED` ⇒ `SOURCE_DEGRADED` 不会被聚合 |
-| `setIrPrecision` 在 `plumb-tac` 内**从未被调用** | 全仓 grep：仅 `plumb-frontend/.../kotlin/KotlinTacTranslator.java:236`、`.../scala/ScalaTacTranslator.java:358` 与一个测试 `plumb-dfa/src/test/java/org/plumb/dfa/engine/ModelCoverageTest.java:188` |
+| `setIrPrecision` 在 `plumb-tac` 内**从未被调用** | 全仓 grep：仅 `plumb-frontend/.../kotlin/KotlinTacTranslator.java:236`、`.../scala/ScalaTacTranslator.java:358` 与一个测试 `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/engine/ModelCoverageTest.java:188` |
 | ⇒ **每个 Java 函数都声称完整精度** | `TacBuilder.java:183` 默认 `SOURCE_FULL`，`build()` 原样带出（`:417-437`） |
 
 **改后**：① **前端不再自报精度**——`TacBuilder.setIrPrecision`（`TacBuilder.java:186-188`）在 Java 路径**不再调用**，`TacFunction.irPrecision` 由 `TacFunction.derivePrecision(drops)` 计算（`01` §IR-B）；② **统一推导规则**（所有语言同一份）：有 `SEMANTICS` 级 drop ⇒ `SOURCE_DEGRADED`，有 `STRUCTURE` 级 ⇒ `SOURCE_LOWERED`，只有 `VALUE` 级 ⇒ 仍 `SOURCE_FULL`；③ **Java 侧 drop 只在真的无法静态表达时产生**（§12）⇒ §9 改动全部完成后，**Java 函数应当全部是 `SOURCE_FULL`**——这正是「全部支持」的判定标准（`02` §0）；④ **消费方**：`ModelCoverageComputer.java:133`（`01` §IR-A 点名的唯一生产读点）扩展为三档统计，报告器附「本次扫描的 drop 清单」（按 `construct` 聚合，不逐条铺开——`01` §IR-B 风险项）；⑤ **问题通道保留但改用途**：`TacProgram.FunctionProblem`（`TacProgram.java:69-96`）继续承担「**输入坏了/翻译失败**」（`PARSE_PROBLEM`/`TRANSLATION_ERROR`），`TacDrop` 专职「**构念没完整表达**」，两者**不合并**（`01` §IR-B 风险项）；⑥ **Java 前端必须把翻译器问题带到 `parse()`**：今天 `parse()` 丢掉了它们（`JavaTacFrontend.java:134-157`）⇒ 修：也收集 `program.programProblems()`。
@@ -500,7 +500,7 @@ L_ASSERT_OK:
 
 ## 10. 验收口径
 
-**门禁 A 声明面完备性**：每个前端维护一张**声明种类清单**（Java 清单 = §3 的表行）。每个 Java 声明种类 ⇒ **要么**有对应的 TAC 产物（断言具体形状），**要么**有一条 `TacDrop`。断言位置：`plumb-tac/src/test/java/org/plumb/tac/translate/JavaConstructIrContractTest.java`（已有「valid file 必须零 problem」的断言，`:469`）。
+**门禁 A 声明面完备性**：每个前端维护一张**声明种类清单**（Java 清单 = §3 的表行）。每个 Java 声明种类 ⇒ **要么**有对应的 TAC 产物（断言具体形状），**要么**有一条 `TacDrop`。断言位置：`plumb-tac/src/test/java/io/github/maijunsec/plumb/tac/translate/JavaConstructIrContractTest.java`（已有「valid file 必须零 problem」的断言，`:469`）。
 
 **门禁 B 分支与异常的结构断言**：B1 每个分支区域可被 `TacBranchRegion` 描述（switch 的 case 列表与体标签一一对应）· B2 每个 case 的守卫非空（default 除外）· B3 `finally` 的每个出口都有边（`TryRegion.finallyExits` 列出的每个出口在 CFG 上都有边指向 finally）· B4 短路右侧只出现在真分支之后（`&&` 的右侧所在块**不可**从条件块的假边到达）· B5 switch 的每个标签都被测到（`case 1,2 ->` ⇒ CFG 上存在 `disc==1` 与 `disc==2` **两条**比较）· B6 `default` 不短路后续测试（`default` 不在最后时其后 case 的比较仍在选择链上可达）· B7 switch 表达式的 arm 互斥（arm 的体块**互不可达**；今天不是：所有 arm 依次执行）· B8 带标签跳转目标正确（`break outer;` 的 `JUMP` 目标 == 外层循环的 end 标签）· **B9 模式守卫**：每个带 `when` 的 arm 在 CFG 上有**两条**判定（标签测试 + 守卫测试），且守卫失败的边指向**下一个 case 的测试**（不是 `default`）；守卫表达式本身必须出现在 TAC 里（不是只出现在元数据里）· **B10 lambda 元数分离**：每个 lambda 的 `calleeSig` 元数 == 合成函数形参表里**显式形参**的个数；捕获值在创建点 `CALL.args` 里的位置与形参表的**捕获段**逐位对齐（捕获不再落到显式形参的槽位上）。
 
@@ -534,7 +534,7 @@ L_ASSERT_OK:
 | `class C { private final String p = "x"; C() { } }` | 构造器体**之前**有 `FIELDSTORE this.p`（今天有显式构造器时实例字段初始化器**全丢**） |
 | `enum E { PLUS("+") }` | 常量函数体 = `NEW E args=[Const("+")]`（今天只有 `NOP`） |
 
-**不得回归**：现有 Java 测试全绿（`plumb-tac/src/test/java/org/plumb/tac/translate/` 下 19 个测试文件：`JavaConstructIrContractTest`/`AstNodeInventoryTest`/`JavaSyntaxCoverageTest`/`TryCatchFinallyTranslationTest`/`TryWithResourcesTranslationTest`/`UnhandledNodeReportingTest`/`MethodReferenceArityTest`/`LambdaTranslationTest`/`ThisReceiverTypeTest`/`StaticCallScopeTest` 等）· **合法源码零 problem**（`JavaConstructIrContractTest.java:469` ⇒ 改完后这条**必须仍成立**，Java 侧不应产生任何 `UNHANDLED_NODE`）· 静态字段的类归属不被破坏（`ClassIdentityKeepsThePackageTest.java`）· lambda 名字全局唯一（`LambdaNameUniquenessTest.java`，机制 `TacTranslator.java:1424-1441`）· 方法引用的元数（`MethodReferenceArityTest.java`，机制 `ExpressionTranslator.java:868-894`；2.4 会改 `calleeSig` 元数，该测试需同步更新期望）· `this` 的接收者类型（`ThisReceiverTypeTest.java`，机制 `TacTranslator.java:989-1010`）· 符号解析不被破坏（`TranslationKeepsSymbolResolutionTest.java`，机制 `TacTranslator.java:840-869` 的 `syntheticDeclaration` 克隆）· IR 序列化往返（`plumb-dfa/src/test/java/org/plumb/dfa/integration/IrRoundTripAnalysisTest.java`，新字段必须末尾追加 + 可空）。
+**不得回归**：现有 Java 测试全绿（`plumb-tac/src/test/java/io/github/maijunsec/plumb/tac/translate/` 下 19 个测试文件：`JavaConstructIrContractTest`/`AstNodeInventoryTest`/`JavaSyntaxCoverageTest`/`TryCatchFinallyTranslationTest`/`TryWithResourcesTranslationTest`/`UnhandledNodeReportingTest`/`MethodReferenceArityTest`/`LambdaTranslationTest`/`ThisReceiverTypeTest`/`StaticCallScopeTest` 等）· **合法源码零 problem**（`JavaConstructIrContractTest.java:469` ⇒ 改完后这条**必须仍成立**，Java 侧不应产生任何 `UNHANDLED_NODE`）· 静态字段的类归属不被破坏（`ClassIdentityKeepsThePackageTest.java`）· lambda 名字全局唯一（`LambdaNameUniquenessTest.java`，机制 `TacTranslator.java:1424-1441`）· 方法引用的元数（`MethodReferenceArityTest.java`，机制 `ExpressionTranslator.java:868-894`；2.4 会改 `calleeSig` 元数，该测试需同步更新期望）· `this` 的接收者类型（`ThisReceiverTypeTest.java`，机制 `TacTranslator.java:989-1010`）· 符号解析不被破坏（`TranslationKeepsSymbolResolutionTest.java`，机制 `TacTranslator.java:840-869` 的 `syntheticDeclaration` 克隆）· IR 序列化往返（`plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/integration/IrRoundTripAnalysisTest.java`，新字段必须末尾追加 + 可空）。
 
 **回归门禁**：G-1 声明面 §3 清单 100% 被覆盖（有产物或有 drop）——**含本轮补齐的 4 条声明面条目**（U-JS1 实例字段初始化器、U-JS2 静态初始化块/静态字段初始化器的区分名、U-JS4 枚举常量的构造器实参、U-JS5 字段修饰符与 `final` 局部量）· G-2 短路：`&&`/`\|\|` 的右侧块不可从假边到达 · G-3 finally：`TryRegion.finallyExits` 的每个出口都有边 · G-4 switch：每个标签都有比较、default 不短路、表达式 arm 互斥 · G-5 精度：全部改动落地后**Java 函数应当全部是 `SOURCE_FULL`**，出现 `SOURCE_DEGRADED` ⇒ 失败（除非命中 §12 例外）· G-6 守卫：每条路径至少一条可渲染的守卫。
 
@@ -614,7 +614,7 @@ L_ASSERT_OK:
 
 | # | 审计的 construct | 审计状态 | 审计证据 (file:line) | 本方案的去向（章节号 + 表行/小节） |
 |---|---|---|---|---|
-| A1-01 | 布尔字面量 `true`/`false` | KEPT | `plumb-tac/src/main/java/org/plumb/tac/translate/ExpressionTranslator.java:149-150` | 保持现状（无需改动）—— §4「`boolean`/`String`/文本块」行 |
+| A1-01 | 布尔字面量 `true`/`false` | KEPT | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/ExpressionTranslator.java:149-150` | 保持现状（无需改动）—— §4「`boolean`/`String`/文本块」行 |
 | A1-02 | int 字面量（十进制） | KEPT | `ExpressionTranslator.java:151-163` | 保持现状（无需改动）—— §4「`int`/`long` 字面量」行 |
 | A1-03 | int 字面量十六进制 `0x` | KEPT | `ExpressionTranslator.java:1909-1911` | 保持现状（无需改动）—— §4「`int`/`long` 字面量」行 |
 | A1-04 | int 字面量二进制 `0b` | KEPT | `ExpressionTranslator.java:1913-1915` | 保持现状（无需改动）—— §4「`int`/`long` 字面量」行 |
@@ -634,9 +634,9 @@ L_ASSERT_OK:
 
 | # | 审计的 construct | 审计状态 | 审计证据 (file:line) | 本方案的去向（章节号 + 表行/小节） |
 |---|---|---|---|---|
-| A2-01 | byte/short 字面量窄化（`byte b = 1`） | DEGRADED | `ExpressionTranslator.java:151-157`；`plumb-tac/src/main/java/org/plumb/tac/translate/StatementTranslator.java:275` | §4 表达式面表「**字面量按声明上下文的窄化**（`byte b = 1` / `short s = 2` / `char c = 65`）」行（声明上下文可用 ⇒ 常量类型收窄为 `BYTE`/`SHORT`/`CHAR`、值域按 IR-D 收窄；越界的编译期常量在翻译期报编译错误、**不发指令**） + §9 改动清单「2.19」条（把声明类型传给字面量求值） |
+| A2-01 | byte/short 字面量窄化（`byte b = 1`） | DEGRADED | `ExpressionTranslator.java:151-157`；`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/StatementTranslator.java:275` | §4 表达式面表「**字面量按声明上下文的窄化**（`byte b = 1` / `short s = 2` / `char c = 65`）」行（声明上下文可用 ⇒ 常量类型收窄为 `BYTE`/`SHORT`/`CHAR`、值域按 IR-D 收窄；越界的编译期常量在翻译期报编译错误、**不发指令**） + §9 改动清单「2.19」条（把声明类型传给字面量求值） |
 | A2-02 | 类字面量 `Foo.class` | DEGRADED | `ExpressionTranslator.java:195-208` | §4 表达式面表「类字面量 `Foo.class`」行（`Const.ofString("Foo")`，类型 `CLASS`）+ §6 类型面方案「类的类型」行（`CLASS(fqn)`） |
-| 表达式 #24 | `var` | DEGRADED | `plumb-tac/src/main/java/org/plumb/tac/translate/TypeMapper.java:216-218`；`StatementTranslator.java:275` | §6 类型面方案「`var`」行（推断链 ①②③；推不出 ⇒ `UNKNOWN` + `VALUE` 级 drop）+ §9 改动清单 4.7 + §11 K6 / Q1 |
+| 表达式 #24 | `var` | DEGRADED | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TypeMapper.java:216-218`；`StatementTranslator.java:275` | §6 类型面方案「`var`」行（推断链 ①②③；推不出 ⇒ `UNKNOWN` + `VALUE` 级 drop）+ §9 改动清单 4.7 + §11 K6 / Q1 |
 | 表达式 #25 | 泛型 / 类型实参 | DEGRADED | `TypeMapper.java:154-157` | §6 类型面方案「**泛型实参**」行（所有位置保留实参：`CLASS("java.util.List")`+`typeArguments=[STRING]`）+ §9 改动清单 4.7 + §8 IR 需求 #10 |
 | 表达式 #23 | 通配符 `? extends Foo` | DEGRADED | `TypeMapper.java:216-218` | §6 类型面方案「**通配符 `?`/`? extends T`/`? super T`**」行（`?`/`? super T` ⇒ `CLASS("java.lang.Object")`；`? extends T` ⇒ `bound=T`）+ §9 改动清单 4.7 + §8 IR 需求 #10 |
 | 表达式 #23 | 类型上界 `T extends A & B` | DEGRADED | `TypeMapper.java:183-199` | §6 类型面方案「**类型变量 `T`**」行（**完整上界集合**进 `TacTypeParam.bounds`）+ §6「**交集 `A & B`**」行（交集只作类型参数上界 ⇒ 由 IR-N 的 `typeParameters[].bounds` 承载）+ §9 改动清单 4.7 + §8 IR 需求 #10 |
@@ -674,11 +674,11 @@ L_ASSERT_OK:
 | A3-13 | 三元 `?:` | DEGRADED | `ExpressionTranslator.java:1495-1537` | §4 表达式面表「条件表达式 `c?a:b`」行（分支链 + `MOVE` 到同一 temp；**结果类型取两侧公共类型**）+ §9 改动清单 2.6 |
 | A3-14 | 嵌套 `?:` | DEGRADED | `ExpressionTranslator.java:1495-1537` | §4 表达式面表「条件表达式 `c?a:b`」行（递归展开；**结果类型取两侧公共类型**）+ §9 改动清单 2.6 |
 | 表达式 #9 | 二元表达式的**结果类型** | DEGRADED | `ExpressionTranslator.java:325`（`newTemp(TacType.UNKNOWN)`） | §4 表达式面表「二元算术/位/比较」行的类型列（「两操作数提升类型（今天恒 `UNKNOWN`，`:325`）」）+ §6 类型面方案「基本类型」行（IR-D 值域）+ §8 IR 需求 #13（数值宽度/溢出） |
-| 表达式 #9 | 字符串拼接 `"a" + b` | DEGRADED | `ExpressionTranslator.java:322-336`；污点经 `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java:2203` 存活 | §4 表达式面表「二元算术/位/比较」行的类型列（+ §6「`String`/数组」行 ⇒ 结果类型 `STRING` 而非 `UNKNOWN`）+ §8 IR 需求 #13 |
+| 表达式 #9 | 字符串拼接 `"a" + b` | DEGRADED | `ExpressionTranslator.java:322-336`；污点经 `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java:2203` 存活 | §4 表达式面表「二元算术/位/比较」行的类型列（+ §6「`String`/数组」行 ⇒ 结果类型 `STRING` 而非 `UNKNOWN`）+ §8 IR 需求 #13 |
 | 表达式 #9 | char 算术 `c + 1` | DEGRADED | `ExpressionTranslator.java:325` | §4 表达式面表「二元算术/位/比较」行的类型列（+ §6「基本类型」行 ⇒ `CHAR` 性质与值域不再丢）+ §8 IR 需求 #13 |
-| 表达式 #9 | 整数溢出语义 | DEGRADED | `ExpressionTranslator.java:325`；`plumb-dfa/src/main/java/org/plumb/dfa/checkers/boundary/UnderflowConstraintChecker.java:83-89` | §4 表达式面表「二元算术/位/比较」行的类型列（+ §8 IR 需求 #13：IR-D `TacValueDomain` ⇒ int32 回绕由 Z3 推，而不是 checker 自维护区间） |
+| 表达式 #9 | 整数溢出语义 | DEGRADED | `ExpressionTranslator.java:325`；`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/boundary/UnderflowConstraintChecker.java:83-89` | §4 表达式面表「二元算术/位/比较」行的类型列（+ §8 IR 需求 #13：IR-D `TacValueDomain` ⇒ int32 回绕由 Z3 推，而不是 checker 自维护区间） |
 | A3-15 | `instanceof`（普通） | KEPT | `ExpressionTranslator.java:564-576` | 保持现状（无需改动）—— §4「`instanceof`（无模式）」行 |
-| A3-16 | `instanceof` 带类型模式 | DEGRADED | `plumb-tac/src/main/java/org/plumb/tac/translate/JavaModernFeatures.java:351-378` | §4 表达式面表「`instanceof`（有模式）」行（判定 `INSTANCEOF` ✓；**绑定 MOVE 移到被守卫的分支内**）+ §5.6 + §9 改动清单 2.7 / 3.1 |
+| A3-16 | `instanceof` 带类型模式 | DEGRADED | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/JavaModernFeatures.java:351-378` | §4 表达式面表「`instanceof`（有模式）」行（判定 `INSTANCEOF` ✓；**绑定 MOVE 移到被守卫的分支内**）+ §5.6 + §9 改动清单 2.7 / 3.1 |
 | A3-17 | 强制转换 `(T) e` | KEPT | `ExpressionTranslator.java:549-562` | 保持现状（无需改动）—— §4「强制转换 `(T)x`」行（`UNARYOP CAST`+`castType`） |
 | 表达式 #25 | 转到泛型类型 | DEGRADED | `TypeMapper.java:154-157` | §6 类型面方案「**泛型实参**」行（转换目标类型带 `typeArguments` ⇒ 不再擦除）+ §9 改动清单 4.7 + §8 IR 需求 #10 |
 | 表达式 #19 | 装箱 / 拆箱 | DEGRADED | `ExpressionTranslator.java:151-157`；`StatementTranslator.java:275` | §4 表达式面表「**装箱 / 拆箱**」行（装箱提升为 `CLASS<Integer>`；拆箱在**已知拆箱方法**上收窄，**不发 `UNINTERPRETED`**）+ §9 改动清单 2.10 + §8 IR 需求 #1（`ownerType`） |
@@ -718,7 +718,7 @@ L_ASSERT_OK:
 | 表达式 #20 | 方法引用 `expr::m` | DEGRADED | `ExpressionTranslator.java:796-801` | §4 表达式面表「方法引用」行（`calleeSig` 用 `referencedArity` + 挂 `Effect.DEFERRED`）+ §9 改动清单 2.4 + §8 IR 需求 #15 |
 | 表达式 #20 | 方法引用 `Type::new` | DEGRADED | `ExpressionTranslator.java:803-804` | §4 表达式面表「方法引用」行（`calleeSig` 用 `referencedArity` + 挂 `Effect.DEFERRED`）+ §9 改动清单 2.4 + §8 IR 需求 #15 |
 | 表达式 #21 | `this::m` / `super::m` | DEGRADED | `ExpressionTranslator.java:796-801,1032-1126` | §4 表达式面表「`super`」行（父类 FQN）+ §8 IR 需求 #14（IR-P 命名规范）+ §3 末段「`TacTypeDecl` 的 Java 来源」（`fqn` ← `qualifiedClassName`，现只存**短名**改存 FQN） |
-| 表达式 #11 | 可变参数调用 | DEGRADED | `ExpressionTranslator.java:692-693`；`TacTranslator.java:1843-1858`；解析 `plumb-dfa/src/main/java/org/plumb/dfa/cg/CallGraphBuilder.java:396-444` | §4 表达式面表「**可变参数（varargs）调用的 arity**」行（`calleeSig` 元数用**被调方声明的形参数**；调用点把超出定长部分的实参**装进合成数组**）+ §9 改动清单 2.14 + §8 IR 需求 #14 |
+| 表达式 #11 | 可变参数调用 | DEGRADED | `ExpressionTranslator.java:692-693`；`TacTranslator.java:1843-1858`；解析 `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/cg/CallGraphBuilder.java:396-444` | §4 表达式面表「**可变参数（varargs）调用的 arity**」行（`calleeSig` 元数用**被调方声明的形参数**；调用点把超出定长部分的实参**装进合成数组**）+ §9 改动清单 2.14 + §8 IR 需求 #14 |
 | A5-07 | 重载解析 | DEGRADED | `ExpressionTranslator.java:698,719-727` | §1 非目标 N5「不解决『扫描范围外的类型信息不全』」+ §11 Q2（**工具边界**，不是语言边界）；被调方在 classpath 上时由 IR-P 的 `calleeParamTypes` 承载解析出的形参类型 |
 
 ### A6. Lambda
@@ -739,7 +739,7 @@ L_ASSERT_OK:
 | 表达式 #10 | 类型模式标签 `case String s` | DEGRADED | `JavaModernFeatures.java:311-313,407-419` | §5.3 `switch` 语句（模式标签条件是 `INSTANCEOF`；绑定在**体内**做）+ §4「`instanceof`（有模式）」行 + §9 改动清单 3.2 |
 | A7-02 | record 模式 `case Point(int x, int y)` | DEGRADED | `JavaModernFeatures.java:421-438` | §5.3 `switch` 语句（模式标签条件是 `INSTANCEOF`）+ §3 声明面表「记录访问器」行（各分量 = 访问器 `CALL`）+ §9 改动清单 3.2 |
 | 表达式 #2 | **带守卫的模式 `case Integer i when i > 0`** | **DROPPED-SILENT** | `JavaModernFeatures.java:268-341`；`StatementTranslator.java:864-899`；`plumb-tac/src/main/java` 下**不存在** `getGuard` 调用 | **§5.3.1「模式守卫（`case <pattern> when <expr>`）」**（新增小节：标签测试之后**追加一条守卫测试**，守卫失败落到**下一个 case 的测试**；守卫谓词用 IR-C `TacGuard`，多条守卫进 IR-I `TacCase.guards` ⇒ **不需要新字段**）+ §9 改动清单 3.12（语句侧）/ 3.13（表达式侧）+ §10 门禁 B9。**附录 C 的 U-JE2 已补齐** |
-| 表达式 #26 | Java 22–25 语言特性 | DROPPED-NOTED | `plumb-parser/src/test/java/org/plumb/parser/JavaLanguageLevelTest.java:98-106`；声明见 `JavaModernFeatures.java:42-45` | **§1 基线「文法上限 = Java 21（U-JE6）」**段（`JavaLanguageLevel.java:156-163` 把 `"22"`–`"25"` 一律映射到 `JAVA_21`）+ §11 K11 / Q6。**口径校正**：只有**真正用到 22+ 语法**的文件才在解析阶段失败。**附录 C 的 U-JE6 已补齐** |
+| 表达式 #26 | Java 22–25 语言特性 | DROPPED-NOTED | `plumb-parser/src/test/java/io/github/maijunsec/plumb/parser/JavaLanguageLevelTest.java:98-106`；声明见 `JavaModernFeatures.java:42-45` | **§1 基线「文法上限 = Java 21（U-JE6）」**段（`JavaLanguageLevel.java:156-163` 把 `"22"`–`"25"` 一律映射到 `JAVA_21`）+ §11 K11 / Q6。**口径校正**：只有**真正用到 22+ 语法**的文件才在解析阶段失败。**附录 C 的 U-JE6 已补齐** |
 
 ### A8. 其它表达式路径
 
@@ -774,11 +774,11 @@ L_ASSERT_OK:
 
 | # | 审计的 construct | 审计状态 | 审计证据 (file:line) | 本方案的去向（章节号 + 表行/小节） |
 |---|---|---|---|---|
-| S-01 | local variable declaration (one declarator) | KEPT | `plumb-tac/src/main/java/org/plumb/tac/translate/StatementTranslator.java:270` | 保持现状（无需改动）—— §9 改动清单 4.10（局部变量声明路径：`MOVE` + `TacVar`） |
+| S-01 | local variable declaration (one declarator) | KEPT | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/StatementTranslator.java:270` | 保持现状（无需改动）—— §9 改动清单 4.10（局部变量声明路径：`MOVE` + `TacVar`） |
 | S-02 | local variable declaration (multiple declarators) | KEPT | `StatementTranslator.java:271` | 保持现状（无需改动）—— §9 改动清单 4.10 |
-| 语句 #26 | `var` local | DEGRADED | `plumb-tac/src/main/java/org/plumb/tac/translate/TypeMapper.java:216` | §6 类型面方案「`var`」行（推断链 ①②③；推不出 ⇒ `UNKNOWN` + `VALUE` 级 drop）+ §9 改动清单 4.7 + §11 K6 / Q1 |
+| 语句 #26 | `var` local | DEGRADED | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TypeMapper.java:216` | §6 类型面方案「`var`」行（推断链 ①②③；推不出 ⇒ `UNKNOWN` + `VALUE` 级 drop）+ §9 改动清单 4.7 + §11 K6 / Q1 |
 | 语句 #24 | `final` local | DROPPED-SILENT | `StatementTranslator.java:270-333` | §3 声明面表「**字段修饰符（`static`/`final`/`volatile`/`transient`）与 `final` 局部量**」行（`final` 局部量 ⇒ `TacVar.isFinal`，**IR-AL 的补充细化**）+ §8 IR 需求 #19 + §9 改动清单 4.15。**附录 C 的 U-JS5 已补齐** |
-| S-03 | local class | KEPT | `StatementTranslator.java:102` → `plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java:1124` | 保持现状（无需改动）—— §3 声明面表「局部类型」行（名字 `Outer$method$Local`） |
+| S-03 | local class | KEPT | `StatementTranslator.java:102` → `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java:1124` | 保持现状（无需改动）—— §3 声明面表「局部类型」行（名字 `Outer$method$Local`） |
 | S-04 | local record | KEPT | `StatementTranslator.java:112` | 保持现状（无需改动）—— §3 声明面表「局部类型」行 |
 | S-05 | local enum | DROPPED-NOTED | `StatementTranslator.java:235`（JavaParser 3.26.4 抛 PARSE_PROBLEM） | §1 基线「**文法上限 = Java 21（U-JE6）**」段（JavaParser 3.26.4 对**局部 enum**（Java 12–15 的预览特性，16 起移除）直接抛 `PARSE_PROBLEM`）⇒ 属**文法边界**，不是 TAC 表达力问题；扫描端可见（§9 改动清单 0.6 收集 `programProblems()`） |
 | S-06 | local interface | KEPT | `StatementTranslator.java:102` | 保持现状（无需改动）—— §3 声明面表「局部类型」行 |
@@ -799,7 +799,7 @@ L_ASSERT_OK:
 | 语句 #3 | `return` out of a `try` that has a `finally` | DEGRADED | `StatementTranslator.java:509`, `:807` | §5.4 `try`/`catch`/`finally`（待决出口协议 `t_exit` = 0/1/2/3/4；try 体内 `return v` ⇒ `t_val=v; t_exit=1; JUMP L_FINALLY`）+ §9 改动清单 3.5 + §10 门禁 B3 |
 | S-16 | `throw` | KEPT | `StatementTranslator.java:521` | 保持现状（无需改动）—— §5.12 + §8 IR 需求 #9（`THROW.ctorType`） |
 | 语句 #18 | `synchronized` block | DEGRADED | `StatementTranslator.java:944-948` | §5.8 `synchronized`（临界区标签区间 `L_MON_BEGIN`..`L_MON_END`）+ §8 IR 需求 #12（IR-M `TacCriticalSection`，**函数级** ⇒ 方法级 `synchronized` 落在同一字段）+ §9 改动清单 3.9；争用顺序进 §12 的 `E1` （`B` 档：记 `drop(SEMANTICS, "sync.contention")`） |
-| 语句 #18 | `synchronized` method | DEGRADED | `plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java:972` | §5.8 `synchronized`（方法级 `synchronized` 落在**函数级** `TacCriticalSection` 同一字段）+ §8 IR 需求 #12 + §9 改动清单 3.9；争用顺序进 §12 的 `E1` （`B` 档：记 `drop(SEMANTICS, "sync.contention")`） |
+| 语句 #18 | `synchronized` method | DEGRADED | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java:972` | §5.8 `synchronized`（方法级 `synchronized` 落在**函数级** `TacCriticalSection` 同一字段）+ §8 IR 需求 #12 + §9 改动清单 3.9；争用顺序进 §12 的 `E1` （`B` 档：记 `drop(SEMANTICS, "sync.contention")`） |
 | 语句 #6 | `try` / `catch` (single) | DEGRADED | `StatementTranslator.java:730-799` | §5.4（try 体后补 `JUMP L_FINALLY`；每个 catch 后补 `JUMP L_FINALLY`）+ §9 改动清单 3.5 与 3.11 + §10 门禁 B3 |
 | 语句 #19 | `try` / `catch` (multi-catch `A \| B`) | DEGRADED | `StatementTranslator.java:738`；`TypeMapper.java:161` | §5.4（`TryRegion` 需填：`catchTypes`（与 `catchLabels` 同序））+ §8 IR 需求 #5（IR-F `catchTypes`）+ §9 改动清单 3.5 |
 | 语句 #3 | `try` / `catch` / `finally` | DEGRADED | `StatementTranslator.java:807-823` | §5.4（待决出口协议：try 体后、每个 catch 后补 `JUMP L_FINALLY`；`return`/`throw`/`break`/`continue` 走待决出口；`finally` 尾部出口分派）+ §9 改动清单 3.5 + §10 门禁 B3 |
@@ -814,13 +814,13 @@ L_ASSERT_OK:
 | 语句 #1 | `switch` statement (`default` 不在最后) | DEGRADED | `StatementTranslator.java:859-862` | §5.3（**`default` 的体标签是选择链最后一条测试的假目标**，但 default 的**体**仍放在源顺序位置上 ⇒ 既修「default 短路后续测试」又保住 fall-through）+ §9 改动清单 3.2 + §10 门禁 B6 |
 | S-19 | `switch` statement (pattern labels) | DEGRADED | `StatementTranslator.java:868-879` | §5.3（模式标签条件是 `INSTANCEOF`；绑定在**体内**做）+ §9 改动清单 3.2 + §10 门禁 B5 |
 | 语句 #1 | `switch` statement (multi-label `case 1, 2 ->`) | DEGRADED | `StatementTranslator.java:864-899` | §5.3（假目标是**下一个标签的测试**，不是下一个 entry 的体 ⇒ `case 1,2 ->` 会有**两条**比较）+ §9 改动清单 3.2 + §10 门禁 B5 |
-| 语句 #12 | `switch` statement / expression (**guarded pattern** `when`) | DROPPED-SILENT | `plumb-tac/src/main/java/org/plumb/tac/translate/` 下无 `SwitchEntry.getGuard()` 调用点 | **§5.3.1「模式守卫（`case <pattern> when <expr>`）」**（守卫测试追加在标签测试之后；守卫失败落到**下一个 case 的测试**；承载 = IR-C `TacGuard` + IR-I `TacCase.guards` ⇒ **不需要新字段**）+ §9 改动清单 3.12 / 3.13 + §10 门禁 B9。**附录 C 的 U-JE2 已补齐** |
-| 语句 #10 | `switch` expression (arm selection) | DEGRADED | `plumb-tac/src/main/java/org/plumb/tac/translate/JavaModernFeatures.java:154` | §5.5 `switch` 表达式（选择链同 §5.3）+ §9 改动清单 3.3 + §7 精度与丢弃可见性 |
+| 语句 #12 | `switch` statement / expression (**guarded pattern** `when`) | DROPPED-SILENT | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` 下无 `SwitchEntry.getGuard()` 调用点 | **§5.3.1「模式守卫（`case <pattern> when <expr>`）」**（守卫测试追加在标签测试之后；守卫失败落到**下一个 case 的测试**；承载 = IR-C `TacGuard` + IR-I `TacCase.guards` ⇒ **不需要新字段**）+ §9 改动清单 3.12 / 3.13 + §10 门禁 B9。**附录 C 的 U-JE2 已补齐** |
+| 语句 #10 | `switch` expression (arm selection) | DEGRADED | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/JavaModernFeatures.java:154` | §5.5 `switch` 表达式（选择链同 §5.3）+ §9 改动清单 3.3 + §7 精度与丢弃可见性 |
 | 语句 #2 | `switch` expression (arrow arms) | DEGRADED | `JavaModernFeatures.java:202-215` | §5.5 `switch` 表达式（每个 arm 结束**必须** `JUMP` 到 end ⇒ arm 的体块**互不可达**）+ §9 改动清单 3.3 + §10 门禁 B7 |
 | 语句 #2 | `switch` expression (block arm / `yield`) | DEGRADED | `JavaModernFeatures.java:71`（javadoc）vs `:174-216`（代码） | §5.5 `switch` 表达式（block 体 + `yield v;` ⇒ `MOVE t_res = v; JUMP L_SWEXPR_END`）+ §5.11 + §9 改动清单 3.3 与 3.4 + §10 门禁 B7 |
 | S-20 | explicit constructor invocation `this(...)`/`super(...)` | KEPT | `StatementTranslator.java:207-219` | §4 表达式面表「显式构造器调用 `super(...)`/`this(...)`」行（目标形态 `CALL <父类>.<init>/N`，`args[0]=this`；`this(...)` 用本类 FQN）+ §8 IR 需求 #14（IR-P） |
 | S-21 | unparsable statement | DROPPED-NOTED | `StatementTranslator.java:221-239` | §9 改动清单 0.2（`reportUnhandled` 保留：**输入坏了/翻译失败**）+ §7（问题通道保留但改用途：`PARSE_PROBLEM`/`TRANSLATION_ERROR`）+ §9 改动清单 0.6（前端要收集 `programProblems()`） |
-| S-22 | class declaration | KEPT | `plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java:288`, `:337` | 保持现状（无需改动）—— §3 声明面表「嵌套类型」/「局部类型」行的类型声明面 + §9 改动清单 4.5（产出 `TacTypeDecl`） |
+| S-22 | class declaration | KEPT | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java:288`, `:337` | 保持现状（无需改动）—— §3 声明面表「嵌套类型」/「局部类型」行的类型声明面 + §9 改动清单 4.5（产出 `TacTypeDecl`） |
 | S-23 | interface declaration | KEPT | `TacTranslator.java:288`, `:337` | 保持现状（无需改动）—— §3 声明面表「接口 default/static 方法」行 + §9 改动清单 4.5 |
 | S-24 | enum declaration | KEPT | `TacTranslator.java:628` | 保持现状（无需改动）—— §3 声明面表「枚举常量」/「枚举 `values()`」/「枚举 `valueOf(String)`」行 + §9 改动清单 4.3 |
 | S-25 | record declaration | KEPT | `TacTranslator.java:614` | 保持现状（无需改动）—— §3 声明面表「记录规范构造器」/「记录访问器」/「记录的 `equals`/`hashCode`/`toString`」行 + §9 改动清单 4.4 |
@@ -846,7 +846,7 @@ L_ASSERT_OK:
 | S-35 | instance field initializers (no explicit ctor) | KEPT | `TacTranslator.java:546-595` | 保持现状（无需改动）—— §3 声明面表「实例字段（带初始化器）」行 |
 | 语句 #4 | instance field initializers (**有显式构造器**) | DROPPED-SILENT | `TacTranslator.java:547`（`if (!hasExplicitCtor)`） | §3 声明面表「实例字段（带初始化器）」行（**U-JS1 已补齐**：初始化器序列**在每个构造器体之前**发出，不再依赖「类里有没有显式构造器」）+ §9 改动清单 4.11 + §10「`class C { private final String p = "x"; C() { } }`」行 |
 | S-36 | static field initializers | KEPT | `TacTranslator.java:485-526` | 保持现状（无需改动）—— §3 声明面表「静态字段（带初始化器）」行（`MOVE` + `FIELDSTORE <类标识>.f=t`）+ §9 改动清单 4.1 |
-| 语句 #5 | static field initializers **+** static 初始化块 | DROPPED-SILENT | `plumb-tac/src/main/java/org/plumb/tac/ir/TacProgram.java:189`（按 signature 放入）+ `TacTranslator.java:710` | §3 声明面表「静态字段（带初始化器）」行（落点函数 = **`<clinit>-fields`**）与「静态初始化块」行（落点函数 = **`<clinit>-block`**）—— **U-JS2 已补齐**：两个函数**区分名** ⇒ 不再「后写覆盖先写」+ §9 改动清单 4.13 |
+| 语句 #5 | static field initializers **+** static 初始化块 | DROPPED-SILENT | `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacProgram.java:189`（按 signature 放入）+ `TacTranslator.java:710` | §3 声明面表「静态字段（带初始化器）」行（落点函数 = **`<clinit>-fields`**）与「静态初始化块」行（落点函数 = **`<clinit>-block`**）—— **U-JS2 已补齐**：两个函数**区分名** ⇒ 不再「后写覆盖先写」+ §9 改动清单 4.13 |
 | S-37 | static initializer block | KEPT | `TacTranslator.java:710-719` | 保持现状（无需改动）—— §3 声明面表「静态初始化块」行（`<clinit>-block`） |
 | S-38 | instance initializer block | KEPT | `TacTranslator.java:710-719` | 保持现状（无需改动）—— §3 声明面表「实例初始化块」行（名字须区分，如 `Outer.<init-instance>/0`） |
 | 语句 #5 | instance initializer block **+** instance field initializers | DROPPED-SILENT | `TacProgram.java:189` | §3 声明面表「实例初始化块」行（名字须区分，如 `Outer.<init-instance>/0`）⇒ 初始化**块**不再被实例字段初始化器覆盖 + §9 改动清单 4.13 |
@@ -871,7 +871,7 @@ L_ASSERT_OK:
 | 语句 #30 | record `equals`/`hashCode`/`toString` | DROPPED-SILENT | `TacTranslator.java:612`（只有注释，无诊断） | §3 声明面表「记录的 `equals`/`hashCode`/`toString`」行（`toString` 按 JLS 8.10.3 拼、`hashCode` `31*h1+h2`、`equals` 逐组件 `CALL java.util.Objects.equals/2`）+ §9 改动清单 4.4 + §11 Q3；数组组件进 §12 的 `E6` （`B` 档：记 `drop(VALUE, "record.toString.arrayComponent")`） |
 | 语句 #27 | `extends` / `implements` hierarchy | DEGRADED | `TacTranslator.java:416-446` | §3 末段「`TacTypeDecl` 的 Java 来源」（`superType` ← `cid.getExtendedTypes()`、`interfaces` ← `cid.getImplementedTypes()`，二者现只存**短名**，改存 **FQN**；**嵌套类的父链不再丢**）+ §9 改动清单 4.5 |
 | S-50 | receiver parameter (`Foo this`) | KEPT | `TacTranslator.java:1004` | 保持现状（无需改动）—— §3「方法」行（显式接收者形参 `Foo this` 优先于声明类型） |
-| S-51 | `Outer.this`（限定 this） | UNCLEAR | 表达式面，`plumb-tac/src/main/java/org/plumb/tac/translate/ExpressionTranslator.java` —— 不在本审计范围 | **审计标 UNCLEAR（未细查）**；本方案的判定：`Outer.this` 与 `this` 的**运行期值完全同形**（都取「当前实例」），限定符只参与**名字解析**、不产生额外的运行期事实 ⇒ 落点 = §4 表达式面表「`this`」行（局部量 `this`，带**声明类**类型）+ 附录 A 的「A5-04 `this`」行。**不新造 IR**：限定形式只需在**解析期**把解析目标换成外层类（FQN 进 `TacTypeDecl`），指令形状不变 |
+| S-51 | `Outer.this`（限定 this） | UNCLEAR | 表达式面，`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/ExpressionTranslator.java` —— 不在本审计范围 | **审计标 UNCLEAR（未细查）**；本方案的判定：`Outer.this` 与 `this` 的**运行期值完全同形**（都取「当前实例」），限定符只参与**名字解析**、不产生额外的运行期事实 ⇒ 落点 = §4 表达式面表「`this`」行（局部量 `this`，带**声明类**类型）+ 附录 A 的「A5-04 `this`」行。**不新造 IR**：限定形式只需在**解析期**把解析目标换成外层类（FQN 进 `TacTypeDecl`），指令形状不变 |
 
 **附录 B 小计**：**98 条**（= 审计 A 节的**全部 98 行**，一行不缺）= 原附录 **30 条**（编号 `语句 #1`–`#30`）+ 本轮**新增 68 条**。其中 `KEPT` **45 条**（去向=「保持现状（无需改动）」）、问题项 **52 条**（`DEGRADED` **29** + `DROPPED-*` **23**）、审计标 `UNCLEAR` **1 条**（`Outer.this`（限定 this）—— 本方案给了落点：与 `this` 运行期同形）⇒ **每一行都有落点**（A 完整表达 **46** / B 显式记账 **7** / C 永久例外 **0**）。**`⚠` 未覆盖 = 0**。
 
@@ -879,40 +879,40 @@ L_ASSERT_OK:
 
 ## 附录 C. Java 未覆盖清单
 
-本附录列出附录 A / 附录 B 中带 `⚠` 的条目。**每条都去源码核实过**（本轮实测：直接读 `plumb-tac/src/main/java/org/plumb/tac/translate/` 下的源码与全包 grep），结论如下。**这些条目不影响本文档主体结论的可执行性，但需要在实施前补齐**（否则「§9 改完后 Java 侧应当没有 drop」（§7 ③、门禁 G-5）这个判定标准会在这些点上落空）。
+本附录列出附录 A / 附录 B 中带 `⚠` 的条目。**每条都去源码核实过**（本轮实测：直接读 `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` 下的源码与全包 grep），结论如下。**这些条目不影响本文档主体结论的可执行性，但需要在实施前补齐**（否则「§9 改完后 Java 侧应当没有 drop」（§7 ③、门禁 G-5）这个判定标准会在这些点上落空）。
 
 ### C.1 完全未覆盖（方案里没有任何落点）
 
 #### U-JE2 / U-JS3 —— 带守卫的模式 `when`（表达式 #2 / 语句 #12）
 
-- **源码核实**：`plumb-tac/src/main/java/org/plumb/tac/translate/` 全包 grep `getGuard` **零命中**（本轮实测）；`getGuard` 是 JavaParser 的 `SwitchEntry` API。⇒ 模式守卫今天**确实从不被读取**，审计结论成立。
+- **源码核实**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` 全包 grep `getGuard` **零命中**（本轮实测）；`getGuard` 是 JavaParser 的 `SwitchEntry` API。⇒ 模式守卫今天**确实从不被读取**，审计结论成立。
 - **方案为什么没覆盖**：§5.3 重建了选择链与体序列，也写了「守卫：每条测试一条 IR-C `Compare(disc,EQ,label)`」—— 那是**标签比较**的守卫（`disc == 标签`），不是**模式守卫**（`when i > 0`）。全文没有任何 `SwitchEntry.getGuard()` 的读取位置，§9 改动清单也没有对应条目。
 - **后果**：带 `when` 的分支只按类型命中 ⇒ 引擎认为「守卫失败的路径」可达 ⇒ 该分支内任何 finding 都是误报源；守卫表达式自身的污点也从未被翻译。
 - **建议**：§5.3 增补「模式守卫」小节：读 `SwitchEntry.getGuard()` ⇒ 作为该 case 的**附加**守卫（`BRANCH` 的 guard 链 / IR-I 的 `TacCase.guards`），守卫失败**落到下一个 case**（不是直接落 `default`）；承载能力 §8 IR 需求 #3（IR-C `TacGuard`）已有，**不需要新字段**。
 
 #### U-JS1 —— 有显式构造器时实例字段初始化器被丢弃（语句 #4）
 
-- **源码核实**：`plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java:539-547` 先扫成员找 `ConstructorDeclaration` 置 `hasExplicitCtor`，随后 `if (!hasExplicitCtor)` 才逐字段发 `FIELDSTORE`（合成 `<init>`）⇒ 类一旦声明任何构造器，**全部**实例字段初始化器（连同字面量）都不进 TAC。审计结论成立。
+- **源码核实**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java:539-547` 先扫成员找 `ConstructorDeclaration` 置 `hasExplicitCtor`，随后 `if (!hasExplicitCtor)` 才逐字段发 `FIELDSTORE`（合成 `<init>`）⇒ 类一旦声明任何构造器，**全部**实例字段初始化器（连同字面量）都不进 TAC。审计结论成立。
 - **方案为什么没覆盖**：§3 声明面表「实例字段（带初始化器）」行的目标形态是 `MOVE t=v` + `FIELDSTORE this.f=t`，**没有说明「有显式构造器时也要发」**；§3「构造器」行也没有「构造器体前插入字段初始化器序列」这一条；§9 改动 4.1 / 4.2 只处理 `ownerType` 与匿名类 receiver。
 - **后果**：被扫描源码里的字面量/污点源消失（审计点名的硬编码口令检查正是看这个合成 `<init>`）⇒ 该类上的规则整体失效。
 - **建议**：§3 声明面表「实例字段（带初始化器）」行补一句「初始化器序列**在每个构造器体之前**发出（与 Java 的初始化顺序一致），不再依赖『类里有没有显式构造器』」；§9 增一条 `emitInstanceFieldInit` 的改动条目。
 
 #### U-JS4 —— 枚举常量的构造器实参（语句 #20）
 
-- **源码核实**：`plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java:1491-1506` 的枚举常量合成函数体只发一条 `NOP`（`:1504`），**从不读** `ec.getArguments()` ⇒ `PLUS("+")` 的实参不进 TAC。审计结论成立。
+- **源码核实**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java:1491-1506` 的枚举常量合成函数体只发一条 `NOP`（`:1504`），**从不读** `ec.getArguments()` ⇒ `PLUS("+")` 的实参不进 TAC。审计结论成立。
 - **方案为什么没覆盖**：§3 声明面表「枚举常量」行的目标形态是「函数体 = `NEW <枚举类型>`（常量即实例）」，§9 改动 4.3 同 ⇒ 实参既没有进 `NEW` 的 `args`，也没有别的去处。
 - **建议**：「枚举常量」行的目标形态改为「函数体 = `NEW <枚举类型> args=[<构造器实参>]`」；无实参时不带 `args`。
 
 #### U-JE6 —— Java 22–25 语言特性（表达式 #26）
 
-- **源码核实（并附审计口径校正）**：`plumb-parser/src/main/java/org/plumb/parser/JavaLanguageLevel.java:44` / `:126` / `:163` 把 `"22"`–`"25"`/`"latest"` **一律映射到 `JAVA_21`**；该文件 javadoc 明写「JavaParser 3.26.4 的枚举只到 Java 21，`BLEEDING_EDGE` 与 `JAVA_21` 是**同一个常量**」，`plumb-parser/src/test/java/org/plumb/parser/JavaLanguageLevelTest.java:98-108` 断言了这一点。
+- **源码核实（并附审计口径校正）**：`plumb-parser/src/main/java/io/github/maijunsec/plumb/parser/JavaLanguageLevel.java:44` / `:126` / `:163` 把 `"22"`–`"25"`/`"latest"` **一律映射到 `JAVA_21`**；该文件 javadoc 明写「JavaParser 3.26.4 的枚举只到 Java 21，`BLEEDING_EDGE` 与 `JAVA_21` 是**同一个常量**」，`plumb-parser/src/test/java/io/github/maijunsec/plumb/parser/JavaLanguageLevelTest.java:98-108` 断言了这一点。
   ⇒ **口径校正**：审计「Java 22–25 的文件整体被丢弃」偏宽 —— 只有**真正用到 Java 22+ 语法**的文件才会解析失败并报 `PARSE_PROBLEM`；标了 `Java 22` 但语法仍在 21 之前的文件是能解析的。而 `plumb-tac/.../JavaModernFeatures.java:42` 的 javadoc 仍写「Java 8 through Java 25」，与解析器的实际上限不一致（这一条属**文档与实现不一致**，不是 TAC 表达力问题）。
 - **方案为什么没覆盖**：§1 基线只声明「JavaParser = `javaparser-core-3.26.4`」，全文没有语言级别/文法上限的声明与处理。
 - **建议**：§1 基线补一句「解析器文法上限 = Java 21（`JavaLanguageLevel.resolve` 把 22–25 映射到 `JAVA_21`）」；§11 风险表补一条「`JavaModernFeatures` 的 javadoc 声明 Java 25 ⇒ 需同步为 Java 21，或把语法级上限写进 §3 的构造清单」。
 
 #### U-JE8 —— 字面量按声明上下文的**窄化**（`byte b = 1`）〔本轮扩展附录时新增〕
 
-- **源码核实**：`ExpressionTranslator.java:151-157` 把整数字面量一律降成 `Const.ofInt` + `INT`；而 `StatementTranslator.java:275` 的声明类型是 `BYTE`/`SHORT` ⇒ **值是 `INT`、类型是 `BYTE`，两者不一致**。本轮实测：`plumb-tac/src/main/java/org/plumb/tac/translate/` 全包 grep `narrow`/`asByte`/`asShort`/`asChar` **零命中** ⇒ **窄化今天完全不被建模**（审计 A2「byte/short 字面量窄化」行的结论成立）。
+- **源码核实**：`ExpressionTranslator.java:151-157` 把整数字面量一律降成 `Const.ofInt` + `INT`；而 `StatementTranslator.java:275` 的声明类型是 `BYTE`/`SHORT` ⇒ **值是 `INT`、类型是 `BYTE`，两者不一致**。本轮实测：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` 全包 grep `narrow`/`asByte`/`asShort`/`asChar` **零命中** ⇒ **窄化今天完全不被建模**（审计 A2「byte/short 字面量窄化」行的结论成立）。
 - **方案为什么没覆盖**：§4「`int`/`long` 字面量」行只登记了字面量**自身**的 `INT`/`LONG`；§4「装箱 / 拆箱」行的类型调整只覆盖**包装类型**（`CLASS<Integer>`）；§6「基本类型」行只登记了 `BYTE`/`SHORT`/`CHAR` 这三个**类型**本身 ⇒ **三处都没有「字面量按声明上下文收窄」这一条**。
 - **后果**：任何以**声明类型**为键的规则（边界、溢出、类型比较）看到的都是 `INT` ⇒ `byte b = 1` 的事实（b 是 8 位）不在 TAC 里。
 - **建议**：§4 需要一行「**字面量窄化**」：值不变、**类型**按声明上下文收窄为 `BYTE`/`SHORT`/`CHAR`（值域 `Integral(8/16)`，IR-D）+ §9 一条对应的读点。**不需要新 IR 编号**（IR-D 的值域 + IR-E 的声明类型已有）。
@@ -922,14 +922,14 @@ L_ASSERT_OK:
 
 #### U-JE1 —— 局部量 `++`/`--` 的目标写回（表达式 #1）
 
-- **源码核实**：`plumb-tac/src/main/java/org/plumb/tac/translate/ExpressionTranslator.java:338-360` 的 `translateUnary` 对 PRE/POST INC/DEC 只发一条 `UNARYOP`（`dest` 是新 temp），**从不调用 `writeLhs`**；对比同文件 `:380`，`translateAssign` 的复合赋值分支**调用了** `writeLhs(target, tmp, b, ae)` ⇒ 目标变量今天**确实**永不更新（审计结论成立，不是审计误判）。
+- **源码核实**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/ExpressionTranslator.java:338-360` 的 `translateUnary` 对 PRE/POST INC/DEC 只发一条 `UNARYOP`（`dest` 是新 temp），**从不调用 `writeLhs`**；对比同文件 `:380`，`translateAssign` 的复合赋值分支**调用了** `writeLhs(target, tmp, b, ae)` ⇒ 目标变量今天**确实**永不更新（审计结论成立，不是审计误判）。
 - **已覆盖的部分**：§4 表达式面表「**字段的 `++`/复合赋值**」行给出了字段目标的完整三段形态（`FIELDLOAD` → `UNARYOP` → `FIELDSTORE`），§9 改动 2.2 对应它。
 - **残留**：§4「`++`/`--`」行的目标形态只描述了取值一侧（`UNARYOP PRE_INC/PRE_DEC/POST_INC/POST_DEC`），§9 改动 2.2 的范围限定在「**字段目标**」⇒ 局部量 `i++` 落到 §4「`++`/`--`」行时仍只发一条 `UNARYOP`。§4「复合赋值 `x += y`」行的「读-算-写三段」可以复用，但文档没有把它挂到 `++`/`--` 上。
 - **建议**：把 §4「`++`/`--`」行的目标形态改成「读-算-写三段（`MOVE`/`FIELDLOAD`/`ARRAYLOAD` → `UNARYOP` → `writeLhs` 写回）」，并在 §9 改动 2.2 把范围从「字段目标」放宽到「所有赋值目标」。
 
 #### U-JE3 —— 静态上下文里的静态字段**读取**（表达式 #4）
 
-- **源码核实**：`plumb-tac/src/main/java/org/plumb/tac/translate/ExpressionTranslator.java:389-429` 的 `translateName`：在有 `this` 的作用域里会发 `FIELDLOAD`（`:415-421`）；**没有 `this`**（静态上下文/顶层）时走 `:425-428`，返回一个**合成 `UNKNOWN` 变量**、**不发任何指令** ⇒ 静态字段的读取今天完全不可见。审计结论成立。
+- **源码核实**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/ExpressionTranslator.java:389-429` 的 `translateName`：在有 `this` 的作用域里会发 `FIELDLOAD`（`:415-421`）；**没有 `this`**（静态上下文/顶层）时走 `:425-428`，返回一个**合成 `UNKNOWN` 变量**、**不发任何指令** ⇒ 静态字段的读取今天完全不可见。审计结论成立。
 - **已覆盖的部分**：§3 声明面表「静态字段（带初始化器）」行规定了**写**侧（`FIELDSTORE <类标识>.f=t`，带 `ownerType`），§9 改动 4.1 对应它。
 - **残留**：§4 表达式面表的「字段访问」行指向 `translateFieldAccess :1411-1443`（**限定**访问路径 `o.f`），与本条走的 `translateName`（**非限定**路径）不是同一条代码路径 ⇒ **读**侧没有目标形态。
 - **后果**：即使写侧按 §9 4.1 修好，静态字段的值仍到不了任何读取点 ⇒ 写侧修复目前是「单边」的。
@@ -937,35 +937,35 @@ L_ASSERT_OK:
 
 #### U-JE4 —— 泛型 / 菱形构造器的 `calleeSig` 形态（表达式 #12）
 
-- **源码核实**：`plumb-tac/src/main/java/org/plumb/tac/translate/ExpressionTranslator.java:1232` 取 `oce.getType().asString()`（带类型实参的源码形，如 `ArrayList<String>`），`:1242` 用它去 `TypeMapper.resolveWellKnownFqnStatic(textual)`，`:1249` 用结果拼 `calleeSig` ⇒ 实参带 `<>` 时得不到类 FQN，`calleeSig` 不是 `FQN.<init>/arity` 形式。审计结论成立。
+- **源码核实**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/ExpressionTranslator.java:1232` 取 `oce.getType().asString()`（带类型实参的源码形，如 `ArrayList<String>`），`:1242` 用它去 `TypeMapper.resolveWellKnownFqnStatic(textual)`，`:1249` 用结果拼 `calleeSig` ⇒ 实参带 `<>` 时得不到类 FQN，`calleeSig` 不是 `FQN.<init>/arity` 形式。审计结论成立。
 - **已覆盖的部分**：§8 IR 需求 #14 给出了 IR-P 的命名规范（`<ownerFqn>.<methodName>/<arity>`），§3 末段也要求 `fqn` 改存 FQN ⇒ **目标形状是确定的**。
 - **残留**：§4 表达式面表「`new T(...)`」行的目标形态写的是「**保留**」，与 §8 #14 的口径**不一致**；§9 改动清单也没有 `translateNew` 的条目 ⇒ 实现者按 §4 做会把当前形态原样留下。
 - **建议**：§4「`new T(...)`」行的目标形态写成「`calleeSig` 用**剥掉类型实参后的 FQN**（`ArrayList.<init>/0`）」，并在 §9 增一条 `translateNew` 的改动条目。
 
 #### U-JE5 —— lambda 签名元数与 CALL 实参数不一致（表达式 #22）
 
-- **源码核实**：`plumb-tac/src/main/java/org/plumb/tac/translate/ExpressionTranslator.java:1576` `lambdaArity = le.getParameters().size() + captures.size()`（签名元数）vs `:1626-1630` 调用点只发 `[null]` + 捕获 ⇒ 实参数 = `1 + captures`；两者在「显式形参数 ≠ 0」时恒不相等。审计结论成立。
+- **源码核实**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/ExpressionTranslator.java:1576` `lambdaArity = le.getParameters().size() + captures.size()`（签名元数）vs `:1626-1630` 调用点只发 `[null]` + 捕获 ⇒ 实参数 = `1 + captures`；两者在「显式形参数 ≠ 0」时恒不相等。审计结论成立。
 - **已覆盖的部分**：§4 表达式面表「**lambda**」行把 `args[0]` 从空常量改成**真实 `this`**，修的是**接收者**；§8 IR 需求 #14 规定「接收者一律 `args[0]`」。
 - **残留**：**签名元数**（要不要含接收者、要不要含捕获数）在 §8 #14 与 §4「**lambda**」行里都没有定义 ⇒ 元数与实参数的不一致未被消解。
 - **建议**：在 §10（IR-P 细则）补一条「lambda 的 `calleeSig` 元数 = 显式形参数（不含接收者、不含捕获数；捕获数单独记在捕获通道）」，并让 §4「**lambda**」行与之对齐。
 
 #### U-JS2 —— 静态初始化块与静态字段初始化器同名（语句 #5）
 
-- **源码核实**：`plumb-tac/src/main/java/org/plumb/tac/translate/TacTranslator.java:711` 与 `:1075` 都是 `String fnName = id.isStatic() ? "<clinit>" : "<init>";` ⇒ 静态初始化块与静态字段初始化器**同名**；函数表按签名后写覆盖 ⇒ 后者覆盖前者。实例侧同理。审计结论成立。
+- **源码核实**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/TacTranslator.java:711` 与 `:1075` 都是 `String fnName = id.isStatic() ? "<clinit>" : "<init>";` ⇒ 静态初始化块与静态字段初始化器**同名**；函数表按签名后写覆盖 ⇒ 后者覆盖前者。实例侧同理。审计结论成立。
 - **已覆盖的部分**：§3 声明面表「**实例初始化块**」行已经给出了区分名（`Outer.<init-instance>/0`）⇒ **实例侧已覆盖**。
 - **残留**：「**静态初始化块**」行的目标形态只写 `<clinit>`，而「静态字段（带初始化器）」行没有指定它落在哪个函数 ⇒ **静态侧仍然同名**。
 - **建议**：「静态初始化块」行的目标形态改为区分名（如 `<clinit>-block`），或把静态字段初始化器落到独立的 `<clinit>-fields` 函数。
 
 #### U-JS5 —— 字段修饰符（`final`/`volatile`/`transient`）与 `final` 局部量（语句 #24）
 
-- **源码核实**：`plumb-tac/src/main/java/org/plumb/tac/translate/` 全包 grep `isFinal` / `isVolatile` / `isTransient` **零命中**（本轮实测）⇒ 这些修饰符今天**完全不被读取**。审计结论成立。
+- **源码核实**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` 全包 grep `isFinal` / `isVolatile` / `isTransient` **零命中**（本轮实测）⇒ 这些修饰符今天**完全不被读取**。审计结论成立。
 - **已覆盖的部分**：无。§3 声明面表没有「字段修饰符」行，§8 IR 需求 #1–#18 也没有修饰符槽位。
 - **残留且互相牵连**：§4 表达式面表「**`static final` 常量折叠在声明处被绕过**」行的目标形态要求「常量值取自**被扫描源码里同一常量的声明**（编译期常量折叠）」⇒ **没有 `final` 就无法判定「编译期常量」**，该行的目标形态目前不可达 ⇒ 表达式 #14 的落点也依赖本条。
 - **建议**：§3 声明面表补「字段修饰符」行（`final`/`volatile`/`transient`/`static`）：`final` + 有初值 ⇒ 参与 §4 的编译期常量折叠（登记进按 FQN 索引的常量表）；`volatile`/`transient` ⇒ 进 `TacMemberRef` 的修饰符槽（§8 可加一小项）；`final` 局部量 ⇒ 进 `TacVar`（可与 IR-AL 的 `TacVar.annotations` 并列）。运行期无效果的其余修饰符按 §3 P3 记 `STRUCTURE` drop 或零指令，写进 §12。
 
 #### U-JS9 —— **方法**修饰符（`strictfp` 等）的读取点〔本轮扩展附录时新增〕
 
-- **源码核实**：`plumb-tac/src/main/java/org/plumb/tac/translate/` 全包 grep `isFinal` / `isVolatile` / `isTransient` **零命中**（本轮实测）；`strictfp` 同样**没有任何读取点** ⇒ 修饰符事实今天完全不在 TAC 里。`native` / `abstract` 方法今天降成「空函数 + `RETURN`」（`TacTranslator.java:661`、`:1704`）—— **形状本身是对的**，缺的只是「它声明自己是 `abstract`/`native`」这一事实。审计 A 节「method: `strictfp`」行（`DROPPED-SILENT`）的结论成立。
+- **源码核实**：`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` 全包 grep `isFinal` / `isVolatile` / `isTransient` **零命中**（本轮实测）；`strictfp` 同样**没有任何读取点** ⇒ 修饰符事实今天完全不在 TAC 里。`native` / `abstract` 方法今天降成「空函数 + `RETURN`」（`TacTranslator.java:661`、`:1704`）—— **形状本身是对的**，缺的只是「它声明自己是 `abstract`/`native`」这一事实。审计 A 节「method: `strictfp`」行（`DROPPED-SILENT`）的结论成立。
 - **已覆盖的部分**：§8 IR 需求 #19 的**载体**（`TacMemberRef.modifiers`，通用修饰符列表）已经够用 ⇒ **不需要新字段**；§3 声明面表「字段修饰符…」行已把「零指令、无 drop」的口径写清。
 - **残留**：§9 改动清单 **4.14** 的**读点**只列了字段的 `isFinal`/`isVolatile`/`isTransient` ⇒ **方法**修饰符（`strictfp`；以及 `native`/`abstract` 的声明事实）的读取没有落点。
 - **建议**：§9 改动清单 4.14 的读点扩到「字段 + 方法的修饰符」（`strictfp`/`native`/`abstract` 一起读 ⇒ 进 `TacMemberRef.modifiers`）。`strictfp` 在 x86-64 上运行期无效果 ⇒ **零指令、无 drop**（不新增 §12 条目，也不影响 §7 ③ 的「Java 侧应当没有 drop」判定）。
@@ -992,7 +992,7 @@ L_ASSERT_OK:
 
 > ⚠ **本轮扩展附录后的口径**：附录 A/B 已从「只覆盖审计 B 节的丢弃清单」扩展为「覆盖审计 **A 节**的**每一行**」（Java 表达式 97 条 + Java 语句 97 条 = 194 行）。这 194 行里 **KEPT** 85 条（去向=「保持现状（无需改动）」）、问题项 **109 条** —— 逐条都有去向；其中**新发现的 2 行**落点缺失，已记为本附录的 **U-JE8 / U-JS9**（见 C.1 / C.2）—— **这两条已在本轮补齐**。⇒ 「每个问题项都有去向」这个断言**在附录 A/B 的口径下成立**；附录 A/B 的 `⚠` 计数**已归零**。
 
-> **口径声明**：本附录只做「审计台账 ⇒ 设计文档落点」的映射与核实，**未运行任何构建或测试**；全部结论来自本轮对 `plumb-tac/src/main/java/org/plumb/tac/translate/` 与 `plumb-parser/src/main/java/org/plumb/parser/` 的源码阅读与 grep 实测。仓库文件**未做任何修改**。
+> **口径声明**：本附录只做「审计台账 ⇒ 设计文档落点」的映射与核实，**未运行任何构建或测试**；全部结论来自本轮对 `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/translate/` 与 `plumb-parser/src/main/java/io/github/maijunsec/plumb/parser/` 的源码阅读与 grep 实测。仓库文件**未做任何修改**。
 
 ---
 

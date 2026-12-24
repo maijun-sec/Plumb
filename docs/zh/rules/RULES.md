@@ -12,8 +12,8 @@
 > 本文档由 `scripts/gen_rules_overview.py` 生成，每个数字都从源码实测：
 > `plumb-dfa/src/main/resources/sink-families.yaml`、
 > `plumb-dfa/src/main/resources/checkers.yaml`、
-> `plumb-style/src/main/java/org/plumb/style/**`、
-> `plumb-main/src/main/java/org/plumb/main/ScanRunner.java`。
+> `plumb-style/src/main/java/io/github/maijunsec/plumb/style/**`、
+> `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java`。
 
 ## 1. 数量概览
 
@@ -23,7 +23,7 @@
 | Taint sink 模式 | plumb-dfa | **4060** | `sink-families.yaml` 的 58 个 sink family（带 CWE 的那些） | taint |
 | Taint source 变量 | plumb-dfa | **40** | `sink-families.yaml` 的 `source_variables:` 块 —— 不是调用的那些 source | taint |
 | DFA checker（YAML 声明） | plumb-dfa | **44**（42 启用 / 2 禁用） | `checkers.yaml` | dfa |
-| DFA checker（实际注册） | plumb-main | **103** | `ScanRunner.buildDfaCheckers()` | dfa |
+| DFA checker（实际注册） | plumb-main | **79** | `ScanRunner.buildDfaCheckers()` | dfa |
 | Style / 命名 / 设计 | plumb-style | **602** | JavaParser AST visitor | style |
 | 已注册规则总数 | 全部 | **1158** | AST + DFA 的实际注册 | — |
 
@@ -33,12 +33,12 @@
 >   多个 checker 声明，所以两个数不相等。
 >
 > `checkers.yaml` 声明的 44 条 DFA checker 也不是全部：`ScanRunner` 实际注册了
-> 103 个 DFA checker，差的那部分（污点、边界、控制流）是**按层实现**的，
+> 79 个 DFA checker，差的那部分（污点、边界、控制流）是**按层实现**的，
 > 它们不通过 YAML 开关。
 
 ### 1.1 Style 规则子目录分布（实测）
 
-按 `plumb-style/src/main/java/org/plumb/style/**` 里声明了 `implements AstChecker` /
+按 `plumb-style/src/main/java/io/github/maijunsec/plumb/style/**` 里声明了 `implements AstChecker` /
 `extends AstChecker` 的类统计：
 
 | 子目录 | 数量 | 主题 |
@@ -86,7 +86,7 @@ DFA 内部的实现形态细分见 [`../tech/ARCHITECTURE.md`](../tech/ARCHITECT
 
 | 维度 | Style | DFA checker | Taint rule |
 | --- | --- | --- | --- |
-| 写在哪 | `plumb-style/<cat>/*Check.java` | `plumb-dfa/checkers/<family>/*Checker.java` | `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintRuleRegistry.java` |
+| 写在哪 | `plumb-style/<cat>/*Check.java` | `plumb-dfa/checkers/<family>/*Checker.java` | `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintRuleRegistry.java` |
 | 怎么注册 | classpath scan + `CheckerCategories` | `ScanRunner.buildDfaCheckers()` | `TaintRuleRegistry` 的 `m.put(...)` |
 | 命名风格 | `ast-<category>-<bare>` | `dfa-taint-<bare>` | `dfa-taint-<bare>` |
 | 默认开/关 | 大多 on | 受 `checkers.yaml` 的 `enabled` 控制 | 全部 on（不可单独关） |
@@ -199,8 +199,8 @@ DFA checker 的开关在 `plumb-dfa/src/main/resources/checkers.yaml`；style �
 `RuleDef.enabled()`，由 `CheckerCategories` 登记时确定。
 
 **不要用 `plumb-rules` 的 `RuleRegistry.java` 推断规则总数**：它有 90 处
-`register(...)`，其中大量 `org.plumb.dfa.checker.*` / `org.plumb.dfa.taint.*` 类名在
-`plumb-dfa` 下并不存在（例如指向 `org.plumb.dfa.taint.TaintAnalysis`），该 registry 已陈旧。
+`register(...)`，其中大量 `io.github.maijunsec.plumb.dfa.checker.*` / `io.github.maijunsec.plumb.dfa.taint.*` 类名在
+`plumb-dfa` 下并不存在（例如指向 `io.github.maijunsec.plumb.dfa.taint.TaintAnalysis`），该 registry 已陈旧。
 
 ## 7. 相关文档
 

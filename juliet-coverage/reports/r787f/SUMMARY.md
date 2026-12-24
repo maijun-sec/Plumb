@@ -10,7 +10,7 @@ R-Round: R787f — **5 cwe source-reading batch (CWE-615/526/598/613/325)** move
 
 ### 1. Five new plumb-style `AstChecker` files
 
-`plumb-style/src/main/java/org/plumb/style/style/`:
+`plumb-style/src/main/java/io/github/maijunsec/plumb/style/style/`:
 
 | Old dfa-side (now stub) | New plumb-style (AST) | Detection strategy |
 |---|---|---|
@@ -26,7 +26,7 @@ finding isn't cwe-mismatch-skipped (Lesson 1154).
 
 ### 2. Five dfa-side stubs (Lesson 1148 pattern)
 
-`plumb-dfa/src/main/java/org/plumb/dfa/checkers/`:
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/`:
 
 - `CommentInfoLeakChecker` → `@Deprecated` `public final class` with private-ctor
   that throws `UnsupportedOperationException` at instantiation.
@@ -41,9 +41,9 @@ still references the old rule_id gets a loud failure at scan time
 
 ### 3. ScanRunner wiring (Lesson 1148 + R787a template)
 
-`plumb-main/src/main/java/org/plumb/main/ScanRunner.java`:
+`plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java`:
 
-- Removed 5 `checkers.add(new org.plumb.dfa.checkers.*Checker())` lines that
+- Removed 5 `checkers.add(new io.github.maijunsec.plumb.dfa.checkers.*Checker())` lines that
   would have thrown at instantiation.
 - The plumb-side auto-registration via
   `StyleCheckRegistry.builtins().all()` already includes the 5 new
@@ -127,9 +127,9 @@ After R787f, the cardinal principle (R787a locked: "AST → style module;
 DFA → dfa module; no mixing; prefer AST when feasible") is reinforced
 for 5 more CWE:
 
-- **plumb-dfa/src/main/java/org/plumb/dfa/checkers/ClassThreadChecker.java**
+- **plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/ClassThreadChecker.java**
   — fully no-op pass-through (R787a-e migration complete).
-- **plumb-dfa/src/main/java/org/plumb/dfa/checkers/{CommentInfoLeak,
+- **plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/{CommentInfoLeak,
   EnvVarInfoExposure, InfoExposureQueryString, InsufficientSessionExpiration,
   MissingCryptoStep}Checker.java** — all five are private-ctor
   `@Deprecated public final class` deprecation stubs that throw at
@@ -223,7 +223,7 @@ plus `Set-Content -Encoding UTF8` is too error-prone for this scale.
   / ClassSource → SystemExitUsageCheck) + update
   `plumb_rule_to_cwe.json` to map both legacy and canonical rule IDs
   to the same CWE.
-- R787j: full audit of `plumb-dfa/src/main/java/org/plumb/dfa/checkers/`
+- R787j: full audit of `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/`
   — verify no source-reading remains. Final 7-CWE eval confirms 0
   regression after all migrations. After R787j the cardinal principle
   is fully enforced: every checker in plumb-style uses AST as input;

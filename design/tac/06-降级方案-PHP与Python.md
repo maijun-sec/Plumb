@@ -2,9 +2,9 @@
 
 **路径缩写**（下文所有 `file:line` 均相对于仓库根 `D:\work\workspace\idea\engine\Plumb`）：
 `PHP/` = `plumb-frontend/php-sidecar/src/`；`PY/` = `plumb-frontend/python-sidecar/src/`；
-`IR/` = `plumb-tac/src/main/java/org/plumb/tac/ir/`；`FE/` = `plumb-frontend/src/main/java/org/plumb/tac/frontend/`；
-`DFA/` = `plumb-dfa/src/main/java/org/plumb/dfa/`；`PP/` = `plumb-frontend/php-sidecar/node_modules/php-parser/src/`。
-**两处例外**：① `FE/TacFrontend.java` 实际在 **`plumb-tac/src/main/java/org/plumb/tac/frontend/`**（该文件属于 `plumb-tac` 模块，
+`IR/` = `plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/`；`FE/` = `plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/`；
+`DFA/` = `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/`；`PP/` = `plumb-frontend/php-sidecar/node_modules/php-parser/src/`。
+**两处例外**：① `FE/TacFrontend.java` 实际在 **`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/frontend/`**（该文件属于 `plumb-tac` 模块，
 不在 `plumb-frontend` 里）——本文凡引它都写成 `FE/TacFrontend.java`，以**文件名**定位；② `PHP/package.json` 与 `PHP/PROTOCOL.md`
 在**侧车根目录** `plumb-frontend/php-sidecar/`（不在 `src/` 下）——本文凡引它们都写成 `PHP/package.json` / `PHP/PROTOCOL.md`，
 以**文件名**定位。

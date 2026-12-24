@@ -5,7 +5,7 @@
                               http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>org.plumb</groupId>
+    <groupId>io.github.maijunsec.plumb</groupId>
     <artifactId>plumb</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
@@ -186,72 +186,72 @@
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-parser</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-tac</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-frontend</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-rules</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-style</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-reporter</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-dfa</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-build</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-build-core</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-build-maven</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-build-capture</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-ai</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-dsl-kotlin</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>org.plumb</groupId>
+                <groupId>io.github.maijunsec.plumb</groupId>
                 <artifactId>plumb-main</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>

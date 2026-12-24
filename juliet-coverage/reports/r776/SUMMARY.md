@@ -5,7 +5,7 @@
 Three intertwined asks from the user, executed as one R-Round:
 
 1. **Unify `Finding` in `plumb-reporter` (the canonical home).**
-   The legacy `org.plumb.dfa.engine.Finding` and `org.plumb.dfa.engine.FlowStep`
+   The legacy `io.github.maijunsec.plumb.dfa.engine.Finding` and `io.github.maijunsec.plumb.dfa.engine.FlowStep`
    types were parallel re-implementations. User asked for one canonical type
    in `plumb-reporter` so that reporters, the DFA engine, the NDJSON emitter,
    and any future consumers all share a single model.
@@ -25,16 +25,16 @@ budget allowed. (3) continues in R777.
 
 | File | Lines | Type |
 |------|------:|------|
-| `plumb-reporter/src/main/java/org/plumb/reporter/Finding.java` | +118/-45 | Add DFA-only fields (`checkerName`, `cwe`, `flow`) + `dfa(...)` and `violation(...)` factories + `withFilePath` / `withRuleId` / `withAiVerdict` mutators + `filePath()` / `flowSteps()` aliases for source-compat |
-| `plumb-reporter/src/main/java/org/plumb/reporter/NdjsonEmitter.java` | +10/-2 | Fallback path when `RuleDef == null` — emit `rule_id / rule_name / cwe` from legacy fields so the NDJSON line is still self-describing |
-| `plumb-dfa/src/main/java/org/plumb/dfa/engine/Finding.java` | DELETED | All DFA-side callers migrated to `org.plumb.reporter.Finding` |
-| `plumb-dfa/src/main/java/org/plumb/dfa/engine/FindingReporter.java` | +2 | Import `org.plumb.reporter.Finding` + `FlowStep` |
-| `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintRule.java` | -0/+0 | `org.plumb.dfa.engine.Finding.Severity` → `org.plumb.reporter.Finding.Severity` (4 sites) |
-| `plumb-dfa/src/main/java/org/plumb/dfa/checkers/ResourceExhaustionChecker.java` | +30 | Replace `List.of()` with `source + violation` FlowStep pair on both `Thread.sleep` and `for-loop-bound` branches |
+| `plumb-reporter/src/main/java/io/github/maijunsec/plumb/reporter/Finding.java` | +118/-45 | Add DFA-only fields (`checkerName`, `cwe`, `flow`) + `dfa(...)` and `violation(...)` factories + `withFilePath` / `withRuleId` / `withAiVerdict` mutators + `filePath()` / `flowSteps()` aliases for source-compat |
+| `plumb-reporter/src/main/java/io/github/maijunsec/plumb/reporter/NdjsonEmitter.java` | +10/-2 | Fallback path when `RuleDef == null` — emit `rule_id / rule_name / cwe` from legacy fields so the NDJSON line is still self-describing |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/Finding.java` | DELETED | All DFA-side callers migrated to `io.github.maijunsec.plumb.reporter.Finding` |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/engine/FindingReporter.java` | +2 | Import `io.github.maijunsec.plumb.reporter.Finding` + `FlowStep` |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintRule.java` | -0/+0 | `io.github.maijunsec.plumb.dfa.engine.Finding.Severity` → `io.github.maijunsec.plumb.reporter.Finding.Severity` (4 sites) |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/ResourceExhaustionChecker.java` | +30 | Replace `List.of()` with `source + violation` FlowStep pair on both `Thread.sleep` and `for-loop-bound` branches |
 | 80 DFA `main` files | mechanical | `new Finding(...)` → `Finding.dfa(...)`; import update |
 | 145 DFA `test` files | mechanical | Same migration |
-| `plumb-main/src/main/java/org/plumb/main/ScanRunner.java` | -4/+4 | `org.plumb.dfa.engine.Finding` → `org.plumb.reporter.Finding` (4 sites) |
-| `plumb-dfa/src/test/java/.../DfaEngineTest.java` (and 3 sibling) | +3 | Add `import org.plumb.reporter.Finding;` for same-package tests |
+| `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java` | -4/+4 | `io.github.maijunsec.plumb.dfa.engine.Finding` → `io.github.maijunsec.plumb.reporter.Finding` (4 sites) |
+| `plumb-dfa/src/test/java/.../DfaEngineTest.java` (and 3 sibling) | +3 | Add `import io.github.maijunsec.plumb.reporter.Finding;` for same-package tests |
 
 ### `Finding.dfa(...)` — canonical DFA factory
 
@@ -59,7 +59,7 @@ public static Finding violation(String checkerName, String ruleId,
                                 String functionSig, String flow)
 ```
 
-Identical signature to the legacy `org.plumb.dfa.engine.Finding.violation(...)`
+Identical signature to the legacy `io.github.maijunsec.plumb.dfa.engine.Finding.violation(...)`
 so 47 DFA structural checkers (`DeadlockChecker`, `SingletonRaceDfaChecker`,
 `ClassBasedIssueChecker`, `CompareWithSelfChecker`, etc.) compile unchanged.
 
@@ -269,8 +269,8 @@ R777 as part of the recall-coverage work.
 ## Lessons 1132-1137
 
 ### 1132 (delete parallel types, don't deprecate)
-The `org.plumb.dfa.engine.Finding` was a parallel re-implementation of
-`org.plumb.reporter.Finding`. The right move was to delete the parallel
+The `io.github.maijunsec.plumb.dfa.engine.Finding` was a parallel re-implementation of
+`io.github.maijunsec.plumb.reporter.Finding`. The right move was to delete the parallel
 type and merge its fields into the canonical one, not to deprecate and
 maintain two types for N releases. **Lesson**: when two types have the
 same contract and only differ by a few fields, delete the loser, merge
@@ -350,12 +350,12 @@ SUMMARY. R777 is the right home for the filePath fix.
 ## Files (R776)
 
 - `juliet-coverage/reports/r776/SUMMARY.md` (this file, ~10 KB)
-- `plumb-reporter/src/main/java/org/plumb/reporter/Finding.java` (modified)
-- `plumb-reporter/src/main/java/org/plumb/reporter/NdjsonEmitter.java` (modified)
+- `plumb-reporter/src/main/java/io/github/maijunsec/plumb/reporter/Finding.java` (modified)
+- `plumb-reporter/src/main/java/io/github/maijunsec/plumb/reporter/NdjsonEmitter.java` (modified)
 - 80 DFA `main` files migrated mechanically
 - 145 DFA `test` files migrated mechanically
-- `plumb-main/src/main/java/org/plumb/main/ScanRunner.java` (4 sites)
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/ResourceExhaustionChecker.java` (FlowStep enhancement)
+- `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java` (4 sites)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/ResourceExhaustionChecker.java` (FlowStep enhancement)
 - `D:\Users\maijun\AppData\Local\Temp\r776_migrate_dfa_finding.py`
 - `D:\Users\maijun\AppData\Local\Temp\r776_migrate_dfa_finding_tests.py`
 - `D:\Users\maijun\AppData\Local\Temp\r776_fix_findingreporter_import.py`

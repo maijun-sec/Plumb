@@ -29,7 +29,7 @@
 
 ### JavaModule 数据模型
 
-新建 `org.plumb.parser.JavaModule` record:
+新建 `io.github.maijunsec.plumb.parser.JavaModule` record:
 - `name` (e.g. `"src0"`, `"mod0"`)
 - `sourceRoot` (Path)
 - `sourceFiles` (eager walk 出的 .java 列表)
@@ -132,13 +132,13 @@ public JavaSourceParser(ParserConfiguration.LanguageLevel level,
 
 ## 关键文件 (R797 final)
 
-- `plumb-parser/src/main/java/org/plumb/parser/JavaModule.java` (新建)
-- `plumb-parser/src/main/java/org/plumb/parser/JavaSourceParser.java` (+1 ctor)
-- `plumb-parser/src/test/java/org/plumb/parser/JavaSourceParserTest.java` (+3 tests)
-- `plumb-main/src/main/java/org/plumb/main/ScanConfig.java` (+3 fields)
-- `plumb-main/src/main/java/org/plumb/main/ConfigLoader.java` (+3 yaml)
-- `plumb-main/src/main/java/org/plumb/main/SastMain.java` (+3 options)
-- `plumb-main/src/main/java/org/plumb/main/ScanRunner.java` (+2 helpers, 4 处替换)
+- `plumb-parser/src/main/java/io/github/maijunsec/plumb/parser/JavaModule.java` (新建)
+- `plumb-parser/src/main/java/io/github/maijunsec/plumb/parser/JavaSourceParser.java` (+1 ctor)
+- `plumb-parser/src/test/java/io/github/maijunsec/plumb/parser/JavaSourceParserTest.java` (+3 tests)
+- `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanConfig.java` (+3 fields)
+- `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ConfigLoader.java` (+3 yaml)
+- `plumb-main/src/main/java/io/github/maijunsec/plumb/main/SastMain.java` (+3 options)
+- `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java` (+2 helpers, 4 处替换)
 - `juliet-coverage/reports/r797/PLAN.md` (14KB 设计文档)
 - `juliet-coverage/reports/r797/SUMMARY.md` (本文件)
 

@@ -7,7 +7,7 @@
 #
 # Why this approach (vs. literally deleting plumb-ai
 # classes):
-#   plumb-main references org.plumb.ai.agent.LlmConnection
+#   plumb-main references io.github.maijunsec.plumb.ai.agent.LlmConnection
 #   in field types (ScanConfig.aiConn). Removing the
 #   classes would break the static analysis class
 #   loading. The "slim" cut is therefore a config-level

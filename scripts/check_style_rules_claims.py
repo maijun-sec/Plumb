@@ -18,7 +18,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DOC = REPO / "docs" / "tech" / "STYLE-RULES.md"
-STYLE = REPO / "plumb-style" / "src" / "main" / "java" / "org" / "plumb" / "style"
+STYLE = REPO / "plumb-style" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "style"
 
 doc = DOC.read_text(encoding="utf-8", errors="replace")
 failures = []

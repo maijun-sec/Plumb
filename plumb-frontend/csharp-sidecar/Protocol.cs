@@ -10,7 +10,7 @@ namespace Plumb.CSharpSidecar;
 /// These types mirror Plumb's TAC IR one-for-one, but they are a WIRE MODEL, not
 /// the IR itself: they live on the .NET side of a process boundary, so they
 /// cannot be the Java classes. The Java side maps them into
-/// <c>org.plumb.tac.ir.TacInstruction</c> and friends.
+/// <c>io.github.maijunsec.plumb.tac.ir.TacInstruction</c> and friends.
 /// </para>
 /// <para>
 /// See <c>PROTOCOL.md</c> for the contract. The field names are the JSON

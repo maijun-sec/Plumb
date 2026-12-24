@@ -252,7 +252,7 @@ python scripts/check_all.py
 叫 `CallResolver` 的组件，说它"沿类层次解析虚调用" —— 而这个类在仓库里根本不存在，
 实际的虚调用解析是**按方法名 + 参数个数**匹配的（见 `ChaCallGraphStrategy`）。
 `check_javadoc_links` 用 Maven 给出的真实依赖 classpath 来解析每一个 `{@link}`：
-`org.plumb.*` 必须在源码里能找到，裸名字必须在源码、JDK 或依赖 jar 里能找到。
+`io.github.maijunsec.plumb.*` 必须在源码里能找到，裸名字必须在源码、JDK 或依赖 jar 里能找到。
 找不到就报错 —— 注释里指向一个不存在的类，是对代码的假陈述。
 
 **关于"能力没有变弱"**：类别矩阵只覆盖了少数规则，所以"少了一条规则"这件事

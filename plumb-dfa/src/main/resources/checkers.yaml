@@ -50,7 +50,7 @@ checkers:
     context_depth: 2
     path_sensitivity: full
     description: "CWE-369: division or modulo by zero"
-    class: org.plumb.dfa.checkers.taint.DivByZeroChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.DivByZeroChecker
   IntegerOverflow:
     enabled: true
     languages: [all]
@@ -59,7 +59,7 @@ checkers:
     context_depth: 2
     path_sensitivity: full
     description: "CWE-190: integer overflow / wrap"
-    class: org.plumb.dfa.checkers.taint.IntOverflowChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.IntOverflowChecker
   NullDereference:
     enabled: true
     languages: [all]
@@ -68,7 +68,7 @@ checkers:
     context_depth: 1
     path_sensitivity: full
     description: "CWE-476: null pointer dereference"
-    class: org.plumb.dfa.checkers.taint.NullDerefChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.NullDerefChecker
   ResourceLeak:
     enabled: true
     languages: [all]
@@ -77,7 +77,7 @@ checkers:
     context_depth: 2
     path_sensitivity: full
     description: "CWE-404/459: resource opened but not closed"
-    class: org.plumb.dfa.checkers.taint.ResourceLeakChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.ResourceLeakChecker
   SensitiveDataLeak:
     enabled: true
     languages: [java, kotlin, scala]
@@ -87,7 +87,7 @@ checkers:
     path_sensitivity: full
     taint_domain: MIXED
     description: "CWE-532: sensitive data flows to sink"
-    class: org.plumb.dfa.checkers.taint.SensitiveDataLeakChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.SensitiveDataLeakChecker
   UncheckedReturn:
     enabled: true
     languages: [java, kotlin, scala]
@@ -95,15 +95,15 @@ checkers:
     cwe: CWE-252
     context_depth: 1
     description: "CWE-252: unchecked return value"
-    # class: org.plumb.dfa.checkers.UncheckedReturnChecker
-    class: org.plumb.style.security.UncheckedReturnCheck
+    # class: io.github.maijunsec.plumb.dfa.checkers.UncheckedReturnChecker
+    class: io.github.maijunsec.plumb.style.security.UncheckedReturnCheck
   ConstantCondition:
     enabled: true
     languages: [all]
     severity: LOW
     cwe: CWE-570
     description: "CWE-570/571: branch condition is a compile-time constant"
-    class: org.plumb.dfa.checkers.taint.LiteralBooleanConditionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.LiteralBooleanConditionChecker
   # The AST version covers the same coverage as the DFA half via
   # constructor body FieldDeclaration + AssignExpr walk.
   # DFA-based ORM_LOAD_NULL_CHECK. Catches load
@@ -122,7 +122,7 @@ checkers:
     context_depth: 1
     path_sensitivity: full
     description: "CWE-252: load result compared to null after aliasing (DFA)"
-    class: org.plumb.dfa.checkers.controlflow.OrmLoadNullCheckDfaChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.controlflow.OrmLoadNullCheckDfaChecker
     aggressiveness: medium
   # DFA-based ORM_UNNECESSARY_GET. Catches the
   # cross-method "find result never used in content
@@ -139,7 +139,7 @@ checkers:
     cwe: CWE-252
     context_depth: 1
     description: "CWE-252: Session.get/find result not used in content access (DFA)"
-    class: org.plumb.dfa.checkers.controlflow.OrmUnnecessaryGetDfaChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.controlflow.OrmUnnecessaryGetDfaChecker
     aggressiveness: medium
   # DFA-based ORM_LOST_UPDATE. Catches the
   # cross-method "entity persisted via helper chain"
@@ -158,7 +158,7 @@ checkers:
     cwe: CWE-459
     context_depth: 1
     description: "CWE-459: transient entity mutated but not persisted, even via helper (DFA)"
-    class: org.plumb.dfa.checkers.controlflow.OrmLostUpdateDfaChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.controlflow.OrmLostUpdateDfaChecker
     aggressiveness: medium
   # DFA-based SINGLETON_RACE. Catches the
   # cross-method field-access race that the AST
@@ -166,7 +166,7 @@ checkers:
   # at a time).
   SingletonRaceDfa:
     # disabled by default -- plumb-style
-    # SingletonRaceCheck (org.plumb.style.concurrency) covers
+    # SingletonRaceCheck (io.github.maijunsec.plumb.style.concurrency) covers
     # the same CWE-366 with better precision. Set to true
     # to enable the DFA implementation (which inspects more
     # methods but is noisier on real codebases).
@@ -176,14 +176,14 @@ checkers:
     cwe: CWE-366
     context_depth: 1
     description: "CWE-366: field read+write across multiple methods in a singleton (DFA)"
-    class: org.plumb.dfa.checkers.controlflow.SingletonRaceDfaChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.controlflow.SingletonRaceDfaChecker
     aggressiveness: medium
   # DFA-based SERVLET_ATOMICITY. Catches
   # getAttribute/setAttribute on the same key across
   # different methods.
   ServletAtomicityDfa:
     # disabled by default -- plumb-style
-    # ServletAtomicityCheck (org.plumb.style.concurrency) covers
+    # ServletAtomicityCheck (io.github.maijunsec.plumb.style.concurrency) covers
     # the same CWE-362 with better precision. Set to true
     # to enable the DFA implementation.
     enabled: false
@@ -192,7 +192,7 @@ checkers:
     cwe: CWE-362
     context_depth: 1
     description: "CWE-362: getAttribute/setAttribute on the same key across methods (DFA)"
-    class: org.plumb.dfa.checkers.controlflow.ServletAtomicityDfaChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.controlflow.ServletAtomicityDfaChecker
     aggressiveness: medium
   # Boundary constraint checkers. Each is a
   # concrete subclass of BoundaryConstraintChecker
@@ -207,28 +207,28 @@ checkers:
     severity: HIGH
     cwe: CWE-190
     description: "CWE-190 integer overflow via range + Z3 constraint"
-    class: org.plumb.dfa.checkers.boundary.OverflowConstraintChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.boundary.OverflowConstraintChecker
   BoundaryUnderflow:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-191
     description: "CWE-191 integer underflow via range + Z3 constraint"
-    class: org.plumb.dfa.checkers.boundary.UnderflowConstraintChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.boundary.UnderflowConstraintChecker
   BoundaryDivZero:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-369
     description: "CWE-369 div/mod-by-zero via range + Z3 constraint"
-    class: org.plumb.dfa.checkers.boundary.DivZeroConstraintChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.boundary.DivZeroConstraintChecker
   BoundaryArrayBounds:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-129
     description: "CWE-129 array out-of-bounds via range + Z3 constraint"
-    class: org.plumb.dfa.checkers.boundary.ArrayBoundsConstraintChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.boundary.ArrayBoundsConstraintChecker
   # CWE-1333: a regular expression compiled from tainted data.
   #
   # The rule watches ONE sink family -- `regex.sinks`. Its shared
@@ -242,7 +242,7 @@ checkers:
     severity: MEDIUM
     cwe: CWE-1333
     description: "CWE-1333: regular expression compiled from tainted data (ReDoS / bypass)"
-    class: org.plumb.dfa.checkers.taint.RegexInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.RegexInjectionChecker
   # The defect classes the rule-pack conversion added. Each family is filled
   # from a converted rule pack, and each needs its own rule -- a family with
   # no rule is a family that can never fire.
@@ -252,56 +252,56 @@ checkers:
     severity: CRITICAL
     cwe: CWE-1336
     description: "CWE-1336: tainted data compiled as a server-side template"
-    class: org.plumb.dfa.checkers.taint.ServerSideTemplateInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.ServerSideTemplateInjectionChecker
   HttpParameterPollution:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-235
     description: "CWE-235: tainted data in an outbound HTTP request's URI or parameters"
-    class: org.plumb.dfa.checkers.taint.HttpParameterPollutionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.HttpParameterPollutionChecker
   DangerousFileInclusion:
     enabled: true
     languages: [all]
     severity: CRITICAL
     cwe: CWE-98
     description: "CWE-98: tainted data choosing which file is included"
-    class: org.plumb.dfa.checkers.taint.DangerousFileInclusionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.DangerousFileInclusionChecker
   NoSqlInjection:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-943
     description: "CWE-943: tainted data in a NoSQL query filter or document"
-    class: org.plumb.dfa.checkers.taint.NoSqlInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.NoSqlInjectionChecker
   JsonInjection:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-91
     description: "CWE-91: tainted data in a JSON serializer's structural position"
-    class: org.plumb.dfa.checkers.taint.JsonInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.JsonInjectionChecker
   XQueryInjection:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-943
     description: "CWE-943: tainted data in an XQuery expression"
-    class: org.plumb.dfa.checkers.taint.XQueryInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.XQueryInjectionChecker
   XsltInjection:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-643
     description: "CWE-643: tainted data in an XSLT stylesheet or transform"
-    class: org.plumb.dfa.checkers.taint.XsltInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.XsltInjectionChecker
   XmlInjection:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-91
     description: "CWE-91: tainted data in an XML serializer's element name or attribute"
-    class: org.plumb.dfa.checkers.taint.XmlInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.XmlInjectionChecker
   # CWE-732: a file permission granted to everyone.
   #
   # Not a taint rule -- the dangerous call is the call itself.
@@ -314,7 +314,7 @@ checkers:
     severity: MEDIUM
     cwe: CWE-732
     description: "CWE-732: file permissions granted to everyone instead of the owner"
-    class: org.plumb.dfa.checkers.taint.FilePermissionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.FilePermissionChecker
 
   # The families that carried a pattern set with NO watcher.
   #
@@ -330,123 +330,123 @@ checkers:
     severity: CRITICAL
     cwe: CWE-94,CWE-95,CWE-494
     description: "CWE-94/95/494: tainted data evaluated as code"
-    class: org.plumb.dfa.checkers.taint.CodeInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.CodeInjectionChecker
   CookieInjection:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-113
     description: "CWE-113: tainted data written into a response cookie"
-    class: org.plumb.dfa.checkers.taint.CookieInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.CookieInjectionChecker
   CredentialExposure:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-256,CWE-798
     description: "CWE-256/798: credential stored or transmitted in the clear"
-    class: org.plumb.dfa.checkers.taint.CredentialExposureChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.CredentialExposureChecker
   DenialOfService:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-730,CWE-776
     description: "CWE-730/776: tainted data controls a resource quantity"
-    class: org.plumb.dfa.checkers.taint.DenialOfServiceChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.DenialOfServiceChecker
   FormulaInjection:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-1236
     description: "CWE-1236: tainted data written into a spreadsheet cell"
-    class: org.plumb.dfa.checkers.taint.FormulaInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.FormulaInjectionChecker
   HeaderInjection:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-93,CWE-113
     description: "CWE-93/113: CRLF injection into an HTTP header"
-    class: org.plumb.dfa.checkers.taint.HeaderInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.HeaderInjectionChecker
   InsecureCommunication:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-297,CWE-319,CWE-326,CWE-327
     description: "CWE-297/319/326/327: sensitive data sent over an unprotected channel"
-    class: org.plumb.dfa.checkers.taint.InsecureCommunicationChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.InsecureCommunicationChecker
   InsecureRandomFamily:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-335,CWE-330
     description: "CWE-335/330: predictable value used where unpredictability matters"
-    class: org.plumb.dfa.checkers.taint.InsecureRandomFamilyChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.InsecureRandomFamilyChecker
   LogInjectionFamily:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-117
     description: "CWE-117: tainted data written into a log record"
-    class: org.plumb.dfa.checkers.taint.LogInjectionFamilyChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.LogInjectionFamilyChecker
   PrivacyViolation:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-215,CWE-359,CWE-489,CWE-497
     description: "CWE-215/359/489/497: personal data leaves the boundary it belongs inside"
-    class: org.plumb.dfa.checkers.taint.PrivacyViolationChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.PrivacyViolationChecker
   ResourceInjection:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-94,CWE-95,CWE-99,CWE-502
     description: "CWE-94/95/99/502: tainted data selects the resource that is used"
-    class: org.plumb.dfa.checkers.taint.ResourceInjectionChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.ResourceInjectionChecker
   SettingManipulation:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-15
     description: "CWE-15: tainted data controls a system or configuration setting"
-    class: org.plumb.dfa.checkers.taint.SettingManipulationChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.SettingManipulationChecker
   Ssrf:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-918
     description: "CWE-918: tainted data chooses the address the server reaches out to"
-    class: org.plumb.dfa.checkers.taint.SsrfChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.SsrfChecker
   Xxe:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-611
     description: "CWE-611: tainted XML reaches a parser that resolves external entities"
-    class: org.plumb.dfa.checkers.taint.TaintedXmlParserChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.TaintedXmlParserChecker
   WeakCrypto:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-261,CWE-326
     description: "CWE-261/326: tainted data chooses the algorithm or the key size"
-    class: org.plumb.dfa.checkers.taint.WeakCryptoChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.WeakCryptoChecker
   CleartextCredential:
     enabled: true
     languages: [all]
     severity: CRITICAL
     cwe: CWE-311
     description: "CWE-311: a tainted secret reaches a store that keeps it in the clear"
-    class: org.plumb.dfa.checkers.taint.CleartextCredentialChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.CleartextCredentialChecker
   Cors:
     enabled: true
     languages: [all]
     severity: MEDIUM
     cwe: CWE-942
     description: "CWE-942: tainted data writes the cross-origin policy"
-    class: org.plumb.dfa.checkers.taint.CorsChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.CorsChecker
   ImplicitIntent:
     enabled: true
     languages: [all]
     severity: HIGH
     cwe: CWE-927
     description: "CWE-927: tainted data rides an intent that names no component"
-    class: org.plumb.dfa.checkers.taint.ImplicitIntentChecker
+    class: io.github.maijunsec.plumb.dfa.checkers.taint.ImplicitIntentChecker

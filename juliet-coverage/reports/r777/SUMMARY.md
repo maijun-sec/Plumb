@@ -14,7 +14,7 @@ dropped.
 
 ## Root cause (R776 audit follow-up)
 
-`org.plumb.reporter.Finding.dfa(String filePath, ...)` factory did:
+`io.github.maijunsec.plumb.reporter.Finding.dfa(String filePath, ...)` factory did:
 
 ```java
 Path file = (filePath == null || filePath.isEmpty())
@@ -25,7 +25,7 @@ Path file = (filePath == null || filePath.isEmpty())
 Every DFA checker that emits a finding passes `""` for the `filePath`
 parameter (because the IR doesn't carry it — see R776 audit). The
 factory's `"unknown"` fallback then *short-circuits* the
-`org.plumb.dfa.engine.FindingReporter.report(Finding f)` enrichment
+`io.github.maijunsec.plumb.dfa.engine.FindingReporter.report(Finding f)` enrichment
 logic, which checks `ff.filePath() == null || ff.filePath().isEmpty()`
 to decide whether to call `ff.withFilePath(resolved)` from
 `ctx.sourcePathForEnclosingClass(...)`.
@@ -43,7 +43,7 @@ was there — the gate was wrong.
 
 ## Fix
 
-`org.plumb.reporter.Finding.dfa(...)` now preserves the empty
+`io.github.maijunsec.plumb.reporter.Finding.dfa(...)` now preserves the empty
 `filePath` as `Path.of("")` instead of `Path.of("unknown")`. The
 `filePath()` accessor returns `""`, `FindingReporter.report`'s
 `isEmpty()` check now succeeds, and `withFilePath(resolved)` runs.
@@ -181,7 +181,7 @@ preserve the empty/null state instead of writing a sentinel.
 
 ## Files (R777)
 
-- `plumb-reporter/src/main/java/org/plumb/reporter/Finding.java` (3 lines changed in `Finding.dfa(...)`)
+- `plumb-reporter/src/main/java/io/github/maijunsec/plumb/reporter/Finding.java` (3 lines changed in `Finding.dfa(...)`)
 - `juliet-coverage/reports/r777/SUMMARY.md` (this file, ~6 KB)
 - `D:\tmp\plumb_test\scan\r777\CWE{129,190,191,369,835}.ndjson` (5 NDJSON files)
 

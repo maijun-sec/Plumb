@@ -111,9 +111,9 @@ a shared `LooseClassSupport` utility class.
 
 ### Files modified
 
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/LooseClassChecker.java`
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/LooseClassChecker.java`
   — all 5 fixes above; +shared `LooseClassSupport` helper.
-- `plumb-main/src/main/java/org/plumb/main/ScanRunner.java`
+- `plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java`
   — `isRuleIdAllowed` already does dual-form match (no change).
   Pre-existing dual-form match at line 1489-1495 was the reason
   R750/R751 saw TrapdoorChecker findings *fire* in debug log but

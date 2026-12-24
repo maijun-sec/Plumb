@@ -5,7 +5,7 @@
 use strict;
 use warnings;
 
-my $dir = 'src/main/java/org/plumb/style/style';
+my $dir = 'src/main/java/io/github/maijunsec/plumb/style/style';
 
 my @files = qw(
     EnumAbstractMethodCheck EnumIdiomCheck

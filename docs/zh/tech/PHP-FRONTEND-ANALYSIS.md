@@ -316,6 +316,6 @@ sidecar 当进程启动，检查从线上回来的 TAC。端到端测试则用�
 |---|---|
 | 文法 | 参考 PHP 解析器的 JavaScript 移植版，由 Node 运行时驱动 |
 | 线格式 | [`plumb-frontend/php-sidecar/PROTOCOL.md`](../../../plumb-frontend/php-sidecar/PROTOCOL.md) |
-| Java 前端 | [`PhpTacFrontend.java`](../../../plumb-frontend/src/main/java/org/plumb/tac/frontend/php/PhpTacFrontend.java) |
+| Java 前端 | [`PhpTacFrontend.java`](../../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/php/PhpTacFrontend.java) |
 | 翻译器 | [`plumb-frontend/php-sidecar/src/translator.mjs`](../../../plumb-frontend/php-sidecar/src/translator.mjs) |
 | 烟雾测试 | [`plumb-frontend/php-sidecar/smoketest.mjs`](../../../plumb-frontend/php-sidecar/smoketest.mjs) |

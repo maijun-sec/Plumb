@@ -3,7 +3,7 @@
 // These types mirror Plumb's TAC IR one-for-one, but they are a WIRE MODEL,
 // not the IR itself: they live on the Node side of a process boundary, so
 // they cannot be the Java classes. The Java side maps them into
-// org.plumb.tac.ir.TacInstruction and friends.
+// io.github.maijunsec.plumb.tac.ir.TacInstruction and friends.
 //
 // See PROTOCOL.md for the contract. The field names are the JSON property
 // names, so they are lower-camel-cased to match the wire format.

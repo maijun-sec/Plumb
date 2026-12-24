@@ -60,7 +60,7 @@ import { API } from "typescript/unstable/sync";
 ```
 
 进程处理与分帧与其他 sidecar 共用：见
-[`SidecarProcess`](../../../plumb-frontend/src/main/java/org/plumb/tac/frontend/sidecar/SidecarProcess.java)。
+[`SidecarProcess`](../../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/sidecar/SidecarProcess.java)。
 这一族特有的地方是命令有两个元素而不是一个，这也是 `SidecarProcess.launch` 增加了一个
 `List<String>` 重载的原因。
 
@@ -370,8 +370,8 @@ RETURN gen.envelope
 | --- | --- |
 | sidecar 的协议 | [`plumb-frontend/ts-sidecar/PROTOCOL.md`](../../../plumb-frontend/ts-sidecar/PROTOCOL.md) |
 | 翻译器 | [`plumb-frontend/ts-sidecar/src/translator.mjs`](../../../plumb-frontend/ts-sidecar/src/translator.mjs) |
-| Java 前端 | [`plumb-frontend/src/main/java/org/plumb/tac/frontend/ts/TsTacFrontend.java`](../../../plumb-frontend/src/main/java/org/plumb/tac/frontend/ts/TsTacFrontend.java) |
-| 工程的发现 | [`plumb-frontend/src/main/java/org/plumb/tac/frontend/ts/TsProjectDiscovery.java`](../../../plumb-frontend/src/main/java/org/plumb/tac/frontend/ts/TsProjectDiscovery.java) |
-| keyed 命名空间 | [`plumb-tac/src/main/java/org/plumb/tac/ir/TacAccessPath.java`](../../../plumb-tac/src/main/java/org/plumb/tac/ir/TacAccessPath.java) 与 [DATA-FLOW.md](../../tech/DATA-FLOW.md) |
-| 语言的判定 | [`plumb-tac/src/main/java/org/plumb/tac/ir/SourceLanguage.java`](../../../plumb-tac/src/main/java/org/plumb/tac/ir/SourceLanguage.java) |
+| Java 前端 | [`plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/ts/TsTacFrontend.java`](../../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/ts/TsTacFrontend.java) |
+| 工程的发现 | [`plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/ts/TsProjectDiscovery.java`](../../../plumb-frontend/src/main/java/io/github/maijunsec/plumb/tac/frontend/ts/TsProjectDiscovery.java) |
+| keyed 命名空间 | [`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacAccessPath.java`](../../../plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/TacAccessPath.java) 与 [DATA-FLOW.md](../../tech/DATA-FLOW.md) |
+| 语言的判定 | [`plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/SourceLanguage.java`](../../../plumb-tac/src/main/java/io/github/maijunsec/plumb/tac/ir/SourceLanguage.java) |
 | Go 那条路线，供对照 | [GO-FRONTEND-ANALYSIS.md](../../tech/GO-FRONTEND-ANALYSIS.md) |

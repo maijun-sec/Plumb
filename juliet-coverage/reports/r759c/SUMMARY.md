@@ -111,7 +111,7 @@ taintPaths.remove(dv);
 
 | File | Change |
 |------|--------|
-| `plumb-dfa/src/main/java/org/plumb/dfa/taint/TaintedCheckerBase.java` | Bug 1 (passthrough order) + Bug 2 (R690 keep-on-clean-TacVar) |
+| `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/taint/TaintedCheckerBase.java` | Bug 1 (passthrough order) + Bug 2 (R690 keep-on-clean-TacVar) |
 
 ## Per-CWE result
 

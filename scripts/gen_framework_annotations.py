@@ -30,7 +30,7 @@ from license_header import header_text  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARGET = os.path.join(
-    REPO, "plumb-rules", "src", "main", "java", "org", "plumb", "rules",
+    REPO, "plumb-rules", "src", "main", "java", "io", "github", "maijunsec", "plumb", "rules",
     "framework", "FrameworkInputAnnotations.java")
 
 FRAMEWORK_CONSTANTS = {
@@ -60,7 +60,7 @@ def render():
     # rather than pasted in by hand, regenerating the file cannot
     # drop it and the licence gate cannot drift away from it.
     add(header_text().rstrip("\n"))
-    add("package org.plumb.rules.framework;")
+    add("package io.github.maijunsec.plumb.rules.framework;")
     add("")
     add("import java.util.Collections;")
     add("import java.util.LinkedHashMap;")

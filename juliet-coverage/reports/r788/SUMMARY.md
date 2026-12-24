@@ -140,11 +140,11 @@ suppression, unrelated getByName does NOT fire).
 
 3. **Orphan class shadowing**: the `R787g/R787h` migration left an
    orphan `UncaughtExceptionCheck.java` at
-   `plumb-style/src/main/java/org/plumb/style/UncaughtExceptionCheck.java`
-   (package `org.plumb.style`, CWE-248 rule). It implemented
+   `plumb-style/src/main/java/io/github/maijunsec/plumb/style/UncaughtExceptionCheck.java`
+   (package `io.github.maijunsec.plumb.style`, CWE-248 rule). It implemented
    `AstChecker` and was discovered by `StyleCheckRegistry.builtins()`
    at the same simple-name key (`UncaughtExceptionCheck`) as the
-   real R787g class at `org.plumb.style.style.UncaughtExceptionCheck`.
+   real R787g class at `io.github.maijunsec.plumb.style.style.UncaughtExceptionCheck`.
    `discoverAvailable()` overwrites the map by simple name, so the
    R787g class was always picked — but the CWE-248 class was never
    invoked either. After R788 re-canonicalisation we removed the

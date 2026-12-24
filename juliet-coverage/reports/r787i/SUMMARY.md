@@ -9,11 +9,11 @@ replaced by their pre-existing plumb-style counterparts.
 
 ### 1. Three dfa-side stubs (Lesson 1148 pattern)
 
-`plumb-dfa/src/main/java/org/plumb/dfa/checkers/`:
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/`:
 
 - `ReachableAssertionChecker` (CWE-617) → `@Deprecated` private-ctor that throws
   at instantiation. The plumb-style equivalent
-  `org.plumb.style.style.ReachableAssertionCheck` (rule id
+  `io.github.maijunsec.plumb.style.style.ReachableAssertionCheck` (rule id
   `pl-0037-reachable-assertion`) auto-registers via
   `StyleCheckRegistry.builtins().all()`.
 - `MissingPasswordMaskingChecker` (CWE-549) → same. The plumb-style
@@ -33,9 +33,9 @@ the legacy id as an alias).
 
 ### 2. ScanRunner wiring (Lesson 1148 + R787a template)
 
-`plumb-main/src/main/java/org/plumb/main/ScanRunner.java`:
+`plumb-main/src/main/java/io/github/maijunsec/plumb/main/ScanRunner.java`:
 
-- Removed 3 `checkers.add(new org.plumb.dfa.checkers.*Checker())` lines
+- Removed 3 `checkers.add(new io.github.maijunsec.plumb.dfa.checkers.*Checker())` lines
   (ReachableAssertion, MissingPasswordMasking, SensitiveInfoUncleared).
 - The plumb-side auto-registration via
   `StyleCheckRegistry.builtins().all()` already includes the 3

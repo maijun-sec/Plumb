@@ -201,7 +201,7 @@ cover the same CWE-362 / CWE-366 with better precision. To enable them, turn on 
 YAML flags (`runServletAtomicity` / `runSingletonRace`).
 
 **How to add a new DFA rule**: write a `<Name>Checker.java` under
-`plumb-dfa/src/main/java/org/plumb/dfa/checkers/<family>/`, extending `TaintedCheckerBase` (taint kind)
+`plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/<family>/`, extending `TaintedCheckerBase` (taint kind)
 or directly `implements DfaChecker` (pattern kind), then add a line
 `checkers.add(new ...)` in `ScanRunner.buildDfaCheckers()` and hook up the corresponding YAML flag.
 
@@ -235,10 +235,10 @@ can override the checker's inline prompt with a `<rule-name>.md` file.
 
 ### 13.2 Module structure
 
-There are 29 classes under `plumb-ai/src/main/java/org/plumb/ai/`, split into three packages:
+There are 29 classes under `plumb-ai/src/main/java/io/github/maijunsec/plumb/ai/`, split into three packages:
 
 ```
-org.plumb.ai.agent/     —— the LLM connection and the Re-Act loop
+io.github.maijunsec.plumb.ai.agent/     —— the LLM connection and the Re-Act loop
   LlmConnection            connection parameters (provider / baseUrl / apiKey / model / maxTokens / ...)
   LlmProvider              the provider interface (easy to replace in tests)
   OpenAiCompatibleLlmProvider  a raw java.net.http.HttpClient implementation
@@ -248,7 +248,7 @@ org.plumb.ai.agent/     —— the LLM connection and the Re-Act loop
   ToolCall / ToolDefinition / ToolResult
   ToolRegistry             the tool registry
 
-org.plumb.ai.tools/     —— 13 tool classes + the context
+io.github.maijunsec.plumb.ai.tools/     —— 13 tool classes + the context
   Tool                     the tool interface
   ToolContext              the context accessible to the tools
   ToolRegistry             tool registration and invocation
@@ -259,7 +259,7 @@ org.plumb.ai.tools/     —— 13 tool classes + the context
   HasSanitizerOnPathTool
   V2TraceSummarizer        the trace summary
 
-org.plumb.ai.prompts/    —— AgentPrompts (the system prompt)
+io.github.maijunsec.plumb.ai.prompts/    —— AgentPrompts (the system prompt)
 ```
 
 ### 13.3 Where it sits in the ScanRunner
@@ -357,10 +357,10 @@ cannot get it when adjudicating with `--ai-dedup`. There is also `V2TraceSummari
 ### 14.3 The call chain in the ScanRunner
 
 ```java
-org.plumb.ai.tools.ToolRegistry tools = buildToolRegistry();                       // :242
-org.plumb.ai.agent.ReActAgent agent = new org.plumb.ai.agent.ReActAgent(provider, tools);  // :243
+io.github.maijunsec.plumb.ai.tools.ToolRegistry tools = buildToolRegistry();                       // :242
+io.github.maijunsec.plumb.ai.agent.ReActAgent agent = new io.github.maijunsec.plumb.ai.agent.ReActAgent(provider, tools);  // :243
 ...
-org.plumb.ai.tools.ToolContext ctx = new org.plumb.ai.tools.ToolContext(...);      // :399
+io.github.maijunsec.plumb.ai.tools.ToolContext ctx = new io.github.maijunsec.plumb.ai.tools.ToolContext(...);      // :399
 ```
 
 Every finding goes through one `agent.run(task, ctx)`, and the verdict in the result is written back into `ai_verdict` / `ai_reason`.
@@ -368,11 +368,11 @@ Every finding goes through one `agent.run(task, ctx)`, and the verdict in the re
 ### 14.4 Static analysis is the core, the AI **run** is optional
 
 `plumb-ai` is a **compile-time dependency** of `plumb-main` — `ConfigLoader`, `ScanConfig` and
-`ScanRunner` all directly use types from `org.plumb.ai.agent.*`, so removing the module breaks the build.
+`ScanRunner` all directly use types from `io.github.maijunsec.plumb.ai.agent.*`, so removing the module breaks the build.
 
 What is optional is the **runtime behaviour**: without `--ai-dedup` the static analysis runs to completion as
 usual, and an unavailable LLM only means the verdict is marked UNKNOWN. `plumb-main` interacts with `plumb-ai`
-through `org.plumb.ai.agent.LlmConnection` (a pure data record). See
+through `io.github.maijunsec.plumb.ai.agent.LlmConnection` (a pure data record). See
 [`../usage/ENVIRONMENT.md`](../usage/ENVIRONMENT.md) for the configuration.
 
 ### 14.5 The AI only does FP adjudication

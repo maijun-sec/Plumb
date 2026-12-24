@@ -28,7 +28,7 @@ that did its own taint tracking on the side. Its rule id
 `plumb.dfa.unchecked-loop-condition` does not appear in
 any current per-CWE eval yaml. To keep older compiled
 JARs that reference
-`org.plumb.dfa.checkers.UncheckedLoopConditionChecker` by
+`io.github.maijunsec.plumb.dfa.checkers.UncheckedLoopConditionChecker` by
 FQCN working, the class file is **kept as a deprecated
 placeholder** with:
 
@@ -45,7 +45,7 @@ for archaeology.
 ### 2. 6 test files updated to use the taint/ class
 
 ```
-plumb-dfa/src/test/java/org/plumb/dfa/integration/
+plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/integration/
 ├── R601JulietSweep.java
 ├── R546Cwe400Sweep.java
 ├── R543Cwe15Sweep.java
@@ -55,9 +55,9 @@ plumb-dfa/src/test/java/org/plumb/dfa/integration/
 ```
 
 All 6 files were
-`new org.plumb.dfa.checkers.UncheckedLoopConditionChecker()`.
+`new io.github.maijunsec.plumb.dfa.checkers.UncheckedLoopConditionChecker()`.
 R784 replaces the FQCN with
-`new org.plumb.dfa.checkers.taint.UncheckedLoopConditionChecker()`.
+`new io.github.maijunsec.plumb.dfa.checkers.taint.UncheckedLoopConditionChecker()`.
 The TaintedCheckerBase derivative's constructor is
 public, so the test code works as-is.
 
@@ -227,13 +227,13 @@ unless the user signs off on a behavioural change.
 
 ## Files (R784)
 
-- `plumb-dfa/src/main/java/org/plumb/dfa/checkers/UncheckedLoopConditionChecker.java` (replaced with deprecated stub)
-- `plumb-dfa/src/test/java/org/plumb/dfa/integration/R601JulietSweep.java` (FQCN migration)
-- `plumb-dfa/src/test/java/org/plumb/dfa/integration/R546Cwe400Sweep.java` (FQCN migration)
-- `plumb-dfa/src/test/java/org/plumb/dfa/integration/R543Cwe15Sweep.java` (FQCN migration)
-- `plumb-dfa/src/test/java/org/plumb/dfa/integration/R500JulietSweepTest.java` (FQCN migration)
-- `plumb-dfa/src/test/java/org/plumb/dfa/integration/R31Cwe606Sweep.java` (FQCN migration)
-- `plumb-dfa/src/test/java/org/plumb/dfa/integration/R24Cwe400CoverageSweep.java` (FQCN migration)
+- `plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/checkers/UncheckedLoopConditionChecker.java` (replaced with deprecated stub)
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/integration/R601JulietSweep.java` (FQCN migration)
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/integration/R546Cwe400Sweep.java` (FQCN migration)
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/integration/R543Cwe15Sweep.java` (FQCN migration)
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/integration/R500JulietSweepTest.java` (FQCN migration)
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/integration/R31Cwe606Sweep.java` (FQCN migration)
+- `plumb-dfa/src/test/java/io/github/maijunsec/plumb/dfa/integration/R24Cwe400CoverageSweep.java` (FQCN migration)
 - `juliet-coverage/configs/r720_full_strategy.yaml` (line 495 removed)
 - `D:\tmp\plumb_test\backups\r784\UncheckedLoopConditionChecker.java.bak` (archaeology)
 - `juliet-coverage/reports/r784/SUMMARY.md` (this file)

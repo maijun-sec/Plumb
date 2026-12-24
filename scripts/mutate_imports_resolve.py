@@ -52,9 +52,9 @@ GATE = REPO / "scripts" / "check_imports_resolve.py"
 PYTHON = sys.executable
 
 # A tracked file that exists at HEAD, and a package that does not.
-VICTIM = "plumb-dfa/src/main/java/org/plumb/dfa/summary/FunctionSummary.java"
-MISSING_PACKAGE = "org.plumb.dfa.phantom"
-NEW_FILE = "plumb-dfa/src/main/java/org/plumb/dfa/summary/Phantom.java"
+VICTIM = "plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/FunctionSummary.java"
+MISSING_PACKAGE = "io.github.maijunsec.plumb.dfa.phantom"
+NEW_FILE = "plumb-dfa/src/main/java/io/github/maijunsec/plumb/dfa/summary/Phantom.java"
 
 
 def git(*args, index=None, stdin=None):
@@ -115,18 +115,18 @@ def mutants():
     original = victim_content()
 
     with_bogus_import = original.replace(
-        "package org.plumb.dfa.summary;",
-        "package org.plumb.dfa.summary;\n\nimport org.plumb.dfa.phantom.Missing;",
+        "package io.github.maijunsec.plumb.dfa.summary;",
+        "package io.github.maijunsec.plumb.dfa.summary;\n\nimport io.github.maijunsec.plumb.dfa.phantom.Missing;",
         1,
     )
     deeper = original.replace(
-        "package org.plumb.dfa.summary;",
-        "package org.plumb.dfa.summary;\n\nimport org.plumb.dfa.summary.nosuch.Missing;",
+        "package io.github.maijunsec.plumb.dfa.summary;",
+        "package io.github.maijunsec.plumb.dfa.summary;\n\nimport io.github.maijunsec.plumb.dfa.summary.nosuch.Missing;",
         1,
     )
     new_file = (
-        "package org.plumb.dfa.summary;\n\n"
-        "import org.plumb.dfa.phantom.Missing;\n\n"
+        "package io.github.maijunsec.plumb.dfa.summary;\n\n"
+        "import io.github.maijunsec.plumb.dfa.phantom.Missing;\n\n"
         "final class Phantom {}\n"
     )
     return [

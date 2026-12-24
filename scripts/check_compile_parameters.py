@@ -41,15 +41,15 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 
 CAPTURE_OPTION = (
     REPO
-    / "plumb-build/plumb-build-capture/src/main/java/org/plumb/build/capture/CompilerOption.java"
+    / "plumb-build/plumb-build-capture/src/main/java/io/github/maijunsec/plumb/build/capture/CompilerOption.java"
 )
 MAVEN_POM = (
     REPO
-    / "plumb-build/plumb-build-maven/src/main/java/org/plumb/build/maven/MavenPom.java"
+    / "plumb-build/plumb-build-maven/src/main/java/io/github/maijunsec/plumb/build/maven/MavenPom.java"
 )
 CAPTURE_OPTIONS = (
     REPO
-    / "plumb-build/plumb-build-capture/src/main/java/org/plumb/build/capture/JavacOptions.java"
+    / "plumb-build/plumb-build-capture/src/main/java/io/github/maijunsec/plumb/build/capture/JavacOptions.java"
 )
 
 failures = []
@@ -307,7 +307,7 @@ for element, option in ELEMENT_TO_OPTION.items():
 # different ways -- and both ways have to exist.
 resolver_adapter = (
     REPO
-    / "plumb-build/plumb-build-maven/src/main/java/org/plumb/build/maven/MavenResolverAdapter.java"
+    / "plumb-build/plumb-build-maven/src/main/java/io/github/maijunsec/plumb/build/maven/MavenResolverAdapter.java"
 )
 if resolver_adapter.is_file():
     resolver_text = read(resolver_adapter)

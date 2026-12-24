@@ -31,9 +31,9 @@ import sys
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
-PROMPTS_JAVA = REPO / "plumb-ai" / "src" / "main" / "java" / "org" / "plumb" / "ai" / "prompts" / "FalsePositivePrompts.java"
-AGENT_PROMPTS_JAVA = REPO / "plumb-ai" / "src" / "main" / "java" / "org" / "plumb" / "ai" / "prompts" / "AgentPrompts.java"
-RUNNER_JAVA = REPO / "plumb-main" / "src" / "main" / "java" / "org" / "plumb" / "main" / "ScanRunner.java"
+PROMPTS_JAVA = REPO / "plumb-ai" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "ai" / "prompts" / "FalsePositivePrompts.java"
+AGENT_PROMPTS_JAVA = REPO / "plumb-ai" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "ai" / "prompts" / "AgentPrompts.java"
+RUNNER_JAVA = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main" / "ScanRunner.java"
 
 # The three named prompts, and what each one decides.
 #
