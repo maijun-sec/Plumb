@@ -2960,6 +2960,38 @@ families:
       - '^java\.nio\.file\.Files\.write(/\d+)?'
       - '^java\.nio\.file\.Files\.move(/\d+)?'
       - '^java\.nio\.file\.Files\.delete(/\d+)?'
+      # The METADATA READS of java.nio.file -- the calls that ask the
+      # filesystem ABOUT a path.  Node's `fs.stat`, `fs.lstat` and
+      # `fs.readlink` are in this family, and Java's own were not: a
+      # program that asked the filesystem what is at a path it did not
+      # choose got no finding, and the answer comes from wherever the path
+      # points.
+      #
+      # The keys are MEASURED, not guessed.  The Java front end names a
+      # static call by the SIMPLE name of its class -- `Files.size/1` -- and
+      # the entries are written in the fully qualified form, which the
+      # matcher relaxes to the same spelling when the package is absent.
+      # The control on the same front end was `Files.readAllBytes/1`.
+      #
+      # One entry per method: the relaxation needs the method name to be the
+      # identifier that follows the class segment, and a list of names would
+      # put a bracket there.
+      #
+      # The PATH is the first argument of every one of them.
+      - pattern: '^java\.nio\.file\.Files\.size(/\d+)?'
+        arg_index: 0
+      - pattern: '^java\.nio\.file\.Files\.getLastModifiedTime(/\d+)?'
+        arg_index: 0
+      - pattern: '^java\.nio\.file\.Files\.readAttributes(/\d+)?'
+        arg_index: 0
+      - pattern: '^java\.nio\.file\.Files\.readSymbolicLink(/\d+)?'
+        arg_index: 0
+      - pattern: '^java\.nio\.file\.Files\.getOwner(/\d+)?'
+        arg_index: 0
+      - pattern: '^java\.nio\.file\.Files\.getPosixFilePermissions(/\d+)?'
+        arg_index: 0
+      - pattern: '^java\.nio\.file\.Files\.getAttribute(/\d+)?'
+        arg_index: 0
     by_language:
       csharp:
         - pattern: '^Microsoft\.WindowsAzure\.Storage\.Blob\.ICloudBlob\.(BeginUploadFromFileAsync|BeginUploadFromFile)(/\d+)?'
@@ -3353,6 +3385,30 @@ families:
         # of them, so one entry names them all.
         - pattern: '^os\.(listdir|scandir|walk)\b(/\d+)?'
           arg_index: 0
+        # The METADATA READS -- the calls that ask the filesystem ABOUT a
+        # path.  Node's `fs.stat`, `fs.lstat` and `fs.readlink` are in this
+        # family, and Python's own were not: the STAT, the STAT OF A LINK, the
+        # LINK READ, and the path module's SIZE and TIMESTAMPS.  A program
+        # that asked the filesystem what is at a path it did not choose got no
+        # finding, and the answer comes from wherever the path points.
+        #
+        # The keys are MEASURED, not guessed: the Python front end was run
+        # over a probe that calls them -- `os.stat/1`, `os.lstat/1`,
+        # `os.readlink/1`, `os.path.getsize/1`, `os.path.getmtime/1`,
+        # `os.path.getatime/1` and `os.path.getctime/1`.  The platform
+        # spellings are named under the path module because `os.path` IS
+        # `posixpath` on POSIX and `ntpath` on Windows: `posixpath.getsize/1`
+        # and `ntpath.getmtime/1` were measured too.
+        #
+        # What is NOT named is deliberate: `os.access` and `os.path.exists`
+        # give a BOOLEAN -- they ask about the path and hand back nothing the
+        # program can act on.
+        #
+        # The PATH is the first argument of every one of them.
+        - pattern: '^os\.(stat|lstat|readlink)\b(/\d+)?'
+          arg_index: 0
+        - pattern: '^(?:os\.path|posixpath|ntpath)\.(getsize|getmtime|getatime|getctime)\b(/\d+)?'
+          arg_index: 0
         - pattern: '^shutil\.(rmtree|copyfile|copy2)\b(/\d+)?'
           arg_index: 0
         # Both paths of a move or a copy can be the tainted one.
@@ -3508,6 +3564,37 @@ families:
         # The ITERATOR classes are the OTHER shape: the path is the argument
         # of the CONSTRUCTOR, and the constructor is spelled `.<init>`.
         - pattern: '^\\(DirectoryIterator|RecursiveDirectoryIterator|FilesystemIterator)\.\<init\>(/\d+)?'
+          arg_index: 0
+        # The METADATA READS -- the calls that ask the filesystem ABOUT a
+        # path: the STAT, the STAT OF A LINK, the LINK READ, the SIZE, the
+        # TIMESTAMP, the PERMISSIONS, the OWNER, the TYPE and the image
+        # header.  A program that asked the filesystem what is at a path it
+        # did not choose got no finding, and the answer comes from wherever
+        # the path points.
+        #
+        # The keys are MEASURED, not guessed: the PHP front end was run over a
+        # probe that calls them -- `\stat/1`, `\lstat/1`, `\readlink/1`,
+        # `\filesize/1`, `\filemtime/1`, `\fileperms/1`, `\fileowner/1`,
+        # `\filetype/1` and `\getimagesize/1`.  The leading backslash is
+        # PHP's own spelling of the global namespace, and the entries above
+        # carry it too.
+        #
+        # The FILE READERS that are not `file_get_contents`: the reader that
+        # hands back the file's LINES, the one that HASHES it, the one that
+        # PARSES it as YAML and the one that writes its SOURCE out.  They
+        # read the bytes of a file the program did not choose, which is the
+        # defect `file_get_contents` is named for.  The keys are MEASURED too
+        # -- `\file/1`, `\md5_file/1`, `\yaml_parse_file/1` and
+        # `\highlight_file/1`.
+        #
+        # What is NOT named is deliberate: `is_link`, `is_readable` and
+        # `file_exists` give a BOOLEAN -- they ask about the path and hand
+        # back nothing the program can act on.
+        #
+        # The PATH is the first argument of every one of them.
+        - pattern: '^\\(stat|lstat|readlink|filesize|filemtime|fileperms|fileowner|filetype|getimagesize)\b(/\d+)?'
+          arg_index: 0
+        - pattern: '^\\(file|md5_file|yaml_parse_file|highlight_file)\b(/\d+)?'
           arg_index: 0
 
   file-permission.sinks:
