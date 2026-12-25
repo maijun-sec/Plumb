@@ -17,7 +17,7 @@ So the gate has a precise scope:
     - the tool-comparison document (and its Chinese counterpart), which
       exists to hold the comparison table;
     - the generator that produces that document;
-    - the evaluation material under juliet-coverage/, which records a
+    - the evaluation material under docs/juliet-coverage/, which records a
       cross-tool alias mapping that was measured elsewhere and is kept
       as data.
 
@@ -129,7 +129,7 @@ PERMITTED = {**ALLOWED, **read_local_allow_list()}
 # The directories that are not the live tree at all.
 #
 # `.aethercode/` holds the baseline snapshots the project was grown
-# from -- a copy of an older tree, kept for reference. `juliet-coverage/`
+# from -- a copy of an older tree, kept for reference. `docs/juliet-coverage/`
 # holds evaluation material measured against an external corpus.
 # Neither is shipped, neither is compiled, and neither is the product.
 SKIP_DIRS = {

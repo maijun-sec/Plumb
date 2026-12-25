@@ -64,6 +64,10 @@ if hasattr(sys.stderr, "reconfigure"):
 
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+# The scope of the documentation this gate reads.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from doc_scope import is_product_doc, product_docs  # noqa: E402
+
 
 MAIN = REPO / "plumb-main" / "src" / "main" / "java" / "io" / "github" / "maijunsec" / "plumb" / "main"
 CONFIG_LOADER = (MAIN / "ConfigLoader.java").read_text(encoding="utf-8")
@@ -809,7 +813,7 @@ def main():
 
     # Every product document may make an "optional dependency" claim, and
     # every one of them may name a maven profile that does not exist.
-    for extra in sorted((REPO / "docs").rglob("*.md")):
+    for extra in product_docs(REPO / "docs"):
         if extra in (cli_doc, module_doc):
             continue
         edoc = Doc(extra)

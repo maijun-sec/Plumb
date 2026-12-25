@@ -88,28 +88,27 @@ plumb  (root POM)
 | `plumb-build-capture` | （无内部依赖） |
 | `plumb-ai` | `plumb-rules`, `plumb-reporter` |
 | `plumb-frontend` | `plumb-tac` |
-| `plumb-core` | （父 pom，无内部依赖） |
-| `plumb-engine` | （父 pom，无内部依赖） |
-| `plumb-app` | （父 pom，无内部依赖） |
 | `plumb-frontend` | `plumb-tac` |
 | `plumb-main` | `plumb-parser`, `plumb-tac`, `plumb-dfa`, `plumb-dsl-kotlin`, `plumb-build-core`, `plumb-build-maven`, `plumb-build-capture`, `plumb-ai`, `plumb-rules`, `plumb-style`, `plumb-reporter`, `plumb-frontend` |
 
 
 ### 三个构建层
 
-构建按**聚合 POM** 分为三层。分层**不移动源码目录**：模块目录仍然平铺在仓库根下，
+构建分三层，根 POM 把模块平铺列出来，每一组上面有一行注释说明它是哪一层。
+分层**不移动源码目录**：模块目录仍然平铺在仓库根下，
 因为有 43 个门禁脚本硬编码了 `REPO / "plumb-<name>"`，而
 `scripts/check_test_coverage.py` 靠遍历根目录来发现模块。移动目录会让这些门禁
 **静默地不再检查任何东西**。
 
-| 层 | 聚合 POM | 聚合的模块 |
-| --- | --- | --- |
-| core | `plumb-core` | `plumb-parser`, `plumb-rules`, `plumb-reporter` |
-| engine | `plumb-engine` | `plumb-tac`, `plumb-frontend`, `plumb-dfa`, `plumb-style`, `plumb-dsl-kotlin`, `plumb-ai` |
-| app | `plumb-app` | `plumb-main`, `plumb-build` |
+| 层 | 模块 |
+| --- | --- |
+| core | `plumb-parser`, `plumb-rules`, `plumb-reporter` |
+| engine | `plumb-tac`, `plumb-frontend`, `plumb-dfa`, `plumb-style`, `plumb-dsl-kotlin`, `plumb-ai` |
+| app | `plumb-main`, `plumb-build` |
 
-聚合 POM 声明的是 `<modules>` 而不是 `<dependencies>`，所以它自己没有依赖边——
-它只固定构建顺序。依赖边仍然在叶子模块的 POM 里，和以前一样。
+构建里没有分层的 POM。一个只装着别的模块清单的 POM，只给每一个关于构建的问题
+加一层间接，却一条约束也不加——Maven 本来就按依赖图排反应堆。
+`plumb-build` 仍然是聚合 POM，因为它的三个子模块确实住在自己的子目录里。
 
 `plumb-frontend` 装着 Kotlin 和 Scala 的源码前端。它是**一个**模块而不是两个，
 因为两种划分的破坏半径是同一个：那里的失误影响的是**多语言前端**，而不是 Java 路径。

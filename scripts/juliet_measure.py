@@ -26,7 +26,7 @@ report every finding as a TP and the recall would come out above 1.
 A scan emits every rule the engine has, and the style rules (indentation,
 final parameters, ...) fire everywhere.  Measuring them against a CWE's
 ground truth says nothing about that CWE.  So the rules are restricted to
-the per-CWE whitelist in juliet-coverage/configs/CWE<N>.yaml, which is
+the per-CWE whitelist in docs/juliet-coverage/configs/CWE<N>.yaml, which is
 the set of rules a human already judged to be about that CWE.
 
 Usage:
@@ -50,7 +50,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 JULIET_ROOT = Path(r"D:\work\tmp\Juliet_Java\src\testcases")
 JULIET_CSV = Path(r"D:\work\tmp\Juliet_Java\testcases_detail.csv")
-CONFIG_DIR = REPO / "juliet-coverage" / "configs"
+CONFIG_DIR = REPO / "docs" / "juliet-coverage" / "configs"
 DEFAULT_JAR = REPO / "plumb-main" / "target" / "plumb-main-0.1.0-SNAPSHOT-all.jar"
 
 # The Juliet directory name for each CWE id we measure.

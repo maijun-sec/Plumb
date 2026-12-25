@@ -9,7 +9,8 @@ mode the map itself exists to prevent.
 
 So the map is DERIVED from two recorded sources:
 
-  1. `juliet-coverage/data/rule_id_migration.csv` -- the recorded rename of every rule id;
+  1. `docs/juliet-coverage/data/rule_id_migration.csv` -- the recorded rename of every
+     rule id;
   2. the live rule registry -- what the engine actually has.
 
 Each retired id is resolved by its recorded new name, and the result is checked against the live
@@ -34,7 +35,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-MIGRATION_CSV = REPO / "juliet-coverage" / "data" / "rule_id_migration.csv"
+MIGRATION_CSV = REPO / "docs" / "juliet-coverage" / "data" / "rule_id_migration.csv"
 ALIAS_FILE = REPO / "plumb-main" / "src" / "main" / "resources" / "legacy-rule-aliases.json"
 DEFAULT_JAR = REPO / "plumb-main" / "target" / "plumb-main-0.1.0-SNAPSHOT-all.jar"
 
@@ -225,7 +226,7 @@ def sink_family_entries(rules) -> dict[str, str]:
                 by_family[family].append(rid)
 
     out: dict[str, str] = {}
-    for config in sorted((REPO / "juliet-coverage" / "configs").glob("*.yaml")):
+    for config in sorted((REPO / "docs" / "juliet-coverage" / "configs").glob("*.yaml")):
         for entry in read_config_entries(config):
             m = re.match(r"^SensitiveDataLeak_(.+)$", entry)
             if not m:

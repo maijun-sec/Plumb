@@ -31,7 +31,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 
 REPO = Path(__file__).resolve().parent.parent
-MEASUREMENT = REPO / "juliet-coverage" / "scripts" / "measurement"
+MEASUREMENT = REPO / "docs" / "juliet-coverage" / "scripts" / "measurement"
 GATE = REPO / "scripts" / "check_juliet_measurement.py"
 
 

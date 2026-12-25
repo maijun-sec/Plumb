@@ -1661,7 +1661,7 @@ fixtures/crossvalidate/
 | **Scala 3 源码前端** | `plumb-frontend/.../scala/` | **23** + owner 5 + 端到端 4 |
 | **前端接入扫描路径（`.kt` / `.scala` 真的被扫）** | `plumb-main/.../main/FrontendRegistry.java` | `MultiLanguageScanE2ETest`（5） |
 | **callee signature 的 owner 统一为 `owner.method/arity`** | 两个 translator | `KotlinCalleeOwnerTest`（8）+ `ScalaCalleeOwnerTest`（5） |
-| **模块分层（core / engine / app 聚合 POM）** | `plumb-core/` `plumb-engine/` `plumb-app/` | 见 §12.3 |
+| **模块分层（根 POM 里平铺的模块清单）** | `plumb-parser/` `plumb-tac/` `plumb-main/` | 见 §12.3 |
 | Java 语法覆盖矩阵（清单闭合 + 实际降级） | `plumb-tac/.../translate/AstNodeInventoryTest.java` | 5 |
 | 构造 → IR 形状契约 | `plumb-tac/.../translate/JavaConstructIrContractTest.java` | 19 |
 | 注解值通道（`TacFunction.annotationValues()`） | `plumb-tac/.../ir/TacFunction.java` | 同上 |
@@ -2091,7 +2091,7 @@ Analysis API（传递 stdlib **2.3.21**）——Maven 的"最近者优先"让 **
 > 崩溃会让测试红；报告问题会让扫描安静地跑完、产出零结果。
 > 这正是"静默降级比漏报更危险"的又一个实例：**失败要响**。
 
-### 12.3 模块分层：为什么是聚合 POM，不是子目录
+### 12.3 模块分层：为什么是平铺，不是子目录
 
 11 个模块平铺在一个仓库根下，确实不好读。自然的做法是分层子目录：
 
@@ -2118,23 +2118,34 @@ for module_dir in sorted(REPO.iterdir()):
 > **推论 —— 门禁"停止检查"比门禁"报错"更危险。**
 > 报错会让人去修；停止检查会让人相信检查还在跑。
 
-所以分层用**聚合 POM**表达，目录保持平铺：
+所以模块各自保留仓库根下的目录，**根 POM 把它们平铺列出来**，每一组上面有一行注释说明它是哪一层：
 
 ```xml
 <!-- pom.xml -->
 <modules>
-  <module>plumb-core</module>    <!-- ../plumb-parser, ../plumb-rules, ../plumb-reporter -->
-  <module>plumb-engine</module>  <!-- ../plumb-tac, ../plumb-frontend, ../plumb-dfa, ... -->
-  <module>plumb-app</module>     <!-- ../plumb-main, ../plumb-build -->
+  <module>plumb-parser</module>    <!-- the foundation: the parser, the rules, the reporter -->
+  <module>plumb-rules</module>
+  <module>plumb-reporter</module>
+  <module>plumb-tac</module>        <!-- the analysis engine: the IR, the frontends, the dataflow engine, ... -->
+  <module>plumb-frontend</module>
+  <module>plumb-dfa</module>
+  <module>plumb-style</module>
+  <module>plumb-dsl-kotlin</module>
+  <module>plumb-ai</module>
+  <module>plumb-main</module>       <!-- the entry points: the CLI, the build introspection -->
+  <module>plumb-build</module>
 </modules>
 ```
 
-这跟仓库里既有的 `plumb-build` 聚合 POM 是同一个模式（先例已存在）。
 **分层在 BUILD 里表达，源码树保持平铺可 grep**——读者问"谁依赖谁"，
 从 POM 得到一个答案，而不是从目录嵌套得到第二个答案。
 
-Maven 按依赖图排序 reactor，所以**层次边界在构建时已经被强制执行**，
-和声明在哪一层无关。
+**构建里没有分层的 POM。** 一个只装着别的模块清单的 POM，只给每一个关于构建的问题加一层间接，
+却一条约束也不加——Maven 本来就按依赖图排反应堆。`plumb-build` 仍然是聚合 POM，
+因为它的三个子模块确实住在自己的子目录里。
+
+Maven 按依赖图排序 reactor，所以**层边界在构建时已经被强制执行**，
+和它声明在哪一层无关。
 
 ### 12.4 风格检查器在 Kotlin/Scala 上不跑（明确的取舍）
 
@@ -3040,15 +3051,11 @@ cmd.CommandText = tainted;   // 经典的 C# SQL 注入
 
 ## 附录 A：实际落地的文件结构
 
-**分层在 BUILD 里表达，源码树保持平铺。** 三个聚合 POM（`plumb-core` /
-`plumb-engine` / `plumb-app`）声明层次，模块目录仍在仓库根下——理由见 §12.3
+**分层在 BUILD 里表达，源码树保持平铺。** 根 POM 把模块平铺列出来，每一组上面有一行注释说明它是哪一层，
+模块目录仍在仓库根下——理由见 §12.3
 （43 个门禁脚本硬编码模块路径，`check_test_coverage.py` 靠遍历根目录发现模块）。
 
 ```
-plumb-core/pom.xml            # aggregates: parser, rules, reporter
-plumb-engine/pom.xml          # aggregates: tac, frontend, dfa, style, dsl-kotlin, ai
-plumb-app/pom.xml             # aggregates: main, build
-
 plumb-tac/
 ├── ir/                        # the unified IR contract (the extension surface: 2 fields + 2 enums + 1 opcode + 1 dimension)
 │   ├── TacFunction.java       #   + sourceLanguage, irPrecision, synthetic, annotationValues

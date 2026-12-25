@@ -184,7 +184,7 @@ doc/
 # every run, and it is derived from the corpus's own file counts, so a committed
 # copy would be a second thing to keep in step -- and would go stale the moment
 # the corpus changes.
-juliet-coverage/scripts/measurement/run_*_cwes.txt
+docs/juliet-coverage/scripts/measurement/run_*_cwes.txt
 
 # Fortify SCA artefacts written into the REPOSITORY ROOT.
 #

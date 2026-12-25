@@ -424,7 +424,7 @@ usage: sast-scan [-c <yaml>] [--cache-mode <off|read|write|readwrite>] [-D <dir>
 ```
 
 uber-jar 之所以大，是因为它内联了 Z3 的各平台 native library 和整个 Kotlin 脚本引擎。
-文档目录完全是另一回事：整个 `docs/` 目录树（中英文加起来）约 1.5 MB。
+文档目录完全是另一回事：整个 `docs/` 目录树（中英文加起来）约 16 MB。
 
 ### 7.2 dist 目录（含启动器，无 JRE）
 

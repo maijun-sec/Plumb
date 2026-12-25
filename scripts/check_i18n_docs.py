@@ -58,6 +58,10 @@ if hasattr(sys.stderr, "reconfigure"):
 
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+# The scope of the documentation this gate reads.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from doc_scope import is_product_doc, product_docs  # noqa: E402
+
 DOCS = REPO / "docs"
 ZH = DOCS / "zh"
 
@@ -200,10 +204,14 @@ def read(path):
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+# The scope of the documentation this gate reads.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from doc_scope import is_product_doc, product_docs  # noqa: E402
+
 def english_docs():
     """Every English document under docs/, excluding the zh/ subtree."""
     out = set()
-    for p in DOCS.rglob("*.md"):
+    for p in product_docs(DOCS):
         rel = p.relative_to(DOCS)
         if rel.parts and rel.parts[0] == "zh":
             continue
@@ -319,7 +327,8 @@ def check_links(failures):
     paths = []
     for root in roots:
         if root.is_dir():
-            paths.extend(sorted(root.rglob("*.md")))
+            paths.extend(p for p in sorted(root.rglob("*.md"))
+                          if is_product_doc(p, DOCS))
     for path in paths:
         rel_path = path.relative_to(REPO)
         text = read(path)

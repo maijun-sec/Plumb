@@ -483,7 +483,7 @@ until the counterpart exists.
 
 The uber-jar is large because it inlines the Z3 native libraries for every
 platform and the whole Kotlin script engine. The documentation directory
-is a separate thing entirely: the `docs/` tree is about 1.5 MB of documentation,
+is a separate thing entirely: the `docs/` tree is about 16 MB of documentation,
 English and Chinese together.
 
 ### 7.2 The dist directory (with launchers, no JRE)

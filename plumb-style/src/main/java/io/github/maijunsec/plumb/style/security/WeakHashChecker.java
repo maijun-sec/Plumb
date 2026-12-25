@@ -123,7 +123,7 @@ public final class WeakHashChecker implements AstChecker {
           "io.github.maijunsec.plumb.style.security.WeakHashChecker",
           true,
           // P1-2-2026-10-18: preserve historical dfa-security-weak-hash id
-          // as an alias so consumers (juliet-coverage CSVs, custom configs) that
+          // as an alias so consumers (docs/juliet-coverage CSVs, custom configs) that
           // pinned the pre-Pass-C id can still resolve via RuleRegistry.byAlias.
           List.of("ast-security-weak-hash", "dfa-security-weak-hash", "weak-hash"));
 

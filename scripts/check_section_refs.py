@@ -50,6 +50,10 @@ if hasattr(sys.stderr, "reconfigure"):
 
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+# The scope of the documentation this gate reads.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from doc_scope import is_product_doc, product_docs  # noqa: E402
+
 DOCS = REPO / "docs"
 ZH = DOCS / "zh"
 
@@ -129,7 +133,7 @@ def document_index():
     by file name -- "`CLI.md` §10" -- not by its full path.
     """
     index = {}
-    for p in DOCS.rglob("*.md"):
+    for p in product_docs(DOCS):
         if "zh" in p.relative_to(DOCS).parts:
             continue
         index.setdefault(p.name, []).append(p)
@@ -151,6 +155,8 @@ def check_tree(failures, root, label):
     """Check one documentation tree."""
     index = {}
     for p in root.rglob("*.md"):
+        if not is_product_doc(p, DOCS):
+            continue
         rel = p.relative_to(root).as_posix()
         # The index is keyed by the file NAME, because a section reference
         # names a document by file name. A path-qualified name
@@ -161,10 +167,14 @@ def check_tree(failures, root, label):
 
     sections = {}
     for p in root.rglob("*.md"):
+        if not is_product_doc(p, DOCS):
+            continue
         sections[p] = defined_sections(read(p))
 
     checked = 0
     for p in sorted(root.rglob("*.md")):
+        if not is_product_doc(p, DOCS):
+            continue
         text = read(p)
         rel = p.relative_to(root).as_posix()
 

@@ -37,7 +37,7 @@ from collections import defaultdict
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-CONFIG_DIR = REPO / "juliet-coverage" / "configs"
+CONFIG_DIR = REPO / "docs" / "juliet-coverage" / "configs"
 ALIAS_FILE = REPO / "plumb-main" / "src" / "main" / "resources" / "legacy-rule-aliases.json"
 
 ENGINE_AND_DOMAIN_TOKENS = {

@@ -1661,7 +1661,7 @@ The user's existing pain points (from the project history):
 | **The Scala 3 source frontend** | `plumb-frontend/.../scala/` | **23** + owner 5 + end-to-end 4 |
 | **The frontends plugging into the scan path (`.kt` / `.scala` really get scanned)** | `plumb-main/.../main/FrontendRegistry.java` | `MultiLanguageScanE2ETest` (5) |
 | **The callee signature's owner unified as `owner.method/arity`** | The two translators | `KotlinCalleeOwnerTest` (8) + `ScalaCalleeOwnerTest` (5) |
-| **The module layering (the core / engine / app aggregator POMs)** | `plumb-core/` `plumb-engine/` `plumb-app/` | See §12.3 |
+| **The module layering (the flat module list in the root POM)** | `plumb-parser/` `plumb-tac/` `plumb-main/` | See §12.3 |
 | The Java syntax coverage matrix (the inventory is closed + the real degradation) | `plumb-tac/.../translate/AstNodeInventoryTest.java` | 5 |
 | The construct → IR shape contract | `plumb-tac/.../translate/JavaConstructIrContractTest.java` | 19 |
 | The annotation value channel (`TacFunction.annotationValues()`) | `plumb-tac/.../ir/TacFunction.java` | The same |
@@ -2092,7 +2092,7 @@ and thereby bypasses "nearest wins".
 > A crash makes the tests go red; reporting a problem makes the scan quietly finish with zero results.
 > This is yet another instance of "silent degradation is more dangerous than a false negative": **failures have to be loud.**
 
-### 12.3 The Module Layering: Why an Aggregator POM and Not Subdirectories
+### 12.3 The Module Layering: Why a Flat Layout and Not Subdirectories
 
 Eleven modules laid out flat under one repository root is indeed hard to read. The natural approach is layered subdirectories:
 
@@ -2119,20 +2119,31 @@ and it **does not report an error** — it quietly becomes an empty gate.
 > **Corollary — a gate that "stops checking" is more dangerous than a gate that "reports an error".**
 > An error makes someone go and fix it; a gate that stops checking makes people believe the check is still running.
 
-So the layering is expressed with **aggregator POMs**, and the directory layout stays flat:
+So the modules keep their own directories at the repository root, and **the root POM lists them flat**, with a comment over each group saying which layer it is:
 
 ```xml
 <!-- pom.xml -->
 <modules>
-  <module>plumb-core</module>    <!-- ../plumb-parser, ../plumb-rules, ../plumb-reporter -->
-  <module>plumb-engine</module>  <!-- ../plumb-tac, ../plumb-frontend, ../plumb-dfa, ... -->
-  <module>plumb-app</module>     <!-- ../plumb-main, ../plumb-build -->
+  <module>plumb-parser</module>    <!-- the foundation: the parser, the rules, the reporter -->
+  <module>plumb-rules</module>
+  <module>plumb-reporter</module>
+  <module>plumb-tac</module>        <!-- the analysis engine: the IR, the frontends, the dataflow engine, ... -->
+  <module>plumb-frontend</module>
+  <module>plumb-dfa</module>
+  <module>plumb-style</module>
+  <module>plumb-dsl-kotlin</module>
+  <module>plumb-ai</module>
+  <module>plumb-main</module>       <!-- the entry points: the CLI, the build introspection -->
+  <module>plumb-build</module>
 </modules>
 ```
 
-This is the same pattern as the existing `plumb-build` aggregator POM in the repository (the precedent already exists).
 **The layering is expressed in the BUILD, and the source tree stays flat and greppable** — a reader who asks "who depends on whom"
 gets one answer from the POM, rather than a second answer from the directory nesting.
+
+**The build has no layer POMs.** A POM that holds nothing but a list of other modules adds a level of indirection to every question about the build
+("which POM declares plumb-dfa?") without adding a single constraint, because Maven orders the reactor by the dependency graph anyway.
+`plumb-build` stays an aggregator, because its three children live in subdirectories of their own.
 
 Maven sorts the reactor by the dependency graph, so **the layer boundaries are already enforced at build time**,
 independently of which layer they are declared in.
@@ -3135,15 +3146,11 @@ language in this plan whose cost is dominated by a catalogue rather than by a ta
 
 ## Appendix A: The File Structure That Actually Landed
 
-**The layering is expressed in the BUILD, and the source tree stays flat.** The three aggregator POMs (`plumb-core` /
-`plumb-engine` / `plumb-app`) declare the layers, while the module directories stay under the repository root — the reason is in §12.3
+**The layering is expressed in the BUILD, and the source tree stays flat.** The root POM lists the modules flat, with a comment over
+each group saying which layer it is, while the module directories stay under the repository root — the reason is in §12.3
 (43 gate scripts hardcode the module paths, and `check_test_coverage.py` discovers the modules by walking the root directory).
 
 ```
-plumb-core/pom.xml            # aggregates: parser, rules, reporter
-plumb-engine/pom.xml          # aggregates: tac, frontend, dfa, style, dsl-kotlin, ai
-plumb-app/pom.xml             # aggregates: main, build
-
 plumb-tac/
 ├── ir/                        # the unified IR contract (the extension surface: 2 fields + 2 enums + 1 opcode + 1 dimension)
 │   ├── TacFunction.java       #   + sourceLanguage, irPrecision, synthetic, annotationValues

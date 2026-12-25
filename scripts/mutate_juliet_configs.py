@@ -44,7 +44,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 REPO = Path(__file__).resolve().parent.parent
 GATE = REPO / "scripts" / "check_juliet_configs.py"
-CONFIG_DIR = REPO / "juliet-coverage" / "configs"
+CONFIG_DIR = REPO / "docs" / "juliet-coverage" / "configs"
 RULE_CWES = Path(r"D:\cache\juliet-scratch\live-rule-cwes.tsv")
 
 

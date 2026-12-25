@@ -31,6 +31,10 @@ import re
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+# The scope of the documentation this gate reads.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from doc_scope import is_product_doc, product_docs  # noqa: E402
+
 DOCS = REPO / "docs"
 INDEX = DOCS / "README.md"
 
@@ -54,7 +58,7 @@ def index_targets(text):
 def doc_files():
     """Every markdown document under docs/, relative to docs/."""
     out = set()
-    for p in DOCS.rglob("*.md"):
+    for p in product_docs(DOCS):
         if p == INDEX:
             continue
         out.add(p.relative_to(DOCS).as_posix())

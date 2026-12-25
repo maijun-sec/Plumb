@@ -43,6 +43,10 @@ import zipfile
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+# The scope of the documentation this gate reads.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from doc_scope import is_product_doc, product_docs  # noqa: E402
+
 
 MODULES = [
     "plumb-ai", "plumb-main", "plumb-dfa", "plumb-style", "plumb-rules",
@@ -294,7 +298,7 @@ def check_markdown_types(known, declared_simple):
     docs = REPO / "docs"
     if not docs.is_dir():
         return missing
-    for doc in sorted(docs.rglob("*.md")):
+    for doc in product_docs(docs):
         text = doc.read_text(encoding="utf-8", errors="replace")
         rel = doc.relative_to(REPO).as_posix()
         # A code block shows real code; a class named there is either

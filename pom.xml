@@ -156,31 +156,46 @@
     </properties>
 
     <!--,
-      THE BUILD IS GROUPED INTO LAYERS. Each layer is an aggregator POM that
-      groups the modules of one layer; the modules themselves keep their
-      top-level directories.
+      THE MODULES ARE LISTED FLAT, AND THE LAYERS ARE SAID IN THE COMMENTS.
 
-      WHY AGGREGATORS AND NOT SUBDIRECTORIES. The repository's gate scripts
-      resolve module paths from the repository root: 43 of them, as
+      The build has three layers.  The foundation: the parser, the rules, the
+      reporter.  The analysis engine: the TAC IR, the frontends, the dataflow
+      engine, the style checkers, the rule DSL, the agent layer.  The entry
+      points: the CLI and the build introspection.
+
+      THE BUILD HAS NO LAYER POMS.  A POM that holds nothing but a list of
+      other modules adds a level of indirection to every question about the
+      build ("which POM declares plumb-dfa?") without adding a single
+      constraint, because Maven orders the reactor by the dependency graph
+      anyway.  The layers are still real: the reactor order says what depends
+      on what, and the comments below say which layer a module belongs to.
+
+      WHY THE MODULES KEEP THEIR TOP-LEVEL DIRECTORIES. The repository's gate
+      scripts resolve module paths from the repository root: 43 of them, as
       REPO / "plumb-<name>". scripts/check_test_coverage.py goes further: it
       DISCOVERS the modules by iterating the root directory, and it complains
       about any module with tests that it does not know about. Move a module
       into a subdirectory and that gate stops seeing it. It does not fail; it
       silently stops checking, which is worse than not having the gate.
-
-      Moving a module is also a path change, not a design change: Maven orders
-      the reactor by the dependency graph, so the layer boundaries are already
-      enforced at build time. Declaring them here makes the layering
-      explicit and readable without putting 43 scripts at risk.
-
-        plumb-core    the foundation: parser, rules, reporter
-        plumb-engine  the analysis engine: tac, frontend, dfa, style, dsl, ai
-        plumb-app     the entry points: main, build
     -->
     <modules>
-        <module>plumb-core</module>
-        <module>plumb-engine</module>
-        <module>plumb-app</module>
+        <!-- the foundation: the parser, the rules, the reporter -->
+        <module>plumb-parser</module>
+        <module>plumb-rules</module>
+        <module>plumb-reporter</module>
+
+        <!-- the analysis engine: the IR, the frontends, the dataflow engine,
+             the style checkers, the rule DSL, the agent layer -->
+        <module>plumb-tac</module>
+        <module>plumb-frontend</module>
+        <module>plumb-dfa</module>
+        <module>plumb-style</module>
+        <module>plumb-dsl-kotlin</module>
+        <module>plumb-ai</module>
+
+        <!-- the entry points: the CLI, the build introspection -->
+        <module>plumb-main</module>
+        <module>plumb-build</module>
     </modules>
 
     <dependencyManagement>

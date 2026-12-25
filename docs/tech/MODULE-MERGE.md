@@ -88,30 +88,30 @@ The actual direct dependencies (from each module's `pom.xml`):
 | `plumb-build-capture` | (no internal dependency) |
 | `plumb-ai` | `plumb-rules`, `plumb-reporter` |
 | `plumb-frontend` | `plumb-tac` |
-| `plumb-core` | (parent pom, no internal dependency) |
-| `plumb-engine` | (parent pom, no internal dependency) |
-| `plumb-app` | (parent pom, no internal dependency) |
 | `plumb-frontend` | `plumb-tac` |
 | `plumb-main` | `plumb-parser`, `plumb-tac`, `plumb-dfa`, `plumb-dsl-kotlin`, `plumb-build-core`, `plumb-build-maven`, `plumb-build-capture`, `plumb-ai`, `plumb-rules`, `plumb-style`, `plumb-reporter`, `plumb-frontend` |
 
 
 ### The three build layers
 
-The build is grouped into three layers by **aggregator POMs**. The layers do not
-move the source directories: the module directories stay flat at the repository
-root, because 43 gate scripts hard-code `REPO / "plumb-<name>"` and
+The build has three layers, and the root POM lists the modules flat with a
+comment over each group saying which layer it is. The layers do not move the
+source directories: the module directories stay flat at the repository root,
+because 43 gate scripts hard-code `REPO / "plumb-<name>"` and
 `scripts/check_test_coverage.py` discovers the modules by walking the root. Moving
 a directory would silently stop those gates from checking anything.
 
-| Layer | Aggregator | Aggregates |
-| --- | --- | --- |
-| core | `plumb-core` | `plumb-parser`, `plumb-rules`, `plumb-reporter` |
-| engine | `plumb-engine` | `plumb-tac`, `plumb-frontend`, `plumb-dfa`, `plumb-style`, `plumb-dsl-kotlin`, `plumb-ai` |
-| app | `plumb-app` | `plumb-main`, `plumb-build` |
+| Layer | Modules |
+| --- | --- |
+| core | `plumb-parser`, `plumb-rules`, `plumb-reporter` |
+| engine | `plumb-tac`, `plumb-frontend`, `plumb-dfa`, `plumb-style`, `plumb-dsl-kotlin`, `plumb-ai` |
+| app | `plumb-main`, `plumb-build` |
 
-An aggregator POM declares `<modules>`, not `<dependencies>`, so it has no
-dependency edges of its own -- it only fixes the build order. The dependency
-edges stay where they always were, in the leaf modules' POMs.
+The build has no layer POMs. A POM that holds nothing but a list of other
+modules adds a level of indirection to every question about the build without
+adding a single constraint, because Maven orders the reactor by the dependency
+graph anyway. `plumb-build` stays an aggregator, because its three children
+really do live in subdirectories of their own.
 
 `plumb-frontend` holds the Kotlin and Scala source frontends. It is a single
 module rather than two, because the blast radius is the same either way: a

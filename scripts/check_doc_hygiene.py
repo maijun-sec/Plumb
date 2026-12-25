@@ -107,8 +107,8 @@ RULES = [
         # Two shapes are caught here:
         #
         #   1. the corpus as a SOURCE OF TRUTH for the product ("the mapping lives in
-        #      juliet-coverage/data/...", "see juliet-coverage/"), because that directory
-        #      is evaluation material, not a product path; and
+        #      docs/juliet-coverage/data/...", "see docs/juliet-coverage/"), because that
+        #      directory is evaluation material, not a product path; and
         #   2. the corpus as a MEASURING STICK for the product ("the rule fires on 17
         #      Juliet files", "Juliet precision", "0 TP / 100% FP on the Juliet
         #      baseline"), because that is a claim about one benchmark run rather than
@@ -233,6 +233,10 @@ def comment_lines(text):
     return out
 
 
+# The scope of the documentation this gate reads.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from doc_scope import is_product_doc, product_docs  # noqa: E402
+
 def scan_docs():
     """Every hit in the markdown documentation.
 
@@ -243,7 +247,7 @@ def scan_docs():
     the root README was therefore invisible to every gate.
     """
     hits = []
-    paths = sorted(DOCS.rglob("*.md"))
+    paths = product_docs(DOCS)
     for extra in (REPO / "README.md", REPO / "README.zh.md"):
         if extra.is_file():
             paths.append(extra)

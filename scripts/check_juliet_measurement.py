@@ -41,7 +41,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-MEASUREMENT = REPO / "juliet-coverage" / "scripts" / "measurement"
+MEASUREMENT = REPO / "docs" / "juliet-coverage" / "scripts" / "measurement"
 sys.path.insert(0, str(MEASUREMENT))
 
 import measure  # noqa: E402
