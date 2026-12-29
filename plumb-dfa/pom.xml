@@ -2004,6 +2004,13 @@
                              still reach the sink, and the copy of a dirty
                              container that must not become clean. -->
                         <include>io/github/maijunsec/plumb/dfa/engine/ConstructorContentCleanlinessTest.java</include>
+                        <!-- A payload the program carries in an encoded form and
+                             then runs is embedded malicious code, and it is not
+                             command injection: nothing outside the program chose
+                             it. The test pins both decoded shapes that must be
+                             reported and the five that must stay silent,
+                             including the decoder whose input is a parameter. -->
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/EmbeddedPayloadExecTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

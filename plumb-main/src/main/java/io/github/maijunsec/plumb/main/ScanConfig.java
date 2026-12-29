@@ -294,6 +294,8 @@ public final class ScanConfig {
   public boolean runCompareWithSelf = true;
   // XML external entity (CWE-611 / CVE-2014-3577)
   public boolean runXxe = true;
+  // a payload the program carries in an encoded form, decoded and then executed (CWE-506)
+  public boolean runEmbeddedPayloadExec = true;
   // broken hash algorithm (CWE-328)
   public boolean runValueWeakHash = true;
   // broken cipher or cipher mode (CWE-327)

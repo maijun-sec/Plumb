@@ -2624,6 +2624,9 @@ public final class ScanRunner {
       checkers.add(new io.github.maijunsec.plumb.dfa.checkers.controlflow.CompareWithSelfChecker());
     if (config.runXxe)
       checkers.add(new io.github.maijunsec.plumb.dfa.checkers.controlflow.XxeChecker());
+    if (config.runEmbeddedPayloadExec)
+      checkers.add(
+          new io.github.maijunsec.plumb.dfa.checkers.controlflow.EmbeddedPayloadExecChecker());
     // The value-level checkers: the defect is the primitive the program chose, not a flow.
     if (config.runValueWeakHash)
       checkers.add(new io.github.maijunsec.plumb.dfa.checkers.value.WeakHashValueChecker());
