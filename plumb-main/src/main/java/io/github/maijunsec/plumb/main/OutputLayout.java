@@ -36,7 +36,7 @@ import java.util.Objects;
  *   &lt;outputDir&gt;/
  *     cache/
  *       programs/
- *         &lt;sha1-of-source-path&gt;.tac      one file per TacProgram
+ *         &lt;sha1-of-path-content-salt&gt;.tac   one file per TacProgram
  *       merged.tac                        the full MergedProgram (R-cross-TU)
  *       callgraph.tac                     the global call graph
  *     report/
@@ -45,9 +45,10 @@ import java.util.Objects;
  *                                         --format console is used)
  * </pre>
  *
- * <p>Path hashing uses SHA-1 of the canonical source path string. Two scans over the same source
- * tree produce identical cache keys, so the second scan can short-circuit the parse + translate
- * stage entirely.
+ * <p>Program cache keys are SHA-1 over the canonical source path, the digest of the file's CONTENT
+ * and the scan-level salt (classpath, language, release level). Two scans over the same tree with
+ * the same inputs produce identical cache keys, so the second scan can short-circuit the parse +
+ * translate stage entirely; a scan whose classpath or file contents changed does not.
  */
 public final class OutputLayout {
 
@@ -127,12 +128,57 @@ public final class OutputLayout {
   }
 
   /**
-   * Cache file path for a single source file. The key is the SHA-1 of the canonical (normalized)
-   * path so two scans over the same source tree produce identical filenames.
+   * Cache file path for a single source file.
+   *
+   * <p><b>Why the key is the CONTENT and not the path.</b> The key used to be the SHA-1 of the
+   * canonical path, so editing a file kept the same key: the cache handed back the IR of the
+   * PREVIOUS content, and the scan reported the findings of a version of the file that no longer
+   * existed. That is the worst shape a stale cache has -- a scanner that stops reporting a
+   * vulnerability and reports it again after the cache is deleted. The key is now the content's
+   * digest together with the path, so a changed file is a different key and a miss.
+   *
+   * <p><b>Why the salt is part of the key.</b> The IR of a file also depends on what it was
+   * translated against: the classpath, the language, the release level. The same bytes under a
+   * different classpath can produce a different IR, so the scan-level identity is mixed in. Two
+   * scans over the same tree with the same classpath produce identical filenames.
+   *
+   * @param sourceFile the source file
+   * @param salt the scan-level identity (classpath, language, release level)
+   * @return the cache file for that file under that scan
    */
-  public Path programCacheFor(Path sourceFile) {
-    String key = sha1(sourceFile.toAbsolutePath().normalize().toString());
+  public Path programCacheFor(Path sourceFile, String salt) {
+    String key =
+        sha1(
+            sourceFile.toAbsolutePath().normalize().toString()
+                + "\n"
+                + contentDigest(sourceFile)
+                + "\n"
+                + (salt == null ? "" : salt));
     return programsDir.resolve(key + ".tac");
+  }
+
+  /**
+   * The digest of the file's CONTENT, or a marker when it cannot be read.
+   *
+   * <p>A file that cannot be read is not a cache hit either way: the scan will fail to parse it,
+   * and a missing digest keeps that failure from being masked by a stale entry.
+   */
+  private static String contentDigest(Path sourceFile) {
+    try {
+      return sha1(Files.readAllBytes(sourceFile));
+    } catch (IOException e) {
+      return "unreadable";
+    }
+  }
+
+  /** The digest of a byte array. */
+  private static String sha1(byte[] bytes) {
+    try {
+      MessageDigest md = MessageDigest.getInstance("SHA-1");
+      return HexFormat.of().formatHex(md.digest(bytes));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-1 unavailable", e);
+    }
   }
 
   /** Stable hash of an arbitrary key (used for merged + call graph). */

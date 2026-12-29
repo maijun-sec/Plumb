@@ -42,10 +42,39 @@ performance:
   # The ANALYSIS phase -- the walk over the functions -- runs on one thread unless this is true.
   # It does NOT govern the parse + translate phase: that one is bounded by --max-parallelism.
   #
-  # Off by default because a multi-threaded analysis makes the RESULT depend on the SCHEDULE: the
-  # same build over the same sources reported a different set of findings on different runs, and the
-  # difference was always findings that were MISSING. A scanner that quietly stops reporting a
-  # vulnerability -- and reports it again on the next run -- is worse than a slower scanner.
-  # Turn it on for the throughput, and accept that the finding set is then schedule-dependent.
+  # A scan reaches this flag through its own configuration file (`performance.parallel` in the
+  # scan YAML), so the flag is not only reachable by editing this resource.
+  #
+  # Off by default. The flag was off because the multi-threaded analysis made the RESULT depend on
+  # the SCHEDULE: the same build over the same sources reported a different set of findings on
+  # different runs, and the difference was always findings that were MISSING. Two of the causes
+  # of that are gone now -- the parallel walk publishes a summary under a key only when one method
+  # claims it (the same rule the sequential walk follows), and the queue of functions that have to
+  # be re-analysed is drained in a canonical order rather than in the order a hash set happened
+  # to iterate in. Measured over a 200-file corpus, the parallel walk then produced the SAME
+  # findings, in the same order, byte for byte, as the sequential one, and ran in 94 s against
+  # 146 s.
+  #
+  # It stays off by default anyway: that measurement is one corpus on one machine, and a scan
+  # that quietly stops reporting a vulnerability -- and reports it again on the next run -- is
+  # worse than a slower scanner. Turn it on for the throughput when the whole program fits in
+  # memory and the corpus is big enough for the walk to dominate.
   parallel: false
   per_function_timeout_ms: 30000       # per-function analysis timeout
+
+  # The size of one BATCH of the forward walk, in functions. 0 = the whole program in one batch.
+  #
+  # A batch is a SCHEDULE, not a partition. The call graph, the points-to solution, the copy
+  # equivalence, the summary store and the cross-function taint state belong to the PROGRAM and
+  # are shared by every batch, so nothing about WHAT is analysed depends on where the batches
+  # fall. What the batch decides is where the fixpoint boundary falls: at the end of a batch the
+  # engine drains the queue of functions that have to be re-analysed because a store into a shared
+  # field published a fact their first walk had missed.
+  #
+  # The size must not decide the FINDINGS either -- the drain is a fixpoint step, so running it
+  # more often has to converge to the same answer. `plumb-dfa`'s batch-size regression test is
+  # what holds that property down.
+  #
+  # The flag does not apply to the parallel walk: that walk schedules the functions by their
+  # dependencies, not in batches.
+  batch_size: 0

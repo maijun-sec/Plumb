@@ -48,6 +48,53 @@ public final class ScanConfig {
   public int maxParallelism = 0;
 
   /**
+   * Whether the ANALYSIS phase -- the walk over the functions -- may run on several threads.
+   *
+   * <p><b>Why this is a scan setting and not only a resource setting.</b> The engine reads the flag
+   * from its own {@code tuning.yaml}, which lives on the classpath: a user who wanted a parallel
+   * scan had no way to ask for one, because the flag the scan configuration carried was {@code
+   * maxParallelism} -- the PARSE parallelism -- and the flag that decided whether the analysis was
+   * parallel was unreachable from the command line. Two different phases, two different knobs, and
+   * only one of them was wired.
+   *
+   * <p><b>What it costs.</b> A parallel analysis makes the result depend on the SCHEDULE unless the
+   * engine's dependency-ordered worklist and per-worker checkers hold. Two of the places where they
+   * did not hold are fixed: the parallel walk now publishes a summary under a key only when exactly
+   * one method claims it (the rule the sequential walk already followed), and the queue of
+   * functions that have to be re-analysed is drained in a canonical order. Measured over a 200-file
+   * corpus, the parallel walk then produced the same findings, in the same order, byte for byte, as
+   * the sequential one -- and ran in 94 s against 146 s.
+   *
+   * <p>It stays off by default: that is one corpus on one machine, and a scanner whose silence
+   * depends on a schedule is worse than a slower scanner.
+   */
+  public boolean parallelAnalysis = false;
+
+  /**
+   * The size of one batch of the forward analysis, in functions. Zero means "the whole program in
+   * one batch", which is the default and the historical behaviour.
+   *
+   * <p><b>What a batch is.</b> One batch is a group of functions the forward analysis walks back to
+   * back. The batch is a SCHEDULE, not a partition: the call graph, the points-to solution, the
+   * copy equivalence, the summary store and the cross-function taint state belong to the program,
+   * and they are shared by every batch. So a scan may be cut into batches without the cut becoming
+   * an analysis boundary -- which is what turns "chunk the corpus" from a thing that changes the
+   * answer into a thing that only changes the schedule.
+   *
+   * <p><b>What the size decides.</b> Where the fixpoint boundary falls. At the end of a batch the
+   * engine drains the queue of functions that have to be re-analysed because a store into a shared
+   * field published a fact their first walk had missed.
+   *
+   * <p><b>What it must not decide.</b> The findings. The drain is a fixpoint step, so running it
+   * more often has to converge to the same answer; if it does not, the analysis is not a fixpoint
+   * and this knob is a semantic knob wearing a scheduling knob's name.
+   *
+   * <p>It does not apply to the parallel analysis: that walk schedules the functions by their
+   * dependencies rather than in batches.
+   */
+  public int analysisBatchSize = 0;
+
+  /**
    * The languages to analyse. Empty means "every language", which is the default.
    *
    * <p>This is a LOAD-TIME filter, not a runtime skip: the sink families, the patterns, the

@@ -747,6 +747,150 @@ public final class CallGraphBuilder {
   }
 
   /**
+   * Every owner name the given functions are declared under, both as spelled and by simple name.
+   *
+   * <p>Only owners that DECLARE a function appear here, and that is the point: an owner with no
+   * function in the program contributes no body, so a call to it reaches nothing the analysis can
+   * see. See {@link #namesAbsentOwnerType}.
+   *
+   * <p><b>An owner is not always an {@code enclosingClass}.</b> A module-level function in a
+   * scripting language has no enclosing class at all -- the front end spells its owner into the
+   * SIGNATURE ({@code unknown_key.ask():any}) and leaves {@code enclosingClass} empty. Reading only
+   * {@code enclosingClass} therefore declares the module absent while its own functions are right
+   * there, and a call to one of them is silenced. So the signature's owner, the declaring scope and
+   * the module are read as well: every spelling that says "this program declares a function under
+   * this owner".
+   *
+   * @param functions the program's functions
+   * @return the owner names, never null
+   */
+  public static Set<String> knownClassNames(Iterable<TacFunction> functions) {
+    Set<String> names = new HashSet<>();
+    if (functions == null) return names;
+    for (TacFunction fn : functions) {
+      if (fn == null) continue;
+      addKnown(names, fn.enclosingClass());
+      addKnown(names, fn.declaringScope());
+      addKnown(names, fn.module());
+      addKnown(names, ownerNamedBySignature(fn.signature()));
+    }
+    return names;
+  }
+
+  private static void addKnown(Set<String> names, String owner) {
+    if (owner == null || owner.isEmpty()) return;
+    names.add(owner);
+    names.add(simpleClassNameOf(owner));
+  }
+
+  /**
+   * The owner a function's own signature spells, or null when it spells none.
+   *
+   * <p>A Java method's signature is {@code badSink(String):void} and names no owner; a module-level
+   * function's is {@code unknown_key.ask():any} and names the module. The parameter list and a
+   * trailing arity are stripped first, because a type name inside the parameters ({@code
+   * java.lang.String}) is not an owner.
+   *
+   * @param signature the function's declared signature
+   * @return the owner, or null
+   */
+  private static String ownerNamedBySignature(String signature) {
+    String canonical = CalleeKeyNormalizer.canonicalCalleeKey(signature);
+    if (canonical == null) return null;
+    String head = canonical;
+    int paren = head.indexOf('(');
+    if (paren >= 0) head = head.substring(0, paren);
+    int slash = head.lastIndexOf('/');
+    if (slash >= 0) head = head.substring(0, slash);
+    int dot = head.lastIndexOf('.');
+    return dot > 0 ? head.substring(0, dot) : null;
+  }
+
+  /**
+   * Does this call site name an owner that is a TYPE the program does not have?
+   *
+   * <p>A call names its callee as {@code "owner.method/arity"}, and the owner is not always a
+   * class. When a front end could not work out the receiver's type it spells the owner as the
+   * receiver's own name ({@code sb.append/1}, {@code LOG.info/1}) or as the literal {@code scope};
+   * those spellings name nothing, so they must keep the conservative resolution.
+   *
+   * <p>The receiver operand is what tells the two apart. A call on a TYPE carries either a constant
+   * naming the class (a static call, {@code ClassName.method(x)}) or an operand whose static type
+   * IS that class ({@code new ClassName().method(x)}). When the operand says the owner is a class
+   * and no class of that name is declared in the program, the call reaches NO function here: the
+   * callee's body is outside the analysed scope.
+   *
+   * <p>That is a different statement from "the call could not pick its callee". A call that cannot
+   * pick its callee may reach any of the candidates, so none of them may claim the argument is
+   * clean. A call that reaches nothing here says nothing about any function in the program -- and
+   * answering it with a same-named method of ANOTHER class invents an edge. The argument is then
+   * recorded as that other class's parameter verdict, and a literal argument there marks a
+   * parameter clean that no caller ever passed cleanly: a real finding disappears from a file that
+   * has nothing to do with the call site.
+   *
+   * @param calleeSig the call's callee signature
+   * @param args the call's operands; {@code args[0]} is the receiver slot
+   * @param knownClasses the program's class names, from {@link #knownClassNames}
+   * @return true when the call names a class the program does not have
+   */
+  public static boolean namesAbsentOwnerType(
+      String calleeSig, List<TacOperand> args, Set<String> knownClasses) {
+    if (calleeSig == null || args == null || args.isEmpty() || knownClasses == null) return false;
+    String owner = ownerNamedBy(calleeSig);
+    if (owner == null || owner.isEmpty()) return false;
+    String receiverType = receiverTypeNaming(args.get(0), owner);
+    if (receiverType == null) return false;
+    return !knownClasses.contains(owner)
+        && !knownClasses.contains(receiverType)
+        && !knownClasses.contains(simpleClassNameOf(receiverType));
+  }
+
+  /**
+   * The owner a callee signature names, or null when it names none.
+   *
+   * @param calleeSig the callee signature
+   * @return the owner as the call spelled it, or null
+   */
+  private static String ownerNamedBy(String calleeSig) {
+    String canonical = CalleeKeyNormalizer.canonicalCalleeKey(calleeSig);
+    if (canonical == null) return null;
+    int slash = canonical.lastIndexOf('/');
+    String qualified = slash < 0 ? canonical : canonical.substring(0, slash);
+    int dot = qualified.lastIndexOf('.');
+    return dot < 0 ? null : qualified.substring(0, dot);
+  }
+
+  /**
+   * The class the receiver operand says the callee belongs to, when it says so.
+   *
+   * @param receiver the call's receiver operand
+   * @param owner the owner the callee signature names
+   * @return the class name, or null when the operand does not name the owner as a type
+   */
+  private static String receiverTypeNaming(TacOperand receiver, String owner) {
+    String named = null;
+    if (receiver instanceof TacOperand.Const c
+        && c.kind() == TacOperand.Const.Kind.STRING
+        && c.value() instanceof String s) {
+      named = s;
+    } else if (receiver instanceof TacOperand.TacVar tv && tv.type() != null) {
+      named = tv.type().classNameOrNull();
+    }
+    if (named == null || named.isEmpty()) return null;
+    return sameClassName(named, owner) ? named : null;
+  }
+
+  private static boolean sameClassName(String a, String b) {
+    if (a == null || b == null) return false;
+    return a.equals(b) || simpleClassNameOf(a).equals(simpleClassNameOf(b));
+  }
+
+  private static String simpleClassNameOf(String name) {
+    if (name == null) return null;
+    return name.substring(name.lastIndexOf('.') + 1);
+  }
+
+  /**
    * A name with the Scala module-class suffix removed.
    *
    * <p>A Java class's static members live in a synthetic MODULE CLASS whose name is the class's
@@ -1030,6 +1174,18 @@ public final class CallGraphBuilder {
           List<CallSite> cs = forward.get(cur);
           if (cs != null) {
             for (CallSite s : cs) {
+              if (s.callee() == null) continue;
+              // A SELF-edge is not an ordering constraint: the node is its own callee, so
+              // "the callee comes before the caller" cannot be satisfied by it. Pushing the
+              // node onto its own stack would make the next peek see it as "already on the
+              // stack", and the algorithm would then finalise it while its OTHER callees were
+              // still pending -- which put the caller BEFORE the callee and left the
+              // caller's summary lookup empty.
+              //
+              // The shape is ordinary: a call to a library function whose name collides with
+              // a function of the same name in the same file resolves to the local one, and
+              // the call graph grows the self-edge. A recursive function grows one too.
+              if (s.callee().equals(cur)) continue;
               if (!visited.contains(s.callee())) {
                 stack.push(s.callee());
                 pushed = true;

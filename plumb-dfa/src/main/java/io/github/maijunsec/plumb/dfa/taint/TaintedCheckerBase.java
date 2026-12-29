@@ -1617,6 +1617,25 @@ public abstract class TaintedCheckerBase implements DfaChecker {
     // Snapshot to avoid CME if a re-analysis enqueues more.
     java.util.List<TacFunction> snap = new java.util.ArrayList<>(pendingRerunFns);
     pendingRerunFns.clear();
+    // The CANONICAL order of the drain.
+    //
+    // The queue is a set of function OBJECTS, and a TacFunction does not override equals or
+    // hashCode: the set therefore orders its members by their IDENTITY hash, and the identity
+    // hash is a fresh number in every JVM run. So the order the queue was drained in was
+    // different in every run -- and the findings the re-analysis produced came out in that
+    // order, so two runs of the same sources reported the same findings in a different
+    // sequence. That is not only cosmetic: a re-analysis writes the cross-function field taint
+    // that a LATER re-analysis reads, so the order is part of the answer, and an order that
+    // changes per run is an answer that changes per run.
+    //
+    // The drain therefore sorts by the function's IDENTITY IN THE PROGRAM -- its declaring class
+    // and its signature -- which is a property of the program and not of the run. The sort is
+    // stable, so two functions that claim the same identity keep the order they were queued in.
+    snap.sort(
+        java.util.Comparator.comparing(
+            (TacFunction fn) ->
+                io.github.maijunsec.plumb.dfa.summary.SummaryKeyOwnership.identityOf(fn),
+            java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())));
     for (TacFunction fn : snap) {
       try {
         rerunOne.accept(fn, ctx);

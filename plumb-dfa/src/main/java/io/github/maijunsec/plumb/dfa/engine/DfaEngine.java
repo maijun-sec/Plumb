@@ -496,8 +496,10 @@ public final class DfaEngine {
    *
    * <p>So the declaration is honoured now. With the flag off -- the default -- the analysis runs on
    * one thread, in the merged order, and a scan reports the same findings every time. Turning the
-   * flag on buys the throughput of a multi-threaded analysis at the cost of a result that depends
-   * on the schedule.
+   * flag on buys the throughput of a multi-threaded analysis; the two places where the schedule
+   * could reach the ANSWER are fixed (the parallel walk publishes a summary under a key only when
+   * one method claims it, and the re-analysis queue is drained in a canonical order), so the result
+   * is the same one the sequential walk produces.
    *
    * @param requested the worker count the caller asked for
    * @return the worker count the analysis may actually use; zero means one thread
@@ -654,12 +656,40 @@ public final class DfaEngine {
     // effectiveAnalysisWorkers(int). The sequential walk below is the merged order, so it is the
     // same walk every time, and a scan reports the same findings every time.
     int analysisThreads = effectiveAnalysisWorkers(threads);
+    // The batch size of the forward walk. Zero means "the whole program in one batch", which is
+    // the historical behaviour.
+    int batchSize = config.tuning().analysisBatchSize();
     if (analysisThreads > 0) {
       // parallel
       fnCount = runWorklistGlobal(ctx, programView, cg, analysisThreads, store, analysedOrigins);
       summaryCount = ctx.summaryCache().size();
+      if (batchSize > 0) {
+        // The parallel walk has its own scheduler -- a dependency-ordered worklist -- and the
+        // batch size does not apply to it. Say so rather than let the knob look like it did
+        // something.
+        LOG.info(
+            "performance.batch_size={} is ignored by the parallel walk: that walk schedules the"
+                + " functions by their dependencies, not in batches",
+            batchSize);
+      }
     } else {
       // sequential
+      if (batchSize > 0) {
+        // A knob that changes the schedule says so in the log. The batch is a schedule and not
+        // a partition: the whole-program state is shared by every batch.
+        LOG.info("the forward walk runs in batches of {} functions", batchSize);
+      }
+      //
+      // The batch is a SCHEDULE, not a partition. The functions are the same functions, in the
+      // same canonical order, whatever the batch size is; what the batch decides is where the
+      // fixpoint boundary falls. At the end of a batch the queue of functions that have to be
+      // re-analysed is drained -- the same drain the whole walk ends with, moved earlier.
+      //
+      // The whole-program state is the program's, not the batch's: the call graph, the points-to
+      // solution, the copy equivalence, the summary store and the cross-function taint state all
+      // survive from one batch to the next. That is what makes a batch a scheduling decision
+      // rather than an analysis boundary.
+      int sinceBoundary = 0;
       for (TacFunction fn : orderedFunctions(programView, cg)) {
         fnCount++;
         if (!analysedOrigins.contains(fn.origin())) continue;
@@ -681,6 +711,13 @@ public final class DfaEngine {
           // {@code badSource/0} and last-write-wins returns
           // the wrong Variant's summary.
           r716putQualifiedAliasSummary(ctx, fn, merged2);
+        }
+        sinceBoundary++;
+        if (batchSize > 0 && sinceBoundary >= batchSize) {
+          sinceBoundary = 0;
+          // The fixpoint boundary. See drainRerunFns for what the queue holds.
+          io.github.maijunsec.plumb.dfa.taint.TaintedCheckerBase.drainRerunFns(
+              this::rerunOneFn, ctx);
         }
       }
     }
@@ -1027,11 +1064,24 @@ public final class DfaEngine {
                       FunctionSummary m = summariseOneFunction(ctx, fn, mine);
                       if (!m.isTrivial() || m.hasBody()) {
                         // The summary is stored under the SIGNATURE, because that is what a call
-                        // site resolves to. When two functions share a signature, the summary is
-                        // merged with the one already there rather than overwriting it: an
-                        // overwrite would make the result depend on which variant the scheduler
-                        // happened to finish last.
-                        ctx.summaryCache().merge(fn.signature(), m);
+                        // site resolves to -- but only when this function is the program's ONLY
+                        // claimant of that signature.
+                        //
+                        // A MERGE used to be written here, and it looked harmless: it unions the
+                        // facts of the two variants, so neither is lost. But the union is a
+                        // summary about BOTH methods, and a call site that reads it learns one
+                        // method's facts from another method -- the exact wrong answer the
+                        // ownership gate exists to prevent. In the parallel walk it was worse
+                        // than wrong: the variants were unioned in whatever order the workers
+                        // finished, so the facts under the key -- and therefore the findings --
+                        // moved with the schedule.
+                        //
+                        // The sequential walk publishes nothing under a shared signature, and
+                        // the parallel walk now does the same. A key that two methods claim is
+                        // not published at all; the call site finds nothing under it and falls
+                        // through to the more specific spellings. Silence rather than a wrong
+                        // answer -- and the same answer whichever walk produced it.
+                        publishSummary(ctx, fn, fn.signature(), m);
                       }
                       // qualified-alias put
                       // for the parallel global worklist.
@@ -1128,7 +1178,11 @@ public final class DfaEngine {
       if (analyseOneFunction(ctx, fn, mine)) {
         FunctionSummary m = summariseOneFunction(ctx, fn, mine);
         if (!m.isTrivial() || m.hasBody()) {
-          ctx.summaryCache().merge(fn.signature(), m);
+          // The same ownership gate as the worker path and as the sequential walk: a signature
+          // that more than one method claims is not published. The cycle members are run in the
+          // merged order, so the ANSWER is the same whichever order they finish in -- but only
+          // if the write side is the same too.
+          publishSummary(ctx, fn, fn.signature(), m);
         }
         r716putQualifiedAliasSummary(ctx, fn, m);
       }
@@ -1454,8 +1508,42 @@ public final class DfaEngine {
     int maxRounds = Math.max(4, fns.size() + 2);
     HashMap<String, String> retLabel = new HashMap<>();
 
+    // Every class this program declares a function in. A call site that names a TYPE this set does
+    // not hold reaches no function here, so it must not contribute a verdict to any parameter --
+    // least of all to a same-named method of another class. See
+    // CallGraphBuilder.namesAbsentOwnerType.
+    Set<String> knownClassNames =
+        io.github.maijunsec.plumb.dfa.cg.CallGraphBuilder.knownClassNames(fns);
+
+    // R44 diagnostic: WHY is a parameter not provably clean?
+    //
+    // A parameter counts as clean only when EVERY call site that reaches it proves the argument
+    // clean, and one call site that cannot pick its callee marks EVERY candidate of that bare name
+    // dirty. Which call site did that -- and why -- is invisible from the result: the published map
+    // only says "not clean", and the symptom is a false positive at the callee's sink, in a file
+    // that has nothing to do with the call site that caused it.
+    //
+    // This records the verdict of every call site that reached a parameter whose key contains the
+    // filter, from the LAST round (the rounds are recomputed from scratch, so the last round's
+    // verdicts are the ones that decide the published map).
+    String paramDiagFilter = System.getProperty("plumb.diag.paramClean");
+    java.util.Map<String, java.util.List<String>> paramDiag =
+        paramDiagFilter == null ? null : new java.util.LinkedHashMap<>();
+    // The call sites that carry NO verdict at all, because they name a class the program does not
+    // have. They are recorded apart from the per-parameter verdicts: there is no parameter to key
+    // them under. The COUNT is the real one; the LIST is capped so a diagnostic scan of a large
+    // corpus stays readable.
+    java.util.List<String> paramDiagNoVerdict =
+        paramDiagFilter == null ? null : new java.util.ArrayList<>();
+    int paramDiagNoVerdictCount = 0;
+
     for (int round = 0; round < maxRounds; round++) {
       boolean changed = false;
+      // The diagnostic keeps the LAST round's verdicts: the rounds are recomputed from scratch, so
+      // the last round is the one that decides the published map.
+      if (paramDiag != null) paramDiag.clear();
+      if (paramDiagNoVerdict != null) paramDiagNoVerdict.clear();
+      paramDiagNoVerdictCount = 0;
 
       // THIS ROUND'S verdicts on the call sites, rebuilt from scratch. See the
       // note above on why they are not accumulated across rounds.
@@ -1626,6 +1714,30 @@ public final class DfaEngine {
         for (TacInstruction call : caller.instructions()) {
           if (call.kind != TacInstruction.Kind.CALL) continue;
           int thisCall = callOrdinal++;
+          // A call that names a TYPE this program does not have reaches no function here, so it
+          // carries no verdict about any parameter.
+          //
+          // Answering it with a same-named method of another class is what used to happen: the
+          // resolver picked the bare name's only candidate, or marked every candidate dirty, and
+          // either way a call that cannot reach a function decided that function's contract. A
+          // literal argument there marked a parameter clean that no caller ever passed cleanly,
+          // and the finding at that function's sink disappeared -- in a file that has nothing to do
+          // with the call site.
+          if (io.github.maijunsec.plumb.dfa.cg.CallGraphBuilder.namesAbsentOwnerType(
+              call.calleeSig, call.args, knownClassNames)) {
+            paramDiagNoVerdictCount++;
+            if (paramDiagNoVerdict != null && paramDiagNoVerdict.size() < 50) {
+              paramDiagNoVerdict.add(
+                  mergedKeyOf(caller)
+                      + ":"
+                      + call.line
+                      + " calleeSig="
+                      + call.calleeSig
+                      + " reaches no function here (the named owner is a type this program does"
+                      + " not have)");
+            }
+            continue;
+          }
           TacFunction callee =
               resolveCallee(
                   program,
@@ -1649,6 +1761,17 @@ public final class DfaEngine {
               for (TacFunction candidate : candidates) {
                 for (int j = 0; j < candidate.params().size(); j++) {
                   roundDirty.add(cleanKey(candidate, j));
+                  diagParamVerdict(
+                      paramDiag,
+                      paramDiagFilter,
+                      cleanKey(candidate, j),
+                      "DIRTY (the call site could not pick its callee, so every candidate of the"
+                          + " bare name is dirty) from "
+                          + mergedKeyOf(caller)
+                          + ":"
+                          + call.line
+                          + " calleeSig="
+                          + call.calleeSig);
                 }
               }
             }
@@ -1699,6 +1822,21 @@ public final class DfaEngine {
             // free to claim "every call site passes a clean value".
             for (int j = 0; j < callee.params().size(); j++) {
               roundDirty.add(cleanKey(callee, j));
+              diagParamVerdict(
+                  paramDiag,
+                  paramDiagFilter,
+                  cleanKey(callee, j),
+                  "DIRTY (the operands do not add up to the callee's parameters, so the call site"
+                      + " carries no verdict) from "
+                      + mergedKeyOf(caller)
+                      + ":"
+                      + call.line
+                      + " calleeSig="
+                      + call.calleeSig
+                      + " args="
+                      + args.size()
+                      + " params="
+                      + callee.params().size());
             }
           }
           for (int j = 0; firstArg >= 0 && j < callee.params().size(); j++) {
@@ -1723,6 +1861,11 @@ public final class DfaEngine {
               // A literal is a proof that the VALUE is clean.
               roundClean.add(valueKey);
               roundNotContentClean.add(contentKey);
+              diagParamVerdict(
+                  paramDiag,
+                  paramDiagFilter,
+                  valueKey,
+                  "CLEAN (literal argument) from " + mergedKeyOf(caller) + ":" + call.line);
               continue;
             }
             io.github.maijunsec.plumb.tac.ir.TacOperand.TacVar av =
@@ -1745,6 +1888,16 @@ public final class DfaEngine {
               // The VALUE is clean.
               roundClean.add(valueKey);
               roundNotContentClean.add(contentKey);
+              diagParamVerdict(
+                  paramDiag,
+                  paramDiagFilter,
+                  valueKey,
+                  "CLEAN (the caller's variable "
+                      + av.name()
+                      + " is provably clean) from "
+                      + mergedKeyOf(caller)
+                      + ":"
+                      + call.line);
             } else if (isContentCleanAtCall(
                 localCallContent.get(mergedKeyOf(caller)), thisCall, av.name())) {
               // The value is not clean, but the CONTAINER the caller passes holds nothing the
@@ -1752,9 +1905,28 @@ public final class DfaEngine {
               // value channel does not claim it.
               roundContentClean.add(contentKey);
               roundDirty.add(valueKey);
+              diagParamVerdict(
+                  paramDiag,
+                  paramDiagFilter,
+                  valueKey,
+                  "DIRTY for the value channel (the argument is a container whose CONTENT is"
+                      + " clean, which is not a value proof) from "
+                      + mergedKeyOf(caller)
+                      + ":"
+                      + call.line);
             } else {
               roundDirty.add(valueKey);
               roundNotContentClean.add(contentKey);
+              diagParamVerdict(
+                  paramDiag,
+                  paramDiagFilter,
+                  valueKey,
+                  "DIRTY (the caller's variable "
+                      + av.name()
+                      + " is not provably clean) from "
+                      + mergedKeyOf(caller)
+                      + ":"
+                      + call.line);
             }
             String src = lab.get(av.name());
             if (src == null) continue;
@@ -1826,6 +1998,23 @@ public final class DfaEngine {
       contentClean.put(k, Boolean.TRUE);
     }
     ctx.setParamContentCleanliness(java.util.Collections.unmodifiableMap(contentClean));
+    if (paramDiag != null) {
+      for (java.util.Map.Entry<String, java.util.List<String>> e : paramDiag.entrySet()) {
+        LOG.info(
+            "param-clean audit {} -> always clean: {} | verdicts of the last round: {}",
+            e.getKey(),
+            alwaysCleanParams.contains(e.getKey()),
+            e.getValue());
+      }
+    }
+    if (paramDiagNoVerdict != null && paramDiagNoVerdictCount > 0) {
+      LOG.info(
+          "param-clean audit: in the last round {} call site(s) carried no verdict because they"
+              + " name a type this program does not have (the first {} are listed): {}",
+          paramDiagNoVerdictCount,
+          paramDiagNoVerdict.size(),
+          paramDiagNoVerdict);
+    }
     /* diag removed */
   }
 
@@ -1889,6 +2078,23 @@ public final class DfaEngine {
    */
   private static String cleanKey(TacFunction fn, int paramIndex) {
     return mergedKeyOf(fn) + "#" + paramIndex;
+  }
+
+  /**
+   * Record one call site's verdict on one parameter, for the param-cleanliness diagnostic.
+   *
+   * <p>Only parameters whose key contains the filter are recorded, and only when the diagnostic is
+   * switched on ({@code -Dplumb.diag.paramClean=<substring of the merged key>}), so a normal scan
+   * pays nothing and a diagnostic scan does not drown the log.
+   */
+  private static void diagParamVerdict(
+      java.util.Map<String, java.util.List<String>> diag,
+      String filter,
+      String paramKey,
+      String verdict) {
+    if (diag == null || filter == null || paramKey == null) return;
+    if (!paramKey.contains(filter)) return;
+    diag.computeIfAbsent(paramKey, k -> new java.util.ArrayList<>()).add(verdict);
   }
 
   /**

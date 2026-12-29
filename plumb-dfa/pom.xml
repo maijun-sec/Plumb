@@ -231,6 +231,10 @@
                              call site fills with a provably clean value is not a source, and
                              the proof survives a two-hop chain of same-named methods. -->
                         <include>io/github/maijunsec/plumb/dfa/taint/ParamCleanlinessFollowsTheCallSiteTest.java</include>
+                        <!-- A call site that names a class the program does not have reaches no
+                             function here, so it decides nothing: it must not prove a same-named
+                             method of another class clean, and it must not dirty one either. -->
+                        <include>io/github/maijunsec/plumb/dfa/taint/AbsentOwnerCarriesNoVerdictTest.java</include>
                         <!-- The container CONTENT follows the call site: a container whose
                              every stored value is provably clean carries nothing the
                              attacker controls, and a container handed to another call
@@ -1952,6 +1956,24 @@
                              shape a non-JVM language added is claimed in that
                              language. -->
                         <include>io/github/maijunsec/plumb/dfa/config/SinkCatalogueLanguageCoverageTest.java</include>
+                        <!-- The queue of functions that have to be re-analysed (a FIELDSTORE
+                             populated a cross-function field taint for a field they had
+                             already read) is a set of function OBJECTS, and a TacFunction
+                             does not override equals or hashCode: the set ordered its
+                             members by their IDENTITY hash, which is a fresh number in
+                             every JVM run. The re-analysis therefore ran in a different
+                             order on every run, and the findings it produced came out in
+                             that order. The drain is now in the canonical order: the
+                             declaring class and the signature, a property of the
+                             program. -->
+                        <include>io/github/maijunsec/plumb/dfa/taint/RerunDrainOrderTest.java</include>
+                        <!-- The batch size of the forward walk decides where the fixpoint
+                             boundary falls, which is where the re-analysis queue is drained.
+                             The batch is a SCHEDULE and not a partition: the whole-program
+                             state is shared by every batch, so the batch size must not
+                             change the findings. This test runs one program with five
+                             batch sizes and compares. -->
+                        <include>io/github/maijunsec/plumb/dfa/engine/AnalysisBatchScheduleTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

@@ -112,6 +112,23 @@ public final class ConfigLoader {
     return Boolean.parseBoolean(String.valueOf(v));
   }
 
+  /**
+   * An integer, or the default when the value is not one.
+   *
+   * <p>A knob whose value cannot be read falls back to the default instead of stopping the scan: a
+   * typo in a configuration file is a mistake the user wants to hear about in the findings, not a
+   * crash before the scan starts.
+   */
+  private static int asInt(Object v, int defaultValue) {
+    if (v == null) return defaultValue;
+    if (v instanceof Number n) return n.intValue();
+    try {
+      return Integer.parseInt(String.valueOf(v).trim());
+    } catch (NumberFormatException ex) {
+      return defaultValue;
+    }
+  }
+
   private static ScanConfig fromMapImpl(Map<String, Object> root) {
     // C-3 (audit 2026-10-08): warn when a known-removed top-level
     // key is present. We don't hard-fail (third-party scripts
@@ -187,6 +204,21 @@ public final class ConfigLoader {
     Object mp = root.get("maxParallelism");
     if (mp == null) mp = root.get("max-parallelism");
     if (mp != null) cfg.maxParallelism = Integer.parseInt(String.valueOf(mp));
+    // The ANALYSIS parallelism, which is a different knob from the parse parallelism above:
+    // `maxParallelism` bounds the parse/translate workers, `performance.parallel` decides
+    // whether the walk over the functions may use several threads. The engine reads the second
+    // one from its own classpath `tuning.yaml`, so before this key was read here a scan could
+    // not ask for a parallel analysis at all -- the only way to reach it was to edit the
+    // resource inside the jar.
+    Object performance = root.get("performance");
+    if (performance instanceof Map<?, ?> pm) {
+      Object par = pm.get("parallel");
+      if (par != null) cfg.parallelAnalysis = asBoolean(par, false);
+      // The batch size of the forward analysis. Zero means "the whole program in one batch".
+      Object batch = pm.get("batch_size");
+      if (batch == null) batch = pm.get("batchSize");
+      if (batch != null) cfg.analysisBatchSize = Math.max(0, asInt(batch, 0));
+    }
     // Call-graph strategy. Both camelCase ("cgStrategy") and
     // snake_case ("cg-strategy") are accepted; camelCase wins when
     // both are present (compat convention).

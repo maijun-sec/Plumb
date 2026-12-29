@@ -488,7 +488,7 @@ public final class ScanRunner {
       if (config.aiDedup && config.aiConn.isUsable() && !all.isEmpty()) {
         all = runAiDedup(all, dfaCheckers, styleChecks);
       }
-      emit(all);
+      emit(canonicalOrder(all));
       return 0;
     } finally {
       // restore the previous registry so a
@@ -509,6 +509,47 @@ public final class ScanRunner {
         frontendRegistry = null;
       }
     }
+  }
+
+  /**
+   * The canonical order of a scan's findings.
+   *
+   * <p><b>Why the order is decided here and not by the walk.</b> A finding is a fact about the
+   * code, and a report that lists the same facts in a different order on every run is a report that
+   * cannot be diffed against the previous one. The sequential walk happens to be deterministic, so
+   * it never needed this; the PARALLEL walk is not -- its findings arrive in the order the workers
+   * finished, which is the order the scheduler chose. That is not a defect in the analysis, it is a
+   * defect in the REPORT, and the report is what a user compares.
+   *
+   * <p><b>What the key is.</b> The file, the position in it, the rule, the severity and the
+   * message: everything that says what the finding IS. Two findings that agree on all five are the
+   * same finding, and their relative order carries no information -- so the sort is stable and
+   * leaves them where they were.
+   *
+   * <p><b>What it does not change.</b> The findings themselves: the same set is reported, and the
+   * AI dedup pass still sees the walk's order (it runs before this).
+   *
+   * @param findings the findings as the walk produced them
+   * @return the same findings, in the canonical order
+   */
+  private static List<Finding> canonicalOrder(List<Finding> findings) {
+    List<Finding> out = new ArrayList<>(findings);
+    out.sort(
+        java.util.Comparator.comparing(
+                Finding::filePath,
+                java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()))
+            .thenComparingInt(Finding::line)
+            .thenComparingInt(Finding::column)
+            .thenComparing(
+                Finding::ruleId,
+                java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()))
+            .thenComparing(
+                Finding::severity,
+                java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()))
+            .thenComparing(
+                Finding::message,
+                java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())));
+    return out;
   }
 
   /**
@@ -2400,6 +2441,37 @@ public final class ScanRunner {
   }
 
   /**
+   * The scan-level identity the IR cache is keyed against.
+   *
+   * <p>The IR of a file depends on what it was translated against, so a cache entry written under
+   * one classpath must not be read back under another. The salt names the classpath, the languages
+   * and the source roots -- the inputs that decide what the translation resolved against. Two scans
+   * over the same tree with the same inputs produce the same salt, and so the same cache entries.
+   *
+   * <p><b>What the salt does not name.</b> The JDK the scan runs on, and the compiler options of a
+   * build project. The IR is produced by Plumb's own translator rather than by javac, so these move
+   * its meaning less than the classpath does; a user who wants a cache that cannot outlive its JDK
+   * deletes the cache directory.
+   */
+  private String cacheSalt() {
+    StringBuilder sb = new StringBuilder();
+    sb.append("cp=");
+    for (Path p : config.classpathJars) {
+      sb.append(p.toAbsolutePath().normalize()).append(';');
+    }
+    sb.append("|lang=").append(config.languages);
+    sb.append("|src=");
+    for (Path p : config.sourceRoots) {
+      sb.append(p.toAbsolutePath().normalize()).append(';');
+    }
+    if (config.buildProject != null) {
+      sb.append("|lvl=").append(config.buildProject.languageLevel());
+      sb.append("|enc=").append(config.buildProject.sourceEncoding());
+    }
+    return sb.toString();
+  }
+
+  /**
    * R-output-dir: try to read the cached TAC program for {@code file}, respecting {@link
    * ScanConfig.CacheMode}. Returns null on miss, on disabled cache, or on read error.
    */
@@ -2409,7 +2481,7 @@ public final class ScanRunner {
         && config.cacheMode != ScanConfig.CacheMode.READWRITE) {
       return null;
     }
-    Path cacheFile = layout.programCacheFor(file);
+    Path cacheFile = layout.programCacheFor(file, cacheSalt());
     if (!java.nio.file.Files.exists(cacheFile)) return null;
     try {
       return io.github.maijunsec.plumb.tac.io.IrSerializer.readProgram(cacheFile);
@@ -2430,7 +2502,7 @@ public final class ScanRunner {
         && config.cacheMode != ScanConfig.CacheMode.READWRITE) {
       return;
     }
-    Path cacheFile = layout.programCacheFor(file);
+    Path cacheFile = layout.programCacheFor(file, cacheSalt());
     try {
       io.github.maijunsec.plumb.tac.io.IrSerializer.writeProgram(program, cacheFile);
     } catch (Exception e) {
@@ -3121,8 +3193,17 @@ public final class ScanRunner {
         io.github.maijunsec.plumb.dfa.fact.BuiltinFactKinds.registryWithBuiltins(),
         baseCfg.checkers(),
         baseCfg.cweMappings(),
-        // The tuning the configuration declared, not a copy of it.
-        baseCfg.tuning(),
+        // The tuning the configuration declared, not a copy of it -- EXCEPT for the
+        // analysis parallelism, which the scan configuration owns: the engine's own
+        // `tuning.yaml` carries `performance.parallel: false` and lives on the classpath,
+        // so a scan that asked for a parallel analysis had no way to say so. The batch size
+        // of the forward walk is the scan configuration's for the same reason: it decides
+        // where the fixpoint boundary falls, and a scan is the thing that has a corpus to
+        // schedule.
+        baseCfg
+            .tuning()
+            .withParallel(config.parallelAnalysis)
+            .withAnalysisBatchSize(config.analysisBatchSize),
         // forward the
         // receiver-passthrough
         // patterns loaded from

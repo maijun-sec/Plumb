@@ -1103,9 +1103,13 @@ public final class ConfigLoader {
     Object performance = yaml.get("performance");
     boolean parallel = false;
     int perFnMs = 30000;
+    // The batch size of the forward walk. Zero means "the whole program in one batch", which is
+    // the historical behaviour: the re-analysis queue is drained once, after the whole walk.
+    int batchSize = 0;
     if (performance instanceof Map) {
       parallel = asBoolean(((Map<String, Object>) performance).get("parallel"));
       perFnMs = asInt(((Map<String, Object>) performance).get("per_function_timeout_ms"), 30000);
+      batchSize = asInt(((Map<String, Object>) performance).get("batch_size"), 0);
     }
     // the points-to context-sensitivity policy. Read as the RAW string and kept unset
     // (null) when absent, so "not configured" stays distinguishable from an explicit choice --
@@ -1114,8 +1118,9 @@ public final class ConfigLoader {
     String ptsPolicy = asString(e.get("points_to_policy"));
     TuningConfig tuning =
         new TuningConfig(
-            ctxDepth, wlMax, z3ms, scSize, rwDepth, preScan, libCls, taintSC, pathSens, groupBy,
-            outputFmt, parallel, perFnMs);
+                ctxDepth, wlMax, z3ms, scSize, rwDepth, preScan, libCls, taintSC, pathSens, groupBy,
+                outputFmt, parallel, perFnMs)
+            .withAnalysisBatchSize(batchSize);
     return ptsPolicy == null
         ? tuning
         : tuning.withPointsToPolicy(

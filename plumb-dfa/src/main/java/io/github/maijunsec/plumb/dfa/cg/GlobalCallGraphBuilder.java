@@ -79,6 +79,13 @@ public final class GlobalCallGraphBuilder {
 
   private static final Logger LOG = LoggerFactory.getLogger(GlobalCallGraphBuilder.class);
 
+  /**
+   * How many owner mismatches are listed one by one before the log falls back to the total alone. A
+   * corpus that wires thousands of calls wrong would otherwise bury the scan's own output; the
+   * count in the audit line is always complete.
+   */
+  private static final int OWNER_MISMATCH_LOG_LIMIT = 50;
+
   private final GlobalTACStore store;
   private boolean includeLibraries = false;
 
@@ -189,6 +196,15 @@ public final class GlobalCallGraphBuilder {
       }
     }
 
+    // How many call sites named an owner and resolved to a DIFFERENT class. See the owner audit
+    // in the loop below.
+    int ownerMismatches = 0;
+
+    // Every class the store declares a function in. A call that names a TYPE this set does not
+    // hold reaches no function here, so it must not be answered with a same-named method of
+    // another class. See CallGraphBuilder.namesAbsentOwnerType.
+    Set<String> knownClasses = CallGraphBuilder.knownClassNames(store.allFunctions());
+
     for (TacFunction fn : store.allFunctions()) {
       // use the MergedProgram's merged key
       // (enclosingClass :: signature) as the FunctionNode
@@ -239,6 +255,7 @@ public final class GlobalCallGraphBuilder {
                 bareNameToCanonical,
                 ownerKeyToCanonical,
                 ownerKeyToMerged,
+                knownClasses,
                 ins.args);
 
         // normalize to MergedProgram merged key so
@@ -270,6 +287,36 @@ public final class GlobalCallGraphBuilder {
         forward.computeIfAbsent(callee, k -> new ArrayList<>());
         reverse.computeIfAbsent(callee, k -> new ArrayList<>());
 
+        // The owner audit. A call that NAMES its owner says which class it means, and the edge
+        // has to end at that class's method. When it does not, the edge points at another
+        // class's same-named method: the real callee becomes a node nobody calls, it is analysed
+        // after its caller, and the caller's lookup finds no summary for it -- so the taint the
+        // callee produces never crosses the call. The symptom is a finding missing from the file
+        // that holds the sink, and it grows with the corpus (more files, more same-named
+        // methods), which is why a whole-library scan can report LESS than a chunked one.
+        //
+        // This is the runtime witness for that: the number of call sites that named one owner and
+        // resolved to another, and the candidates the named owner actually has.
+        String namedOwner = ownerAsSpelled(calleeSig);
+        if (namedOwner != null && !namedOwner.isEmpty()) {
+          String resolvedClass = enclosingClassOf(nodeSig);
+          if (resolvedClass != null
+              && !resolvedClass.isEmpty()
+              && !sameOwner(namedOwner, resolvedClass)) {
+            ownerMismatches++;
+            if (ownerMismatches <= OWNER_MISMATCH_LOG_LIMIT) {
+              LOG.warn(
+                  "call site names owner {} but the edge resolves to {} (caller {}, callee {},"
+                      + " candidates for the named owner {})",
+                  namedOwner,
+                  resolvedClass,
+                  callerMk,
+                  calleeSig,
+                  CallGraphBuilder.ownerCandidatesFor(calleeSig, ownerKeyToMerged));
+            }
+          }
+        }
+
         CallSite cs = new CallSite(caller, callee, i, ins.line, CallSite.Kind.DIRECT);
         forward.get(caller).add(cs);
         reverse.get(callee).add(cs);
@@ -284,7 +331,28 @@ public final class GlobalCallGraphBuilder {
         store.allSourceFiles().size(),
         sumSizes(forward),
         cg.entryPoints().size());
+    LOG.info(
+        "GlobalCallGraph owner audit: {} call site(s) named an owner and resolved to another"
+            + " class{}",
+        ownerMismatches,
+        ownerMismatches > OWNER_MISMATCH_LOG_LIMIT
+            ? " (only the first " + OWNER_MISMATCH_LOG_LIMIT + " are listed above)"
+            : "");
     return cg;
+  }
+
+  /**
+   * Do the two owner spellings name the same class?
+   *
+   * <p>The call may spell the owner fully qualified ({@code demo.JavaSink}) while the declaration
+   * records the short name ({@code JavaSink}), or the other way round, so the comparison is by
+   * SIMPLE name -- the same rule the owner-aware index uses.
+   */
+  private static boolean sameOwner(String asSpelled, String asDeclared) {
+    if (asSpelled == null || asDeclared == null) return false;
+    String a = asSpelled.substring(asSpelled.lastIndexOf('.') + 1);
+    String b = asDeclared.substring(asDeclared.lastIndexOf('.') + 1);
+    return a.equals(b);
   }
 
   /**
@@ -316,6 +384,7 @@ public final class GlobalCallGraphBuilder {
       java.util.Map<String, java.util.List<String>> bareNameToCanonical,
       java.util.Map<String, java.util.List<String>> ownerKeyToCanonical,
       java.util.Map<String, java.util.List<String>> ownerKeyToMerged,
+      Set<String> knownClasses,
       List<TacOperand> args) {
     // A call that NAMES its owner is resolved against the owner-aware index that keeps the
     // CLASS of the callee.
@@ -329,6 +398,14 @@ public final class GlobalCallGraphBuilder {
     // summary for it: the taint the callee produces never crosses the call.
     String byNamedOwner = resolveByNamedOwner(calleeSig, ownerKeyToMerged);
     if (byNamedOwner != null) return byNamedOwner;
+    // The owner-aware index has nothing for the named owner. Before falling back to the bare
+    // name, ask whether the call named a TYPE the store does not have at all: such a call
+    // reaches no function here, and the bare-name fallback would wire it to a same-named method
+    // of another class. The raw signature is returned instead, which is this builder's existing
+    // spelling of "not resolved" -- the callee becomes a placeholder node.
+    if (CallGraphBuilder.namesAbsentOwnerType(calleeSig, args, knownClasses)) {
+      return calleeSig;
+    }
     // Delegate to existing core for the basic resolution.
     String resolved =
         CallGraphBuilder.r48ResolveCalleeSigCore(
