@@ -1326,6 +1326,21 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
   }
 
   /**
+   * The range a variable has where the instruction being checked stands, narrowed by the guards
+   * that are in force there.
+   *
+   * <p>A subclass asks this when the question it has is about a value OTHER than the one the sink
+   * predicate names -- the LENGTH an allocation was given, say, whose bound the index's own range
+   * cannot hold.
+   *
+   * @param v the variable
+   * @return the range at this position; {@link Range#BOTTOM} when nothing is known
+   */
+  protected Range effectiveRangeAt(TacOperand.TacVar v) {
+    return effectiveRangeOf(v);
+  }
+
+  /**
    * The interval a guard's description puts on its variable, or {@code null} when the description
    * is not a comparison against a literal.
    */
@@ -1868,6 +1883,28 @@ public abstract class BoundaryConstraintChecker extends TaintedCheckerBase {
       return true;
     }
     return false;
+  }
+
+  /**
+   * Does the path that reaches the instruction being checked prove that the index is a valid
+   * position in the array?
+   *
+   * <p><b>Why the question is asked of the PATH and not of the index's range.</b> The index's range
+   * says what values the program GAVE it, and a guard says what values it may hold HERE. A program
+   * that guards its index -- {@code if (i < items.length) { items[i] = 1; }} -- proves the access
+   * is inside the array, and a rule that reports it anyway reports a fact the program already
+   * refuted.
+   *
+   * <p><b>Why both bounds are needed.</b> An index that is only bounded from above may still be
+   * negative, and a negative index is out of bounds too -- in every language, and in Python most of
+   * all, where a negative index counts from the end.
+   *
+   * @param index the index the program uses
+   * @param array the array the index goes into
+   * @return true when the index is proven to be inside the array on this path
+   */
+  protected boolean isIndexProvenInRange(TacOperand.TacVar index, TacOperand.TacVar array) {
+    return guardTracker.isIndexProvenInRange(pathGuards, pathFalseEdgeGuards, index, array);
   }
 
   /**

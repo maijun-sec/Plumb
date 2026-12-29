@@ -219,6 +219,23 @@ public final class AccumulatorCatalog {
           || method.equals("offer")
           || method.equals("push");
     }
+    // A Vector is a List whose name does not END in a family name. The branch above matches an
+    // implementation by the tail of its simple name -- LinkedList and ArrayList end in "list",
+    // HashSet in "set" -- and "vector" has no such tail, so a Vector was the one container of the
+    // JDK's own family that no branch reached: an element added to it was not part of its state,
+    // and a container that was never tainted read back clean.
+    //
+    // It writes with the family's own `add` / `set` and with its own spellings of the same act:
+    // `addElement`, `insertElementAt` and `setElementAt` are the legacy names of `add` and `set`.
+    if (ownerIs(owner, "vector")) {
+      return method.equals("add")
+          || method.equals("addall")
+          || method.equals("addelement")
+          || method.equals("insertelementat")
+          || method.equals("setelementat")
+          || method.equals("insert")
+          || method.equals("set");
+    }
     if (ownerIs(owner, "map", "dictionary")) {
       return method.equals("put")
           || method.equals("putall")
@@ -317,6 +334,18 @@ public final class AccumulatorCatalog {
           || method.equals("get_item")
           || method.equals("remove")
           || method.equals("poll");
+    }
+    // The Vector half of the same question: the tail of its simple name is no family name, so the
+    // branch above does not reach it. It reads an element back with the family's `get` / `remove`
+    // and with `elementAt`, `firstElement` and `lastElement`, which are its own spellings of the
+    // same act.
+    if (ownerIs(owner, "vector")) {
+      return method.equals("get")
+          || method.equals("get_item")
+          || method.equals("remove")
+          || method.equals("elementat")
+          || method.equals("firstelement")
+          || method.equals("lastelement");
     }
     // A script language's container hands an element back out with pop and shift.
     if (ownerIs(owner, "array")) {

@@ -2192,7 +2192,8 @@ public final class DfaEngine {
    * <ul>
    *   <li>a fresh object or array holds nothing yet -- its fields and its elements are still at
    *       their defaults -- so its contents are clean. A constructor that TAKES arguments may put
-   *       one of them into the object, so that case is not a proof;
+   *       one of them into the object, so that case is a proof only when every argument is itself
+   *       provably clean (see {@link #constructorContentIsClean});
    *   <li>an assignment hands the variable whatever the source held;
    *   <li>an array store or a field store puts ONE value into the container, so the container's
    *       contents are clean only when that value is;
@@ -2220,16 +2221,25 @@ public final class DfaEngine {
       case NEW, NEWARRAY -> {
         String dest = destVarName(ins);
         if (dest != null) {
-          boolean noArguments = ins.args == null || ins.args.isEmpty();
-          containerVars.put(dest, noArguments ? Boolean.TRUE : Boolean.FALSE);
+          containerVars.put(dest, constructorContentIsClean(ins, cleanVars, containerVars));
         }
       }
       case MOVE -> {
         String dest = destVarName(ins);
         if (dest != null) {
           String src = varNameOf(ins.lhs1);
-          containerVars.put(
-              dest, src == null ? Boolean.FALSE : containerVars.getOrDefault(src, Boolean.FALSE));
+          if (src == null) {
+            // The source is a LITERAL, so the destination is not a container and has no
+            // contents to speak of. The entry is dropped rather than written as FALSE: a
+            // missing entry already reads as "not provably clean" everywhere else (every
+            // reader goes through getOrDefault(.., FALSE)), and a FALSE entry here would
+            // claim that a scalar holds unprovable CONTENTS, which is a different
+            // statement -- {@link #constructorContentIsClean} asks exactly that question of
+            // a constructor argument.
+            containerVars.remove(dest);
+          } else {
+            containerVars.put(dest, containerVars.getOrDefault(src, Boolean.FALSE));
+          }
         }
       }
       case ARRAYSTORE -> {
@@ -2289,6 +2299,54 @@ public final class DfaEngine {
         // nothing defines a container's contents here.
       }
     }
+  }
+
+  /**
+   * Whether a freshly built object or array can be proven to hold nothing the attacker controls.
+   *
+   * <p>An object built with NO arguments holds only defaults, so its contents are clean. A
+   * constructor that takes arguments may store one of them, and this used to answer "not provable"
+   * for every such object -- which is coarser than the question the rest of these rules ask. {@code
+   * new Vector<Integer>(5)} and {@code new ArrayList<>(16)} take a CAPACITY, and a capacity is
+   * never stored into the container; Juliet's variant 72 constructs every one of its Vectors with a
+   * capacity, so the good path of every one of those testcases started out unprovable and a
+   * container that held only a constant was reported as attacker-controlled.
+   *
+   * <p>The precise question is the one every other rule here asks: could anything the attacker
+   * controls have been put into it? A constructor can only put its ARGUMENTS in, so the object is
+   * provably clean when every argument is provably clean. An argument that is itself a container is
+   * asked the CONTENT question -- {@code new ArrayList<>(other)} copies {@code other}'s ELEMENTS,
+   * and a clean reference to a dirty collection is not a clean copy.
+   *
+   * <p><b>What this does not prove.</b> A local that is a container on one definition and a literal
+   * on a later one loses its content fact when the literal assignment is applied (see the MOVE case
+   * of {@link #applyContainerEffects}), so a constructor that takes it afterwards sees a scalar.
+   * That also needs the variable to be value-clean at EVERY definition, which a container's own
+   * {@code NEW} never is -- so the shape is a container read out of an always-clean parameter and
+   * then nulled before it is copied.
+   *
+   * @param ins the NEW / NEWARRAY instruction
+   * @param cleanVars the clean facts known so far in the function
+   * @param containerVars the container facts known so far in the function
+   * @return whether the new object's contents are provably clean
+   */
+  private static boolean constructorContentIsClean(
+      TacInstruction ins,
+      HashMap<String, Boolean> cleanVars,
+      HashMap<String, Boolean> containerVars) {
+    if (ins == null || ins.args == null || ins.args.isEmpty()) return true;
+    for (io.github.maijunsec.plumb.tac.ir.TacOperand a : ins.args) {
+      if (!isCleanOperand(a, cleanVars)) return false;
+      String name = varNameOf(a);
+      if (name != null
+          && containerVars.containsKey(name)
+          && !Boolean.TRUE.equals(containerVars.get(name))) {
+        // The argument is a container whose CONTENTS are not provably clean: a copy constructor
+        // copies the contents, so the copy is not clean either.
+        return false;
+      }
+    }
+    return true;
   }
 
   /**

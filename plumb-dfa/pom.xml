@@ -1974,6 +1974,36 @@
                              change the findings. This test runs one program with five
                              batch sizes and compares. -->
                         <include>io/github/maijunsec/plumb/dfa/engine/AnalysisBatchScheduleTest.java</include>
+                        <!-- CWE-129: the LENGTH of the array is a variable, and a
+                             guard on that variable says how long the array is at
+                             least. The length is read where the array is allocated,
+                             not where the index is used, so a later assignment to
+                             the size cannot leave a stale bound behind. Only a
+                             CONSTANT index is compared with it: an index derived
+                             from the size itself has no interval the engine can
+                             decide, and a bound that is merely the type's own floor
+                             is not a fact the program established. The test pins
+                             the two directions and the four shapes that must stay
+                             silent. -->
+                        <include>io/github/maijunsec/plumb/dfa/checkers/boundary/ArrayLengthBoundTest.java</include>
+                        <!-- A Vector is a container whose simple name ends in no
+                             family name, so neither direction of the catalogue
+                             reached it: the list, set and map branches match by
+                             the tail of the owner's name. The test pins the
+                             Vector's own spellings of the write and the read,
+                             the flow across a call into another class, and the
+                             Vector that only ever holds a constant. -->
+                        <include>io/github/maijunsec/plumb/dfa/taint/VectorContainerFlowTest.java</include>
+                        <!-- A constructor that takes arguments may store one
+                             of them, and the content pre-pass used to call
+                             every such object unprovable. A capacity is never
+                             stored into the container, so a Vector built with
+                             one and filled with a constant was reported at the
+                             callee's sink. The test pins the capacity, the
+                             clean variable, the tainted element that must
+                             still reach the sink, and the copy of a dirty
+                             container that must not become clean. -->
+                        <include>io/github/maijunsec/plumb/dfa/engine/ConstructorContentCleanlinessTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

@@ -105,6 +105,39 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
   private final Map<TacOperand.TacVar, Long> arrayLengths = new LinkedHashMap<>();
 
   /**
+   * The LOWER BOUND of the length of an array whose size was a VARIABLE, by the variable that holds
+   * the array.
+   *
+   * <p><b>Why a bound and not a length.</b> {@code new int[data]} gives the array a length the
+   * analysis cannot name: the size is a variable, so the length is whatever that variable held.
+   * What the analysis CAN name is the bound a guard put on it -- {@code if (data >= 0)} says the
+   * length is at least 0, and {@code if (data > 0)} says it is at least 1. The first leaves a write
+   * to index 0 out of bounds; the second does not. That is the whole difference between a program
+   * that is safe and one that is not, and it is a question about the LENGTH rather than about the
+   * index.
+   *
+   * <p><b>Why the bound is read where the array is allocated.</b> The length is fixed by the
+   * allocation, so the bound has to be the one in force THERE. Reading the size variable's range at
+   * the index site instead would answer about a variable the program may have reassigned since, and
+   * would answer about a guard that was not in force when the array was made.
+   *
+   * <p>An absent entry means "no bound is known here": the size was not a variable, or nothing in
+   * force bounded it from below, or the bound is the type's own floor rather than a fact. The rule
+   * says nothing about such an array, exactly as it says nothing about an array whose length it
+   * cannot name.
+   */
+  private final Map<TacOperand.TacVar, LengthBound> arrayLengthBounds = new LinkedHashMap<>();
+
+  /**
+   * A length that is only known through a lower bound: the name of the size the allocation was
+   * given, and the smallest value that size can hold where the array was made.
+   *
+   * @param sizeName the name of the allocation's size operand
+   * @param lo the smallest length the array can have
+   */
+  private record LengthBound(String sizeName, long lo) {}
+
+  /**
    * The length of the array every PLACE holds, by the place it is in.
    *
    * <p>A place is a path from a root: {@code outer.inner.data}. The path says which object the
@@ -305,6 +338,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
   public void initFunction(AnalysisContext ctx, io.github.maijunsec.plumb.tac.ir.TacFunction fn) {
     super.initFunction(ctx, fn);
     arrayLengths.clear();
+    arrayLengthBounds.clear();
     locationLengths.clear();
     placePaths.clear();
     paramArrayIndexes.clear();
@@ -338,16 +372,89 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
     // how long that array is, so the index is published for the caller to compare it with.
     rememberIndexUsedOnParameter(array, ins);
     Long length = arrayLengths.get(array);
-    if (length == null || length < 0) {
-      // The length is not known here, so the upper bound is not a fact to report on.
+    LengthBound bound = length == null ? arrayLengthBounds.get(array) : null;
+    if ((length == null || length < 0) && bound == null) {
+      // Neither the length nor a bound on it is known here, so the upper bound is not a fact to
+      // report on.
       return;
     }
-    Long index = largestIndex(ins.lhs2);
-    if (index == null || index < length) {
+    // The PATH may prove the index is inside the array, and then the length is not the question
+    // any more: `if (i < items.length) { items[i] = 1; }` says the access is inside, and a rule
+    // that reports it reports a fact the program already refuted.
+    //
+    // The question needs BOTH bounds, so a program that only bounds the index from above still
+    // gets the report: a negative index is out of bounds too.
+    if (ins.lhs2 instanceof TacOperand.TacVar indexVar && isIndexProvenInRange(indexVar, array)) {
       return;
     }
     String subject = ins.lhs2 instanceof TacOperand.TacVar v ? v.name() : "index";
-    reportFinding(ins, fn, ctx, "(" + subject + " >= " + length + ")");
+    if (length != null && length >= 0) {
+      Long index = largestIndex(ins.lhs2);
+      if (index == null || index < length) {
+        return;
+      }
+      reportFinding(ins, fn, ctx, "(" + subject + " >= " + length + ")");
+      return;
+    }
+    // The length is a VARIABLE, so what the analysis has is the smallest value the allocation's
+    // size can hold. An index that is a CONSTANT can be compared with that: the array can be as
+    // short as the bound, and an index at or past it then reaches past the end.
+    //
+    // An index that is a VARIABLE cannot be compared with it, because an index derived from the
+    // size (`a[data - 1]`) moves with the length and intervals cannot say which of the two is
+    // larger. Such an index is left to the rules that already handle it, rather than reported
+    // against a bound that says nothing about it.
+    Long constantIndex = constantIndex(ins.lhs2);
+    if (constantIndex == null || constantIndex < 0) {
+      return;
+    }
+    if (bound.lo() > constantIndex) {
+      return;
+    }
+    reportFinding(ins, fn, ctx, "(" + subject + " >= " + bound.sizeName() + ")");
+  }
+
+  /**
+   * The lower bound a guard put on an allocation's size, or {@code null} when there is none.
+   *
+   * <p>A length is never negative -- a negative size throws before the array exists -- but that
+   * alone is not a bound the rule may use: it would make every {@code new T[n]} followed by a write
+   * to index 0 a finding, including the ones whose size is bounded well above zero. What is used is
+   * the bound the program actually established, and a range whose lower end is below zero says the
+   * program established none: it is the type's own floor, not a fact.
+   *
+   * @param size the allocation's size operand
+   * @return the bound, or {@code null} when nothing in force bounds the size from below
+   */
+  private LengthBound lengthBoundOf(TacOperand size) {
+    if (!(size instanceof TacOperand.TacVar v)) {
+      return null;
+    }
+    Range r = effectiveRangeAt(v);
+    if (r == null || r.isBottom || r.lo < 0) {
+      return null;
+    }
+    return new LengthBound(v.name(), r.lo);
+  }
+
+  /**
+   * The index, when it is a constant at this point.
+   *
+   * <p>Only a constant index is compared with a bound on the LENGTH. The largest value a variable
+   * index can hold says nothing about whether it can pass the end of an array whose length is
+   * another variable: the two may be the same value, and then the index is always inside.
+   *
+   * @param operand the index operand
+   * @return the value, or {@code null} when the index is not a constant here
+   */
+  private Long constantIndex(TacOperand operand) {
+    if (operand instanceof TacOperand.Const c) {
+      return constantValue(c);
+    }
+    if (operand instanceof TacOperand.TacVar v) {
+      return exactValue(v.name());
+    }
+    return null;
   }
 
   /**
@@ -369,6 +476,15 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
             arrayLengths.remove(array);
           } else {
             arrayLengths.put(array, length);
+          }
+          // The size was not a constant. What the analysis can still name is the BOUND a guard
+          // put on it where the array was made, and that is what decides whether a write to a
+          // constant index can reach past the end.
+          LengthBound bound = length == null ? lengthBoundOf(ins.lhs1) : null;
+          if (bound == null) {
+            arrayLengthBounds.remove(array);
+          } else {
+            arrayLengthBounds.put(array, bound);
           }
           // A fresh array is not the one the caller passed.
           paramOrigins.remove(array);
@@ -395,6 +511,22 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
               arrayLengths.remove(dest);
             } else {
               arrayLengths.put(dest, length);
+            }
+          }
+          // The BOUND travels with a copy exactly as the length does, and under the same rule: a
+          // variable that holds two arrays allocated under two different bounds has no bound.
+          LengthBound bound =
+              ins.lhs1 instanceof TacOperand.TacVar boundSrc
+                  ? arrayLengthBounds.get(boundSrc)
+                  : null;
+          if (bound == null) {
+            arrayLengthBounds.remove(dest);
+          } else {
+            LengthBound knownBound = arrayLengthBounds.get(dest);
+            if (knownBound != null && !knownBound.equals(bound)) {
+              arrayLengthBounds.remove(dest);
+            } else {
+              arrayLengthBounds.put(dest, bound);
             }
           }
           // A copy of a parameter's array IS that array: the caller's length is the length of
@@ -461,6 +593,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           // The destination holds something else now, and the old length is a fact about
           // an array that is no longer there.
           arrayLengths.remove(dest);
+          arrayLengthBounds.remove(dest);
           paramOrigins.remove(dest);
           placePaths.remove(dest);
           lengthHolders.remove(dest);
@@ -478,6 +611,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
         }
         if (ins.dest instanceof TacOperand.TacVar dest) {
           arrayLengths.remove(dest);
+          arrayLengthBounds.remove(dest);
           paramOrigins.remove(dest);
           placePaths.remove(dest);
           lengthHolders.remove(dest);
@@ -489,6 +623,7 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           // The destination holds something else now, and the old length is a fact about
           // an array that is no longer there.
           arrayLengths.remove(dest);
+          arrayLengthBounds.remove(dest);
           paramOrigins.remove(dest);
           // A value that came from a call is a different object, so the places it used to
           // name are not its places either.
@@ -517,6 +652,11 @@ public final class ArrayBoundsConstraintChecker extends BoundaryConstraintChecke
           // And it is not a length.
           lengthHolders.remove(dest);
           lengthValues.remove(dest);
+          // Whatever the variable holds now, it is not the array the bound was read for. The
+          // bound is dropped here even though the constant length is not: a bound that outlives
+          // its allocation would claim an index can reach past the end of an array this
+          // variable no longer holds.
+          arrayLengthBounds.remove(dest);
         }
       }
     }
