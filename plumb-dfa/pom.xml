@@ -2027,6 +2027,11 @@
                              must be reported and the four that must stay silent,
                              including the current-time stamp. -->
                         <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/FileTimestampRestoreTest.java</include>
+                        <!-- The program gates what it does on the peer's host
+                             name or IP address. The test pins the six shapes that
+                             must be reported and the nine that must stay silent,
+                             including the loopback literal. -->
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/PeerIdentityGateTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

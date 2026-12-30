@@ -302,6 +302,8 @@ public final class ScanConfig {
   public boolean runHardCodedMailSend = true;
   // the program restores a file's last-modified time after changing it (CWE-506)
   public boolean runFileTimestampRestore = true;
+  // the program gates what it does on the peer's host name or IP address (CWE-510)
+  public boolean runPeerIdentityGate = true;
   // broken hash algorithm (CWE-328)
   public boolean runValueWeakHash = true;
   // broken cipher or cipher mode (CWE-327)

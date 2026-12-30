@@ -45,6 +45,7 @@ Cwe580,,580,ObjectModelChecker,ObjectModelChecker.java
 Cwe581,,581,ObjectModelChecker,ObjectModelChecker.java
 ObsoleteFunction,plumb.obsolete-function,477,ObsoleteFunctionChecker,ObsoleteFunctionChecker.java
 OffByOne,plumb.193,193,OffByOneChecker,OffByOneChecker.java
+PEER_IDENTITY_GATE,dfa-controlflow-peer-identity-gate,510,PeerIdentityGateChecker,PeerIdentityGateChecker.java
 PredictableKeyPassword,plumb.predictable-key-password,798,PredictableKeyPasswordChecker,PredictableKeyPasswordChecker.java
 PredictableRandomSeed,plumb.predictable-random-seed,332,PredictableRandomSeedChecker,PredictableRandomSeedChecker.java
 plumb.dfa.process-control,ProcessControlChecker,114,ProcessControlChecker,ProcessControlChecker.java
