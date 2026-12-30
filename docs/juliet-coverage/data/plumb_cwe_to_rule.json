@@ -347,7 +347,7 @@
     "Cwe329RandomIv"
   ],
   "617": [
-    "ReachableAssertion"
+    "ast-security-always-false-assertion"
   ],
   "674": [
     "Cwe674Recursion",

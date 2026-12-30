@@ -5,6 +5,9 @@
   "ALWAYS_FALSE": [
     "570"
   ],
+  "ALWAYS_FALSE_ASSERTION": [
+    "617"
+  ],
   "ALWAYS_NULL": [
     "476"
   ],

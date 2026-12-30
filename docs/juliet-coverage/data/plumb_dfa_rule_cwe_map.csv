@@ -50,7 +50,6 @@ PredictableKeyPassword,plumb.predictable-key-password,798,PredictableKeyPassword
 PredictableRandomSeed,plumb.predictable-random-seed,332,PredictableRandomSeedChecker,PredictableRandomSeedChecker.java
 plumb.dfa.process-control,ProcessControlChecker,114,ProcessControlChecker,ProcessControlChecker.java
 Cwe329RandomIv,,329,RandomIvChecker,RandomIvChecker.java
-ReachableAssertion,,617,ReachableAssertionChecker,ReachableAssertionChecker.java
 Cwe674Recursion,,674,RecursionChecker,RecursionChecker.java
 plumb.dfa.resource-exhaustion,ResourceExhaustionChecker,400,ResourceExhaustionChecker,ResourceExhaustionChecker.java
 SensitiveInfoUncleared,,226,SensitiveInfoUnclearedChecker,SensitiveInfoUnclearedChecker.java

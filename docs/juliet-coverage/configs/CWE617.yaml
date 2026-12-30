@@ -19,6 +19,7 @@ rules:
   mode: whitelist
   enabled:
     - ast-error-catch-generic
+    - ast-security-always-false-assertion
     - dfa-taint-leak
 
 ai:

@@ -26,18 +26,18 @@ them.
 | Taint sink patterns | plumb-dfa | **4084** | The 58 sink families of `sink-families.yaml` -- the ones that carry a CWE | taint |
 | Taint source variables | plumb-dfa | **40** | The `source_variables:` blocks of `sink-families.yaml` -- the sources that are not calls | taint |
 | DFA checker (declared in YAML) | plumb-dfa | **44** (42 enabled / 2 disabled) | `checkers.yaml` | dfa |
-| DFA checker (actually registered) | plumb-main | **103** | `ScanRunner.buildDfaCheckers()` | dfa |
-| Style / naming / design | plumb-style | **602** | JavaParser AST visitor | style |
-| Total registered rules | all | **1158** | The actual registrations of AST + DFA | -- |
+| DFA checker (actually registered) | plumb-main | **108** | `ScanRunner.buildDfaCheckers()` | dfa |
+| Style / naming / design | plumb-style | **603** | JavaParser AST visitor | style |
+| Total registered rules | all | **1160** | The actual registrations of AST + DFA | -- |
 
 > **The counts measure different things and must not be added up**:
-> - the **style checker classes** (602) is the number of classes in the source;
-> - the **registered rules** (1158) is the number of rule ids the engine can
+> - the **style checker classes** (603) is the number of classes in the source;
+> - the **registered rules** (1160) is the number of rule ids the engine can
 >   actually emit -- one rule can be declared by several checkers, so the two numbers
 >   are not equal.
 >
 > The 44 DFA checkers declared in `checkers.yaml` are not the whole story
-> either: `ScanRunner` actually registers 103 DFA checkers, and the
+> either: `ScanRunner` actually registers 108 DFA checkers, and the
 > difference (taint, boundary, control flow) is **implemented per layer** and is not
 > switched through the YAML.
 
@@ -51,16 +51,16 @@ declare `implements AstChecker` / `extends AstChecker`:
 | `plumb-style/style/` | **354** | Coding style (comments, Javadoc, indentation, imports, control flow, declarations) |
 | `plumb-style/performance/` | **63** | Performance (strings, boxed types, BigDecimal, Random) |
 | `plumb-style/naming/` | **51** | Naming conventions (types, methods, fields, parameters, local variables, packages) |
-| `plumb-style/security/` | **46** | Security-related (deserialization, URL sanitization) |
+| `plumb-style/security/` | **47** | Security-related (deserialization, URL sanitization) |
 | `plumb-style/error/` | **35** | Error handling (catch, finally, throw, synchronized) |
 | `plumb-style/bug/` | **20** | Clear bug patterns (compareTo, equals, null checks) |
 | `plumb-style/design/` | **18** | Design metrics (cyclomatic complexity, coupling, depth) |
 | `plumb-style/quality/` | **10** | Quality (regex confusion, ORM patterns) |
 | `plumb-style/concurrency/` | **3** | Concurrency (servlet atomicity, singleton race) |
 | `plumb-style/` (the root directory) | **2** | Does not belong to any sub-directory category |
-| **Total** | **602** | -- |
+| **Total** | **603** | -- |
 
-`CheckerCategories.CHECKER_CATEGORIES` registers **599** of them.
+`CheckerCategories.CHECKER_CATEGORIES` registers **600** of them.
 
 ### 1.2 Equivalent coverage in external tools
 
@@ -85,8 +85,8 @@ add new checkers:
 
 | Category | Location | Count (measured) | Trigger | Where it applies |
 | --- | --- | ---: | --- | --- |
-| **Style** (AST-only) | `plumb-style/` | **602** checker classes | JavaParser only | Coding style, naming, purely structural bugs |
-| **DFA** | `plumb-dfa/` | **75** extending `TaintedCheckerBase` + **24** directly `implements DfaChecker` | TAC + CFG (taint / numeric / resource / control flow) | When you need cross-statement def-use, type tracking, source-to-sink data flow |
+| **Style** (AST-only) | `plumb-style/` | **603** checker classes | JavaParser only | Coding style, naming, purely structural bugs |
+| **DFA** | `plumb-dfa/` | **75** extending `TaintedCheckerBase` + **29** directly `implements DfaChecker` | TAC + CFG (taint / numeric / resource / control flow) | When you need cross-statement def-use, type tracking, source-to-sink data flow |
 
 The breakdown of the implementation shapes inside the DFA is in
 [`../tech/ARCHITECTURE.md`](../tech/ARCHITECTURE.md) §3.0, and the four kinds of
@@ -152,7 +152,7 @@ than one form.
 | Taint rule (registry) | `dfa-taint-sql-injection` | `dfa-taint-<bare>` | the 13 entries of `TaintRuleRegistry` |
 | RuleRegistry UUID | `bu-0401-weak-crypto` | `bu-<NNNN>-<bare>` | `plumb-rules/.../RuleRegistry.java` |
 
-Measured over the 584 `new RuleId("ast-...")` literals under
+Measured over the 585 `new RuleId("ast-...")` literals under
 `plumb-style/src/main/java`, **not one of them ends in `-style`**. A string with an
 `-style` suffix such as `ast-style-random-iv-cbc-style` is kept only as an **alias**
 of a `RuleDef` (for compatibility with the old YAML whitelist); it is no longer the

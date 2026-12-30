@@ -215,7 +215,7 @@ R44 先加了两条诊断（调用图 owner 审计、参数干净度判定审计
 | R49 | CWE-510 陷阱门（门控） | 34 | 对端身份（`getHostName()` / `getHostAddress()`，接收者来自 `Socket.getInetAddress()`）与程序自带字面量比较，且结果被分支消费（**实测纠正**：66 拆四子族，见下） |
 | — | CWE-510 端点（`new URL("http://…")` + `openStream()`） | 16 | **不占轮次**：旧侧 `ast-security-insecure-communication`（CWE-319）已经 16/16 报出 |
 | — | CWE-510 监听（`new ServerSocket(port)` + `accept()`） | 16 | **不认领**：任何服务器都监听，而且这一族自己的好侧就在监听 |
-| R50 | CWE-617 可达断言 | 34 | `assert false`（恒真触发） |
+| R50 | CWE-617 恒假断言 | 34 | 断言的条件**可证明恒为假**（`assert false` 17 + `assert "".length() > 0` 17）；AST 规则，因为 TAC 不建模 assert 语义（**实测纠正**：归属层声称这一族有规则，是假的） |
 
 R47 价值最高（116 个用例且形状清楚）；R49 的判据最模糊（容易变成噪声规则），要钉住反例；
 R50 最便宜，可作为热身。
@@ -248,6 +248,22 @@ R50 最便宜，可作为热身。
   142 929）三个家族两侧 ndjson **逐字节相同**（SHA-256 相同），没有任何一条规则的条数变化。
 * **留账：** 跨函数（比较在一处、分支在另一处）；字段与数组元素；前缀比较、序比较、`switch`、
   `Objects.equals`、servlet 的 `getRemoteAddr()`；loopback 字面量不报是有意的窄化，不是漏判。
+
+**R50 实测（本轮，详见 `R50-ALWAYS-FALSE-ASSERTION.md`）：**
+
+* **归属层先校准。** 仓库里四处数据声称 CWE-617 归 `ReachableAssertion`，而那个类不存在、它的别名
+  指向的规则（「测试方法缺断言」）与断言无关、CWE 列表是空的；引擎自己的规则表里没有任何一条规则
+  带 CWE-617。这一族不是「有规则但漏」，是**根本没有规则**。
+* **上表的「`assert false`」只覆盖一半**：34 个用例是两个子族 —— `false` 17（`assert false`）与
+  `length` 17（`assert "".length() > 0`）。判据因此是「条件可证明恒为假」，不是「字面量 false」。
+* **为什么是 AST 规则**：`StatementTranslator.translateAssert` 只发谓词表达式，没有 `BRANCH`、没有
+  throw；`assert false` 在 TAC 里不产生任何指令，`false` 子族的 `bad()` 只剩一条 `RETURN`。
+* **实测：** 全族 36 文件 0 → **34 条**，34/34 落在 `bad()`，`good*` 0 条；全部发现 2 590 → 2 624，
+  位移规则集合恰好是这一条；家族自有配置 `CWE617.yaml` 下 0 → 34。
+* **对照：** CWE-506（118 文件，12 654）与 CWE-256（63 文件，14 280）两侧 ndjson **逐字节相同**，
+  本轮规则各 0 条 —— 全语料只有这 34 个文件里出现 `assert`，所以误报面就是它们的好侧，实测 0。
+* **留账：** 前端不建模 assert 语义（跨函数 / 流敏感的断言推理做不了）；求值器刻意小（变量、
+  常量传播、`final` 字段、浮点都不认）；`assert false` 作不可达标记不排除；只认 `AssertStmt`。
 
 ---
 

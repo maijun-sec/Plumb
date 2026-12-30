@@ -1,4 +1,5 @@
 rule_id,cwes,n_cwe,source
+ALWAYS_FALSE_ASSERTION,617,1,AstChecker
 AMBIGUOUS_PRECEDENCE,783,1,RuleRegistry
 ARRAY_EQUALITY,697,1,RuleRegistry
 ARRAY_HASHCODE_TOSTRING,477,1,RuleRegistry
@@ -84,7 +85,6 @@ PREDICTABLE_RANDOM_SEED,"332;336",2,RuleRegistry
 PredictableKeyPassword,798,1,DfaChecker
 PredictableRandomSeed,332,1,DfaChecker
 RANDOM_USED_ONCE,,0,RuleRegistry
-ReachableAssertion,617,1,DfaChecker
 SELF_ASSIGNMENT,682,1,RuleRegistry
 SENSITIVE_DATA_LEAK,532,1,RuleRegistry
 STATIC_API_KEY,"259;798",2,RuleRegistry

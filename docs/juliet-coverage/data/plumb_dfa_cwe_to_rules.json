@@ -154,9 +154,6 @@
   "329": [
     "Cwe329RandomIv"
   ],
-  "617": [
-    "ReachableAssertion"
-  ],
   "674": [
     "Cwe674Recursion",
     "plumb.style.uncontrolled-recursion"

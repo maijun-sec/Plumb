@@ -42,6 +42,7 @@ final class CheckerCategories {
     m.put("AbstractClassCouplingCheck", "design");
     m.put("AbstractClassWithoutAbstractMethodCheck", "design");
     m.put("AbstractNamingCheck", "naming");
+    m.put("AlwaysFalseAssertionCheck", "security");
     m.put("AlwaysFalseCheck", "quality");
     m.put("AlwaysTrueCheck", "quality");
     m.put("AmbiguousOperatorPrecedenceCheck", "style");
