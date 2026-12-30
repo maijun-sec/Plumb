@@ -393,6 +393,32 @@ v72 这一子集的结论。
 * **派生文档：** `docs/plumb-style-rules.md` 重生成（7 增 2 删，全是本规则的说明文字）；
   `docs/plumb-style-rules-index.md` 重跑后逐字节不变。
 
+**R54 实测（本轮，召回轨，详见 `R54-CLEARTEXT-RECALL.md`）：**
+
+* **CWE-319 的两处召回缺口已修。** ① 类型表加 `ServerSocket`（`SSLServerSocket` 简单名不同，保持沉默）；
+  ② 敏感词在原正则之外加一条**分词匹配**：文本先剥注释，切成词、词切成 camel / 数字 token，
+  敏感词必须起于 token 起点、止于 token 终点（或差一个字符且该字符是复数 `s`），且**不跨词**。
+  于是 `PasswordAuthentication` / `getPassword()` / `credentials` / `passwordHash` / `md5Password` 进得来，
+  `author` / `authority` / `ping` / `pinned` / `spinning` / `tokenizer` 进不来。原正则一个字没动。
+* **自写用例 25 条**：新侧 25/25 绿；**旧侧（R53 引擎）恰好 9 条红**，全是「应报」的新形状；
+  9 条「必须沉默的词」与 5 条「不回退」两侧都绿。模块测试 `plumb-style`
+  **1 354 run / 0 failures / 0 errors**（R53 是 1 329，+25 正是新测试类）。
+* **语料：** CWE-319 家族 612 个文件 **542 → 828（+286，移除 0）**，全部来自
+  `ast-security-cleartext-socket-usage`；`listen_tcp_*` 三组 **0 → 各 90 条**，`send` **2 → 18 条**；
+  bad 方法 224 → 351、good 方法 312 → 468，方法精度 **0.4179 → 0.4286**（发现口径 0.4133 → 0.4239）。
+  对照家族 CWE-643（在范围的 74 个文件）**50 → 100**，新增 50 条全是 `listen_tcp` 形状，
+  **分词匹配在那个家族里 0 新增**。
+* **范围（哪些家族可能动）：** 26 个家族、4 059 个文件含 socket 构造（其中 2 044 个含 `ServerSocket`）；
+  按构造只有 **304 个文件可能变化**（CWE-319 的 260 + CWE-643 的 44），这 304 个**全部**被本次扫描覆盖；
+  其余 3 755 个在范围文件**按构造不变**（论证，未扫描）；不含 socket 构造的家族不可能触发本规则。
+* **两个口径：** 涨的 good 侧是 `listen_tcp` 的 `goodB2G()` —— 口令**确实**是在明文监听套接字上读下来的，
+  语料标 good 是因为 sink 侧先用之前解密。按本规则语义（同一方法里既有明文通道又有敏感数据）这些是真发现。
+* **留账：** `send` 仍有 **19/37** 个 `bad()` 方法沉默（13 个构造在另一个文件、6 个构造在另一个方法，
+  例如 `send_21` 的 `new Socket` 在 `badSink(String data)` 里）—— 本规则是**单方法**启发式，
+  跨方法 / 跨文件要靠过程间分析。
+* **派生文档：** 类 javadoc 未变；`gen_rules_doc.py` / `gen_rules_index.py` 在**格式化后**的源码上重跑，
+  两份文档逐字节不变。
+
 ## 7. 每轮的固定动作
 
 1. **先写用例**：自写 mini-case 钉住形状（含正例与安静例），放进 `plumb-dfa` 的 surefire 允许名单。
