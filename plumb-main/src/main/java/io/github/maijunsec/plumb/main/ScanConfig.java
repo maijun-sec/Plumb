@@ -296,6 +296,12 @@ public final class ScanConfig {
   public boolean runXxe = true;
   // a payload the program carries in an encoded form, decoded and then executed (CWE-506)
   public boolean runEmbeddedPayloadExec = true;
+  // the program captures the screen and writes the picture out (CWE-506)
+  public boolean runScreenCaptureToDisk = true;
+  // the program sends mail to an address it carries itself (CWE-506)
+  public boolean runHardCodedMailSend = true;
+  // the program restores a file's last-modified time after changing it (CWE-506)
+  public boolean runFileTimestampRestore = true;
   // broken hash algorithm (CWE-328)
   public boolean runValueWeakHash = true;
   // broken cipher or cipher mode (CWE-327)

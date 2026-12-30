@@ -110,3 +110,6 @@ UnsaltedOneWayHash,,759,UnsaltedOneWayHashChecker,UnsaltedOneWayHashChecker.java
 plumb.dfa.weak-prng,WeakPrngChecker,338,WeakPrngChecker,WeakPrngChecker.java
 Xxe,plumb.611,611,XxeChecker,XxeChecker.java
 EMBEDDED_PAYLOAD_EXEC,dfa-controlflow-embedded-payload-exec,506,EmbeddedPayloadExecChecker,EmbeddedPayloadExecChecker.java
+FILE_TIMESTAMP_RESTORE,dfa-controlflow-file-timestamp-restore,506,FileTimestampRestoreChecker,FileTimestampRestoreChecker.java
+HARDCODED_MAIL_SEND,dfa-controlflow-hardcoded-mail-send,506,HardCodedMailSendChecker,HardCodedMailSendChecker.java
+SCREEN_CAPTURE_TO_DISK,dfa-controlflow-screen-capture-to-disk,506,ScreenCaptureToDiskChecker,ScreenCaptureToDiskChecker.java

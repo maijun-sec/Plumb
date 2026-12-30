@@ -21,6 +21,9 @@ rules:
     - ast-error-catch-generic
     - ast-security-unchecked-return
     - dfa-controlflow-embedded-payload-exec
+    - dfa-controlflow-file-timestamp-restore
+    - dfa-controlflow-hardcoded-mail-send
+    - dfa-controlflow-screen-capture-to-disk
     - dfa-taint-leak
 
 ai:

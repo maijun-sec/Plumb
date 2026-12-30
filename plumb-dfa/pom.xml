@@ -2011,6 +2011,22 @@
                              reported and the five that must stay silent,
                              including the decoder whose input is a parameter. -->
                         <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/EmbeddedPayloadExecTest.java</include>
+                        <!-- The program captures the screen and writes the picture
+                             out: a capability nobody asked for. The test pins the
+                             capture that reaches ImageIO.write (to a file and to a
+                             stream) and the four shapes that must stay silent,
+                             including the capture that is only inspected. -->
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/ScreenCaptureToDiskTest.java</include>
+                        <!-- The program sends mail to an address it carries itself.
+                             The test pins the literal-address shapes that must be
+                             reported and the four that must stay silent, including
+                             the address that came from a parameter. -->
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/HardCodedMailSendTest.java</include>
+                        <!-- The program restores a file's last-modified time after
+                             changing it. The test pins the same-file shapes that
+                             must be reported and the four that must stay silent,
+                             including the current-time stamp. -->
+                        <include>io/github/maijunsec/plumb/dfa/checkers/controlflow/FileTimestampRestoreTest.java</include>
                     </includes>
                 </configuration>
             </plugin>

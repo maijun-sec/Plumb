@@ -2627,6 +2627,15 @@ public final class ScanRunner {
     if (config.runEmbeddedPayloadExec)
       checkers.add(
           new io.github.maijunsec.plumb.dfa.checkers.controlflow.EmbeddedPayloadExecChecker());
+    if (config.runScreenCaptureToDisk)
+      checkers.add(
+          new io.github.maijunsec.plumb.dfa.checkers.controlflow.ScreenCaptureToDiskChecker());
+    if (config.runHardCodedMailSend)
+      checkers.add(
+          new io.github.maijunsec.plumb.dfa.checkers.controlflow.HardCodedMailSendChecker());
+    if (config.runFileTimestampRestore)
+      checkers.add(
+          new io.github.maijunsec.plumb.dfa.checkers.controlflow.FileTimestampRestoreChecker());
     // The value-level checkers: the defect is the primitive the program chose, not a flow.
     if (config.runValueWeakHash)
       checkers.add(new io.github.maijunsec.plumb.dfa.checkers.value.WeakHashValueChecker());
