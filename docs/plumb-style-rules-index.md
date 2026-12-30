@@ -1,6 +1,6 @@
 # plumb-style — 规则快查表
 
-本表是 `587` 条规则的扁平索引，每行一条。详细说明请看 `plumb-style-rules.md`。
+本表是 `588` 条规则的扁平索引，每行一条。详细说明请看 `plumb-style-rules.md`。
 
 | 规则 ID | 短名 | 分类 | 严重度 | 类型 | 规则类 | 外部等价 (PMD / SpotBugs / Checkstyle / SonarQube) |
 | ------- | ---- | ---- | ------ | ---- | ------ | --------------------------------------------- |
@@ -190,6 +190,7 @@
 | `ast-performance-use-short-array-init` | `USE_SHORT_ARRAY_INIT` | `performance` | LOW | STYLE | `io.github.maijunsec.plumb.style.performance.UseShortArrayInitializerCheck` | — |
 | `ast-performance-use-stringbuffer` | `USE_STRINGBUFFER` | `performance` | MEDIUM | PERFORMANCE | `io.github.maijunsec.plumb.style.performance.UseStringBufferForStringAppendsCheck` | — |
 | `ast-performance-useless-string-valueof` | `USELESS_STRING_VALUEOF` | `performance` | LOW | PERFORMANCE | `io.github.maijunsec.plumb.style.performance.UselessStringValueOfCheck` | — |
+| `ast-security-always-false-assertion` | `ALWAYS_FALSE_ASSERTION` | `security` | MEDIUM | SECURITY | `io.github.maijunsec.plumb.style.security.AlwaysFalseAssertionCheck` | — |
 | `ast-security-avoid-coded-ip` | `AVOID_CODED_IP` | `security` | LOW | STYLE | `io.github.maijunsec.plumb.style.security.AvoidUsingHardCodedIPCheck` | — |
 | `ast-security-case-insensitive-comparison` | `CASE_INSENSITIVE_COMPARISON` | `security` | LOW | STYLE | `io.github.maijunsec.plumb.style.security.CaseInsensitiveComparisonCheck` | — |
 | `ast-security-cleartext-socket-usage` | `CLEARTEXT_SOCKET_USAGE` | `security` | MEDIUM | SECURITY | `io.github.maijunsec.plumb.style.security.CleartextSocketUsageCheck` | — |

@@ -35,7 +35,7 @@
 - 这意味着 *N* 个 checker 遍历一份 *M* 节点的 AST，只需 *O(M·N)* 次方法分派，而不是每个 checker 独立遍历一次 (那样是 *O(M·N²)* 节点访问)。
 - 每个 checker 通过 `ctx.report(line, col, rule, message, severity, dataflowHead)` 上报违规。`RuleDef` 提供规则 ID、严重度、类型 (BUG / STYLE / BAD_PRACTICE) 等元数据。
 - 注册方式有三种：
-  - `AstCheckerRegistry.builtins()` — 全部 587 条
+  - `AstCheckerRegistry.builtins()` — 全部 588 条
   - `AstCheckerRegistry.load("Foo.*")` — 按简单名 glob 过滤
   - `AstCheckerRegistry.byCategory("security")` — 按子包分类过滤
 
@@ -45,7 +45,7 @@
 
 ## 统计概览
 
-- 总规则数: **587**
+- 总规则数: **588**
 
 | 分类 | 数量 | 说明 |
 | ---- | ---- | ---- |
@@ -54,7 +54,7 @@
 | `error` | 35 | 错误处理 (异常、try/catch、finalize) |
 | `naming` | 51 | 命名 (标识符、命名风格) |
 | `performance` | 63 | 性能 (低效实现、可优化写法) |
-| `security` | 46 | 安全 (注入、硬编码、加密) |
+| `security` | 47 | 安全 (注入、硬编码、加密) |
 | `style` | 354 | 风格 (代码风格、格式) |
 
 ## 按分类索引
@@ -271,10 +271,11 @@
 | `ast-performance-useless-string-valueof` | `USELESS_STRING_VALUEOF` | LOW | PERFORMANCE | `UselessStringValueOfCheck` |
 | `bu-0607-big-decimal-equals` | `BIG_DECIMAL_EQUALS` | MEDIUM | CORRECTNESS | `BigDecimalEqualsCheck` |
 
-### security  (46 条)
+### security  (47 条)
 
 | 规则 ID | 短名 | 严重度 | 类型 | 规则类 |
 | ------- | ---- | ------ | ---- | ------ |
+| `ast-security-always-false-assertion` | `ALWAYS_FALSE_ASSERTION` | MEDIUM | SECURITY | `AlwaysFalseAssertionCheck` |
 | `ast-security-avoid-coded-ip` | `AVOID_CODED_IP` | LOW | STYLE | `AvoidUsingHardCodedIPCheck` |
 | `ast-security-case-insensitive-comparison` | `CASE_INSENSITIVE_COMPARISON` | LOW | STYLE | `CaseInsensitiveComparisonCheck` |
 | `ast-security-cleartext-socket-usage` | `CLEARTEXT_SOCKET_USAGE` | MEDIUM | SECURITY | `CleartextSocketUsageCheck` |
@@ -3668,6 +3669,21 @@
 
 **规则约束 / 可调参数**: (无)
 
+### ast-security-always-false-assertion  —  `ALWAYS_FALSE_ASSERTION`
+
+- **规则类**: `io.github.maijunsec.plumb.style.security.AlwaysFalseAssertionCheck`
+- **分类**: `security`
+- **严重度**: MEDIUM
+- **类型**: SECURITY
+- **CWE**: CWE-617
+- **外部等价规则**: (无明显等价规则或为本仓库自研启发式)
+
+**规则说明**
+
+> (无说明)
+
+**规则约束 / 可调参数**: (无)
+
 ### ast-security-avoid-coded-ip  —  `AVOID_CODED_IP`
 
 - **规则类**: `io.github.maijunsec.plumb.style.security.AvoidUsingHardCodedIPCheck`
@@ -6785,10 +6801,29 @@
 
 > User-controlled input in a SQL query string (CWE-89).
 >
-> Heuristic: flag any `StringLiteralExpr` whose name suggests a query (`"sql"`,
-> `"query"`, `"hql"`, `"jpql"`, `"select ..."`, `"from "`) and whose
-> enclosing context is a controller endpoint. We use the simple-name heuristic because AST-only
-> analysis can't see runtime data flow.
+> Heuristic: flag a `StringLiteralExpr` that reads like a query (`"select ..."`,
+> `"from ..."`, `"insert ..."`, `"update ..."`, `"delete ..."`, `"merge ..."`) <em>and</em> that some value which is not provably a constant gets interpolated
+> into.
+>
+> The first version flagged the literal alone, which made the rule report a static query, a
+> fully parameterised `prepareStatement("... where name=?")`, and a query that concatenates a
+> value the method itself proves to be a literal. Those three shapes carry no user input at all.
+> The judgement is therefore two questions, asked in this order:
+>
+> <ol>
+> <li><b>Is anything interpolated into this query?</b> The literal has to sit in a `+`
+> chain, or be bound to a name that is later concatenated, `+=`-appended or `append(...)`-ed with something else in the same scope.
+> <li><b>Can every interpolated value be proved constant in the enclosing method?</b> A value is
+> proved constant when the local variable behind it is assigned nothing but literals (and
+> concatenations of literals) inside the method, optionally through one pure `String`
+> call such as `split` / `trim` / `substring` whose arguments are constant.
+> A parameter, a field, a variable with no assignment in the method, or any assignment whose
+> right-hand side is not provable is <em>not</em> constant -- the rule then reports.
+> </ol>
+>
+> AST-only: there is no data flow here, so "not provably constant" is the conservative answer
+> and the rule reports on it. What the rule deliberately does not see: a literal handed to a helper
+> method that builds the query, and a value that only becomes user input in another method.
 
 **规则约束 / 可调参数**: (无)
 
