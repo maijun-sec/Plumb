@@ -369,6 +369,30 @@ v72 这一子集的结论。
 
 ---
 
+**R53 实测（本轮，精度轨的补漏，详见 `R53-BLIND-SPOTS.md`）：**
+
+* **R52 留账的两处盲点已修。** ① 绑定的名字现在沿括号 / 强转向上找（`String sql = ("select ...")`、
+  `(String) ("select ...")`、`(new StringBuilder("select ..."))` 都能找到名字）；② 认三种格式化形状
+  `String.format(fmt, args...)`、`String.format(locale, fmt, args...)`（首参名字里带 `locale` 才认这个
+  重载，认不出就**不动**）、`"...".formatted(args...)`，格式串后面的实参就是被拼进来的值；格式串自己是
+  `+` 链时也认。判据没变：拼进来的每个值在所在方法内不可证为常量就报。
+* **自写用例 15 条**：新侧 15/15 绿（连同 R52 的 20 条共 35/35）；**旧侧（R52 引擎）恰好 9 条红**，
+  全是「应报」的新形状；6 条「应沉默」两侧都沉默（其中「接收者不是 `String` 的 `format`」是钉住留账的用例）。
+  模块测试 `plumb-style` **1 329 run / 0 failures / 0 errors**（R52 是 1 314，+15 正是新测试类）。
+* **探针：** R52 的 jar 只报对照组 `ControlConcat`；R53 的 jar 报 `ControlConcat` + `ParenBound` +
+  `FormatQuery`。
+* **语料零位移：** CWE-89 全族 19 批（3 662 个文件）用 R53 的 jar 重扫，**逐批 SHA-256 与 R52 相同**
+  （19 identical / 0 different / 0 missing；合并产物 1 976 072 字节 / **3 420 行**，逐字节相同）；
+  三个对照家族单规则各 **0 条**（与 R52 一致）；CWE-566 全规则 **4 576 541 字节 / 9 363 行**，
+  与 R52 逐字节相同（SHA-256 `66E5FACA…`）。
+* **普查（四个家族全部 `.java`，排除 `antbuild` 残片）：** 字面量上直接调 `concat` / `replace*` /
+  `formatted`、`String.format`、括号绑定，**全部 0 例**；查询形状的行数与旧侧发现数逐族相等
+  （CWE-89 8 970、CWE-566 89、CWE-259 89、CWE-643 90）。
+* **顺带发现一处新盲点（留账）：** `"select ...".concat(data)` 两侧都沉默 —— 「在查询字面量上调方法
+  造出查询」这一类（`concat` / `replace` / `replaceAll` / `replaceFirst`）还没认；语料 0 例。
+* **派生文档：** `docs/plumb-style-rules.md` 重生成（7 增 2 删，全是本规则的说明文字）；
+  `docs/plumb-style-rules-index.md` 重跑后逐字节不变。
+
 ## 7. 每轮的固定动作
 
 1. **先写用例**：自写 mini-case 钉住形状（含正例与安静例），放进 `plumb-dfa` 的 surefire 允许名单。

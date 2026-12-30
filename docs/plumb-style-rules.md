@@ -6812,7 +6812,10 @@
 >
 > <ol>
 > <li><b>Is anything interpolated into this query?</b> The literal has to sit in a `+`
-> chain, or be bound to a name that is later concatenated, `+=`-appended or `append(...)`-ed with something else in the same scope.
+> chain, or be bound to a name -- through parentheses or a cast as well -- that is later
+> concatenated, `+=`-appended or `append(...)`-ed with something else in the same
+> scope, or be the format string of `String.format(fmt, args...)`, `String.format(locale, fmt, args...)` or `"...".formatted(args...)`: the arguments
+> after the format string are the interpolated values.
 > <li><b>Can every interpolated value be proved constant in the enclosing method?</b> A value is
 > proved constant when the local variable behind it is assigned nothing but literals (and
 > concatenations of literals) inside the method, optionally through one pure `String`
@@ -6823,7 +6826,9 @@
 >
 > AST-only: there is no data flow here, so "not provably constant" is the conservative answer
 > and the rule reports on it. What the rule deliberately does not see: a literal handed to a helper
-> method that builds the query, and a value that only becomes user input in another method.
+> method that builds the query, a value that only becomes user input in another method, and a
+> format call it does not recognise -- `MessageFormat.format`, a `Formatter`, or a
+> `String.format` whose first argument it cannot tell is a `Locale`.
 
 **规则约束 / 可调参数**: (无)
 

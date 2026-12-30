@@ -67,8 +67,11 @@ import java.util.Set;
  *
  * <ol>
  *   <li><b>Is anything interpolated into this query?</b> The literal has to sit in a {@code +}
- *       chain, or be bound to a name that is later concatenated, {@code +=}-appended or {@code
- *       append(...)}-ed with something else in the same scope.
+ *       chain, or be bound to a name -- through parentheses or a cast as well -- that is later
+ *       concatenated, {@code +=}-appended or {@code append(...)}-ed with something else in the same
+ *       scope, or be the format string of {@code String.format(fmt, args...)}, {@code
+ *       String.format(locale, fmt, args...)} or {@code "...".formatted(args...)}: the arguments
+ *       after the format string are the interpolated values.
  *   <li><b>Can every interpolated value be proved constant in the enclosing method?</b> A value is
  *       proved constant when the local variable behind it is assigned nothing but literals (and
  *       concatenations of literals) inside the method, optionally through one pure {@code String}
@@ -79,7 +82,9 @@ import java.util.Set;
  *
  * <p>AST-only: there is no data flow here, so "not provably constant" is the conservative answer
  * and the rule reports on it. What the rule deliberately does not see: a literal handed to a helper
- * method that builds the query, and a value that only becomes user input in another method.
+ * method that builds the query, a value that only becomes user input in another method, and a
+ * format call it does not recognise -- {@code MessageFormat.format}, a {@code Formatter}, or a
+ * {@code String.format} whose first argument it cannot tell is a {@code Locale}.
  */
 public final class InfoExposureQueryStringCheck implements AstChecker {
 
@@ -174,10 +179,10 @@ public final class InfoExposureQueryStringCheck implements AstChecker {
   private static List<Expression> interpolations(StringLiteralExpr s, MethodDeclaration method) {
     List<Expression> out = new ArrayList<>();
     Expression chain = concatChainOf(s);
-    if (chain != null) {
-      out.add(chain);
-      return out;
-    }
+    if (chain != null) out.add(chain);
+    List<Expression> formatted = formatArgumentsOf(s);
+    if (formatted != null) out.addAll(formatted);
+    if (!out.isEmpty()) return out;
     String bound = boundName(s);
     if (bound == null) return out;
     Node scope = method != null ? method : s.findCompilationUnit().orElse(null);
@@ -213,25 +218,103 @@ public final class InfoExposureQueryStringCheck implements AstChecker {
 
   /** The name this literal is bound to, when it is bound to one; null otherwise. */
   private static String boundName(StringLiteralExpr s) {
-    Node parent = s.getParentNode().orElse(null);
-    if (parent instanceof VariableDeclarator decl && decl.getInitializer().isPresent()) {
+    Node direct = s.getParentNode().orElse(null);
+    if (direct instanceof ObjectCreationExpr creation
+        && APPENDER_TYPES.contains(creation.getType().getNameAsString())) {
+      Node[] up = unwrapToParent(creation);
+      return nameOfBinding(up[0], up[1]);
+    }
+    Node[] up = unwrapToParent(s);
+    return nameOfBinding(up[0], up[1]);
+  }
+
+  /** The declared or assigned name, when {@code node} is the initializer / the assigned value. */
+  private static String nameOfBinding(Node node, Node parent) {
+    if (parent instanceof VariableDeclarator decl
+        && decl.getInitializer().isPresent()
+        && decl.getInitializer().get() == node) {
       return decl.getNameAsString();
     }
-    if (parent instanceof AssignExpr assign && assign.getValue() == s) {
+    if (parent instanceof AssignExpr assign && assign.getValue() == node) {
       Expression target = assign.getTarget();
       if (target instanceof NameExpr name) return name.getNameAsString();
-      return null;
-    }
-    if (parent instanceof ObjectCreationExpr creation
-        && APPENDER_TYPES.contains(creation.getType().getNameAsString())) {
-      Node grand = creation.getParentNode().orElse(null);
-      if (grand instanceof VariableDeclarator decl) return decl.getNameAsString();
-      if (grand instanceof AssignExpr assign && assign.getValue() == creation) {
-        Expression target = assign.getTarget();
-        if (target instanceof NameExpr name) return name.getNameAsString();
-      }
     }
     return null;
+  }
+
+  /**
+   * The node itself and its parent, after climbing through parentheses and casts: {@code ("select
+   * ...")} binds to the same name as {@code "select ..."} does.
+   */
+  private static Node[] unwrapToParent(Node start) {
+    Node node = start;
+    Node parent = node.getParentNode().orElse(null);
+    while (parent instanceof EnclosedExpr || parent instanceof CastExpr) {
+      node = parent;
+      parent = parent.getParentNode().orElse(null);
+    }
+    return new Node[] {node, parent};
+  }
+
+  /**
+   * The values a format call interpolates into this literal when the literal is the format string:
+   * the arguments after it in {@code String.format(fmt, args...)} / {@code String.format(locale,
+   * fmt, args...)}, or the arguments of {@code "...".formatted(args...)}. Null when the literal is
+   * not a format string; an empty list when the call interpolates nothing into it.
+   */
+  private static List<Expression> formatArgumentsOf(StringLiteralExpr s) {
+    // The format string may itself be a '+' chain ("select ... %s" + suffix), so climb through the
+    // chain as well as through parentheses and casts before looking for the call.
+    Node node = s;
+    Node parent = node.getParentNode().orElse(null);
+    while (parent instanceof EnclosedExpr
+        || parent instanceof CastExpr
+        || (parent instanceof BinaryExpr chain
+            && chain.getOperator() == BinaryExpr.Operator.PLUS)) {
+      node = parent;
+      parent = parent.getParentNode().orElse(null);
+    }
+    if (!(parent instanceof MethodCallExpr call)) return null;
+    if ("formatted".equals(call.getNameAsString())
+        && call.getScope().isPresent()
+        && call.getScope().get() == node) {
+      return new ArrayList<>(call.getArguments());
+    }
+    if (!"format".equals(call.getNameAsString()) || !isStaticStringScope(call)) return null;
+    List<Expression> args = call.getArguments();
+    int index = -1;
+    for (int i = 0; i < args.size(); i++) {
+      if (args.get(i) == node) {
+        index = i;
+        break;
+      }
+    }
+    if (index == 0) return new ArrayList<>(args.subList(1, args.size()));
+    if (index == 1 && looksLikeLocale(args.get(0))) {
+      return new ArrayList<>(args.subList(2, args.size()));
+    }
+    return null;
+  }
+
+  /**
+   * Is this call made on {@code String} itself -- {@code String.format}, {@code
+   * java.lang.String.format}?
+   */
+  private static boolean isStaticStringScope(MethodCallExpr call) {
+    if (call.getScope().isEmpty()) return false;
+    Expression scope = call.getScope().get();
+    if (scope instanceof NameExpr name) return "String".equals(name.getNameAsString());
+    if (scope instanceof FieldAccessExpr field) return "String".equals(field.getNameAsString());
+    return false;
+  }
+
+  /**
+   * The {@code String.format(Locale, String, Object...)} overload puts a locale first. It is
+   * recognised by name only: anything else leaves the literal alone rather than guessing that the
+   * argument before the format string is not interpolated.
+   */
+  private static boolean looksLikeLocale(Expression e) {
+    return e.toString().toLowerCase(Locale.ROOT).contains("locale");
   }
 
   /**
