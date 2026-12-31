@@ -3730,6 +3730,13 @@
 > primary filter. The AST half narrows to the enclosing method body and checks local variable names
 > / string literals for the sensitive-word heuristic, then dedups at one-finding-
 > per-enclosing-method.
+>
+> When the enclosing method carries no sensitive text, one hop inside the same class is
+> consulted in both directions: a method that calls it, or a method it calls, whose body mentions
+> sensitive data. That is the shape of `bad()` handing a password to `badSink(data)`,
+> and of `bad()` reading it from `badSource()`. Only unqualified and `this` calls
+> count, and only one hop: the further the sensitive data sits from the socket, the weaker the
+> evidence that this socket carries it.
 
 **规则约束 / 可调参数**: (无)
 

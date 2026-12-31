@@ -55,7 +55,9 @@
 package io.github.maijunsec.plumb.style.security;
 
 import com.github.javaparser.ast.body.MethodDeclaration;
+import com.github.javaparser.ast.body.TypeDeclaration;
 import com.github.javaparser.ast.expr.Expression;
+import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.VariableDeclarationExpr;
 import com.github.javaparser.ast.stmt.ExpressionStmt;
@@ -76,6 +78,13 @@ import java.util.regex.Pattern;
  * primary filter. The AST half narrows to the enclosing method body and checks local variable names
  * / string literals for the sensitive-word heuristic, then dedups at one-finding-
  * per-enclosing-method.
+ *
+ * <p>When the enclosing method carries no sensitive text, one hop inside the same class is
+ * consulted in both directions: a method that calls it, or a method it calls, whose body mentions
+ * sensitive data. That is the shape of {@code bad()} handing a password to {@code badSink(data)},
+ * and of {@code bad()} reading it from {@code badSource()}. Only unqualified and {@code this} calls
+ * count, and only one hop: the further the sensitive data sits from the socket, the weaker the
+ * evidence that this socket carries it.
  */
 public final class CleartextSocketUsageCheck implements AstChecker {
 
@@ -172,7 +181,15 @@ public final class CleartextSocketUsageCheck implements AstChecker {
     // SENSITIVE pattern. The DFA half used a 2000-char
     // window; this version scopes to the method body
     // (tighter, fewer FPs).
-    if (!containsSensitiveRef(enclosing.get())) return;
+    MethodDeclaration method = enclosing.get();
+    String hop = null;
+    if (!containsSensitiveRef(method)) {
+      // The socket and the sensitive data often sit one call apart: `bad()` holds the password and
+      // hands it to `badSink(data)`, or `bad()` opens the socket and reads the password from
+      // `badSource()`. One hop inside the same class, both directions, and no further.
+      hop = sensitiveNeighbour(method);
+      if (hop == null) return;
+    }
 
     int line = n.getBegin().map(p -> p.line).orElse(-1);
     int col = n.getBegin().map(p -> p.column).orElse(-1);
@@ -185,10 +202,59 @@ public final class CleartextSocketUsageCheck implements AstChecker {
             + " at line "
             + line
             + " in a function that also handles sensitive data "
-            + "(password / token / PII). The data is transmitted "
+            + "(password / token / PII)"
+            + (hop == null ? "" : " -- one call away: " + hop)
+            + ". The data is transmitted "
             + "over an unencrypted TCP/UDP channel (CWE-319).",
         RuleDef.Severity.MEDIUM,
-        "cleartext-socket: new " + typeName);
+        "cleartext-socket: new " + typeName + (hop == null ? "" : " (" + hop + ")"));
+  }
+
+  /**
+   * One hop inside the enclosing class: a method that CALLS {@code m}, or a method {@code m} CALLS,
+   * whose body mentions sensitive data. Returns a short description of the hop, or null.
+   *
+   * <p>Only unqualified calls and {@code this}-qualified calls count, so {@code other.sink(data)}
+   * on another object is not taken for a call into this class. Only one hop: a chain of two
+   * intermediates stays silent, because the further the sensitive data is from the socket, the
+   * weaker the evidence that this socket carries it.
+   */
+  private static String sensitiveNeighbour(MethodDeclaration m) {
+    Optional<TypeDeclaration> owner = m.findAncestor(TypeDeclaration.class);
+    if (owner.isEmpty()) return null;
+    List<MethodDeclaration> siblings = owner.get().getMethods();
+    String name = m.getNameAsString();
+
+    for (MethodDeclaration other : siblings) {
+      if (other == m || !other.getBody().isPresent()) continue;
+      if (!callsSelf(other, name)) continue;
+      if (containsSensitiveRef(other)) return "caller " + other.getNameAsString() + "()";
+    }
+
+    if (m.getBody().isPresent()) {
+      for (MethodCallExpr call : m.getBody().get().findAll(MethodCallExpr.class)) {
+        if (!isSelfCall(call)) continue;
+        for (MethodDeclaration other : siblings) {
+          if (other == m) continue;
+          if (!other.getNameAsString().equals(call.getNameAsString())) continue;
+          if (containsSensitiveRef(other)) return "callee " + other.getNameAsString() + "()";
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Does {@code caller} call the method called {@code name} on itself? */
+  private static boolean callsSelf(MethodDeclaration caller, String name) {
+    for (MethodCallExpr call : caller.getBody().get().findAll(MethodCallExpr.class)) {
+      if (isSelfCall(call) && call.getNameAsString().equals(name)) return true;
+    }
+    return false;
+  }
+
+  private static boolean isSelfCall(MethodCallExpr call) {
+    if (call.getScope().isEmpty()) return true;
+    return call.getScope().get().isThisExpr();
   }
 
   /**
