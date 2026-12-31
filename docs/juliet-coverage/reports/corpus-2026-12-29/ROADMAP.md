@@ -480,6 +480,43 @@ v72 这一子集的结论。
 * **派生文档：** 只改了方法 javadoc，类 javadoc 未变 ⇒ `gen_rules_doc.py` / `gen_rules_index.py`
   重跑后 git 无改动。
 
+**R57 实测（本轮，分支护栏，详见 `R57-BRANCH-GUARD.md`）：**
+
+* **CWE-690 的「variant 12 有 4/8 沉默」不是分支太深，是护栏认到了另一条路径上。**
+  `containsNullCheck` 用 `s.findAll(IfStmt.class)` 在整棵子树里找 null 检查，而 `if / else` 在
+  `allStmts` 里是**一条语句** —— else 分支里的 `if (data != null)` 被当成 then 分支里
+  `data.trim()` 的护栏，检查与解引用从不同时执行。
+  修法：`covers` / `encloses` 按**分支归属**判护栏 —— 护栏只在它的 then 分支与条件里成立
+  （`&&` / `||` 短路），else 分支是「检查失败」的路径；被同一个 `if` 分到两侧也不算。
+  过程间半边的 `isEnclosedByNullCheck`（祖先链上有 null 检查的 `if`）有同一个盲区，一并换掉。
+* **探针（6 个形状，同一个 jar 两侧各一次）：** R56 jar **1 条**（只有「检查在解引用之后」），
+  R57 jar **3 条**（多出 variant 12 原形状与「检查开在 then、解引用在 else」）；三个必须沉默的
+  形状（两分支都先检查 / 被检查包住 / 同路径更早一行）两侧都沉默。
+* **自写用例 13 条**：新侧 13/13 绿；**旧侧（R56 引擎）恰好 3 条红**，正是 3 条「应报」用例；
+  第 4 条「应报」用例（过程间形状）旧侧本来就报 —— 它的检查写在解引用之后，被行过滤排除，
+  属于「不回退」而非「新能力」。模块测试 `plumb-style` **1 396 run / 0 failures / 0 errors**
+  （R56 是 1 383，+13 正是新测试类）。
+* **语料：** CWE-690 全族 491 个文件 **1 005 → 1 010（+5，移除 0）**，全部来自本规则
+  （358 → 363），另外 3 条规则逐位不变；bad 侧覆盖 **188 → 192 / 296**，variant 12 从
+  **4/8 到 8/8**，方法精度 **0.5960 → 0.6000**（全规则、(文件, 方法) 去重）。
+  **移除 0 是结构性的**：本轮只把「原本算护栏的」判成「不算」，护栏只会变少。
+* **good 侧 +0，与 R56 的 +4 不同：** 5 条新增的 `sink_function` 全部是 `bad()`，本规则 good 侧
+  138 → 138，`goodG2B` / `goodG2BSink` / `goodG2B1` / `goodG2B2` 的分布逐位不变（48 / 38 / 26 / 26）。
+  R56 把判据从「同一个方法里」扩到「隔一次调用」，good 侧的同一套行为跟着搬过去；本轮没有搬。
+* **旧侧可复算：** R56 jar 在本轮环境重扫 CWE-690 全族得 **1 005 行 / 422 945 字节、
+  SHA-256 `69DA5829…`**，与 R56 报告记录的基线逐字节相同 —— 旧侧读数是本轮实跑，不是引用旧文件。
+* **范围：** 对照：在 CWE-643 的 74 个文件上**单独开这条规则**，两侧产物 SHA-256 相同
+  （`CFDFEC66…`，835 行 / 355 148 字节）—— 那里零位移。默认扫描下其它家族**未测**。
+* **门禁 9 项全 exit 0：** `format.py --check`（1 940 文件）、`gen_categories.py --check`（600 条）、
+  `capability_baseline.py --check`、`check_test_coverage.py`（804 文件）、`check_doc_hygiene.py`、
+  `check_doc_index.py`（71 篇）、`check_doc_numbers.py`、`check_generated_documents.py`、
+  `check_juliet_configs.py`（104 个配置）。
+* **留账：** 跨类变体整段仍不报（22a / 51a / … / 81a 各 8 个，sink 在另一个类）；
+  沉默文件从 R56 的 108 降到 **104**，全部是这一类。行近似的代价仍被用例钉住
+  （先护栏后无护栏仍沉默）；两跳链条沉默；循环与 `try` 不参与分支判据。
+* **派生文档：** 本轮不碰派生文档的来源文件 ⇒ `check_generated_documents.py` 报
+  「the commit does not touch a file the derived documents are built from」。
+
 ## 7. 每轮的固定动作
 
 1. **先写用例**：自写 mini-case 钉住形状（含正例与安静例），放进 `plumb-dfa` 的 surefire 允许名单。

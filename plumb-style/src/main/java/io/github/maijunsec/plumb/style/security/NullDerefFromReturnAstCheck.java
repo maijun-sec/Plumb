@@ -267,7 +267,7 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
       if (ar == null) continue;
       int useLine = mc.getBegin().map(p -> p.line).orElse(-1);
       if (useLine <= ar.line) continue;
-      if (hasNullCheckBetween(ar.line, useLine, name)) continue;
+      if (hasNullCheckBetween(ar.line, useLine, name, mc)) continue;
       fire(useLine, ctx, name);
       return;
     }
@@ -278,7 +278,7 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
       if (ar == null) continue;
       int useLine = fae.getBegin().map(p -> p.line).orElse(-1);
       if (useLine <= ar.line) continue;
-      if (hasNullCheckBetween(ar.line, useLine, name)) continue;
+      if (hasNullCheckBetween(ar.line, useLine, name, fae)) continue;
       fire(useLine, ctx, name);
       return;
     }
@@ -289,7 +289,7 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
       if (ar == null) continue;
       int useLine = aae.getBegin().map(p -> p.line).orElse(-1);
       if (useLine <= ar.line) continue;
-      if (hasNullCheckBetween(ar.line, useLine, name)) continue;
+      if (hasNullCheckBetween(ar.line, useLine, name, aae)) continue;
       fire(useLine, ctx, name);
       return;
     }
@@ -312,15 +312,20 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
    *
    * <p>The chain is walked through {@link AssignRecord#copiedFrom}, which is set only for bare
    * reference copies, and it is bounded so a pathological self-assignment cannot loop.
+   *
+   * <p>A check only guards a dereference it can reach on the same path. {@link #covers} refuses a
+   * guard that sits in the other branch of the {@code if} whose branches split the two -- see that
+   * method for why the line test alone reported nothing on the two-branch shape.
    */
-  private boolean hasNullCheckBetween(int assignLine, int useLine, String varName) {
+  private boolean hasNullCheckBetween(
+      int assignLine, int useLine, String varName, com.github.javaparser.ast.Node deref) {
     for (String candidate : guardCandidates(varName)) {
       for (Statement s : allStmts) {
         int line = s.getBegin().map(p -> p.line).orElse(-1);
         if (line <= assignLine) continue;
         if (line >= useLine) continue;
         if (isInsideOpaqueIfBranch(s)) continue;
-        if (containsNullCheck(s, candidate)) return true;
+        if (containsGuardFor(s, candidate, deref)) return true;
       }
     }
     return false;
@@ -371,20 +376,116 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
     return mc.getArguments().isEmpty();
   }
 
-  private static boolean containsNullCheck(Statement s, String varName) {
+  /**
+   * does {@code s} hold a null check on {@code varName} that can reach {@code deref}?
+   *
+   * <p>Both an {@code if} whose condition null-checks the name and a {@code nonNull} / {@code
+   * requireNonNull} call on it count, and both are filtered through {@link #covers}.
+   */
+  private static boolean containsGuardFor(
+      Statement s, String varName, com.github.javaparser.ast.Node deref) {
     for (IfStmt is : s.findAll(IfStmt.class)) {
-      if (isNullCheck(is.getCondition(), varName)) return true;
+      if (!isNullCheck(is.getCondition(), varName)) continue;
+      if (covers(is, deref)) return true;
     }
     for (MethodCallExpr mc : s.findAll(MethodCallExpr.class)) {
       String n = mc.getNameAsString();
       if (!("nonNull".equals(n) || "requireNonNull".equals(n))) continue;
       if (mc.getArguments().isEmpty()) continue;
       Expression arg = mc.getArgument(0);
-      if (arg instanceof NameExpr ne && varName.equals(ne.getNameAsString())) {
-        return true;
-      }
+      if (!(arg instanceof NameExpr ne && varName.equals(ne.getNameAsString()))) continue;
+      if (covers(mc, deref)) return true;
     }
     return false;
+  }
+
+  /**
+   * can {@code guard} reach {@code deref} on the same path?
+   *
+   * <p>The line test in {@link #hasNullCheckBetween} says only that the guard is written between
+   * the assignment and the dereference. It says nothing about which branch each one is in, and the
+   * old shape of this check accepted a guard found anywhere in the statement's subtree:
+   *
+   * <pre>
+   *   if (opaque()) { data.trim(); }             // dereference, unguarded
+   *   else { if (data != null) { data.trim(); } } // guard, on a path the deref never takes
+   * </pre>
+   *
+   * <p>Here the outer {@code if} is one statement whose subtree contains both, so the guard was
+   * accepted and the first dereference went unreported. The same holds when the branches are
+   * swapped: {@code if (data != null) { ... } else { data.trim(); }} is a dereference on the path
+   * where {@code data} is known to be null, and the guard is on the other one.
+   *
+   * <p>Two cases still count as a guard: the guard encloses the dereference ({@link #encloses}),
+   * and the two share no {@code if} that puts them on opposite sides. Everything else keeps the
+   * line test's verdict, so a check written earlier on the same path is still honoured -- that
+   * approximation is deliberate and is documented on {@link #isParamUnsafelyDereferenced}.
+   *
+   * <p>When the guard <em>is</em> the {@code if} that splits the two, its condition holds on the
+   * {@code then} side only, so it is treated as living there: {@code if (data != null) { use } else
+   * { data.trim(); }} is a dereference on the path where {@code data} is known to be null, and the
+   * check that opened the statement never runs with it.
+   */
+  private static boolean covers(
+      com.github.javaparser.ast.Node guard, com.github.javaparser.ast.Node deref) {
+    if (encloses(guard, deref)) return true;
+    com.github.javaparser.ast.Node split = lowestCommonAncestor(guard, deref);
+    if (split instanceof IfStmt ifs) {
+      boolean guardInThen = guard == ifs || isAncestorOrSelf(ifs.getThenStmt(), guard);
+      boolean derefInThen = isAncestorOrSelf(ifs.getThenStmt(), deref);
+      if (guardInThen != derefInThen) return false;
+    }
+    return true;
+  }
+
+  /**
+   * does {@code guard} wrap {@code deref} in a scope where its condition is known to hold?
+   *
+   * <p>For an {@code if (data != null)} that is the {@code then} branch and the condition itself --
+   * {@code &&} and {@code ||} short-circuit, so a dereference inside the condition is evaluated
+   * under the check. It is emphatically not the {@code else} branch: being an ancestor of the
+   * dereference is not enough, because the {@code else} side is the path where the check failed.
+   */
+  private static boolean encloses(
+      com.github.javaparser.ast.Node guard, com.github.javaparser.ast.Node deref) {
+    if (guard instanceof IfStmt gifs) {
+      return isAncestorOrSelf(gifs.getThenStmt(), deref)
+          || isAncestorOrSelf(gifs.getCondition(), deref);
+    }
+    return isAncestorOrSelf(guard, deref);
+  }
+
+  private static boolean isAncestorOrSelf(
+      com.github.javaparser.ast.Node ancestor, com.github.javaparser.ast.Node node) {
+    com.github.javaparser.ast.Node p = node;
+    while (p != null) {
+      if (p == ancestor) return true;
+      p = p.getParentNode().orElse(null);
+    }
+    return false;
+  }
+
+  /**
+   * the deepest node that contains both, or {@code null} when they share no ancestor.
+   *
+   * <p>Identity, not {@code equals}: two structurally equal subtrees are still two different places
+   * in the program.
+   */
+  private static com.github.javaparser.ast.Node lowestCommonAncestor(
+      com.github.javaparser.ast.Node a, com.github.javaparser.ast.Node b) {
+    Set<com.github.javaparser.ast.Node> chain =
+        java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    com.github.javaparser.ast.Node p = a;
+    while (p != null) {
+      chain.add(p);
+      p = p.getParentNode().orElse(null);
+    }
+    p = b;
+    while (p != null) {
+      if (chain.contains(p)) return p;
+      p = p.getParentNode().orElse(null);
+    }
+    return null;
   }
 
   private static boolean isNullCheck(Expression e, String varName) {
@@ -427,7 +528,9 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
    *
    * <p>Deliberately line-based, like {@link #hasNullCheckBetween}: a check on an earlier line that
    * does not dominate the dereference still counts as a guard. Dominance is a separate question
-   * from the one this method answers.
+   * from the one this method answers. A check on an earlier line that sits on the *other* branch of
+   * an {@code if} does not count -- {@link #covers} rejects that, because the two never run
+   * together.
    *
    * <p>The previous shape of this method short-circuited on {@code firstNullCheck <= firstDeref},
    * which is true on the very first node because both start at {@link Integer#MAX_VALUE}: the walk
@@ -439,7 +542,7 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
   private static boolean isParamUnsafelyDereferenced(MethodDeclaration md, String paramName) {
     if (md.getBody() == null) return false;
     List<com.github.javaparser.ast.Node> derefs = new ArrayList<>();
-    List<Integer> checkLines = new ArrayList<>();
+    List<IfStmt> checks = new ArrayList<>();
     md.walk(
         com.github.javaparser.ast.Node.class,
         n -> {
@@ -455,31 +558,28 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
               derefs.add(n);
             }
           } else if (n instanceof IfStmt is && isNullCheck(is.getCondition(), paramName)) {
-            checkLines.add(line);
+            checks.add(is);
           }
         });
     if (derefs.isEmpty()) return false;
     for (com.github.javaparser.ast.Node deref : derefs) {
-      if (isEnclosedByNullCheck(deref, paramName)) continue;
-      int derefLine = deref.getBegin().map(p -> p.line).orElse(-1);
       boolean guarded = false;
-      for (int check : checkLines) {
-        if (check < derefLine) {
+      for (IfStmt check : checks) {
+        if (encloses(check, deref)) {
           guarded = true;
           break;
         }
       }
+      if (guarded) continue;
+      int derefLine = deref.getBegin().map(p -> p.line).orElse(-1);
+      for (IfStmt check : checks) {
+        int checkLine = check.getBegin().map(p -> p.line).orElse(-1);
+        if (checkLine >= derefLine) continue;
+        if (!covers(check, deref)) continue;
+        guarded = true;
+        break;
+      }
       if (!guarded) return true;
-    }
-    return false;
-  }
-
-  /** is {@code n} inside an {@code if} whose condition null-checks {@code paramName}? */
-  private static boolean isEnclosedByNullCheck(com.github.javaparser.ast.Node n, String paramName) {
-    com.github.javaparser.ast.Node parent = n.getParentNode().orElse(null);
-    while (parent != null) {
-      if (parent instanceof IfStmt is && isNullCheck(is.getCondition(), paramName)) return true;
-      parent = parent.getParentNode().orElse(null);
     }
     return false;
   }
