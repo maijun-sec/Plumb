@@ -9632,7 +9632,30 @@
 
 **规则说明**
 
-> variable is assigned but never used (or overwritten immediately).
+> A store whose value can never be read again (UNUSED_ASSIGNMENT).
+>
+> The first version flagged every `x = ...;` statement: it could not tell a dead store
+> from a live one, so it reported the store that feeds the very next line. The judgement is now the
+> dead-store question: <b>is there a read after this store that can still observe the value it
+> wrote?</b>
+>
+> The occurrences of the name after the store are collected from the store's scope -- the
+> enclosing method when the name is one of its locals or parameters, the compilation unit when it
+> is a field, because another method may read a field -- and ordered by source position. An
+> occurrence that is the target of a plain `=` is an overwrite rather than a read. A read is
+> a witness that keeps the store alive unless an overwrite always runs before it, which is the case
+> when that overwrite sits in the read's own block or in a block that encloses it; an overwrite
+> nested deeper than the read's own block may not run, so it does not block the read. The
+> right-hand side of an assignment is evaluated before its target is written, so `x = x + 1`
+> reads the stored value and its own target does not block that read.
+>
+> Only a plain name is a store to a variable: `a[0] = x` and `o.f = x` write into
+> something that was already read, so they are not this rule's subject.
+>
+> What the rule deliberately does not see: a read that only happens on a path the source order
+> does not express (a read textually before the store in a loop body), a branch that a constant
+> condition makes unreachable, and a store whose value escapes through a call the AST cannot
+> follow. All three leave the rule silent rather than guessing.
 
 **规则约束 / 可调参数**: (无)
 

@@ -427,10 +427,20 @@ class R265PMDStyleBatch1Test {
   // ============== UnusedAssignment (pl-0099) ==============
   @Test
   void unusedAssignment_fires() {
-    String src = "class N { void m() { int x = 1; x = 2; System.out.println(x); } }";
+    String src = "class N { void m() { int x = 1; x = 2; } }";
     assertThat(run(src, new UnusedAssignmentCheck()))
         .as("assignment expression fires")
         .isNotEmpty();
+  }
+
+  @Test
+  void unusedAssignment_noFireWhenTheStoredValueIsRead() {
+    // R59 turned the rule into a dead-store check: the store below is read by the println, so it is
+    // not an unused assignment.
+    String src = "class N { void m() { int x = 1; x = 2; System.out.println(x); } }";
+    assertThat(run(src, new UnusedAssignmentCheck()))
+        .as("an assignment whose value is read afterwards does not fire")
+        .isEmpty();
   }
 
   // ============== MethodLength (pl-0100) ==============
