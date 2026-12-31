@@ -415,31 +415,73 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
     return true;
   }
 
+  /**
+   * does {@code md} dereference {@code paramName} somewhere that no null check on that parameter
+   * covers?
+   *
+   * <p>A dereference is covered when an {@code if} whose condition is a null check on the parameter
+   * encloses it -- which is what makes the one-liner {@code if (data != null) data.trim();} safe --
+   * or when a null check on the parameter appears on an earlier line of the method. A check that
+   * comes later covers nothing: {@code data.trim(); if (data != null) ...} is the bug this rule is
+   * about.
+   *
+   * <p>Deliberately line-based, like {@link #hasNullCheckBetween}: a check on an earlier line that
+   * does not dominate the dereference still counts as a guard. Dominance is a separate question
+   * from the one this method answers.
+   *
+   * <p>The previous shape of this method short-circuited on {@code firstNullCheck <= firstDeref},
+   * which is true on the very first node because both start at {@link Integer#MAX_VALUE}: the walk
+   * recorded nothing, {@code firstDeref} stayed at the sentinel, and the method returned false for
+   * every parameter. That made {@link #interprocUnsafeParams} permanently empty and the whole
+   * inter-procedural half of this checker dead -- measured: CWE-690 variants 21 and 41, whose sink
+   * is an unqualified call inside the same class, reported 0 of 16.
+   */
   private static boolean isParamUnsafelyDereferenced(MethodDeclaration md, String paramName) {
     if (md.getBody() == null) return false;
-    final int[] firstDeref = {Integer.MAX_VALUE};
-    final int[] firstNullCheck = {Integer.MAX_VALUE};
+    List<com.github.javaparser.ast.Node> derefs = new ArrayList<>();
+    List<Integer> checkLines = new ArrayList<>();
     md.walk(
         com.github.javaparser.ast.Node.class,
         n -> {
-          if (firstNullCheck[0] <= firstDeref[0]) return;
           int line = n.getBegin().map(p -> p.line).orElse(-1);
           if (line <= 0) return;
           if (n instanceof MethodCallExpr mc && mc.getScope().isPresent()) {
             Expression scope = mc.getScope().get();
             if (scope instanceof NameExpr ne && paramName.equals(ne.getNameAsString())) {
-              if (line < firstDeref[0]) firstDeref[0] = line;
+              derefs.add(n);
             }
           } else if (n instanceof FieldAccessExpr fae) {
             if (fae.getScope() instanceof NameExpr ne && paramName.equals(ne.getNameAsString())) {
-              if (line < firstDeref[0]) firstDeref[0] = line;
+              derefs.add(n);
             }
           } else if (n instanceof IfStmt is && isNullCheck(is.getCondition(), paramName)) {
-            if (line < firstNullCheck[0]) firstNullCheck[0] = line;
+            checkLines.add(line);
           }
         });
-    if (firstDeref[0] == Integer.MAX_VALUE) return false;
-    return firstNullCheck[0] >= firstDeref[0];
+    if (derefs.isEmpty()) return false;
+    for (com.github.javaparser.ast.Node deref : derefs) {
+      if (isEnclosedByNullCheck(deref, paramName)) continue;
+      int derefLine = deref.getBegin().map(p -> p.line).orElse(-1);
+      boolean guarded = false;
+      for (int check : checkLines) {
+        if (check < derefLine) {
+          guarded = true;
+          break;
+        }
+      }
+      if (!guarded) return true;
+    }
+    return false;
+  }
+
+  /** is {@code n} inside an {@code if} whose condition null-checks {@code paramName}? */
+  private static boolean isEnclosedByNullCheck(com.github.javaparser.ast.Node n, String paramName) {
+    com.github.javaparser.ast.Node parent = n.getParentNode().orElse(null);
+    while (parent != null) {
+      if (parent instanceof IfStmt is && isNullCheck(is.getCondition(), paramName)) return true;
+      parent = parent.getParentNode().orElse(null);
+    }
+    return false;
   }
 
   private void fire(int line, StyleContext ctx, String varName) {
