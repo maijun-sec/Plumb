@@ -517,6 +517,38 @@ v72 这一子集的结论。
 * **派生文档：** 本轮不碰派生文档的来源文件 ⇒ `check_generated_documents.py` 报
   「the commit does not touch a file the derived documents are built from」。
 
+**R58 实测（本轮，跨文件 sink，详见 `R58-CROSS-FILE-SINK.md`）：**
+
+* **CWE-690 的 13 个整段沉默 variant 里，A 类（直接跨文件传参）不是「跨类太难」，是过程间表只建了正在被扫的那个编译单元。**
+  `(new X_22b()).badSink(data)` 的调用带 scope，查表之前就被丢掉；被调方在另一个文件，表里也没有。
+* **修法：** 检查器按类名去**同目录**解析 `<X>.java`，把那个类摘要成「哪些形参被无护栏地解引用 /
+  哪些形参被转手给谁 / 哪些方法永不返回 null」。转手链可跨文件多跳（`visited` 防环，
+  `MAX_CROSS_FILE_HOPS = 8`；52a / 53a / 54a 是 2–4 跳）。
+* **两个必须先问的问题：** ① 传过去的值是不是来自永不返回 null 的兄弟静态方法（`getStringBuilderGood()`
+  返回 `new StringBuilder(...)`）—— 否则 `goodG2B`（好源配坏 sink）会一条不落地全报；
+  ② 调用方自己在赋值与调用之间有没有做 null 检查。
+* **`unwrapEnclosed` 是本轮第一个坑：** `(new Sink()).badSink(data)` 的 `mc.getScope()` 是 `EnclosedExpr`
+  而非 `ObjectCreationExpr`。第一次跑用例时 5 条「应报」全红、9 条「必须沉默」全绿 —— 形状判断根本没生效。
+* **自写用例 15 条**：新侧 15/15 绿；**旧侧（R57 引擎）恰好 5 条红**，正是 5 条「应报」用例；
+  10 条「必须沉默」两侧都绿。模块测试 `plumb-style` **1 411 run / 0 failures / 0 errors**（R57 是 1 396）。
+* **语料：** CWE-690 全族 491 个文件 **1 010 → 1 050（+40，移除 0）**，全部来自本规则（363 → 403），
+  另 3 条规则逐位不变（410 / 72 / 165）；bad 侧覆盖 **192 → 232 / 296**；22a / 51a / 52a / 53a / 54a
+  各 **0/8 → 8/8**；整段沉默的 variant **13 → 8**，沉默文件 **104 → 64**；全规则方法精度
+  **0.6000 → 0.6364**。
+  **移除 0 是结构性的**：本轮只新增一条报告路径，同文件半边一行未动，`report` 只能加不能减。
+* **good 侧 +0：** 40 条新增的 `sink_function` 全部是 `bad`；本规则 good 条数 138 → 138，
+  全规则 good 条数 / 方法数 254 / 160 → 254 / 160。
+* **旧侧可复算：** R57 基线产物本轮实测 1 010 行 / 425 154 字节、SHA-256 `F459048C…`，与 R57 报告逐字节相同。
+* **对照：** CWE-643 的 74 个文件上单独开这条规则，两侧产物 SHA-256 相同（`CFDFEC66…`，835 行 /
+  355 148 字节）。默认扫描下其它家族**未测**。
+* **门禁 9 项全 exit 0**：`format.py --check`（1 941 个文件，**一个字节都没改** ⇒ 扫语料用的 jar 就是
+  提交进仓库的那份源码）、`gen_categories.py --check`、`capability_baseline.py --check`、
+  `check_test_coverage.py`、`check_doc_hygiene.py`、`check_doc_index.py`、`check_doc_numbers.py`、
+  `check_generated_documents.py`、`check_juliet_configs.py`。
+* **留账：** 8 个 variant 仍整段沉默（66a / 67a / 68a / 71a / 72a / 73a / 75a / 81a，各 8 个 bad 方法）；
+  接收者只认 `(new X())`；只解析同目录；源侧确定非空只用在跨文件半边（同文件半边的 138 条 good 侧误报没动）；
+  `assigns` 只记最后一次赋值；同名同元数的重载不推理。
+
 ## 7. 每轮的固定动作
 
 1. **先写用例**：自写 mini-case 钉住形状（含正例与安静例），放进 `plumb-dfa` 的 surefire 允许名单。

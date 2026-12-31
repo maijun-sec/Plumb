@@ -25,6 +25,9 @@ package io.github.maijunsec.plumb.style.security;
 // inter-proc map (which method params are dereferenced without null check),
 // then visit(MethodDeclaration) consumes that map for the call-site check.
 
+import com.github.javaparser.JavaParser;
+import com.github.javaparser.ParseResult;
+import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.body.VariableDeclarator;
@@ -46,12 +49,16 @@ import com.github.javaparser.ast.expr.VariableDeclarationExpr;
 import com.github.javaparser.ast.stmt.BlockStmt;
 import com.github.javaparser.ast.stmt.ExpressionStmt;
 import com.github.javaparser.ast.stmt.IfStmt;
+import com.github.javaparser.ast.stmt.ReturnStmt;
 import com.github.javaparser.ast.stmt.Statement;
 import com.github.javaparser.ast.stmt.SwitchEntry;
 import io.github.maijunsec.plumb.rules.RuleDef;
 import io.github.maijunsec.plumb.rules.RuleId;
 import io.github.maijunsec.plumb.style.AstChecker;
 import io.github.maijunsec.plumb.style.StyleContext;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -81,6 +88,20 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
   private final Map<String, Set<String>> interprocUnsafeParams = new HashMap<>();
   private final Map<String, List<Parameter>> interprocMethodParams = new HashMap<>();
 
+  /**
+   * facts read out of sibling classes, keyed by absolute path.
+   *
+   * <p>Deliberately NOT cleared in {@link #init(StyleContext)}: a scan hands one checker instance
+   * to each worker thread and reuses it for every file that worker takes, so this cache is what
+   * keeps the cross-file half from re-parsing {@code Foo.java} once per file that calls into {@code
+   * Foo}. The values are small summaries, not ASTs, so holding them for the length of a scan costs
+   * a few kilobytes rather than a heap.
+   */
+  private final Map<String, SiblingClass> siblingFacts = new HashMap<>();
+
+  /** paths that produced no facts, so a missing or unparsable sibling is not looked up twice. */
+  private final Set<String> siblingMisses = new HashSet<>();
+
   private static class AssignRecord {
     final int line;
     final Statement stmt;
@@ -95,14 +116,27 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
      */
     final String copiedFrom;
 
+    /**
+     * the expression the variable was assigned from, kept so the cross-file half can ask whether
+     * that expression is known never to be null. Never {@code null} for a record this checker
+     * creates; the two- and three-argument constructors exist only for callers that have no
+     * expression to hand.
+     */
+    final Expression init;
+
     AssignRecord(int line, Statement stmt) {
-      this(line, stmt, null);
+      this(line, stmt, null, null);
     }
 
     AssignRecord(int line, Statement stmt, String copiedFrom) {
+      this(line, stmt, copiedFrom, null);
+    }
+
+    AssignRecord(int line, Statement stmt, String copiedFrom, Expression init) {
       this.line = line;
       this.stmt = stmt;
       this.copiedFrom = copiedFrom;
+      this.init = init;
     }
   }
 
@@ -115,6 +149,64 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
       this.stmt = stmt;
     }
   }
+
+  /**
+   * one hop of a parameter being handed to another method.
+   *
+   * <p>{@code calleeClass} is {@code null} for an unqualified call, which by Java's scoping rules
+   * means a method of the same class. Anything else is the simple name of the class a {@code (new
+   * X()).m(...)} receiver constructs.
+   */
+  private record Forward(
+      String calleeClass, String calleeMethod, int calleeArity, int fromParam, int toArg) {}
+
+  /** what one method of a sibling class does to its parameters and to its return value. */
+  private static final class SiblingMethod {
+    final List<String> paramNames;
+
+    /** indexes of parameters this body dereferences with no null check that covers the use. */
+    final Set<Integer> dereferencedParams = new HashSet<>();
+
+    /** every place a parameter is handed on to another method, positionally. */
+    final List<Forward> forwards = new ArrayList<>();
+
+    final boolean instanceMethod;
+
+    /** true only when every {@code return} in the body yields a value that cannot be null. */
+    final boolean returnsNonNull;
+
+    SiblingMethod(List<String> paramNames, boolean instanceMethod, boolean returnsNonNull) {
+      this.paramNames = paramNames;
+      this.instanceMethod = instanceMethod;
+      this.returnsNonNull = returnsNonNull;
+    }
+  }
+
+  /**
+   * the methods of one sibling class, keyed by {@code <name>/<arity>}.
+   *
+   * <p>A key that two methods of the class share is removed rather than resolved: an overload this
+   * checker cannot tell apart is a callee it must not reason about, and answering "unsafe" for the
+   * wrong one is a false positive.
+   */
+  private static final class SiblingClass {
+    final String path;
+    final Map<String, SiblingMethod> methods;
+
+    SiblingClass(String path, Map<String, SiblingMethod> methods) {
+      this.path = path;
+      this.methods = methods;
+    }
+  }
+
+  /**
+   * how many cross-file hops a parameter may travel before the checker stops following it.
+   *
+   * <p>The Juliet chains this was built for are two hops deep ({@code a -> b -> c}), and real code
+   * rarely forwards a value further than a handful of times. The bound is what makes the walk
+   * terminate on a cycle; {@code visited} is the real guard and this only caps the work.
+   */
+  private static final int MAX_CROSS_FILE_HOPS = 8;
 
   @Override
   public String name() {
@@ -186,7 +278,10 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
     for (Statement s : allStmts) collectDereference(s, ctx);
     for (Statement s : allStmts) {
       for (MethodCallExpr mc : s.findAll(MethodCallExpr.class)) {
-        if (mc.getScope().isPresent()) continue;
+        if (mc.getScope().isPresent()) {
+          checkCrossFileCall(mc, ctx);
+          continue;
+        }
         String calleeName = mc.getNameAsString();
         Set<String> unsafe = interprocUnsafeParams.get(calleeName);
         if (unsafe == null || unsafe.isEmpty()) continue;
@@ -223,6 +318,325 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
     }
   }
 
+  /**
+   * a call whose receiver is a freshly constructed object of a class declared in a sibling file.
+   *
+   * <p>This is the cross-file half of the rule, and it is deliberately narrow. The receiver has to
+   * be {@code (new X())} with an unqualified type name: that is the only shape whose target class
+   * this checker can name with certainty. A receiver that is a variable, a field, a cast or a
+   * qualified type is a class this rule would have to guess, and a guessed callee is how a
+   * null-dereference rule starts reporting on code that checks.
+   *
+   * <p>The callee is read out of {@code <dir>/<X>.java} next to the file being scanned. That
+   * directory is the package the caller's own file lives in, so a class found there is the class
+   * the unqualified name refers to. Anything else -- no file, a file that does not parse, a file
+   * that declares no type of that name, two types of that name -- means the callee is unknown and
+   * the call is left alone.
+   *
+   * <p>The value handed over must come from a method result this checker could not rule out as
+   * non-null: {@link #valueKnownNonNull} is asked first, so a source that returns a freshly built
+   * object or a literal does not make the call a finding. Without that question the cross-file half
+   * would report every good-source-to-bad-sink pairing, which is exactly the false positive the
+   * same-file half has never had to answer. A null check the caller itself performed between the
+   * assignment and the call is honoured for the same reason.
+   */
+  private void checkCrossFileCall(MethodCallExpr mc, StyleContext ctx) {
+    Expression scope = unwrapEnclosed(mc.getScope().orElse(null));
+    if (!(scope instanceof ObjectCreationExpr receiver)) return;
+    if (receiver.getType().getScope().isPresent()) return;
+    String calleeClass = receiver.getType().getNameAsString();
+    if (!isSimpleJavaName(calleeClass)) return;
+    Path dir = siblingDir(ctx);
+    if (dir == null) return;
+    SiblingClass callee = factsFor(dir.resolve(calleeClass + ".java"));
+    if (callee == null) return;
+    int arity = mc.getArguments().size();
+    SiblingMethod target = callee.methods.get(mc.getNameAsString() + "/" + arity);
+    if (target == null || !target.instanceMethod) return;
+    int callLine = mc.getBegin().map(p -> p.line).orElse(-1);
+    if (callLine <= 0) return;
+    for (int i = 0; i < arity; i++) {
+      Expression arg = mc.getArgument(i);
+      if (!(arg instanceof NameExpr ne)) continue;
+      String argName = ne.getNameAsString();
+      AssignRecord ar = assigns.get(argName);
+      if (ar == null) continue;
+      // `assigns` holds the LAST assignment of the name. A call written before it is a call on an
+      // earlier value this record does not describe, so it is left alone rather than reported on
+      // the strength of a different assignment.
+      if (callLine <= ar.line) continue;
+      // The caller may already have established that the value is not null. That check is a fact
+      // about the object, not about the file it is dereferenced in, so it guards the call exactly
+      // as it would guard a local dereference -- and reporting here would be the one false positive
+      // this half could produce.
+      if (hasNullCheckBetween(ar.line, callLine, argName, mc)) continue;
+      if (ar.init != null && valueKnownNonNull(ar.init, dir)) continue;
+      if (!reachesUnsafeParam(callee, mc.getNameAsString(), arity, i, dir, 0, new HashSet<>())) {
+        continue;
+      }
+      String key =
+          callLine
+              + "|"
+              + argName
+              + "|nullDerefCrossFile|"
+              + calleeClass
+              + "."
+              + mc.getNameAsString();
+      if (!reported.add(key)) continue;
+      String paramName = i < target.paramNames.size() ? target.paramNames.get(i) : "arg" + i;
+      ctx.report(
+          callLine,
+          -1,
+          RULE,
+          "Variable `"
+              + argName
+              + "` is passed to `"
+              + calleeClass
+              + "."
+              + mc.getNameAsString()
+              + "` which dereferences its `"
+              + paramName
+              + "` parameter without a null check (CWE-690).",
+          RuleDef.Severity.MEDIUM,
+          argName + " -> " + calleeClass + "." + mc.getNameAsString() + " at line " + callLine);
+    }
+  }
+
+  /**
+   * the directory the scanned file lives in, or {@code null} when it has none.
+   *
+   * <p>Resolved against the working directory so a scan started with a relative {@code -i} still
+   * finds its siblings; a path with no parent at all (a bare file name in a unit test) has no
+   * directory to look in and disables the cross-file half.
+   */
+  private static Path siblingDir(StyleContext ctx) {
+    Path self = ctx.source().path();
+    if (self == null) return null;
+    return self.toAbsolutePath().getParent();
+  }
+
+  /**
+   * the facts for one sibling file, parsed on first use and remembered for the rest of the scan.
+   */
+  private SiblingClass factsFor(Path file) {
+    if (file == null) return null;
+    String key = file.toAbsolutePath().toString();
+    SiblingClass cached = siblingFacts.get(key);
+    if (cached != null) return cached;
+    if (siblingMisses.contains(key)) return null;
+    SiblingClass built = null;
+    try {
+      if (Files.isRegularFile(file)) built = buildSiblingFacts(file, key);
+    } catch (IOException | RuntimeException ex) {
+      // A sibling this checker cannot read is a sibling it knows nothing about. Staying silent is
+      // the same answer it would give for a class that is not on disk at all.
+      built = null;
+    }
+    if (built == null) {
+      siblingMisses.add(key);
+    } else {
+      siblingFacts.put(key, built);
+    }
+    return built;
+  }
+
+  /**
+   * read one sibling file and summarise the type named after it.
+   *
+   * <p>Only methods declared directly on that type are summarised. A nested type of the same name
+   * would make the file ambiguous, and an ambiguous file yields no facts at all.
+   */
+  private static SiblingClass buildSiblingFacts(Path file, String key) throws IOException {
+    String wanted = fileNameWithoutJava(file);
+    if (wanted == null) return null;
+    ParseResult<com.github.javaparser.ast.CompilationUnit> result =
+        new JavaParser().parse(Files.readString(file));
+    com.github.javaparser.ast.CompilationUnit unit = result.getResult().orElse(null);
+    if (unit == null) return null;
+    ClassOrInterfaceDeclaration owner = null;
+    int owners = 0;
+    for (ClassOrInterfaceDeclaration type : unit.findAll(ClassOrInterfaceDeclaration.class)) {
+      if (!wanted.equals(type.getNameAsString())) continue;
+      owners++;
+      owner = type;
+    }
+    if (owners != 1 || owner == null) return null;
+    Map<String, SiblingMethod> methods = new HashMap<>();
+    Set<String> ambiguous = new HashSet<>();
+    for (MethodDeclaration md : owner.getMethods()) {
+      String methodKey = md.getNameAsString() + "/" + md.getParameters().size();
+      if (ambiguous.contains(methodKey)) continue;
+      SiblingMethod previous = methods.put(methodKey, siblingMethodOf(md));
+      if (previous != null) {
+        methods.remove(methodKey);
+        ambiguous.add(methodKey);
+      }
+    }
+    return new SiblingClass(key, methods);
+  }
+
+  private static String fileNameWithoutJava(Path file) {
+    Path name = file.getFileName();
+    if (name == null) return null;
+    String s = name.toString();
+    if (!s.endsWith(".java")) return null;
+    String bare = s.substring(0, s.length() - ".java".length());
+    return isSimpleJavaName(bare) ? bare : null;
+  }
+
+  private static SiblingMethod siblingMethodOf(MethodDeclaration md) {
+    List<String> paramNames = new ArrayList<>();
+    for (Parameter p : md.getParameters()) paramNames.add(p.getNameAsString());
+    SiblingMethod out =
+        new SiblingMethod(paramNames, !md.isStatic(), returnsUnambiguouslyNonNull(md));
+    for (int i = 0; i < paramNames.size(); i++) {
+      if (isParamUnsafelyDereferenced(md, paramNames.get(i))) out.dereferencedParams.add(i);
+    }
+    if (md.getBody().isEmpty()) return out;
+    md.walk(
+        MethodCallExpr.class,
+        mc -> {
+          String calleeClass;
+          Expression callScope = unwrapEnclosed(mc.getScope().orElse(null));
+          if (callScope == null) {
+            calleeClass = null;
+          } else if (callScope instanceof ObjectCreationExpr receiver
+              && receiver.getType().getScope().isEmpty()) {
+            calleeClass = receiver.getType().getNameAsString();
+          } else {
+            return;
+          }
+          int arity = mc.getArguments().size();
+          for (int k = 0; k < arity; k++) {
+            Expression arg = mc.getArgument(k);
+            if (!(arg instanceof NameExpr ne)) continue;
+            int from = paramNames.indexOf(ne.getNameAsString());
+            if (from < 0) continue;
+            out.forwards.add(new Forward(calleeClass, mc.getNameAsString(), arity, from, k));
+          }
+        });
+    return out;
+  }
+
+  /**
+   * does every {@code return} in this body yield something that cannot be null?
+   *
+   * <p>One ambiguous return is enough to answer no: the question is whether the method can hand
+   * back null, not whether it usually does not.
+   */
+  private static boolean returnsUnambiguouslyNonNull(MethodDeclaration md) {
+    if (md.getBody().isEmpty()) return false;
+    if (md.getType().isVoidType()) return false;
+    boolean sawReturn = false;
+    for (ReturnStmt rs : md.findAll(ReturnStmt.class)) {
+      if (rs.getExpression().isEmpty()) return false;
+      sawReturn = true;
+      if (!isUnambiguouslyNonNull(rs.getExpression().get())) return false;
+    }
+    return sawReturn;
+  }
+
+  private static boolean isUnambiguouslyNonNull(Expression e) {
+    if (e instanceof ObjectCreationExpr) return true;
+    if (e instanceof com.github.javaparser.ast.expr.StringLiteralExpr) return true;
+    return e.isBooleanLiteralExpr()
+        || e.isIntegerLiteralExpr()
+        || e.isLongLiteralExpr()
+        || e.isDoubleLiteralExpr()
+        || e.isCharLiteralExpr();
+  }
+
+  /**
+   * does parameter {@code paramIndex} of {@code methodName} end up dereferenced with no null check
+   * that covers the use?
+   *
+   * <p>Either the body dereferences it directly, or it hands it to another method that does -- in
+   * the same class or in another sibling file, which is what makes the two-hop Juliet chains
+   * ({@code a -> b -> c}) visible from the caller. {@code visited} is what stops a cycle, and
+   * {@link #MAX_CROSS_FILE_HOPS} bounds the work on a chain that keeps going.
+   */
+  private boolean reachesUnsafeParam(
+      SiblingClass owner,
+      String methodName,
+      int arity,
+      int paramIndex,
+      Path dir,
+      int depth,
+      Set<String> visited) {
+    if (owner == null || depth > MAX_CROSS_FILE_HOPS) return false;
+    String key = owner.path + "#" + methodName + "/" + arity + ":" + paramIndex;
+    if (!visited.add(key)) return false;
+    SiblingMethod method = owner.methods.get(methodName + "/" + arity);
+    if (method == null) return false;
+    if (method.dereferencedParams.contains(paramIndex)) return true;
+    for (Forward forward : method.forwards) {
+      if (forward.fromParam() != paramIndex) continue;
+      SiblingClass next = owner;
+      if (forward.calleeClass() != null) {
+        if (!isSimpleJavaName(forward.calleeClass())) continue;
+        next = factsFor(dir.resolve(forward.calleeClass() + ".java"));
+      }
+      if (next == null) continue;
+      if (reachesUnsafeParam(
+          next,
+          forward.calleeMethod(),
+          forward.calleeArity(),
+          forward.toArg(),
+          dir,
+          depth + 1,
+          visited)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * is this initializer a call to a sibling class's static method that can never return null?
+   *
+   * <p>This only ever suppresses a finding, so a wrong answer here costs recall and never adds a
+   * false positive. It is asked before the callee is consulted, which is what keeps a
+   * good-source-to-bad-sink pairing out of the report.
+   */
+  private boolean valueKnownNonNull(Expression init, Path dir) {
+    if (!(init instanceof MethodCallExpr src)) return false;
+    Expression scope = src.getScope().orElse(null);
+    if (!(scope instanceof NameExpr ownerName)) return false;
+    String className = ownerName.getNameAsString();
+    if (!isSimpleJavaName(className)) return false;
+    SiblingClass owner = factsFor(dir.resolve(className + ".java"));
+    if (owner == null) return false;
+    SiblingMethod method =
+        owner.methods.get(src.getNameAsString() + "/" + src.getArguments().size());
+    return method != null && !method.instanceMethod && method.returnsNonNull;
+  }
+
+  private static boolean isSimpleJavaName(String s) {
+    if (s == null || s.isEmpty()) return false;
+    if (!Character.isJavaIdentifierStart(s.charAt(0))) return false;
+    for (int i = 1; i < s.length(); i++) {
+      if (!Character.isJavaIdentifierPart(s.charAt(i))) return false;
+    }
+    return true;
+  }
+
+  /**
+   * the expression inside any parentheses the parser kept.
+   *
+   * <p>JavaParser represents {@code (new Sink()).badSink(data)} with an {@link
+   * com.github.javaparser.ast.expr.EnclosedExpr} as the call's scope, not the {@link
+   * ObjectCreationExpr} inside it. Every Juliet sink in this family is written with those
+   * parentheses, so a scope test that does not unwrap them matches nothing at all -- which is
+   * exactly what the first run of this checker measured: zero findings on a shape it was built for.
+   */
+  private static Expression unwrapEnclosed(Expression e) {
+    Expression current = e;
+    while (current instanceof com.github.javaparser.ast.expr.EnclosedExpr enclosed) {
+      current = enclosed.getInner();
+    }
+    return current;
+  }
+
   private void collectAssignment(Statement s) {
     if (!(s instanceof ExpressionStmt es)) return;
     if (es.getExpression() instanceof VariableDeclarationExpr vde) {
@@ -232,7 +646,7 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
         if (!isMethodResultOrUnknown(init)) continue;
         String name = vd.getNameAsString();
         int line = s.getBegin().map(p -> p.line).orElse(-1);
-        assigns.put(name, new AssignRecord(line, s, copiedFromVar(init)));
+        assigns.put(name, new AssignRecord(line, s, copiedFromVar(init), init));
       }
     }
     if (es.getExpression() instanceof AssignExpr ae
@@ -241,7 +655,7 @@ public final class NullDerefFromReturnAstCheck implements AstChecker {
         && isMethodResultOrUnknown(ae.getValue())) {
       String n = tgt.getNameAsString();
       int line = s.getBegin().map(p -> p.line).orElse(-1);
-      assigns.put(n, new AssignRecord(line, s, copiedFromVar(ae.getValue())));
+      assigns.put(n, new AssignRecord(line, s, copiedFromVar(ae.getValue()), ae.getValue()));
     }
   }
 
