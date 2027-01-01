@@ -30,8 +30,10 @@ import io.github.maijunsec.plumb.tac.ir.TacType;
 import io.github.maijunsec.plumb.tac.ir.UnaryOperator;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import sootup.core.jimple.basic.StmtPositionInfo;
@@ -706,10 +708,7 @@ public final class JimpleToTacConverter {
       if (!"<init>".equals(special.getMethodSignature().getName())) {
         continue;
       }
-      Local root = special.getBase();
-      while (root != null && copyOf.containsKey(root)) {
-        root = copyOf.get(root);
-      }
+      Local root = resolveCopyRoot(copyOf, special.getBase());
       if (root == null) {
         continue;
       }
@@ -720,6 +719,35 @@ public final class JimpleToTacConverter {
       out.putIfAbsent(allocation, new ArrayList<>(special.getArgs()));
     }
     return out;
+  }
+
+  /**
+   * Follows the copy chain from {@code base} to the local that holds the allocation.
+   *
+   * <p>The chain is built from whatever the body contains, and nothing in Jimple forbids a cycle in
+   * it: {@code r1 = (T) r2; r2 = (T) r1} puts both locals in {@code copyOf}, and a base that lands
+   * on either of them then walks forever. The scanner reads class files it did not compile, so
+   * "javac would not emit that" is not a bound.
+   *
+   * <p>A local already walked means the chain is cyclic. There is no root to find in that case, so
+   * the answer is {@code null} and the caller records no constructor arguments for that allocation
+   * -- an allocation whose arguments cannot be resolved is analysed without them, which is what
+   * happens for every allocation whose base is not a copy at all.
+   *
+   * @param copyOf the copy relation, {@code target -> source}
+   * @param base the local the {@code <init>} was invoked on
+   * @return the root of the chain, or {@code null} when {@code base} is null or the chain is cyclic
+   */
+  static Local resolveCopyRoot(Map<Local, Local> copyOf, Local base) {
+    Local root = base;
+    Set<Local> walked = new HashSet<>();
+    while (root != null && copyOf.containsKey(root)) {
+      if (!walked.add(root)) {
+        return null;
+      }
+      root = copyOf.get(root);
+    }
+    return root;
   }
 
   private List<TacInstruction> convertAssign(

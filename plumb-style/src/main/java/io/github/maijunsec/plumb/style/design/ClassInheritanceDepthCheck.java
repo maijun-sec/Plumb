@@ -26,7 +26,11 @@ import io.github.maijunsec.plumb.rules.RuleDef;
 import io.github.maijunsec.plumb.rules.RuleId;
 import io.github.maijunsec.plumb.style.AstChecker;
 import io.github.maijunsec.plumb.style.StyleContext;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** inheritance tree is too deep (, default 5). */
 public final class ClassInheritanceDepthCheck implements AstChecker {
@@ -79,18 +83,51 @@ public final class ClassInheritanceDepthCheck implements AstChecker {
    * Without symbol resolution we can't follow the chain exactly, so we use a simple heuristic: the
    * depth of any class is at least 1 + the maximum of its parents' depths. Since we can't resolve
    * parents, we count the number of `extends` hops declared in the file.
+   *
+   * <p><b>The chain is walked, not assumed to end.</b> Nothing in a source file stops two classes
+   * from extending each other -- {@code class A extends B {} class B extends A {}} parses, and the
+   * walk from either end comes straight back to where it started. Without a bound that is an
+   * unbounded recursion and the scan dies of a stack overflow rather than finishing, so a class
+   * already on the current path is treated the way an unresolved parent is: the chain stops there.
+   *
+   * <p>The walk also memoises what it has already measured. Without that, a diamond in the file (`A
+   * extends B, C` where both `B` and `C` extend `D`) re-walks the shared tail once per path, which
+   * is finite but exponential in the depth of the tree.
    */
   private static int computeDepth(ClassOrInterfaceDeclaration n) {
-    int depth = 1;
-    for (com.github.javaparser.ast.type.ClassOrInterfaceType ext : n.getExtendedTypes()) {
-      String name = ext.getNameAsString();
-      ClassOrInterfaceDeclaration parent = findClassInCompilationUnit(n, name);
-      if (parent != null) {
-        depth = Math.max(depth, 1 + computeDepth(parent));
-      } else {
-        depth = Math.max(depth, 2);
-      }
+    Set<ClassOrInterfaceDeclaration> onPath =
+        Collections.newSetFromMap(new IdentityHashMap<ClassOrInterfaceDeclaration, Boolean>());
+    Map<ClassOrInterfaceDeclaration, Integer> memo =
+        new IdentityHashMap<ClassOrInterfaceDeclaration, Integer>();
+    return computeDepth(n, onPath, memo);
+  }
+
+  private static int computeDepth(
+      ClassOrInterfaceDeclaration n,
+      Set<ClassOrInterfaceDeclaration> onPath,
+      Map<ClassOrInterfaceDeclaration, Integer> memo) {
+    Integer known = memo.get(n);
+    if (known != null) {
+      return known;
     }
+    onPath.add(n);
+    int depth = 1;
+    try {
+      for (com.github.javaparser.ast.type.ClassOrInterfaceType ext : n.getExtendedTypes()) {
+        String name = ext.getNameAsString();
+        ClassOrInterfaceDeclaration parent = findClassInCompilationUnit(n, name);
+        if (parent == null || onPath.contains(parent)) {
+          // Either the parent is not declared in this file, or we are already
+          // walking it: the chain ends here either way.
+          depth = Math.max(depth, 2);
+          continue;
+        }
+        depth = Math.max(depth, 1 + computeDepth(parent, onPath, memo));
+      }
+    } finally {
+      onPath.remove(n);
+    }
+    memo.put(n, depth);
     return depth;
   }
 

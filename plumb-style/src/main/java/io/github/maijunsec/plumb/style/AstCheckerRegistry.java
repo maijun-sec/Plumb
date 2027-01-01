@@ -247,13 +247,31 @@ public final class AstCheckerRegistry {
   }
 
   private static void scanDir(File dir, String prefix) {
+    scanDir(dir, prefix, new java.util.HashSet<String>());
+  }
+
+  /**
+   * Walks a classpath directory tree, registering every {@code .class} file it finds.
+   *
+   * <p>The walk follows directory links, so a link that points back at an ancestor would otherwise
+   * make it recurse forever. The canonical path of every directory already visited is remembered,
+   * and a directory seen twice is not entered again.
+   */
+  private static void scanDir(File dir, String prefix, java.util.Set<String> visited) {
     if (!dir.isDirectory()) return;
+    String canonical;
+    try {
+      canonical = dir.getCanonicalPath();
+    } catch (java.io.IOException ioe) {
+      return;
+    }
+    if (!visited.add(canonical)) return;
     File[] files = dir.listFiles();
     if (files == null) return;
     for (File f : files) {
       String name = f.getName();
       if (f.isDirectory()) {
-        scanDir(f, prefix.isEmpty() ? name : prefix + "/" + name);
+        scanDir(f, prefix.isEmpty() ? name : prefix + "/" + name, visited);
       } else if (name.endsWith(".class") && !name.contains("$")) {
         String simple = name.substring(0, name.length() - 6);
         registerClass(prefix.isEmpty() ? simple : prefix + "/" + simple);
